@@ -136,8 +136,9 @@ private fun CameraFoundationScreen() {
             Row(
                 modifier = Modifier.align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .height(84.dp)
                     .background(Color(0x77000000))
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                    .padding(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -146,7 +147,7 @@ private fun CameraFoundationScreen() {
                     active = flashEnabled,
                     onClick = { flashEnabled = !flashEnabled }
                 )
-                Spacer(Modifier.width(0.dp))
+                Spacer(Modifier.width(2.dp))
                 TopCameraIcon(
                     symbol = "☾",
                     active = nightModeEnabled,
@@ -154,17 +155,25 @@ private fun CameraFoundationScreen() {
                 )
             }
 
-            // Lower camera controls: centered shutter, right-side menu, slim mode strip.
+            // Reference-matched translucent lower deck behind shutter and mode selector.
+            Box(
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(210.dp)
+                    .background(Color(0x55302A25))
+            )
+
+            // Raise the shutter and mode row to the same screen proportions as rev.jpg.
             Column(
                 modifier = Modifier.align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    ,
+                    .padding(bottom = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier.fillMaxWidth()
-                        .height(112.dp)
-                        .padding(start = 26.dp, end = 26.dp, bottom = 10.dp)
+                        .height(146.dp)
+                        .padding(start = 26.dp, end = 26.dp, bottom = 8.dp)
                 ) {
                     Box(
                         modifier = Modifier.align(Alignment.Center)
@@ -180,7 +189,7 @@ private fun CameraFoundationScreen() {
                         RoundControl(
                             symbol = "⠿",
                             active = showingMore,
-                            size = 56,
+                            size = 60,
                             onClick = { showingMore = !showingMore }
                         )
                     }
@@ -203,7 +212,7 @@ private fun CameraFoundationScreen() {
 
                 Row(
                     modifier = Modifier.fillMaxWidth()
-                        .background(Color(0x66000000))
+                        .background(Color(0x18000000))
                         .padding(horizontal = 20.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
