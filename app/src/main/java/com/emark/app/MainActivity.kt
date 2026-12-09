@@ -14,6 +14,7 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -142,17 +145,9 @@ private fun CameraFoundationScreen() {
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TopCameraIcon(
-                    symbol = if (flashEnabled) "ϟ" else "ϟ̸",
-                    active = flashEnabled,
-                    onClick = { flashEnabled = !flashEnabled }
-                )
-                Spacer(Modifier.width(2.dp))
-                TopCameraIcon(
-                    symbol = "☾",
-                    active = nightModeEnabled,
-                    onClick = { nightModeEnabled = !nightModeEnabled }
-                )
+                TopCameraIcon(kind = "flash", active = flashEnabled, onClick = { flashEnabled = !flashEnabled })
+                Spacer(Modifier.width(8.dp))
+                TopCameraIcon(kind = "night", active = nightModeEnabled, onClick = { nightModeEnabled = !nightModeEnabled })
             }
 
             // Reference-matched translucent lower deck behind shutter and mode selector.
@@ -187,7 +182,7 @@ private fun CameraFoundationScreen() {
                     ) { }
                     Box(modifier = Modifier.align(Alignment.CenterEnd)) {
                         RoundControl(
-                            symbol = "⠿",
+                            symbol = "dots",
                             active = showingMore,
                             size = 60,
                             onClick = { showingMore = !showingMore }
@@ -217,10 +212,18 @@ private fun CameraFoundationScreen() {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RoundControl(symbol = " ", active = false, size = 52, onClick = { }, gallery = true)
-                    ModeOption("VIDEO", selectedMode == "VIDEO") { selectedMode = "VIDEO" }
-                    ModeOption("PHOTO", selectedMode == "PHOTO") { selectedMode = "PHOTO" }
-                    RoundControl(symbol = "⟳", active = false, size = 52, onClick = { useFrontCamera = !useFrontCamera })
+                    RoundControl(symbol = "gallery", active = false, size = 52, onClick = { }, gallery = true)
+                    Row(
+                        modifier = Modifier.clip(CircleShape)
+                            .background(Color(0x66302F2C))
+                            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                            .padding(horizontal = 5.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ModeOption("VIDEO", selectedMode == "VIDEO") { selectedMode = "VIDEO" }
+                        ModeOption("PHOTO", selectedMode == "PHOTO") { selectedMode = "PHOTO" }
+                    }
+                    RoundControl(symbol = "switch", active = false, size = 52, onClick = { useFrontCamera = !useFrontCamera })
                 }
 
             }
@@ -236,18 +239,36 @@ private fun CameraFoundationScreen() {
 }
 
 @Composable
-private fun TopCameraIcon(symbol: String, active: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier.size(42.dp).clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            symbol,
-            color = if (active) AccentYellow else Color.White,
-            fontSize = 27.sp,
-            fontWeight = FontWeight.Medium
-        )
+private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(28.dp)) {
+            val tint = if (active) AccentYellow else Color.White
+            val w = size.width
+            val h = size.height
+            if (kind == "flash") {
+                val bolt = Path().apply {
+                    moveTo(w * .57f, h * .05f)
+                    lineTo(w * .25f, h * .53f)
+                    lineTo(w * .48f, h * .53f)
+                    lineTo(w * .38f, h * .95f)
+                    lineTo(w * .77f, h * .40f)
+                    lineTo(w * .54f, h * .40f)
+                    close()
+                }
+                drawPath(bolt, tint)
+            } else {
+                val moon = Path().apply {
+                    moveTo(w * .68f, h * .08f)
+                    cubicTo(w * .25f, h * .12f, w * .12f, h * .72f, w * .55f, h * .91f)
+                    cubicTo(w * .20f, h * .88f, w * .04f, h * .56f, w * .16f, h * .30f)
+                    cubicTo(w * .27f, h * .08f, w * .49f, h * .01f, w * .68f, h * .08f)
+                    close()
+                }
+                drawPath(moon, tint)
+            }
+            if (!active) drawLine(tint, androidx.compose.ui.geometry.Offset(w * .12f, h * .88f),
+                androidx.compose.ui.geometry.Offset(w * .88f, h * .12f), 2.4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
     }
 }
 
@@ -266,7 +287,12 @@ private fun RoundControl(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        if (!gallery) Text(symbol, color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Medium)
+        if (!gallery && symbol == "dots") {
+            Canvas(Modifier.size(25.dp)) {
+                for (r in 0..2) for (c in 0..2) drawCircle(Color.White, 2.2.dp.toPx(),
+                    androidx.compose.ui.geometry.Offset(size.width * (0.2f + c * 0.3f), size.height * (0.2f + r * 0.3f)))
+            }
+        } else if (!gallery && symbol == "switch") Text("↻", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Medium)
     }
 }
 
