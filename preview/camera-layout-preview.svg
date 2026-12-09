@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="832" height="1792" viewBox="0 0 832 1792">
+<defs>
+ <linearGradient id="scene" x2="0" y2="1"><stop stop-color="#59616b"/><stop offset=".45" stop-color="#b4a39a"/><stop offset="1" stop-color="#26282d"/></linearGradient>
+ <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#ffffff" stop-opacity=".22"/><stop offset="1" stop-color="#ffffff" stop-opacity=".07"/></linearGradient>
+ <linearGradient id="dark" x2="0" y2="1"><stop stop-color="#000" stop-opacity=".54"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="832" height="1792" fill="url(#scene)"/>
+<!-- neutral camera preview placeholder -->
+<rect x="0" y="0" width="832" height="1792" fill="#6f625b" opacity=".14"/>
+<path d="M0 0H832V168H0Z" fill="url(#dark)"/>
+<!-- top controls: icons only, centered in full-width dark translucent band -->
+<g stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+ <path d="M372 66l-25 42m-9-30 38 40m-18-62 8 20"/>
+ <path d="M447 72a25 25 0 1 0 30 33M464 61a29 29 0 0 1 23 37"/>
+ <path d="M452 61l36 48" opacity=".0"/>
+</g>
+<path d="M357 60l39 52" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<path d="M445 61l43 51" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<!-- lower wide translucent footer deck -->
+<rect x="0" y="1312" width="832" height="480" fill="url(#glass)"/>
+<rect x="0" y="1312" width="832" height="2" fill="#fff" opacity=".28"/>
+<!-- shutter centered in the lower preview region -->
+<circle cx="416" cy="1450" r="91" fill="#000" opacity=".16"/>
+<circle cx="416" cy="1450" r="82" fill="#6c655f" opacity=".92"/>
+<circle cx="416" cy="1450" r="69" fill="#fff"/>
+<!-- nine-dot menu to right of shutter -->
+<circle cx="735" cy="1450" r="62" fill="url(#glass)" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>
+<g fill="#fff">
+ <circle cx="713" cy="1428" r="6.5"/><circle cx="735" cy="1428" r="6.5"/><circle cx="757" cy="1428" r="6.5"/><circle cx="713" cy="1450" r="6.5"/><circle cx="735" cy="1450" r="6.5"/><circle cx="757" cy="1450" r="6.5"/><circle cx="713" cy="1472" r="6.5"/><circle cx="735" cy="1472" r="6.5"/><circle cx="757" cy="1472" r="6.5"/>
+</g>
+<!-- footer gallery at far left -->
+<circle cx="98" cy="1696" r="60" fill="#111" opacity=".85"/>
+<!-- mode selector capsule, separate from deck -->
+<rect x="248" y="1635" width="340" height="104" rx="52" fill="url(#glass)" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
+<rect x="414" y="1640" width="168" height="94" rx="47" fill="#f2d94b" fill-opacity=".22" stroke="#e9cf37" stroke-width="4"/>
+<g font-family="Arial, sans-serif" font-size="31" font-weight="600" text-anchor="middle">
+ <text x="331" y="1700" fill="#fff">VIDEO</text>
+ <text x="499" y="1700" fill="#f3d52e">PHOTO</text>
+</g>
+<!-- camera switch on right -->
+<circle cx="737" cy="1696" r="60" fill="#17191b" fill-opacity=".34"/>
+<g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M707 1684a32 32 0 0 1 53-12l8 8m0-18v18h-18"/>
+ <path d="M767 1708a32 32 0 0 1-53 12l-8-8m0 18v-18h18"/>
+</g>
+</svg>
