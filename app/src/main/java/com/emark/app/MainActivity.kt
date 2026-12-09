@@ -62,6 +62,7 @@ private fun CameraFoundationScreen() {
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashEnabled by remember { mutableStateOf(false) }
     var showingMore by remember { mutableStateOf(false) }
+    var panelExpanded by remember { mutableStateOf(false) }
     var nightModeEnabled by remember { mutableStateOf(false) }
     var useFrontCamera by remember { mutableStateOf(false) }
 
@@ -123,47 +124,44 @@ private fun CameraFoundationScreen() {
                 }
             )
 
-            // Compact top controls: separate glass buttons, no oversized capsule.
+            // Top glass strip: flash and night icons centered like the reference.
             Row(
                 modifier = Modifier.align(Alignment.TopCenter)
-                    .fillMaxWidth().statusBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = 10.dp),
-                horizontalArrangement = Arrangement.Start,
+                    .fillMaxWidth()
+                    .background(Color(0x66302D29))
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                RoundControl(
-                    symbol = if (flashEnabled) "⚡" else "ϟ̸",
+                TopCameraIcon(
+                    symbol = if (flashEnabled) "ϟ" else "ϟ̸",
                     active = flashEnabled,
-                    size = 44,
                     onClick = { flashEnabled = !flashEnabled }
                 )
-                Spacer(Modifier.width(10.dp))
-                RoundControl(
+                Spacer(Modifier.width(24.dp))
+                TopCameraIcon(
                     symbol = "☾",
                     active = nightModeEnabled,
-                    size = 44,
                     onClick = { nightModeEnabled = !nightModeEnabled }
                 )
             }
 
-            // Lower camera controls follow the reference hierarchy:
-            // shutter/menu first, then the slim mode strip, then its own handle.
+            // Lower camera controls: centered shutter, right-side menu, slim mode strip.
             Column(
                 modifier = Modifier.align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(
+                Box(
                     modifier = Modifier.fillMaxWidth()
-                        .padding(bottom = 14.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                        .height(112.dp)
+                        .padding(start = 26.dp, end = 26.dp, bottom = 10.dp)
                 ) {
-                    Spacer(Modifier.width(54.dp))
                     Box(
-                        modifier = Modifier.size(78.dp).clip(CircleShape)
+                        modifier = Modifier.align(Alignment.Center)
+                            .size(92.dp).clip(CircleShape)
                             .background(Color.White)
                             .padding(4.dp)
                             .clip(CircleShape).background(Color(0xFF17191D))
@@ -173,20 +171,17 @@ private fun CameraFoundationScreen() {
                             .clickable { },
                         contentAlignment = Alignment.Center
                     ) { }
-                    Box(
-                        modifier = Modifier.width(54.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    Box(modifier = Modifier.align(Alignment.CenterEnd)) {
                         RoundControl(
                             symbol = "⠿",
                             active = showingMore,
-                            size = 46,
+                            size = 56,
                             onClick = { showingMore = !showingMore }
                         )
                     }
                 }
 
-                if (showingMore) {
+                if (panelExpanded) {
                     Column(
                         modifier = Modifier.fillMaxWidth()
                             .padding(bottom = 10.dp)
@@ -203,20 +198,18 @@ private fun CameraFoundationScreen() {
 
                 Row(
                     modifier = Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(Color(0x663D4654))
-                        .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(28.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .background(Color(0x55302F2D))
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RoundControl(symbol = "▧", active = false, size = 42, onClick = { })
+                    RoundControl(symbol = "▧", active = false, size = 52, onClick = { })
                     ModeOption("VIDEO", selectedMode == "VIDEO") { selectedMode = "VIDEO" }
                     ModeOption("PHOTO", selectedMode == "PHOTO") { selectedMode = "PHOTO" }
-                    RoundControl(symbol = "⇄", active = false, size = 42, onClick = { useFrontCamera = !useFrontCamera })
+                    RoundControl(symbol = "⇄", active = false, size = 52, onClick = { useFrontCamera = !useFrontCamera })
                 }
 
-                Spacer(Modifier.height(9.dp))
+                Spacer(Modifier.height(5.dp))
 
                 // Independent translucent handle, visually distinct from the deck.
                 Box(
@@ -224,7 +217,7 @@ private fun CameraFoundationScreen() {
                         .clip(CircleShape)
                         .background(Color(0x887F8B9A))
                         .border(1.dp, Color.White.copy(alpha = 0.48f), CircleShape)
-                        .clickable { showingMore = !showingMore },
+                        .clickable { panelExpanded = !panelExpanded },
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
@@ -241,6 +234,22 @@ private fun CameraFoundationScreen() {
         ) {
             Text("Izin kamera diperlukan untuk membuka eMARK", color = Color.White)
         }
+    }
+}
+
+@Composable
+private fun TopCameraIcon(symbol: String, active: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(48.dp).clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            symbol,
+            color = if (active) AccentYellow else Color.White,
+            fontSize = 29.sp,
+            fontWeight = FontWeight.Medium
+        )
     }
 }
 
@@ -266,9 +275,14 @@ private fun RoundControl(
 private fun ModeOption(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier.clip(CircleShape)
-            .background(if (selected) AccentYellow else Color.Transparent)
+            .background(if (selected) Color(0x55F3DE45) else Color.Transparent)
+            .border(
+                width = if (selected) 1.2.dp else 0.dp,
+                color = if (selected) AccentYellow.copy(alpha = 0.9f) else Color.Transparent,
+                shape = CircleShape
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 22.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
