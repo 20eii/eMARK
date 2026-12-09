@@ -248,6 +248,7 @@ private fun CameraFoundationScreen() {
 private fun RoundControl(
     symbol: String,
     active: Boolean = false,
+    size: Int = 46,
     onClick: () -> Unit
 ) {
     Box(
