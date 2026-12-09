@@ -62,6 +62,7 @@ private fun CameraFoundationScreen() {
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashEnabled by remember { mutableStateOf(false) }
     var showingMore by remember { mutableStateOf(false) }
+    var nightModeEnabled by remember { mutableStateOf(false) }
     var useFrontCamera by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -122,71 +123,64 @@ private fun CameraFoundationScreen() {
                 }
             )
 
-            // Top controls: flash and night mode, positioned over the live preview.
+            // Compact top controls: separate glass buttons, no oversized capsule.
             Row(
                 modifier = Modifier.align(Alignment.TopCenter)
                     .fillMaxWidth().statusBarsPadding()
-                    .padding(horizontal = 22.dp, vertical = 12.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 10.dp),
                 horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.clip(CircleShape)
-                        .background(Color(0x55323842))
-                        .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
-                        .padding(start = 72.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RoundControl(
-                        symbol = if (flashEnabled) "⚡" else "ϟ̸",
-                        active = flashEnabled,
-                        onClick = { flashEnabled = !flashEnabled }
-                    )
-                    RoundControl(
-                        symbol = "☾",
-                        active = showingMore,
-                        onClick = { showingMore = !showingMore }
-                    )
-                }
+                RoundControl(
+                    symbol = if (flashEnabled) "⚡" else "ϟ̸",
+                    active = flashEnabled,
+                    size = 44,
+                    onClick = { flashEnabled = !flashEnabled }
+                )
+                Spacer(Modifier.width(10.dp))
+                RoundControl(
+                    symbol = "☾",
+                    active = nightModeEnabled,
+                    size = 44,
+                    onClick = { nightModeEnabled = !nightModeEnabled }
+                )
             }
 
-            // Bottom camera glass deck: shutter, six-dot menu, mode bar and independent handle.
+            // Lower camera controls follow the reference hierarchy:
+            // shutter/menu first, then the slim mode strip, then its own handle.
             Column(
                 modifier = Modifier.align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(Color(0x66383D47))
-                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(30.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Shutter row: the menu is a separate circular glass control on its right.
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(bottom = 14.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Spacer(Modifier.width(70.dp))
+                    Spacer(Modifier.width(54.dp))
                     Box(
-                        modifier = Modifier.size(82.dp).clip(CircleShape)
+                        modifier = Modifier.size(78.dp).clip(CircleShape)
                             .background(Color.White)
-                            .padding(5.dp)
+                            .padding(4.dp)
                             .clip(CircleShape).background(Color(0xFF17191D))
                             .padding(5.dp)
-                            .clip(CircleShape).background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
+                            .clip(CircleShape)
+                            .background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
                             .clickable { },
                         contentAlignment = Alignment.Center
                     ) { }
                     Box(
-                        modifier = Modifier.width(70.dp),
+                        modifier = Modifier.width(54.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         RoundControl(
                             symbol = "⠿",
                             active = showingMore,
+                            size = 46,
                             onClick = { showingMore = !showingMore }
                         )
                     }
@@ -195,48 +189,47 @@ private fun CameraFoundationScreen() {
                 if (showingMore) {
                     Column(
                         modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(Color(0x5530353E))
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
-                            .padding(14.dp),
+                            .padding(bottom = 10.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Color(0x663C4654))
+                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("PENGATURAN KAMERA", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text("Grid • Timer • Rasio • Pengaturan", color = Color(0xFFD5D8DE), fontSize = 12.sp)
+                        Text("Grid   •   Timer   •   Rasio   •   Pengaturan", color = Color(0xFFE0E4EA), fontSize = 12.sp)
                     }
-                    Spacer(Modifier.height(10.dp))
                 }
 
-                // One glass capsule: Gallery / VIDEO / PHOTO / camera switch.
                 Row(
                     modifier = Modifier.fillMaxWidth()
-                        .clip(CircleShape)
-                        .background(Color(0x66303640))
-                        .border(1.dp, Color.White.copy(alpha = 0.17f), CircleShape)
-                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Color(0x663D4654))
+                        .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(28.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RoundControl(symbol = "▧", active = false, onClick = { })
+                    RoundControl(symbol = "▧", active = false, size = 42, onClick = { })
                     ModeOption("VIDEO", selectedMode == "VIDEO") { selectedMode = "VIDEO" }
                     ModeOption("PHOTO", selectedMode == "PHOTO") { selectedMode = "PHOTO" }
-                    RoundControl(symbol = "⇄", active = false, onClick = { useFrontCamera = !useFrontCamera })
+                    RoundControl(symbol = "⇄", active = false, size = 42, onClick = { useFrontCamera = !useFrontCamera })
                 }
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(9.dp))
 
-                // Handle has its own glass layer and contrast, independent from the panel.
+                // Independent translucent handle, visually distinct from the deck.
                 Box(
-                    modifier = Modifier.width(76.dp).height(17.dp)
+                    modifier = Modifier.width(72.dp).height(15.dp)
                         .clip(CircleShape)
-                        .background(Color(0x887D8795))
-                        .border(1.dp, Color.White.copy(alpha = 0.38f), CircleShape)
+                        .background(Color(0x887F8B9A))
+                        .border(1.dp, Color.White.copy(alpha = 0.48f), CircleShape)
                         .clickable { showingMore = !showingMore },
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
-                        Modifier.width(30.dp).height(4.dp)
-                            .clip(CircleShape).background(Color(0xFFE3E8EF))
+                        Modifier.width(28.dp).height(3.dp)
+                            .clip(CircleShape).background(Color(0xFFF1F4F8))
                     )
                 }
             }
@@ -258,13 +251,13 @@ private fun RoundControl(
     onClick: () -> Unit
 ) {
     Box(
-        modifier = Modifier.size(68.dp).clip(CircleShape)
+        modifier = Modifier.size(size.dp).clip(CircleShape)
             .background(if (active) Color(0xFF34363A) else Color(0xCC202124))
             .border(1.dp, Color.White.copy(alpha = if (active) 0.22f else 0.12f), CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(symbol, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Medium)
+        Text(symbol, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -274,13 +267,13 @@ private fun ModeOption(label: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier.clip(CircleShape)
             .background(if (selected) AccentYellow else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 28.dp, vertical = 15.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             label,
             color = if (selected) Color.Black else Color(0xFFBDBDC1),
-            fontSize = 17.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold
         )
     }
