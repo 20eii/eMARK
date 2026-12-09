@@ -9,14 +9,15 @@
 <!-- neutral camera preview placeholder -->
 <rect x="0" y="0" width="832" height="1792" fill="#6f625b" opacity=".14"/>
 <path d="M0 0H832V168H0Z" fill="url(#dark)"/>
-<!-- top controls: icons only, centered in full-width dark translucent band -->
-<g stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
- <path d="M372 66l-25 42m-9-30 38 40m-18-62 8 20"/>
- <path d="M447 72a25 25 0 1 0 30 33M464 61a29 29 0 0 1 23 37"/>
- <path d="M452 61l36 48" opacity=".0"/>
+<!-- top controls: flash-off and crescent-moon-off icons -->
+<g fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+ <!-- Flash: recognizable lightning bolt with diagonal OFF slash -->
+ <path d="M381 48L357 82H377L367 116L405 70H383L392 48Z"/>
+ <path d="M352 54L407 111"/>
+ <!-- Night mode: crescent moon with diagonal OFF slash -->
+ <path d="M476 49C456 52 446 68 449 86C452 105 470 116 488 109C476 103 469 91 470 78C471 66 473 57 476 49Z"/>
+ <path d="M445 54L493 112"/>
 </g>
-<path d="M357 60l39 52" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-<path d="M445 61l43 51" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
 <!-- lower wide translucent footer deck -->
 <rect x="0" y="1312" width="832" height="480" fill="url(#glass)"/>
 <rect x="0" y="1312" width="832" height="2" fill="#fff" opacity=".28"/>
