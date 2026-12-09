@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
 private val ScreenBlack = Color(0xFF08090B)
@@ -41,6 +44,11 @@ private val AccentYellow = Color(0xFFF3DE45)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = ScreenBlack) {
@@ -128,8 +136,7 @@ private fun CameraFoundationScreen() {
             Row(
                 modifier = Modifier.align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .background(Color(0x66302D29))
-                    .statusBarsPadding()
+                    .background(Color(0x77000000))
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
@@ -139,7 +146,7 @@ private fun CameraFoundationScreen() {
                     active = flashEnabled,
                     onClick = { flashEnabled = !flashEnabled }
                 )
-                Spacer(Modifier.width(24.dp))
+                Spacer(Modifier.width(0.dp))
                 TopCameraIcon(
                     symbol = "☾",
                     active = nightModeEnabled,
@@ -151,7 +158,7 @@ private fun CameraFoundationScreen() {
             Column(
                 modifier = Modifier.align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .navigationBarsPadding(),
+                    ,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
@@ -162,10 +169,8 @@ private fun CameraFoundationScreen() {
                     Box(
                         modifier = Modifier.align(Alignment.Center)
                             .size(92.dp).clip(CircleShape)
-                            .background(Color.White)
+                            .background(Color(0xFF77716A))
                             .padding(4.dp)
-                            .clip(CircleShape).background(Color(0xFF17191D))
-                            .padding(5.dp)
                             .clip(CircleShape)
                             .background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
                             .clickable { },
@@ -198,15 +203,15 @@ private fun CameraFoundationScreen() {
 
                 Row(
                     modifier = Modifier.fillMaxWidth()
-                        .background(Color(0x55302F2D))
+                        .background(Color(0x66000000))
                         .padding(horizontal = 20.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RoundControl(symbol = "▧", active = false, size = 52, onClick = { })
+                    RoundControl(symbol = " ", active = false, size = 52, onClick = { }, gallery = true)
                     ModeOption("VIDEO", selectedMode == "VIDEO") { selectedMode = "VIDEO" }
                     ModeOption("PHOTO", selectedMode == "PHOTO") { selectedMode = "PHOTO" }
-                    RoundControl(symbol = "⇄", active = false, size = 52, onClick = { useFrontCamera = !useFrontCamera })
+                    RoundControl(symbol = "⟳", active = false, size = 52, onClick = { useFrontCamera = !useFrontCamera })
                 }
 
             }
@@ -224,14 +229,14 @@ private fun CameraFoundationScreen() {
 @Composable
 private fun TopCameraIcon(symbol: String, active: Boolean, onClick: () -> Unit) {
     Box(
-        modifier = Modifier.size(48.dp).clip(CircleShape)
+        modifier = Modifier.size(42.dp).clip(CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
             symbol,
             color = if (active) AccentYellow else Color.White,
-            fontSize = 29.sp,
+            fontSize = 27.sp,
             fontWeight = FontWeight.Medium
         )
     }
@@ -242,16 +247,17 @@ private fun RoundControl(
     symbol: String,
     active: Boolean = false,
     size: Int = 46,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    gallery: Boolean = false
 ) {
     Box(
         modifier = Modifier.size(size.dp).clip(CircleShape)
-            .background(if (active) Color(0xFF34363A) else Color(0xCC202124))
+            .background(if (gallery) Color.Black else if (active) Color(0x5534363A) else Color(0x66202124))
             .border(1.dp, Color.White.copy(alpha = if (active) 0.22f else 0.12f), CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(symbol, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Medium)
+        if (!gallery) Text(symbol, color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -259,10 +265,10 @@ private fun RoundControl(
 private fun ModeOption(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier.clip(CircleShape)
-            .background(if (selected) Color(0x55F3DE45) else Color.Transparent)
+            .background(if (selected) Color(0x22F3DE45) else Color.Transparent)
             .border(
                 width = if (selected) 1.2.dp else 0.dp,
-                color = if (selected) AccentYellow.copy(alpha = 0.9f) else Color.Transparent,
+                color = if (selected) Color.White.copy(alpha = 0.55f) else Color.Transparent,
                 shape = CircleShape
             )
             .clickable(onClick = onClick)
@@ -271,7 +277,7 @@ private fun ModeOption(label: String, selected: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             label,
-            color = if (selected) Color.Black else Color(0xFFBDBDC1),
+            color = if (selected) AccentYellow else Color(0xFFEEEEEE),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold
         )
