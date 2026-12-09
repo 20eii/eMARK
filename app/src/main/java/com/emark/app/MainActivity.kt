@@ -127,14 +127,14 @@ private fun CameraFoundationScreen() {
                 modifier = Modifier.align(Alignment.TopCenter)
                     .fillMaxWidth().statusBarsPadding()
                     .padding(horizontal = 22.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     modifier = Modifier.clip(CircleShape)
                         .background(Color(0x55323842))
                         .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(start = 72.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -176,7 +176,7 @@ private fun CameraFoundationScreen() {
                             .padding(5.dp)
                             .clip(CircleShape).background(Color(0xFF17191D))
                             .padding(5.dp)
-                            .clip(CircleShape).background(Color.White)
+                            .clip(CircleShape).background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
                             .clickable { },
                         contentAlignment = Alignment.Center
                     ) { }
