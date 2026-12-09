@@ -122,91 +122,123 @@ private fun CameraFoundationScreen() {
                 }
             )
 
-            // Top camera controls: flash, more menu, and front/back camera.
+            // Top controls: flash and night mode, positioned over the live preview.
             Row(
-                modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 26.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.align(Alignment.TopCenter)
+                    .fillMaxWidth().statusBarsPadding()
+                    .padding(horizontal = 22.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                RoundControl(symbol = if (flashEnabled) "ϟ" else "ϟ", active = flashEnabled,
-                    onClick = { flashEnabled = !flashEnabled })
-                Box {
-                    RoundControl(symbol = "⋮", active = showingMore, onClick = { showingMore = !showingMore })
-                    if (showingMore) {
-                        Column(
-                            modifier = Modifier.padding(top = 58.dp).width(176.dp)
-                                .clip(RoundedCornerShape(18.dp)).background(PanelColor)
-                                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text("Pengaturan kamera", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Menu lainnya akan ditambahkan", color = Color.LightGray, fontSize = 11.sp)
-                        }
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                RoundControl(symbol = "⇄", onClick = { useFrontCamera = !useFrontCamera })
-            }
-
-            // Photo / video selector.
-            Row(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 218.dp)
-                    .clip(CircleShape).background(Color(0xDD202124)).padding(5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ModeOption("PHOTO", selectedMode == "PHOTO") { selectedMode = "PHOTO" }
-                ModeOption("VIDEO", selectedMode == "VIDEO") { selectedMode = "VIDEO" }
-            }
-
-            // Bottom camera panel. Right-side counter intentionally omitted.
-            Column(
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                    .background(PanelColor)
-                    .border(
-                        width = 1.dp,
-                        color = Color.White.copy(alpha = 0.07f),
-                        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+                Row(
+                    modifier = Modifier.clip(CircleShape)
+                        .background(Color(0x55323842))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RoundControl(
+                        symbol = if (flashEnabled) "⚡" else "ϟ̸",
+                        active = flashEnabled,
+                        onClick = { flashEnabled = !flashEnabled }
                     )
+                    RoundControl(
+                        symbol = "☾",
+                        active = showingMore,
+                        onClick = { showingMore = !showingMore }
+                    )
+                }
+            }
+
+            // Bottom camera glass deck: shutter, six-dot menu, mode bar and independent handle.
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(top = 10.dp, bottom = 18.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(Color(0x66383D47))
+                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(30.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(
-                    modifier = Modifier.width(62.dp).height(6.dp)
-                        .clip(CircleShape).background(Color(0xFF55565A))
-                )
-                Spacer(Modifier.height(16.dp))
+                // Shutter row: the menu is a separate circular glass control on its right.
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Spacer(Modifier.width(70.dp))
                     Box(
-                        modifier = Modifier.size(82.dp).clip(RoundedCornerShape(24.dp))
-                            .background(ControlColor)
-                            .border(1.5.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(24.dp))
-                            .clickable { },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("▧", color = Color.White, fontSize = 34.sp)
-                    }
-                    Box(
-                        modifier = Modifier.size(122.dp).clip(CircleShape)
+                        modifier = Modifier.size(82.dp).clip(CircleShape)
                             .background(Color.White)
-                            .padding(8.dp)
-                            .clip(CircleShape).background(ScreenBlack)
-                            .padding(6.dp)
+                            .padding(5.dp)
+                            .clip(CircleShape).background(Color(0xFF17191D))
+                            .padding(5.dp)
                             .clip(CircleShape).background(Color.White)
                             .clickable { },
                         contentAlignment = Alignment.Center
+                    ) { }
+                    Box(
+                        modifier = Modifier.width(70.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        // Shutter appearance only; capture pipeline comes in the next stage.
+                        RoundControl(
+                            symbol = "⠿",
+                            active = showingMore,
+                            onClick = { showingMore = !showingMore }
+                        )
                     }
-                    Spacer(Modifier.size(82.dp))
                 }
+
+                if (showingMore) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Color(0x5530353E))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("PENGATURAN KAMERA", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Grid • Timer • Rasio • Pengaturan", color = Color(0xFFD5D8DE), fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                // One glass capsule: Gallery / VIDEO / PHOTO / camera switch.
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(Color(0x66303640))
+                        .border(1.dp, Color.White.copy(alpha = 0.17f), CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RoundControl(symbol = "▧", active = false, onClick = { })
+                    ModeOption("VIDEO", selectedMode == "VIDEO") { selectedMode = "VIDEO" }
+                    ModeOption("PHOTO", selectedMode == "PHOTO") { selectedMode = "PHOTO" }
+                    RoundControl(symbol = "⇄", active = false, onClick = { useFrontCamera = !useFrontCamera })
+                }
+
                 Spacer(Modifier.height(8.dp))
+
+                // Handle has its own glass layer and contrast, independent from the panel.
+                Box(
+                    modifier = Modifier.width(76.dp).height(17.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x887D8795))
+                        .border(1.dp, Color.White.copy(alpha = 0.38f), CircleShape)
+                        .clickable { showingMore = !showingMore },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier.width(30.dp).height(4.dp)
+                            .clip(CircleShape).background(Color(0xFFE3E8EF))
+                    )
+                }
             }
         }
     } else {
