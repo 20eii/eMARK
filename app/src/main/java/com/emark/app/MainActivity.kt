@@ -290,7 +290,7 @@ private fun RoundControl(
         if (!gallery && symbol == "dots") {
             Canvas(Modifier.size(25.dp)) {
                 for (r in 0..2) for (c in 0..2) drawCircle(Color.White, 2.2.dp.toPx(),
-                    androidx.compose.ui.geometry.Offset(size.width * (0.2f + c * 0.3f), size.height * (0.2f + r * 0.3f)))
+                    androidx.compose.ui.geometry.Offset(this.size.width * (0.2f + c * 0.3f), this.size.height * (0.2f + r * 0.3f)))
             }
         } else if (!gallery && symbol == "switch") Text("↻", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Medium)
     }
