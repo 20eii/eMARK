@@ -209,22 +209,6 @@ private fun CameraFoundationScreen() {
                     RoundControl(symbol = "⇄", active = false, size = 52, onClick = { useFrontCamera = !useFrontCamera })
                 }
 
-                Spacer(Modifier.height(5.dp))
-
-                // Independent translucent handle, visually distinct from the deck.
-                Box(
-                    modifier = Modifier.width(72.dp).height(15.dp)
-                        .clip(CircleShape)
-                        .background(Color(0x887F8B9A))
-                        .border(1.dp, Color.White.copy(alpha = 0.48f), CircleShape)
-                        .clickable { panelExpanded = !panelExpanded },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        Modifier.width(28.dp).height(3.dp)
-                            .clip(CircleShape).background(Color(0xFFF1F4F8))
-                    )
-                }
             }
         }
     } else {
