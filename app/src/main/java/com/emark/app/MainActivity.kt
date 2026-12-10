@@ -496,7 +496,7 @@ fun IphoneArcZoomDial(
             val presetProgress = ((presetValue - safeMin) / safeRange).coerceIn(0f, 1f)
             val presetAngleDeg = -90f + dialAngleOffset + ((presetProgress - progress) * totalSweepDegrees)
             val presetAngleRad = Math.toRadians(presetAngleDeg.toDouble())
-            val labelRadiusPx = radiusPx - 28.dp.toPx()
+            val labelRadiusPx = radiusPx - with(density) { 28.dp.toPx() }
 
             val lx = centerX + (labelRadiusPx * cos(presetAngleRad)).toFloat()
             val ly = centerY + (labelRadiusPx * sin(presetAngleRad)).toFloat()
