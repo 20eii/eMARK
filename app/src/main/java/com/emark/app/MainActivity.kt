@@ -60,7 +60,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.Locale
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -103,7 +102,6 @@ private fun CameraFoundationScreen() {
     var nightModeEnabled by remember { mutableStateOf(false) }
     var useFrontCamera by remember { mutableStateOf(false) }
 
-    // State Zoom ala iPhone
     var cameraInstance by remember { mutableStateOf<Camera?>(null) }
     var zoomRatio by remember { mutableFloatStateOf(1.0f) }
     var minZoom by remember { mutableFloatStateOf(1.0f) }
@@ -158,7 +156,6 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    // Terapkan perubahan zoomRatio ke CameraX
     LaunchedEffect(zoomRatio, cameraInstance) {
         try {
             cameraInstance?.cameraControl?.setZoomRatio(zoomRatio)
@@ -168,13 +165,11 @@ private fun CameraFoundationScreen() {
 
     if (granted) {
         Box(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
-            // Live Camera Preview
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { previewView }
             )
 
-            // Baris Kontrol Atas (Flash & Night Mode)
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -198,7 +193,6 @@ private fun CameraFoundationScreen() {
                 )
             }
 
-            // Dek Kontrol Bawah
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -208,13 +202,12 @@ private fun CameraFoundationScreen() {
                     .padding(top = 12.dp, bottom = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Dial Zoom Diagonal/Melengkung ala iPhone saat ditekan lama
                 AnimatedVisibility(
                     visible = showZoomDial,
                     enter = fadeIn() + scaleIn(initialScale = 0.88f),
                     exit = fadeOut() + scaleOut(targetScale = 0.88f)
                 ) {
-                    IphoneDiagonalZoomDial(
+                    IphoneArcZoomDial(
                         zoomRatio = zoomRatio,
                         minZoom = minZoom,
                         maxZoom = maxZoom,
@@ -226,7 +219,6 @@ private fun CameraFoundationScreen() {
                     )
                 }
 
-                // Popup menu saat tombol 9 titik ditekan
                 if (showingMore) {
                     Column(
                         modifier = Modifier
@@ -252,14 +244,12 @@ private fun CameraFoundationScreen() {
                     }
                 }
 
-                // Baris Tengah: Indikator Zoom (Tekan lama untuk dial diagonal), Shutter, dan Menu 9 Titik
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(110.dp)
                         .padding(horizontal = 26.dp)
                 ) {
-                    // Tombol/Badge Zoom di sebelah kiri shutter: tekan & tahan beberapa detik lalu geser
                     ZoomTriggerBadge(
                         zoomRatio = zoomRatio,
                         isExpanded = showZoomDial,
@@ -271,14 +261,12 @@ private fun CameraFoundationScreen() {
                             zoomRatio = next.coerceIn(minZoom, maxZoom)
                         },
                         onQuickTap = {
-                            // Siklus cepat 1.0x -> 2.0x -> 1.0x saat tap biasa
                             val nextPreset = if (zoomRatio < 1.5f) 2.0f else 1.0f
                             zoomRatio = nextPreset.coerceIn(minZoom, maxZoom)
                         },
                         modifier = Modifier.align(Alignment.CenterStart)
                     )
 
-                    // Tombol Shutter Utama
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -292,7 +280,6 @@ private fun CameraFoundationScreen() {
                         contentAlignment = Alignment.Center
                     ) {}
 
-                    // Tombol 9 Titik di Samping Kanan
                     Box(modifier = Modifier.align(Alignment.CenterEnd)) {
                         RoundControl(
                             symbol = "dots",
@@ -305,7 +292,6 @@ private fun CameraFoundationScreen() {
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Baris Bawah: Galeri, Pemilih Mode Liquid Glass (VIDEO / PHOTO), dan Putar Kamera
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -397,7 +383,7 @@ private fun ZoomTriggerBadge(
 }
 
 @Composable
-private fun IphoneDiagonalZoomDial(
+fun IphoneArcZoomDial(
     zoomRatio: Float,
     minZoom: Float,
     maxZoom: Float,
@@ -405,113 +391,173 @@ private fun IphoneDiagonalZoomDial(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val safeRange = (maxZoom - minZoom).coerceAtLeast(0.5f)
-    val fraction = ((zoomRatio - minZoom) / safeRange).coerceIn(0f, 1f)
-    val zoomText = String.format(Locale.US, "%.1fx", zoomRatio)
+    val safeMin = minZoom.coerceAtLeast(0.5f)
+    val safeMax = maxZoom.coerceAtLeast(safeMin + 0.5f)
+    val safeRange = (safeMax - safeMin).coerceAtLeast(0.5f)
 
-    Column(
+    val progress = ((zoomRatio - safeMin) / safeRange).coerceIn(0f, 1f)
+    val totalSweepDegrees = 110f
+    val dialAngleOffset = (0.5f - progress) * totalSweepDegrees
+
+    BoxWithConstraints(
         modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color(0xAA16171A))
-            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(24.dp))
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .pointerInput(minZoom, maxZoom) {
+            .fillMaxWidth()
+            .height(132.dp)
+            .pointerInput(safeMin, safeMax) {
                 detectHorizontalDragGestures { change, dragAmount ->
                     change.consume()
-                    val next = zoomRatio + (dragAmount / 240f) * safeRange
-                    onZoomChange(next.coerceIn(minZoom, maxZoom))
+                    val deltaProgress = -dragAmount / 320f
+                    val nextZoom = (zoomRatio + deltaProgress * safeRange).coerceIn(safeMin, safeMax)
+                    onZoomChange(nextZoom)
                 }
-            },
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "GESER UNTUK ZOOM",
-                color = Color.White.copy(alpha = 0.65f),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.6.sp
-            )
-            Text(
-                text = zoomText,
-                color = AccentYellow,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "TUTUP",
-                color = Color.White.copy(alpha = 0.75f),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onDismiss)
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        // Busur diagonal melengkung ala roda zoom iPhone
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-        ) {
-            val w = size.width
-            val h = size.height
-            val startX = w * 0.10f
-            val endX = w * 0.90f
-            val controlX = w * 0.50f
-            val controlY = h * 0.08f
-            val baseY = h * 0.88f
-
-            // Garis lintasan diagonal melengkung
-            val trackPath = Path().apply {
-                moveTo(startX, baseY)
-                quadraticTo(controlX, controlY, endX, baseY * 0.45f)
             }
-            drawPath(
-                path = trackPath,
-                color = Color.White.copy(alpha = 0.24f),
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+    ) {
+        val density = LocalDensity.current
+        val widthPx = with(density) { maxWidth.toPx() }
+        val heightPx = with(density) { maxHeight.toPx() }
+
+        val radiusPx = widthPx * 0.92f
+        val centerX = widthPx / 2f
+        val centerY = heightPx + radiusPx * 0.72f
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Black.copy(alpha = 0.58f),
+                        Color.Black.copy(alpha = 0.25f)
+                    )
+                ),
+                radius = radiusPx,
+                center = Offset(centerX, centerY)
             )
 
-            // Titik-titik tick sepanjang kurva diagonal
-            val tickCount = 19
-            for (i in 0..tickCount) {
-                val t = i / tickCount.toFloat()
-                val invT = 1f - t
-                val tx = invT * invT * startX + 2f * invT * t * controlX + t * t * endX
-                val ty = invT * invT * baseY + 2f * invT * t * controlY + t * t * (baseY * 0.45f)
+            drawCircle(
+                color = Color.White.copy(alpha = 0.22f),
+                radius = radiusPx,
+                center = Offset(centerX, centerY),
+                style = Stroke(width = 1.2.dp.toPx())
+            )
 
-                val isActiveTick = t <= fraction
-                val isMajor = i % 3 == 0
-                drawCircle(
-                    color = if (isActiveTick) AccentYellow else Color.White.copy(alpha = 0.35f),
-                    radius = if (isMajor) 2.6.dp.toPx() else 1.5.dp.toPx(),
-                    center = Offset(tx, ty)
+            val tickStepDeg = 3.5f
+            val visibleHalfSpanDeg = 46f
+            val startTickIndex = ((-visibleHalfSpanDeg - dialAngleOffset) / tickStepDeg).toInt() - 1
+            val endTickIndex = ((visibleHalfSpanDeg - dialAngleOffset) / tickStepDeg).toInt() + 1
+
+            for (idx in startTickIndex..endTickIndex) {
+                val angleDeg = -90f + dialAngleOffset + (idx * tickStepDeg)
+                val angleRad = Math.toRadians(angleDeg.toDouble())
+
+                val isMajor = idx % 6 == 0
+                val tickLength = if (isMajor) 11.dp.toPx() else 6.dp.toPx()
+                val outerR = radiusPx - 4.dp.toPx()
+                val innerR = outerR - tickLength
+
+                val pOuter = Offset(
+                    x = centerX + (outerR * cos(angleRad)).toFloat(),
+                    y = centerY + (outerR * sin(angleRad)).toFloat()
+                )
+                val pInner = Offset(
+                    x = centerX + (innerR * cos(angleRad)).toFloat(),
+                    y = centerY + (innerR * sin(angleRad)).toFloat()
+                )
+
+                val isCenterTick = abs(angleDeg - (-90f)) < (tickStepDeg * 0.6f)
+                drawLine(
+                    color = if (isCenterTick) AccentYellow else Color.White.copy(alpha = if (isMajor) 0.75f else 0.35f),
+                    start = pInner,
+                    end = pOuter,
+                    strokeWidth = if (isCenterTick) 2.2.dp.toPx() else if (isMajor) 1.5.dp.toPx() else 1.dp.toPx()
                 )
             }
 
-            // Knob penunjuk posisi zoom aktif di sepanjang kurva
-            val invF = 1f - fraction
-            val kx = invF * invF * startX + 2f * invF * fraction * controlX + fraction * fraction * endX
-            val ky = invF * invF * baseY + 2f * invF * fraction * controlY + fraction * fraction * (baseY * 0.45f)
+            val pointerTipY = centerY - radiusPx + 3.dp.toPx()
+            val pointerBaseY = pointerTipY - 8.dp.toPx()
+            val pointerHalfW = 5.5.dp.toPx()
+            val pointerPath = Path().apply {
+                moveTo(centerX, pointerTipY)
+                lineTo(centerX - pointerHalfW, pointerBaseY)
+                lineTo(centerX + pointerHalfW, pointerBaseY)
+                close()
+            }
+            drawPath(pointerPath, color = AccentYellow)
+        }
 
-            drawCircle(
-                color = AccentYellow.copy(alpha = 0.28f),
-                radius = 11.dp.toPx(),
-                center = Offset(kx, ky)
-            )
-            drawCircle(
-                color = AccentYellow,
-                radius = 5.5.dp.toPx(),
-                center = Offset(kx, ky)
+        val presets = remember(safeMin, safeMax) {
+            buildList {
+                if (safeMin <= 0.6f) add(0.5f)
+                add(1.0f.coerceIn(safeMin, safeMax))
+                if (safeMax >= 2.0f) add(2.0f)
+                if (safeMax >= 3.0f) add(3.0f)
+            }.distinct()
+        }
+
+        presets.forEach { presetValue ->
+            val presetProgress = ((presetValue - safeMin) / safeRange).coerceIn(0f, 1f)
+            val presetAngleDeg = -90f + dialAngleOffset + ((presetProgress - progress) * totalSweepDegrees)
+            val presetAngleRad = Math.toRadians(presetAngleDeg.toDouble())
+            val labelRadiusPx = radiusPx - 28.dp.toPx()
+
+            val lx = centerX + (labelRadiusPx * cos(presetAngleRad)).toFloat()
+            val ly = centerY + (labelRadiusPx * sin(presetAngleRad)).toFloat()
+
+            val isActivePreset = abs(zoomRatio - presetValue) < 0.25f
+            val labelText = if (presetValue == 1.0f) {
+                "1x"
+            } else {
+                String.format(Locale.US, "%.1f", presetValue).removeSuffix(".0")
+            }
+
+            Column(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (lx - with(density) { 22.dp.toPx() }).roundToInt(),
+                            y = (ly - with(density) { 14.dp.toPx() }).roundToInt()
+                        )
+                    }
+                    .width(44.dp)
+                    .clickable { onZoomChange(presetValue.coerceIn(safeMin, safeMax)) },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = labelText,
+                    color = if (isActivePreset) AccentYellow else Color.White.copy(alpha = 0.85f),
+                    fontSize = 13.sp,
+                    fontWeight = if (isActivePreset) FontWeight.Bold else FontWeight.Medium
+                )
+                if (presetValue == 1.0f) {
+                    Text(
+                        text = "26MM",
+                        color = if (isActivePreset) AccentYellow.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.55f),
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                } else if (presetValue < 1.0f) {
+                    Text(
+                        text = "13MM",
+                        color = Color.White.copy(alpha = 0.55f),
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 6.dp, end = 12.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.45f))
+                .clickable { onDismiss() }
+                .padding(horizontal = 8.dp, vertical = 3.dp)
+        ) {
+            Text(
+                text = "×",
+                color = Color.White.copy(alpha = 0.75f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
             )
         }
     }
@@ -527,21 +573,61 @@ fun ModeSelectorLiquidGlass(
     val selectedIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
 
     val density = LocalDensity.current
-    var trackWidthPx by remember { mutableFloatStateOf(0f) }
+    val itemWidthsPx = remember { mutableStateListOf(0f, 0f) }
     var isDragging by remember { mutableStateOf(false) }
-    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    var dragCenterX by remember { mutableFloatStateOf(0f) }
     var stretchIntensity by remember { mutableFloatStateOf(0f) }
 
-    val itemWidthPx = trackWidthPx / modes.size
-    val targetOffsetPx = selectedIndex * itemWidthPx
+    val hasMeasuredItems = itemWidthsPx.all { it > 0f }
+
+    val itemLeftsPx = remember(itemWidthsPx[0], itemWidthsPx[1]) {
+        listOf(0f, itemWidthsPx[0])
+    }
+    val itemCentersPx = remember(itemWidthsPx[0], itemWidthsPx[1]) {
+        listOf(itemWidthsPx[0] / 2f, itemWidthsPx[0] + (itemWidthsPx[1] / 2f))
+    }
+    val totalTrackWidthPx = itemWidthsPx[0] + itemWidthsPx[1]
+
+    val activeIndexByDrag = remember(dragCenterX, itemCentersPx, hasMeasuredItems) {
+        if (!hasMeasuredItems) {
+            selectedIndex
+        } else {
+            itemCentersPx.indices.minByOrNull { idx -> abs(dragCenterX - itemCentersPx[idx]) }
+                ?: selectedIndex
+        }
+    }
+
+    val targetIndex = if (isDragging) activeIndexByDrag else selectedIndex
+    val targetThumbWidthPx = if (hasMeasuredItems) itemWidthsPx[targetIndex] else 0f
+    val targetLeftPx = if (hasMeasuredItems) {
+        if (isDragging) {
+            (dragCenterX - targetThumbWidthPx / 2f).coerceIn(
+                0f,
+                (totalTrackWidthPx - targetThumbWidthPx).coerceAtLeast(0f)
+            )
+        } else {
+            itemLeftsPx[targetIndex]
+        }
+    } else {
+        0f
+    }
 
     val animatedOffsetPx by animateFloatAsState(
-        targetValue = if (isDragging) dragOffsetPx else targetOffsetPx,
+        targetValue = targetLeftPx,
         animationSpec = spring(
-            dampingRatio = 0.76f,
+            dampingRatio = 0.78f,
             stiffness = Spring.StiffnessMediumLow
         ),
-        label = "liquid_pill_offset"
+        label = "liquid_pill_left"
+    )
+
+    val animatedThumbWidthPx by animateFloatAsState(
+        targetValue = targetThumbWidthPx,
+        animationSpec = spring(
+            dampingRatio = 0.78f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "liquid_pill_width"
     )
 
     val animatedStretch by animateFloatAsState(
@@ -553,29 +639,29 @@ fun ModeSelectorLiquidGlass(
         label = "liquid_pill_stretch"
     )
 
-    LaunchedEffect(selectedIndex, itemWidthPx) {
-        if (!isDragging && itemWidthPx > 0f) {
-            dragOffsetPx = selectedIndex * itemWidthPx
+    LaunchedEffect(selectedIndex, hasMeasuredItems) {
+        if (!isDragging && hasMeasuredItems) {
+            dragCenterX = itemCentersPx[selectedIndex]
             stretchIntensity = 0f
         }
     }
 
     val containerGlassBrush = Brush.verticalGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.16f),
+            Color.White.copy(alpha = 0.15f),
             Color.White.copy(alpha = 0.06f)
         )
     )
     val containerBorderBrush = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.42f),
+            Color.White.copy(alpha = 0.40f),
             Color.White.copy(alpha = 0.10f),
             Color.White.copy(alpha = 0.24f)
         )
     )
     val thumbGlassBrush = Brush.verticalGradient(
         colors = listOf(
-            AccentYellow.copy(alpha = 0.36f),
+            AccentYellow.copy(alpha = 0.34f),
             AccentYellow.copy(alpha = 0.14f)
         )
     )
@@ -589,53 +675,49 @@ fun ModeSelectorLiquidGlass(
 
     Box(
         modifier = modifier
+            .wrapContentSize()
             .clip(CircleShape)
             .background(containerGlassBrush)
             .border(1.dp, containerBorderBrush, CircleShape)
             .padding(4.dp)
-            .onSizeChanged { trackWidthPx = it.width.toFloat() }
-            .pointerInput(itemWidthPx, selectedIndex) {
-                if (itemWidthPx <= 0f) return@pointerInput
+            .pointerInput(hasMeasuredItems, totalTrackWidthPx, selectedIndex) {
+                if (!hasMeasuredItems || totalTrackWidthPx <= 0f) return@pointerInput
                 detectHorizontalDragGestures(
                     onDragStart = {
                         isDragging = true
-                        dragOffsetPx = selectedIndex * itemWidthPx
+                        dragCenterX = itemCentersPx[selectedIndex]
                         stretchIntensity = 0.35f
                     },
                     onHorizontalDrag = { change, dragAmount ->
                         change.consume()
-                        val maxOffset = itemWidthPx * (modes.size - 1)
-                        dragOffsetPx = (dragOffsetPx + dragAmount).coerceIn(0f, maxOffset)
-
+                        dragCenterX = (dragCenterX + dragAmount).coerceIn(0f, totalTrackWidthPx)
                         val speedFactor = (abs(dragAmount) / 28f).coerceIn(0.25f, 1f)
                         stretchIntensity = speedFactor
                     },
                     onDragEnd = {
                         isDragging = false
                         stretchIntensity = 0f
-                        val nearestIndex = (dragOffsetPx / itemWidthPx)
-                            .roundToInt()
-                            .coerceIn(0, modes.lastIndex)
-                        dragOffsetPx = nearestIndex * itemWidthPx
-                        onModeSelected(modes[nearestIndex])
+                        val nearestIdx = activeIndexByDrag
+                        dragCenterX = itemCentersPx[nearestIdx]
+                        onModeSelected(modes[nearestIdx])
                     },
                     onDragCancel = {
                         isDragging = false
                         stretchIntensity = 0f
-                        dragOffsetPx = selectedIndex * itemWidthPx
+                        dragCenterX = itemCentersPx[selectedIndex]
                     }
                 )
             }
     ) {
-        if (itemWidthPx > 0f) {
-            val itemWidthDp = with(density) { itemWidthPx.toDp() }
-            val scaleX = 1f + (0.07f * animatedStretch)
+        if (hasMeasuredItems && animatedThumbWidthPx > 0f) {
+            val thumbWidthDp = with(density) { animatedThumbWidthPx.toDp() }
+            val scaleX = 1f + (0.06f * animatedStretch)
             val scaleY = 1f - (0.06f * animatedStretch)
 
             Box(
                 modifier = Modifier
                     .offset { IntOffset(animatedOffsetPx.roundToInt(), 0) }
-                    .width(itemWidthDp)
+                    .width(thumbWidthDp)
                     .matchParentSize()
                     .graphicsLayer {
                         this.scaleX = scaleX
@@ -644,18 +726,24 @@ fun ModeSelectorLiquidGlass(
                     .clip(CircleShape)
                     .background(thumbGlassBrush)
                     .border(
-                        width = if (isDragging) 1.4.dp else 1.dp,
+                        width = if (isDragging) 1.3.dp else 1.dp,
                         brush = thumbBorderBrush,
                         shape = CircleShape
                     )
             )
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            modes.forEach { mode ->
+        Row(
+            modifier = Modifier.wrapContentSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            modes.forEachIndexed { index, mode ->
                 val isSelected = mode == selectedMode
                 Box(
                     modifier = Modifier
+                        .onSizeChanged { size ->
+                            itemWidthsPx[index] = size.width.toFloat()
+                        }
                         .clip(CircleShape)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -663,7 +751,7 @@ fun ModeSelectorLiquidGlass(
                         ) {
                             onModeSelected(mode)
                         }
-                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
