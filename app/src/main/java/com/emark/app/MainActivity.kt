@@ -4,17 +4,17 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,13 +25,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -40,8 +43,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
 private val ScreenBlack = Color(0xFF08090B)
-private val PanelColor = Color(0xFF151619)
-private val ControlColor = Color(0xFF242629)
 private val AccentYellow = Color(0xFFF3DE45)
 
 class MainActivity : ComponentActivity() {
@@ -67,15 +68,23 @@ private fun CameraFoundationScreen() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var granted by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
     }
     var permissionRequested by remember { mutableStateOf(false) }
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashEnabled by remember { mutableStateOf(false) }
     var showingMore by remember { mutableStateOf(false) }
-    var panelExpanded by remember { mutableStateOf(false) }
     var nightModeEnabled by remember { mutableStateOf(false) }
     var useFrontCamera by remember { mutableStateOf(false) }
+
+    val previewView = remember {
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -88,149 +97,175 @@ private fun CameraFoundationScreen() {
         }
     }
 
+    // Binding kamera hanya berjalan ulang saat izin berubah atau kamera depan/belakang ditukar
+    LaunchedEffect(granted, useFrontCamera) {
+        if (granted) {
+            val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+            cameraProviderFuture.addListener({
+                try {
+                    val cameraProvider = cameraProviderFuture.get()
+                    val preview = Preview.Builder().build().also {
+                        it.surfaceProvider = previewView.surfaceProvider
+                    }
+                    cameraProvider.unbindAll()
+                    cameraProvider.bindToLifecycle(
+                        lifecycleOwner,
+                        if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
+                        preview
+                    )
+                } catch (_: Exception) {
+                }
+            }, ContextCompat.getMainExecutor(context))
+        }
+    }
+
     if (granted) {
         Box(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
+            // Live Camera Preview
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
-                factory = { viewContext ->
-                    val previewView = PreviewView(viewContext).apply {
-                        scaleType = PreviewView.ScaleType.FILL_CENTER
-                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                    }
-                    val cameraProviderFuture = ProcessCameraProvider.getInstance(viewContext)
-                    cameraProviderFuture.addListener({
-                        val cameraProvider = cameraProviderFuture.get()
-                        val preview = Preview.Builder().build().also {
-                            it.surfaceProvider = previewView.surfaceProvider
-                        }
-                        try {
-                            cameraProvider.unbindAll()
-                            cameraProvider.bindToLifecycle(
-                                lifecycleOwner,
-                                if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
-                                preview
-                            )
-                        } catch (_: Exception) {
-                            // Camera binding errors are handled in a later camera-controls stage.
-                        }
-                    }, ContextCompat.getMainExecutor(viewContext))
-                    previewView
-                },
-                update = { previewView ->
-                    val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
-                    cameraProviderFuture.addListener({
-                        try {
-                            val provider = cameraProviderFuture.get()
-                            val preview = Preview.Builder().build().also {
-                                it.surfaceProvider = previewView.surfaceProvider
-                            }
-                            provider.unbindAll()
-                            provider.bindToLifecycle(
-                                lifecycleOwner,
-                                if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
-                                preview
-                            )
-                        } catch (_: Exception) { }
-                    }, ContextCompat.getMainExecutor(context))
-                }
+                factory = { previewView }
             )
 
-            // Top glass strip: flash and night icons centered like the reference.
+            // Baris Kontrol Atas (Flash & Night Mode)
             Row(
-                modifier = Modifier.align(Alignment.TopCenter)
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(84.dp)
-                    .background(Color(0x77000000))
-                    .padding(horizontal = 20.dp),
+                    .height(92.dp)
+                    .background(Color(0x66000000))
+                    .statusBarsPadding(),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TopCameraIcon(kind = "flash", active = flashEnabled, onClick = { flashEnabled = !flashEnabled })
-                Spacer(Modifier.width(8.dp))
-                TopCameraIcon(kind = "night", active = nightModeEnabled, onClick = { nightModeEnabled = !nightModeEnabled })
+                TopCameraIcon(
+                    kind = "flash",
+                    active = flashEnabled,
+                    onClick = { flashEnabled = !flashEnabled }
+                )
+                Spacer(Modifier.width(16.dp))
+                TopCameraIcon(
+                    kind = "night",
+                    active = nightModeEnabled,
+                    onClick = { nightModeEnabled = !nightModeEnabled }
+                )
             }
 
-            // Reference-matched translucent lower deck behind shutter and mode selector.
-            Box(
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(210.dp)
-                    .background(Color(0x55302A25))
-            )
-
-            // Raise the shutter and mode row to the same screen proportions as rev.jpg.
+            // Dek Kontrol Bawah (Shutter, Dots, Galeri, Mode Selector, Switch Camera)
             Column(
-                modifier = Modifier.align(Alignment.BottomCenter)
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(bottom = 14.dp),
+                    .background(Color(0x6622201E))
+                    .navigationBarsPadding()
+                    .padding(top = 18.dp, bottom = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // Popup menu saat tombol 9 titik ditekan
+                if (showingMore) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 8.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xAA1E2024))
+                            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            "PENGATURAN KAMERA",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Grid   •   Timer   •   Rasio   •   Pengaturan",
+                            color = Color(0xFFE0E4EA),
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+
+                // Baris Tengah: Tombol Shutter & Menu 9 Titik
                 Box(
-                    modifier = Modifier.fillMaxWidth()
-                        .height(146.dp)
-                        .padding(start = 26.dp, end = 26.dp, bottom = 8.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(110.dp)
+                        .padding(horizontal = 26.dp)
                 ) {
+                    // Tombol Shutter Utama
                     Box(
-                        modifier = Modifier.align(Alignment.Center)
-                            .size(92.dp).clip(CircleShape)
-                            .background(Color(0xFF77716A))
-                            .padding(4.dp)
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(86.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.28f))
+                            .padding(5.dp)
                             .clip(CircleShape)
                             .background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
                             .clickable { },
                         contentAlignment = Alignment.Center
-                    ) { }
+                    ) {}
+
+                    // Tombol 9 Titik di Samping Kanan
                     Box(modifier = Modifier.align(Alignment.CenterEnd)) {
                         RoundControl(
                             symbol = "dots",
                             active = showingMore,
-                            size = 60,
+                            size = 54,
                             onClick = { showingMore = !showingMore }
                         )
                     }
                 }
 
-                if (panelExpanded) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth()
-                            .padding(bottom = 10.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(Color(0x663C4654))
-                            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("PENGATURAN KAMERA", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text("Grid   •   Timer   •   Rasio   •   Pengaturan", color = Color(0xFFE0E4EA), fontSize = 12.sp)
-                    }
-                }
+                Spacer(modifier = Modifier.height(16.dp))
 
+                // Baris Bawah: Galeri, Pemilih Mode (VIDEO / PHOTO), dan Putar Kamera
                 Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .background(Color(0x18000000))
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RoundControl(symbol = "gallery", active = false, size = 52, onClick = { }, gallery = true)
+                    // Lingkaran Hitam Preview Galeri dengan Cincin Putih
+                    RoundControl(
+                        symbol = "gallery",
+                        active = false,
+                        size = 52,
+                        onClick = { },
+                        gallery = true
+                    )
+
+                    // Kapsul Pemilih Mode
                     Row(
-                        modifier = Modifier.clip(CircleShape)
-                            .background(Color(0x66302F2C))
-                            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-                            .padding(horizontal = 5.dp, vertical = 5.dp),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color(0x5518181A))
+                            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                            .padding(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         ModeOption("VIDEO", selectedMode == "VIDEO") { selectedMode = "VIDEO" }
                         ModeOption("PHOTO", selectedMode == "PHOTO") { selectedMode = "PHOTO" }
                     }
-                    RoundControl(symbol = "switch", active = false, size = 52, onClick = { useFrontCamera = !useFrontCamera })
-                }
 
+                    // Tombol Putar Kamera
+                    RoundControl(
+                        symbol = "switch",
+                        active = false,
+                        size = 52,
+                        onClick = { useFrontCamera = !useFrontCamera }
+                    )
+                }
             }
         }
     } else {
         Box(
-            modifier = Modifier.fillMaxSize().background(Color(0xFF101010)),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFF101010)),
             contentAlignment = Alignment.Center
         ) {
             Text("Izin kamera diperlukan untuk membuka eMARK", color = Color.White)
@@ -240,34 +275,59 @@ private fun CameraFoundationScreen() {
 
 @Composable
 private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(28.dp)) {
-            val tint = if (active) AccentYellow else Color.White
+    val tint = if (active) AccentYellow else Color.White
+    val bgColor = if (active) AccentYellow.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.10f)
+    val borderColor = if (active) AccentYellow.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.35f)
+
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(bgColor)
+            .border(1.dp, borderColor, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.size(22.dp)) {
             val w = size.width
             val h = size.height
+            val strokeStyle = Stroke(
+                width = 1.6.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+
             if (kind == "flash") {
                 val bolt = Path().apply {
-                    moveTo(w * .57f, h * .05f)
-                    lineTo(w * .25f, h * .53f)
-                    lineTo(w * .48f, h * .53f)
-                    lineTo(w * .38f, h * .95f)
-                    lineTo(w * .77f, h * .40f)
-                    lineTo(w * .54f, h * .40f)
+                    moveTo(w * 0.56f, h * 0.08f)
+                    lineTo(w * 0.24f, h * 0.54f)
+                    lineTo(w * 0.48f, h * 0.54f)
+                    lineTo(w * 0.42f, h * 0.92f)
+                    lineTo(w * 0.76f, h * 0.44f)
+                    lineTo(w * 0.52f, h * 0.44f)
                     close()
                 }
-                drawPath(bolt, tint)
+                drawPath(bolt, color = tint, style = strokeStyle)
+
+                if (!active) {
+                    drawLine(
+                        color = tint,
+                        start = Offset(w * 0.14f, h * 0.22f),
+                        end = Offset(w * 0.86f, h * 0.78f),
+                        strokeWidth = 1.6.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
             } else {
                 val moon = Path().apply {
-                    moveTo(w * .68f, h * .08f)
-                    cubicTo(w * .25f, h * .12f, w * .12f, h * .72f, w * .55f, h * .91f)
-                    cubicTo(w * .20f, h * .88f, w * .04f, h * .56f, w * .16f, h * .30f)
-                    cubicTo(w * .27f, h * .08f, w * .49f, h * .01f, w * .68f, h * .08f)
+                    moveTo(w * 0.46f, h * 0.14f)
+                    cubicTo(w * 0.14f, h * 0.20f, w * 0.14f, h * 0.82f, w * 0.54f, h * 0.86f)
+                    cubicTo(w * 0.72f, h * 0.88f, w * 0.86f, h * 0.76f, w * 0.90f, h * 0.62f)
+                    cubicTo(w * 0.62f, h * 0.72f, w * 0.36f, h * 0.46f, w * 0.46f, h * 0.14f)
                     close()
                 }
-                drawPath(moon, tint)
+                drawPath(moon, color = tint, style = strokeStyle)
             }
-            if (!active) drawLine(tint, androidx.compose.ui.geometry.Offset(w * .12f, h * .88f),
-                androidx.compose.ui.geometry.Offset(w * .88f, h * .12f), 2.4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
 }
@@ -276,45 +336,112 @@ private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
 private fun RoundControl(
     symbol: String,
     active: Boolean = false,
-    size: Int = 46,
+    size: Int = 52,
     onClick: () -> Unit,
     gallery: Boolean = false
 ) {
-    Box(
-        modifier = Modifier.size(size.dp).clip(CircleShape)
-            .background(if (gallery) Color.Black else if (active) Color(0x5534363A) else Color(0x66202124))
-            .border(1.dp, Color.White.copy(alpha = if (active) 0.22f else 0.12f), CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        if (!gallery && symbol == "dots") {
-            Canvas(Modifier.size(25.dp)) {
-                for (r in 0..2) for (c in 0..2) drawCircle(Color.White, 2.2.dp.toPx(),
-                    androidx.compose.ui.geometry.Offset(this.size.width * (0.2f + c * 0.3f), this.size.height * (0.2f + r * 0.3f)))
+    if (gallery) {
+        // Lingkaran Galeri: Cincin luar putih + latar hitam solid di dalam
+        Box(
+            modifier = Modifier
+                .size(size.dp)
+                .clip(CircleShape)
+                .border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+                .padding(3.dp)
+                .clip(CircleShape)
+                .background(Color.Black)
+                .clickable(onClick = onClick)
+        )
+    } else {
+        Box(
+            modifier = Modifier
+                .size(size.dp)
+                .clip(CircleShape)
+                .background(if (active) Color(0x5534363A) else Color(0x4418181A))
+                .border(1.dp, Color.White.copy(alpha = if (active) 0.35f else 0.20f), CircleShape)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            if (symbol == "dots") {
+                Canvas(Modifier.size(22.dp)) {
+                    for (r in 0..2) {
+                        for (c in 0..2) {
+                            drawCircle(
+                                color = Color.White,
+                                radius = 2.dp.toPx(),
+                                center = Offset(
+                                    this.size.width * (0.2f + c * 0.3f),
+                                    this.size.height * (0.2f + r * 0.3f)
+                                )
+                            )
+                        }
+                    }
+                }
+            } else if (symbol == "switch") {
+                Canvas(Modifier.size(24.dp)) {
+                    val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val w = this.size.width
+                    val h = this.size.height
+                    // Panah melingkar atas
+                    drawArc(
+                        color = Color.White,
+                        startAngle = 200f,
+                        sweepAngle = 140f,
+                        useCenter = false,
+                        topLeft = Offset(w * 0.15f, h * 0.15f),
+                        size = androidx.compose.ui.geometry.Size(w * 0.7f, h * 0.7f),
+                        style = stroke
+                    )
+                    val topArrow = Path().apply {
+                        moveTo(w * 0.83f, h * 0.25f)
+                        lineTo(w * 0.83f, h * 0.42f)
+                        lineTo(w * 0.66f, h * 0.42f)
+                    }
+                    drawPath(topArrow, Color.White, style = stroke)
+
+                    // Panah melingkar bawah
+                    drawArc(
+                        color = Color.White,
+                        startAngle = 20f,
+                        sweepAngle = 140f,
+                        useCenter = false,
+                        topLeft = Offset(w * 0.15f, h * 0.15f),
+                        size = androidx.compose.ui.geometry.Size(w * 0.7f, h * 0.7f),
+                        style = stroke
+                    )
+                    val bottomArrow = Path().apply {
+                        moveTo(w * 0.17f, h * 0.75f)
+                        lineTo(w * 0.17f, h * 0.58f)
+                        lineTo(w * 0.34f, h * 0.58f)
+                    }
+                    drawPath(bottomArrow, Color.White, style = stroke)
+                }
             }
-        } else if (!gallery && symbol == "switch") Text("↻", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
 @Composable
 private fun ModeOption(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
-        modifier = Modifier.clip(CircleShape)
-            .background(if (selected) Color(0x22F3DE45) else Color.Transparent)
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) Color(0x28F3DE45) else Color.Transparent)
             .border(
-                width = if (selected) 1.2.dp else 0.dp,
-                color = if (selected) Color.White.copy(alpha = 0.55f) else Color.Transparent,
+                width = if (selected) 1.dp else 0.dp,
+                color = if (selected) Color.White.copy(alpha = 0.65f) else Color.Transparent,
                 shape = CircleShape
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = 22.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            label,
-            color = if (selected) AccentYellow else Color(0xFFEEEEEE),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold
+            text = label,
+            color = if (selected) AccentYellow else Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.5.sp
         )
     }
 }
