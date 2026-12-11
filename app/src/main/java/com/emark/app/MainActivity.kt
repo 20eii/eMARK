@@ -1649,7 +1649,7 @@ private fun CameraFoundationScreen() {
                             .fillMaxWidth()
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(BottomPanelTop, BottomPanelBottom)
+                                    colors = listOf(Color.Transparent, BottomPanelTop, BottomPanelBottom)
                                 )
                             )
                             .navigationBarsPadding()
