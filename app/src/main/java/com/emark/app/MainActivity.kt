@@ -3280,6 +3280,7 @@ private data class WatermarkLocationData(
     val altitude: String
 )
 
+@android.annotation.SuppressLint("MissingPermission")
 private suspend fun requestSingleLocation(manager: LocationManager, provider: String): Location? {
     return withTimeoutOrNull(12_000L) {
         suspendCancellableCoroutine { continuation ->
