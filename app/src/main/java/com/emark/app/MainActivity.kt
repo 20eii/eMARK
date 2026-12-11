@@ -1700,6 +1700,41 @@ private fun CameraFoundationScreen() {
                             .zIndex(8f),
                         contentAlignment = Alignment.BottomCenter
                     ) {
+                        // Scrim halus di dasar preview; tidak membungkus tombol zoom.
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(180.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = 0.22f)
+                                        )
+                                    )
+                                )
+                                .zIndex(0f)
+                        )
+
+                        // Tombol zoom mengambang 20dp di atas batas atas scrim.
+                        ZoomTriggerBadge(
+                            zoomRatio = zoomRatio,
+                            isExpanded = showZoomDial,
+                            onLongPressStart = { showZoomDial = true },
+                            onDragZoomDelta = { deltaX ->
+                                showZoomDial = true
+                                val range = (maxZoom - minZoom).coerceAtLeast(0.1f)
+                                zoomRatio = (zoomRatio + (deltaX / 260f) * range).coerceIn(minZoom, maxZoom)
+                            },
+                            onDragRelease = { showZoomDial = false },
+                            onQuickTap = { showZoomDial = true },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .offset(y = (-200).dp)
+                                .zIndex(2f)
+                        )
+
                         AnimatedVisibility(
                             visible = showZoomDial,
                             enter = fadeIn() + scaleIn(initialScale = 0.92f),
@@ -1707,6 +1742,7 @@ private fun CameraFoundationScreen() {
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .padding(bottom = 176.dp)
+                                .zIndex(3f)
                         ) {
                             IphoneArcZoomDial(
                                 zoomRatio = zoomRatio,
@@ -1753,20 +1789,6 @@ private fun CameraFoundationScreen() {
                             .padding(horizontal = 18.dp, vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        ZoomTriggerBadge(
-                            zoomRatio = zoomRatio,
-                            isExpanded = showZoomDial,
-                            onLongPressStart = { showZoomDial = true },
-                            onDragZoomDelta = { deltaX ->
-                                showZoomDial = true
-                                val range = (maxZoom - minZoom).coerceAtLeast(0.1f)
-                                zoomRatio = (zoomRatio + (deltaX / 260f) * range).coerceIn(minZoom, maxZoom)
-                            },
-                            onDragRelease = { showZoomDial = false },
-                            onQuickTap = { showZoomDial = true },
-                            modifier = Modifier.padding(bottom = 2.dp)
-                        )
-
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Row(
