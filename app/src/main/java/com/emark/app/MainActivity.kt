@@ -711,7 +711,7 @@ private fun CameraFoundationScreen() {
                 )
             } catch (exception: Exception) {
                 isCapturingPhoto = false
-                Toast.makeText(context, "Gagal menyiapkan foto: \${exception.localizedMessage ?: "kesalahan tidak diketahui"}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Gagal menyiapkan foto: ${exception.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
             }
         }
     }
