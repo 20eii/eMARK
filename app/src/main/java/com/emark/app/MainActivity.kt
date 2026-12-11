@@ -56,7 +56,11 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -226,7 +230,8 @@ private fun CameraFoundationScreen() {
     var permissionRequested by remember { mutableStateOf(false) }
 
     var selectedMode by remember { mutableStateOf("PHOTO") }
-    var flashEnabled by remember { mutableStateOf(false) }
+    var flashMode by remember { mutableStateOf("AUTO") }
+    var cameraControlsExpanded by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showRatioPopup by remember { mutableStateOf(false) }
     var showTimerPopup by remember { mutableStateOf(false) }
@@ -486,6 +491,13 @@ private fun CameraFoundationScreen() {
                         val builtImageCapture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                             .setTargetAspectRatio(targetAspect)
+                            .setFlashMode(
+                                when (flashMode) {
+                                    "ON" -> ImageCapture.FLASH_MODE_ON
+                                    "OFF" -> ImageCapture.FLASH_MODE_OFF
+                                    else -> ImageCapture.FLASH_MODE_AUTO
+                                }
+                            )
                             .build()
                             .apply { setCropAspectRatio(ratio) }
 
@@ -514,9 +526,9 @@ private fun CameraFoundationScreen() {
                         boundCamera.cameraControl.setZoomRatio(zoomRatio)
 
                         if (boundCamera.cameraInfo.hasFlashUnit() && !useFrontCamera && !nightModeEnabled) {
-                            boundCamera.cameraControl.enableTorch(flashEnabled)
+                            boundCamera.cameraControl.enableTorch(selectedMode == "VIDEO" && flashMode == "ON")
                         } else {
-                            flashEnabled = false
+                            boundCamera.cameraControl.enableTorch(false)
                         }
                     } catch (exception: Exception) {
                         cameraInstance = null
@@ -569,12 +581,17 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(flashEnabled, cameraInstance, useFrontCamera, nightModeEnabled) {
+    LaunchedEffect(flashMode, imageCapture, cameraInstance, useFrontCamera, nightModeEnabled, selectedMode) {
         try {
-            val cam = cameraInstance ?: return@LaunchedEffect
-            if (cam.cameraInfo.hasFlashUnit() && !useFrontCamera && !nightModeEnabled) {
-                cam.cameraControl.enableTorch(flashEnabled)
+            imageCapture?.flashMode = when (flashMode) {
+                "ON" -> ImageCapture.FLASH_MODE_ON
+                "OFF" -> ImageCapture.FLASH_MODE_OFF
+                else -> ImageCapture.FLASH_MODE_AUTO
             }
+            val cam = cameraInstance ?: return@LaunchedEffect
+            val torchEnabled = selectedMode == "VIDEO" && flashMode == "ON" &&
+                cam.cameraInfo.hasFlashUnit() && !useFrontCamera && !nightModeEnabled
+            cam.cameraControl.enableTorch(torchEnabled)
         } catch (_: Exception) {
         }
     }
@@ -1068,7 +1085,7 @@ private fun CameraFoundationScreen() {
                     )
                 }
 
-                // Baris Kontrol Atas: Transparan glass dengan 4 kontrol sejajar (Flash, Rasio/REC, Grid, Mode Malam)
+                // Pil kontrol kamera: tertutup di kiri atas, membuka dari kiri ke kanan.
                 if (!showTemplateEditor) {
                     Box(
                         modifier = Modifier
@@ -1088,99 +1105,148 @@ private fun CameraFoundationScreen() {
                     ) {
                         Row(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .wrapContentWidth(Alignment.Start)
+                                .animateContentSize(
+                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+                                )
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.08f))
                                 .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.Start,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             TopCameraIcon(
-                                kind = "flash",
-                                active = flashEnabled,
-                                onClick = {
-                                    if (nightModeEnabled) {
-                                        Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        flashEnabled = !flashEnabled
-                                    }
-                                }
+                                kind = if (cameraControlsExpanded) "close" else "settings",
+                                active = cameraControlsExpanded,
+                                onClick = { cameraControlsExpanded = !cameraControlsExpanded }
                             )
 
-                            if (isRecording) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(Color(0xAA18181A))
-                                        .border(1.dp, Color(0xFFE53945).copy(alpha = 0.8f), CircleShape)
-                                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                            AnimatedVisibility(
+                                visible = cameraControlsExpanded,
+                                enter = expandHorizontally(
+                                    expandFrom = Alignment.Start,
+                                    animationSpec = tween(420, easing = FastOutSlowInEasing)
+                                ) + fadeIn(animationSpec = tween(220, delayMillis = 70)),
+                                exit = shrinkHorizontally(
+                                    shrinkTowards = Alignment.Start,
+                                    animationSpec = tween(320, easing = FastOutSlowInEasing)
+                                ) + fadeOut(animationSpec = tween(150))
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = "● REC",
-                                        color = Color(0xFFE53945),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        TopCameraIcon(
+                                            kind = "flash",
+                                            active = flashMode != "OFF",
+                                            onClick = {
+                                                if (nightModeEnabled) {
+                                                    Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
+                                                } else if (useFrontCamera || cameraInstance?.cameraInfo?.hasFlashUnit() == false) {
+                                                    Toast.makeText(context, "Flash tidak tersedia pada kamera ini", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    flashMode = when (flashMode) {
+                                                        "AUTO" -> "ON"
+                                                        "ON" -> "OFF"
+                                                        else -> "AUTO"
+                                                    }
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Flash: " + when (flashMode) {
+                                                            "AUTO" -> "Auto"
+                                                            "ON" -> "On"
+                                                            else -> "Off"
+                                                        },
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                        )
+                                        Text(
+                                            text = flashMode,
+                                            color = if (flashMode == "OFF") Color.White.copy(alpha = 0.65f) else AccentYellow,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(start = 3.dp)
+                                        )
+                                    }
+
+                                    if (isRecording) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(Color(0xAA18181A))
+                                                .border(1.dp, Color(0xFFE53945).copy(alpha = 0.8f), CircleShape)
+                                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                                        ) {
+                                            Text(
+                                                text = "● REC",
+                                                color = Color(0xFFE53945),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    } else if (selectedMode == "PHOTO") {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (showRatioPopup) AccentYellow.copy(alpha = 0.22f)
+                                                    else Color.White.copy(alpha = 0.12f)
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (showRatioPopup) AccentYellow.copy(alpha = 0.75f)
+                                                    else Color.White.copy(alpha = 0.28f),
+                                                    CircleShape
+                                                )
+                                                .clickable { showRatioPopup = !showRatioPopup }
+                                                .padding(horizontal = 14.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(
+                                                text = photoAspectRatio,
+                                                color = if (showRatioPopup) AccentYellow else Color.White,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+
+                                    TopCameraIcon(
+                                        kind = "grid",
+                                        active = gridEnabled,
+                                        onClick = {
+                                            gridEnabled = !gridEnabled
+                                            cameraPreferences.edit().putBoolean("grid_enabled", gridEnabled).apply()
+                                        }
                                     )
-                                }
-                            } else if (selectedMode == "PHOTO") {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (showRatioPopup) AccentYellow.copy(alpha = 0.22f)
-                                            else Color.White.copy(alpha = 0.12f)
-                                        )
-                                        .border(
-                                            1.dp,
-                                            if (showRatioPopup) AccentYellow.copy(alpha = 0.75f)
-                                            else Color.White.copy(alpha = 0.28f),
-                                            CircleShape
-                                        )
-                                        .clickable { showRatioPopup = !showRatioPopup }
-                                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = photoAspectRatio,
-                                        color = if (showRatioPopup) AccentYellow else Color.White,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+
+                                    TopCameraIcon(
+                                        kind = "night",
+                                        active = nightModeEnabled,
+                                        onClick = {
+                                            when {
+                                                selectedMode != "PHOTO" -> Toast.makeText(context, "Mode malam hanya tersedia untuk foto", Toast.LENGTH_SHORT).show()
+                                                useFrontCamera -> Toast.makeText(context, "Mode malam hanya tersedia di kamera belakang", Toast.LENGTH_SHORT).show()
+                                                nightExtensionAvailable == true -> {
+                                                    if (!nightModeEnabled) flashMode = "OFF"
+                                                    nightModeEnabled = !nightModeEnabled
+                                                }
+                                                nightExtensionAvailable == false -> Toast.makeText(context, "Mode malam tidak didukung kamera ini", Toast.LENGTH_SHORT).show()
+                                                else -> Toast.makeText(context, "Sedang memeriksa dukungan mode malam", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    )
+
+                                    TopCameraIcon(
+                                        kind = "timer",
+                                        active = timerSeconds > 0,
+                                        onClick = { showTimerPopup = !showTimerPopup }
                                     )
                                 }
                             }
-
-                            TopCameraIcon(
-                                kind = "grid",
-                                active = gridEnabled,
-                                onClick = {
-                                    gridEnabled = !gridEnabled
-                                    cameraPreferences.edit().putBoolean("grid_enabled", gridEnabled).apply()
-                                }
-                            )
-
-                            TopCameraIcon(
-                                kind = "night",
-                                active = nightModeEnabled,
-                                onClick = {
-                                    when {
-                                        selectedMode != "PHOTO" -> Toast.makeText(context, "Mode malam hanya tersedia untuk foto", Toast.LENGTH_SHORT).show()
-                                        useFrontCamera -> Toast.makeText(context, "Mode malam hanya tersedia di kamera belakang", Toast.LENGTH_SHORT).show()
-                                        nightExtensionAvailable == true -> {
-                                            if (!nightModeEnabled) flashEnabled = false
-                                            nightModeEnabled = !nightModeEnabled
-                                        }
-                                        nightExtensionAvailable == false -> Toast.makeText(context, "Mode malam tidak didukung kamera ini", Toast.LENGTH_SHORT).show()
-                                        else -> Toast.makeText(context, "Sedang memeriksa dukungan mode malam", Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            )
-
-
-                            TopCameraIcon(
-                                kind = "timer",
-                                active = timerSeconds > 0,
-                                onClick = { showTimerPopup = !showTimerPopup }
-                            )
                         }
                     }
                 }
@@ -4078,7 +4144,26 @@ private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
                 join = StrokeJoin.Round
             )
 
-            if (kind == "timer") {
+            if (kind == "settings") {
+                val center = Offset(w * 0.5f, h * 0.5f)
+                drawCircle(color = tint, radius = w * 0.29f, center = center, style = strokeStyle)
+                for (i in 0 until 8) {
+                    val angle = i * (Math.PI / 4.0)
+                    val inner = w * 0.36f
+                    val outer = w * 0.49f
+                    drawLine(
+                        color = tint,
+                        start = Offset(center.x + kotlin.math.cos(angle).toFloat() * inner, center.y + kotlin.math.sin(angle).toFloat() * inner),
+                        end = Offset(center.x + kotlin.math.cos(angle).toFloat() * outer, center.y + kotlin.math.sin(angle).toFloat() * outer),
+                        strokeWidth = 2.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+                drawCircle(color = tint, radius = w * 0.10f, center = center, style = Stroke(width = 1.5.dp.toPx()))
+            } else if (kind == "close") {
+                drawLine(color = tint, start = Offset(w * 0.22f, h * 0.22f), end = Offset(w * 0.78f, h * 0.78f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(color = tint, start = Offset(w * 0.78f, h * 0.22f), end = Offset(w * 0.22f, h * 0.78f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+            } else if (kind == "timer") {
                 drawCircle(color = tint, radius = w * 0.39f, center = Offset(w * 0.5f, h * 0.52f), style = strokeStyle)
                 drawLine(color = tint, start = Offset(w * 0.5f, h * 0.52f), end = Offset(w * 0.5f, h * 0.28f), strokeWidth = 1.45.dp.toPx(), cap = StrokeCap.Round)
                 drawLine(color = tint, start = Offset(w * 0.5f, h * 0.52f), end = Offset(w * 0.69f, h * 0.62f), strokeWidth = 1.45.dp.toPx(), cap = StrokeCap.Round)
