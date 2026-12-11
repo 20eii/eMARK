@@ -1112,10 +1112,7 @@ private fun CameraFoundationScreen() {
                     ) {
                         Row(
                             modifier = Modifier
-                                .wrapContentWidth(Alignment.Start)
-                                .animateContentSize(
-                                    animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
-                                )
+                                .align(Alignment.TopCenter)
                                 .clip(CircleShape)
                                 .background(
                                     Brush.verticalGradient(
@@ -1151,11 +1148,11 @@ private fun CameraFoundationScreen() {
                                 enter = expandHorizontally(
                                     expandFrom = Alignment.Start,
                                     animationSpec = tween(190, easing = FastOutSlowInEasing)
-                                ) + fadeIn(animationSpec = tween(220, delayMillis = 70)),
+                                ) + fadeIn(animationSpec = tween(110)),
                                 exit = shrinkHorizontally(
                                     shrinkTowards = Alignment.Start,
                                     animationSpec = tween(160, easing = FastOutSlowInEasing)
-                                ) + fadeOut(animationSpec = tween(150))
+                                ) + fadeOut(animationSpec = tween(90))
                             ) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1460,8 +1457,24 @@ private fun CameraFoundationScreen() {
                                 val nextPreset = if (zoomRatio < 1.5f) 2.0f else 1.0f
                                 zoomRatio = nextPreset.coerceIn(minZoom, maxZoom)
                             },
-                            modifier = Modifier.padding(bottom = 8.dp)
+                            modifier = Modifier.padding(bottom = 5.dp)
                         )
+
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color(0x6630343A))
+                                .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                                .clickable { showRatioPopup = !showRatioPopup }
+                                .padding(horizontal = 11.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = "Rasio  $photoAspectRatio",
+                                color = if (showRatioPopup) AccentYellow else Color.White.copy(alpha = 0.88f),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
 
                         Row(
                             modifier = Modifier
