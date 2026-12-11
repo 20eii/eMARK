@@ -1132,7 +1132,7 @@ private fun CameraFoundationScreen() {
 
         granted -> {
             BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
-                val cameraHazeState = rememberHazeState()
+                val cameraHazeState = remember { HazeState() }
                 val activeRatioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
                 val portraitAspectRatio = when (activeRatioKey) {
                     "16:9" -> 9f / 16f
