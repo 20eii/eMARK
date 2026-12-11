@@ -247,13 +247,6 @@ private fun CameraFoundationScreen() {
                     }
                 }
 
-                // Pemilih mode VIDEO / PHOTO berada di atas tombol zoom dan shutter
-                ModeSelectorLiquidGlass(
-                    selectedMode = selectedMode,
-                    onModeSelected = { selectedMode = it },
-                    modifier = Modifier.padding(bottom = 10.dp)
-                )
-
                 // Tombol zoom kecil tepat di atas shutter, rata tengah dan di luar kartu
                 ZoomTriggerBadge(
                     zoomRatio = zoomRatio,
@@ -272,7 +265,14 @@ private fun CameraFoundationScreen() {
                         val nextPreset = if (zoomRatio < 1.5f) 2.0f else 1.0f
                         zoomRatio = nextPreset.coerceIn(minZoom, maxZoom)
                     },
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp)
+                )
+
+                // Pemilih mode VIDEO / PHOTO berada di atas tombol zoom dan shutter
+                ModeSelectorLiquidGlass(
+                    selectedMode = selectedMode,
+                    onModeSelected = { selectedMode = it },
+                    modifier = Modifier.padding(bottom = 10.dp)
                 )
 
                 // Baris shutter tetap di tengah, tombol 9 titik di kanan
