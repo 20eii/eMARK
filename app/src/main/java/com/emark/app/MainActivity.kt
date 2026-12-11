@@ -347,10 +347,14 @@ private fun CameraFoundationScreen() {
                 if (locationData != null) {
                     updateWatermark {
                         it.copy(
-                            addressText = locationData.address,
-                            coordText = locationData.coordinates,
-                            weatherText = locationData.weather,
-                            altitudeText = locationData.altitude
+                            addressEnabled = locationData.address.isNotBlank() || it.addressEnabled,
+                            addressText = locationData.address.ifBlank { it.addressText },
+                            coordEnabled = locationData.coordinates.isNotBlank() || it.coordEnabled,
+                            coordText = locationData.coordinates.ifBlank { it.coordText },
+                            weatherEnabled = locationData.weather.isNotBlank() || it.weatherEnabled,
+                            weatherText = locationData.weather.ifBlank { it.weatherText },
+                            altitudeEnabled = locationData.altitude.isNotBlank() || it.altitudeEnabled,
+                            altitudeText = locationData.altitude.ifBlank { it.altitudeText }
                         )
                     }
                     Toast.makeText(context, "Data GPS dan watermark diperbarui", Toast.LENGTH_SHORT).show()
@@ -372,10 +376,14 @@ private fun CameraFoundationScreen() {
                 if (locationData != null) {
                     updateWatermark {
                         it.copy(
-                            addressText = locationData.address,
-                            coordText = locationData.coordinates,
-                            weatherText = locationData.weather,
-                            altitudeText = locationData.altitude
+                            addressEnabled = locationData.address.isNotBlank() || it.addressEnabled,
+                            addressText = locationData.address.ifBlank { it.addressText },
+                            coordEnabled = locationData.coordinates.isNotBlank() || it.coordEnabled,
+                            coordText = locationData.coordinates.ifBlank { it.coordText },
+                            weatherEnabled = locationData.weather.isNotBlank() || it.weatherEnabled,
+                            weatherText = locationData.weather.ifBlank { it.weatherText },
+                            altitudeEnabled = locationData.altitude.isNotBlank() || it.altitudeEnabled,
+                            altitudeText = locationData.altitude.ifBlank { it.altitudeText }
                         )
                     }
                     Toast.makeText(context, "Data GPS dan watermark diperbarui", Toast.LENGTH_SHORT).show()
@@ -3122,14 +3130,39 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
 
             val coordinates = String.format(Locale.US, "%.6f, %.6f", fix.latitude, fix.longitude)
             val address = try {
-                if (Geocoder.isPresent()) {
-                    @Suppress("DEPRECATION")
-                    Geocoder(context, Locale("id", "ID"))
-                        .getFromLocation(fix.latitude, fix.longitude, 1)
-                        ?.firstOrNull()
-                        ?.getAddressLine(0)
-                        .orEmpty()
-                } else ""
+                if (!Geocoder.isPresent()) {
+                    ""
+                } else {
+                    val geocoder = Geocoder(context, Locale("id", "ID"))
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        withTimeoutOrNull(5_000L) {
+                            suspendCancellableCoroutine<String> { continuation ->
+                                geocoder.getFromLocation(
+                                    fix.latitude,
+                                    fix.longitude,
+                                    1,
+                                    object : Geocoder.GeocodeListener {
+                                        override fun onGeocode(addresses: MutableList<android.location.Address>) {
+                                            if (continuation.isActive) {
+                                                continuation.resume(addresses.firstOrNull()?.getAddressLine(0).orEmpty())
+                                            }
+                                        }
+
+                                        override fun onError(errorMessage: String?) {
+                                            if (continuation.isActive) continuation.resume("")
+                                        }
+                                    }
+                                )
+                            }
+                        }.orEmpty()
+                    } else {
+                        @Suppress("DEPRECATION")
+                        geocoder.getFromLocation(fix.latitude, fix.longitude, 1)
+                            ?.firstOrNull()
+                            ?.getAddressLine(0)
+                            .orEmpty()
+                    }
+                }
             } catch (_: Exception) { "" }
 
             val altitude = if (fix.hasAltitude()) {
