@@ -848,9 +848,10 @@ private fun CameraFoundationScreen() {
                             activeRecording = null
                             if (!event.hasError() && outputFile.exists() && outputFile.length() > 0L) {
                                 coroutineScope.launch {
+                                    var processedFile: File? = null
                                     try {
                                         Toast.makeText(context, "Video selesai. Memproses watermark…", Toast.LENGTH_SHORT).show()
-                                        val processedFile = if (videoConfig.enabled) {
+                                        processedFile = if (videoConfig.enabled) {
                                             val lines = buildList {
                                                 if (videoConfig.companyEnabled && videoConfig.companyText.isNotBlank()) add(videoConfig.companyText)
                                                 if (videoConfig.nameEnabled && videoConfig.nameText.isNotBlank()) add(videoConfig.nameText)
@@ -868,21 +869,26 @@ private fun CameraFoundationScreen() {
                                             }
                                         } else outputFile
 
-                                        val savedUri = processedFile?.let {
-                                            withContext(Dispatchers.IO) { saveVideoToMediaStore(context, it, "eMARK_VID_$name") }
+                                        val readyFile = processedFile
+                                            ?: throw java.io.IOException("Proses watermark video tidak menghasilkan file")
+                                        if (!readyFile.exists() || readyFile.length() <= 0L) {
+                                            throw java.io.IOException("File video hasil kosong atau tidak ditemukan")
                                         }
+                                        val savedUri = withContext(Dispatchers.IO) {
+                                            saveVideoToMediaStore(context, readyFile, "eMARK_VID_$name.mp4")
+                                        }
+                                        latestMediaUri = savedUri
+                                        latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
+                                        Toast.makeText(context, "Video tersimpan", Toast.LENGTH_LONG).show()
+                                    } catch (exception: Exception) {
+                                        Toast.makeText(
+                                            context,
+                                            "Gagal menyimpan video: ${exception.localizedMessage ?: exception.javaClass.simpleName}",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    } finally {
                                         if (processedFile != null && processedFile != outputFile) processedFile.delete()
                                         outputFile.delete()
-                                        if (savedUri != null) {
-                                            latestMediaUri = savedUri
-                                            latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
-                                            Toast.makeText(context, "Video tersimpan", Toast.LENGTH_LONG).show()
-                                        } else {
-                                            Toast.makeText(context, "Gagal memproses/menyimpan video. Periksa ruang penyimpanan.", Toast.LENGTH_LONG).show()
-                                        }
-                                    } catch (exception: Exception) {
-                                        outputFile.delete()
-                                        Toast.makeText(context, "Pemrosesan video gagal: ${exception.localizedMessage ?: "error"}", Toast.LENGTH_LONG).show()
                                     }
                                 }
                             } else {
@@ -3630,28 +3636,48 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
 }
 
 
-private fun saveVideoToMediaStore(context: Context, sourceFile: File, displayName: String): Uri? {
+private fun saveVideoToMediaStore(context: Context, sourceFile: File, displayName: String): Uri {
+    if (!sourceFile.exists() || !sourceFile.isFile || sourceFile.length() <= 0L) {
+        throw java.io.IOException("File sumber video kosong atau tidak tersedia")
+    }
+
+    val safeName = if (displayName.endsWith(".mp4", ignoreCase = true)) displayName else "$displayName.mp4"
     val values = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+        put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
         put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/eMARK")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
     }
-    val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return null
-    return try {
-        context.contentResolver.openOutputStream(uri)?.use { output ->
+
+    val resolver = context.contentResolver
+    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+        ?: throw java.io.IOException("Android gagal membuat entri video di MediaStore")
+
+    try {
+        val expectedBytes = sourceFile.length()
+        val copiedBytes = resolver.openOutputStream(uri, "w")?.use { output ->
             FileInputStream(sourceFile).use { input -> input.copyTo(output) }
-        } ?: throw IllegalStateException("Output stream unavailable")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-            context.contentResolver.update(uri, ready, null, null)
+        } ?: throw java.io.IOException("Android gagal membuka lokasi penyimpanan video")
+
+        if (copiedBytes != expectedBytes) {
+            throw java.io.IOException("Penyalinan video tidak lengkap ($copiedBytes/$expectedBytes byte)")
         }
-        uri
-    } catch (_: Exception) {
-        context.contentResolver.delete(uri, null, null)
-        null
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val ready = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            val updated = resolver.update(uri, ready, null, null)
+            if (updated <= 0) {
+                throw java.io.IOException("Video tersalin tetapi gagal difinalisasi di galeri")
+            }
+        }
+        return uri
+    } catch (exception: Exception) {
+        resolver.delete(uri, null, null)
+        throw exception
     }
 }
 
