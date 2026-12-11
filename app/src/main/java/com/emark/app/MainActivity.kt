@@ -247,32 +247,41 @@ private fun CameraFoundationScreen() {
                     }
                 }
 
+                // Pemilih mode VIDEO / PHOTO berada di atas tombol zoom dan shutter
+                ModeSelectorLiquidGlass(
+                    selectedMode = selectedMode,
+                    onModeSelected = { selectedMode = it },
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+
+                // Tombol zoom kecil tepat di atas shutter, rata tengah dan di luar kartu
+                ZoomTriggerBadge(
+                    zoomRatio = zoomRatio,
+                    isExpanded = showZoomDial,
+                    onLongPressStart = { showZoomDial = true },
+                    onDragZoomDelta = { deltaX ->
+                        showZoomDial = true
+                        val range = (maxZoom - minZoom).coerceAtLeast(0.5f)
+                        val next = zoomRatio + (deltaX / 260f) * range
+                        zoomRatio = next.coerceIn(minZoom, maxZoom)
+                    },
+                    onDragRelease = {
+                        showZoomDial = false
+                    },
+                    onQuickTap = {
+                        val nextPreset = if (zoomRatio < 1.5f) 2.0f else 1.0f
+                        zoomRatio = nextPreset.coerceIn(minZoom, maxZoom)
+                    },
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                // Baris shutter tetap di tengah, tombol 9 titik di kanan
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(110.dp)
+                        .height(104.dp)
                         .padding(horizontal = 26.dp)
                 ) {
-                    ZoomTriggerBadge(
-                        zoomRatio = zoomRatio,
-                        isExpanded = showZoomDial,
-                        onLongPressStart = { showZoomDial = true },
-                        onDragZoomDelta = { deltaX ->
-                            showZoomDial = true
-                            val range = (maxZoom - minZoom).coerceAtLeast(0.5f)
-                            val next = zoomRatio + (deltaX / 260f) * range
-                            zoomRatio = next.coerceIn(minZoom, maxZoom)
-                        },
-                        onDragRelease = {
-                            showZoomDial = false
-                        },
-                        onQuickTap = {
-                            val nextPreset = if (zoomRatio < 1.5f) 2.0f else 1.0f
-                            zoomRatio = nextPreset.coerceIn(minZoom, maxZoom)
-                        },
-                        modifier = Modifier.align(Alignment.CenterStart)
-                    )
-
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -298,6 +307,7 @@ private fun CameraFoundationScreen() {
 
                 Spacer(modifier = Modifier.height(14.dp))
 
+                // Galeri di kiri dan switch kamera di kanan
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -311,11 +321,6 @@ private fun CameraFoundationScreen() {
                         size = 52,
                         onClick = { },
                         gallery = true
-                    )
-
-                    ModeSelectorLiquidGlass(
-                        selectedMode = selectedMode,
-                        onModeSelected = { selectedMode = it }
                     )
 
                     RoundControl(
