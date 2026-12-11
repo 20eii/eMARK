@@ -1420,7 +1420,8 @@ private fun CameraFoundationScreen() {
                                             showTimerPopup = false
                                             cameraControlsExpanded = true
                                         }
-                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                        .height(28.dp)
+                                        .padding(horizontal = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
@@ -1641,21 +1642,31 @@ private fun CameraFoundationScreen() {
                     }
                 }
 
-                // Panel bawah mengikuti layout revisi: Galeri, PHOTO/VIDEO, shutter, dan switch kamera.
+                // Layer scrim berdiri sendiri di belakang kontrol bawah; dial tetap di layer preview transparan.
                 if (!showTemplateEditor) {
-                    Column(
+                    Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(Color.Transparent, BottomPanelTop, BottomPanelBottom)
-                                )
-                            )
-                            .navigationBarsPadding()
-                            .padding(horizontal = 22.dp, vertical = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.BottomCenter
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(100.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, BottomPanelTop, BottomPanelBottom)
+                                    )
+                                )
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 22.dp, vertical = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                         AnimatedVisibility(
                             visible = showZoomDial,
                             enter = fadeIn() + scaleIn(initialScale = 0.92f),
