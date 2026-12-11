@@ -1,0 +1,62 @@
+Catatan final perubahan eMARK
+1. Pil header
+Pertahankan konsep desain pil dari file baru.
+Enam ikon selalu tersedia.
+Gunakan animasi buka-tutup.
+Pindahkan tombol Settings ke dalam pil header.
+Hapus tombol Settings dari samping shutter.
+Sesuaikan seluruh ikon dengan fungsi dan aksi masing-masing.
+Perilaku otomatis:
+Saat aplikasi dimulai, pil header terbuka.
+Setelah 300 ms, pil menutup otomatis.
+Saat pil diketuk, pil terbuka.
+Jika tidak ada sentuhan selama 1 detik, pil menutup otomatis.
+Aktivitas atau sentuhan baru memperbarui waktu penutupan otomatis.
+2. Posisi pil REC dan header
+Ketentuan:
+Pil REC berada di sebelah kiri, pil header di sebelah kanan.
+Pil REC muncul ketika perekaman dimulai.
+Pil REC berisi dot merah berkedip dan timer berjalan.
+Pil REC menggunakan latar hitam transparan.
+Ketika header dibuka saat REC aktif:
+Pil REC bergeser ke atas.
+Pil header bergeser ke samping.
+Keduanya menyesuaikan jarak agar tidak bertumpuk.
+Susunan dan ukuran ikon header tetap rapi.
+Gunakan animasi perpindahan yang halus.
+Pastikan kedua pil tidak keluar dari area aman layar.
+3. Zoom
+Pertahankan fitur zoom diagonal dari file backup.
+Gunakan tiga preset: 0.5x, 1x, dan 2x.
+Saat aplikasi baru dibuka, tampilkan semua preset yang didukung.
+Setelah preset dipilih, sembunyikan ketiga pilihan dan tampilkan hanya angka zoom terpilih.
+Saat aplikasi dimulai ulang, ketiga preset yang didukung tampil kembali.
+Saring berdasarkan kemampuan kamera:
+Periksa minZoomRatio dan maxZoomRatio.
+Sembunyikan preset yang tidak didukung.
+Perbarui daftar saat kamera depan/belakang berganti.
+4. Kartu pemilihan rasio
+Pertahankan kartu rasio melayang dari backup.
+Posisi di atas preview kamera.
+Pilihan 4:3, 16:9, dan 1:1.
+Ada tombol Selesai.
+Ketukan area luar menutup kartu.
+Pertahankan animasi fade dan scale.
+Jangan menggantinya dengan pengaturan rasio di dalam Settings.
+5. Bottom bar
+Pertahankan konsep dan tata letak dari file baru.
+Jangan mengganti struktur tanpa alasan teknis.
+Pertahankan fungsi galeri, PHOTO/VIDEO, shutter, dan kamera switch.
+Tombol Settings tidak lagi berada di samping shutter.
+6. Aturan pengerjaan
+Gunakan backup c579a60 sebagai dasar.
+Gunakan file baru sebagai sumber desain dan fitur yang disepakati.
+Audit perbedaan kedua file sebelum penggabungan.
+Jangan membuat ulang struktur proyek.
+Pertahankan fitur lama yang tidak diminta untuk diubah.
+Terapkan semua perubahan sesuai catatan.
+Tambahkan fitur yang ada di catatan revisi.txt ke base jika fitur di dalam mainactivity revisi.kt tidak ada.
+Audit hasil akhir, termasuk fungsi, layout, dan potensi error Kotlin.
+Laporkan hasil audit sebelum push.
+Jangan push sebelum persetujuan bro.
+Jangan merge PR tanpa persetujuan bro.
