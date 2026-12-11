@@ -1127,8 +1127,8 @@ private fun CameraFoundationScreen() {
                                 .background(
                                     Brush.verticalGradient(
                                         colors = listOf(
-                                            Color(0xB326292F),
-                                            Color(0x9915171B)
+                                            Color(0x5A24272D),
+                                            Color(0x36181A1F)
                                         )
                                     )
                                 )
@@ -1430,8 +1430,8 @@ private fun CameraFoundationScreen() {
                                 Brush.verticalGradient(
                                     colors = listOf(
                                         Color.Transparent,
-                                        Color(0x5424272D),
-                                        Color(0x7715171B)
+                                        Color(0x3D1E2127),
+                                        Color(0x6615171B)
                                     )
                                 )
                             )
