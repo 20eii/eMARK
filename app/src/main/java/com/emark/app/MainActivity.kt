@@ -1040,7 +1040,7 @@ private fun CameraFoundationScreen() {
                             hazeState = hazeState,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(bottom = maxHeight * 0.27f)
+                                .padding(bottom = this@BoxWithConstraints.maxHeight * 0.27f)
                         )
                     }
                 }
