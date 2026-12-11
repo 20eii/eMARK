@@ -4888,8 +4888,9 @@ private fun RoundControl(
                 // Ikon alih kamera profesional dengan dua panah rotasi dan lensa di tengah.
                 Canvas(Modifier.size(24.dp)) {
                     val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    val w = size.width
-                    val h = size.height
+                    // Qualify DrawScope.size: the enclosing composable parameter is also named size.
+                    val w = this.size.width
+                    val h = this.size.height
                     drawArc(
                         color = Color.White, startAngle = 205f, sweepAngle = 145f,
                         useCenter = false, topLeft = Offset(w * 0.18f, h * 0.18f),
