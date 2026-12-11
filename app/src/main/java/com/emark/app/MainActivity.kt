@@ -258,7 +258,7 @@ private fun CameraFoundationScreen() {
 
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashMode by remember { mutableStateOf("AUTO") }
-    var cameraControlsExpanded by remember { mutableStateOf(true) }
+    var cameraControlsExpanded by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showRatioPopup by remember { mutableStateOf(false) }
     var showTimerPopup by remember { mutableStateOf(false) }
