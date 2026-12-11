@@ -402,8 +402,10 @@ fun IphoneArcZoomDial(
     val safeMin = minZoom.coerceAtLeast(0.5f)
     val safeMax = maxZoom.coerceAtLeast(safeMin + 1.0f).coerceAtMost(25.0f)
     val safeRange = (safeMax - safeMin).coerceAtLeast(0.5f)
-    val degreesPerZoomUnit = if (safeRange <= 6f) 26f else 11f
+
+    val degreesPerZoomUnit = if (safeRange <= 6f) 26f else 12f
     val textMeasurer = rememberTextMeasurer()
+    // Selalu gunakan nilai zoom terbaru selama gesture berlangsung.
     val currentZoomRatio by rememberUpdatedState(zoomRatio)
     val currentOnZoomChange by rememberUpdatedState(onZoomChange)
 
@@ -419,6 +421,7 @@ fun IphoneArcZoomDial(
             25.0f to "600 MM"
         ).filter { (value, _) -> value in (safeMin - 0.01f)..(safeMax + 0.01f) }
     }
+
     val activeZoomLabel = remember(zoomRatio) {
         String.format(Locale.US, "%.1fx", zoomRatio)
     }
@@ -426,7 +429,7 @@ fun IphoneArcZoomDial(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(148.dp)
+            .height(156.dp)
             .pointerInput(safeMin, safeMax) {
                 detectHorizontalDragGestures { change, dragAmount ->
                     change.consume()
@@ -441,26 +444,29 @@ fun IphoneArcZoomDial(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    compositingStrategy = CompositingStrategy.Offscreen
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                 }
         ) {
             val w = size.width
-            val h = size.height
-            val radiusPx = w * 1.02f
+
+            // Patok puncak busur 18.dp dari atas Canvas.
+            val arcTopY = 18.dp.toPx()
+            val radiusPx = w * 1.0f
             val centerX = w / 2f
-            val centerY = h + radiusPx * 0.62f
+            val centerY = arcTopY + radiusPx
 
             drawCircle(
                 brush = Brush.verticalGradient(
                     0.0f to Color.Black.copy(alpha = 0.72f),
-                    0.35f to Color.Black.copy(alpha = 0.48f),
+                    0.45f to Color.Black.copy(alpha = 0.45f),
                     1.0f to Color.Black.copy(alpha = 0.12f)
                 ),
                 radius = radiusPx,
                 center = Offset(centerX, centerY)
             )
+
             drawCircle(
-                color = Color.White.copy(alpha = 0.28f),
+                color = Color.White.copy(alpha = 0.30f),
                 radius = radiusPx,
                 center = Offset(centerX, centerY),
                 style = Stroke(width = 1.3.dp.toPx())
@@ -475,11 +481,13 @@ fun IphoneArcZoomDial(
             for (idx in startIdx..endIdx) {
                 val angleDeg = -90f + idx * stepDeg
                 if (angleDeg < -138f || angleDeg > -42f) continue
+
                 val angleRad = Math.toRadians(angleDeg.toDouble())
                 val isMajor = idx % 5 == 0
                 val tickLen = if (isMajor) 10.5.dp.toPx() else 5.5.dp.toPx()
                 val outerR = radiusPx - 3.dp.toPx()
                 val innerR = outerR - tickLen
+
                 val pOuter = Offset(
                     x = centerX + (outerR * cos(angleRad)).toFloat(),
                     y = centerY + (outerR * sin(angleRad)).toFloat()
@@ -488,6 +496,7 @@ fun IphoneArcZoomDial(
                     x = centerX + (innerR * cos(angleRad)).toFloat(),
                     y = centerY + (innerR * sin(angleRad)).toFloat()
                 )
+
                 val isCenterPointerTick = abs(angleDeg - (-90f)) < (stepDeg * 0.55f)
                 drawLine(
                     color = when {
@@ -506,6 +515,7 @@ fun IphoneArcZoomDial(
             scaleMarks.forEach { (markZoom, mmText) ->
                 val angleDeg = -90f + (markZoom - zoomRatio) * degreesPerZoomUnit
                 if (angleDeg < -132f || angleDeg > -48f) return@forEach
+
                 val angleRad = Math.toRadians(angleDeg.toDouble())
                 val labelRadius = radiusPx - 28.dp.toPx()
                 val lx = centerX + (labelRadius * cos(angleRad)).toFloat()
@@ -515,7 +525,7 @@ fun IphoneArcZoomDial(
                 else String.format(Locale.US, "%.1f", markZoom).removeSuffix(".0")
 
                 val numStyle = TextStyle(
-                    color = if (isNearActive) AccentYellow else Color.White.copy(alpha = 0.90f),
+                    color = if (isNearActive) AccentYellow else Color.White.copy(alpha = 0.92f),
                     fontSize = 13.sp,
                     fontWeight = if (isNearActive) FontWeight.Bold else FontWeight.SemiBold
                 )
@@ -527,9 +537,10 @@ fun IphoneArcZoomDial(
                         y = ly - numLayout.size.height / 2f
                     )
                 )
+
                 val mmStyle = TextStyle(
                     color = if (isNearActive) AccentYellow.copy(alpha = 0.85f)
-                    else Color.White.copy(alpha = 0.50f),
+                    else Color.White.copy(alpha = 0.52f),
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -543,8 +554,9 @@ fun IphoneArcZoomDial(
                 )
             }
 
-            val tipY = centerY - radiusPx - 0.5.dp.toPx()
-            val baseY = tipY - 8.dp.toPx()
+            // Segitiga penunjuk kuning utuh di atas puncak busur.
+            val tipY = arcTopY - 2.dp.toPx()
+            val baseY = tipY - 8.5.dp.toPx()
             val halfW = 5.5.dp.toPx()
             val pointerPath = Path().apply {
                 moveTo(centerX, tipY)
@@ -557,8 +569,8 @@ fun IphoneArcZoomDial(
             drawRect(
                 brush = Brush.horizontalGradient(
                     0.00f to Color.Transparent,
-                    0.14f to Color.Black,
-                    0.86f to Color.Black,
+                    0.08f to Color.Black,
+                    0.92f to Color.Black,
                     1.00f to Color.Transparent
                 ),
                 blendMode = BlendMode.DstIn
@@ -572,7 +584,7 @@ fun IphoneArcZoomDial(
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 36.dp)
+                .padding(top = 52.dp)
         )
     }
 }
