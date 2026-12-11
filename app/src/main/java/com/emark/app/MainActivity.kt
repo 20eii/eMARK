@@ -1689,7 +1689,37 @@ private fun CameraFoundationScreen() {
                     }
                 }
 
-                // Panel bawah mengikuti layout revisi: Galeri, PHOTO/VIDEO, shutter, dan switch kamera.
+                // Area zoom transparan agar preview kamera tetap terlihat jelas.
+                if (!showTemplateEditor) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(280.dp)
+                            .background(Color.Transparent)
+                            .zIndex(8f),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        AnimatedVisibility(
+                            visible = showZoomDial,
+                            enter = fadeIn() + scaleIn(initialScale = 0.92f),
+                            exit = fadeOut() + scaleOut(targetScale = 0.92f),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 176.dp)
+                        ) {
+                            IphoneArcZoomDial(
+                                zoomRatio = zoomRatio,
+                                minZoom = minZoom,
+                                maxZoom = maxZoom,
+                                onZoomChange = { zoomRatio = it.coerceIn(minZoom, maxZoom) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+
+                // Panel glass hanya membungkus kontrol kamera utama.
                 if (!showTemplateEditor) {
                     Column(
                         modifier = Modifier
@@ -1723,20 +1753,6 @@ private fun CameraFoundationScreen() {
                             .padding(horizontal = 18.dp, vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        AnimatedVisibility(
-                            visible = showZoomDial,
-                            enter = fadeIn() + scaleIn(initialScale = 0.92f),
-                            exit = fadeOut() + scaleOut(targetScale = 0.92f)
-                        ) {
-                            IphoneArcZoomDial(
-                                zoomRatio = zoomRatio,
-                                minZoom = minZoom,
-                                maxZoom = maxZoom,
-                                onZoomChange = { zoomRatio = it.coerceIn(minZoom, maxZoom) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-
                         ZoomTriggerBadge(
                             zoomRatio = zoomRatio,
                             isExpanded = showZoomDial,
