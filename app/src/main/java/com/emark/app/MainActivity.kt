@@ -1,16 +1,35 @@
 package com.emark.app
 
 import android.Manifest
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.media.ThumbnailUtils
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
+import android.util.Size
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -21,6 +40,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,16 +60,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -62,12 +83,13 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val ScreenBlack = Color(0xFF08090B)
@@ -95,12 +117,19 @@ class MainActivity : ComponentActivity() {
 private fun CameraFoundationScreen() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+
     var granted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         )
     }
+    var audioGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        )
+    }
     var permissionRequested by remember { mutableStateOf(false) }
+
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashEnabled by remember { mutableStateOf(false) }
     var showingMore by remember { mutableStateOf(false) }
@@ -108,6 +137,15 @@ private fun CameraFoundationScreen() {
     var useFrontCamera by remember { mutableStateOf(false) }
 
     var cameraInstance by remember { mutableStateOf<Camera?>(null) }
+    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+    var activeRecording by remember { mutableStateOf<Recording?>(null) }
+    var isRecording by remember { mutableStateOf(false) }
+    var shutterFlashAlpha by remember { mutableFloatStateOf(0f) }
+
+    var latestMediaUri by remember { mutableStateOf<Uri?>(null) }
+    var latestThumbBitmap by remember { mutableStateOf<Bitmap?>(null) }
+
     var zoomRatio by remember { mutableFloatStateOf(1.0f) }
     var minZoom by remember { mutableFloatStateOf(1.0f) }
     var maxZoom by remember { mutableFloatStateOf(5.0f) }
@@ -120,19 +158,42 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted = it }
+    val permissionsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        granted = result[Manifest.permission.CAMERA] == true || granted
+        audioGranted = result[Manifest.permission.RECORD_AUDIO] == true || audioGranted
+    }
 
     LaunchedEffect(Unit) {
         if (!granted && !permissionRequested) {
             permissionRequested = true
-            permissionLauncher.launch(Manifest.permission.CAMERA)
+            permissionsLauncher.launch(
+                arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+            )
+        } else if (granted) {
+            val latest = loadLatestMedia(context)
+            latestMediaUri = latest?.first
+            latestThumbBitmap = latest?.second
         }
     }
 
-    LaunchedEffect(granted, useFrontCamera) {
+    LaunchedEffect(granted) {
+        if (granted && latestThumbBitmap == null) {
+            val latest = loadLatestMedia(context)
+            latestMediaUri = latest?.first
+            latestThumbBitmap = latest?.second
+        }
+    }
+
+    // Bind CameraX Preview + ImageCapture + VideoCapture
+    LaunchedEffect(granted, useFrontCamera, selectedMode) {
         if (granted) {
+            // Hentikan perekaman aktif jika mode atau kamera diganti
+            activeRecording?.stop()
+            activeRecording = null
+            isRecording = false
+
             val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
             cameraProviderFuture.addListener({
                 try {
@@ -140,21 +201,57 @@ private fun CameraFoundationScreen() {
                     val preview = Preview.Builder().build().also {
                         it.surfaceProvider = previewView.surfaceProvider
                     }
+
+                    val builtImageCapture = ImageCapture.Builder()
+                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                        .build()
+
+                    val recorder = Recorder.Builder()
+                        .setQualitySelector(QualitySelector.from(Quality.HIGHEST))
+                        .build()
+                    val builtVideoCapture = VideoCapture.withOutput(recorder)
+
                     cameraProvider.unbindAll()
-                    val boundCamera = cameraProvider.bindToLifecycle(
-                        lifecycleOwner,
-                        if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
-                        preview
-                    )
+
+                    val selector = if (useFrontCamera) {
+                        CameraSelector.DEFAULT_FRONT_CAMERA
+                    } else {
+                        CameraSelector.DEFAULT_BACK_CAMERA
+                    }
+
+                    val boundCamera = if (selectedMode == "VIDEO") {
+                        cameraProvider.bindToLifecycle(
+                            lifecycleOwner,
+                            selector,
+                            preview,
+                            builtVideoCapture
+                        )
+                    } else {
+                        cameraProvider.bindToLifecycle(
+                            lifecycleOwner,
+                            selector,
+                            preview,
+                            builtImageCapture
+                        )
+                    }
+
                     cameraInstance = boundCamera
+                    imageCapture = builtImageCapture
+                    videoCapture = builtVideoCapture
 
                     val zoomState = boundCamera.cameraInfo.zoomState.value
                     val newMin = zoomState?.minZoomRatio ?: 1.0f
                     val newMax = (zoomState?.maxZoomRatio ?: 5.0f).coerceAtLeast(newMin + 0.5f)
                     minZoom = newMin
                     maxZoom = newMax
-                    zoomRatio = 1.0f.coerceIn(newMin, newMax)
+                    zoomRatio = zoomRatio.coerceIn(newMin, newMax)
                     boundCamera.cameraControl.setZoomRatio(zoomRatio)
+
+                    if (boundCamera.cameraInfo.hasFlashUnit() && !useFrontCamera) {
+                        boundCamera.cameraControl.enableTorch(flashEnabled)
+                    } else {
+                        flashEnabled = false
+                    }
                 } catch (_: Exception) {
                 }
             }, ContextCompat.getMainExecutor(context))
@@ -168,6 +265,129 @@ private fun CameraFoundationScreen() {
         }
     }
 
+    LaunchedEffect(flashEnabled, cameraInstance, useFrontCamera) {
+        try {
+            val cam = cameraInstance ?: return@LaunchedEffect
+            if (cam.cameraInfo.hasFlashUnit() && !useFrontCamera) {
+                cam.cameraControl.enableTorch(flashEnabled)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    val animatedFlashAlpha by animateFloatAsState(
+        targetValue = shutterFlashAlpha,
+        label = "shutter_flash_alpha"
+    )
+
+    LaunchedEffect(shutterFlashAlpha) {
+        if (shutterFlashAlpha > 0f) {
+            kotlinx.coroutines.delay(90L)
+            shutterFlashAlpha = 0f
+        }
+    }
+
+    fun takePhoto() {
+        val capture = imageCapture ?: return
+        val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
+        val contentValues = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_$name")
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/eMARK")
+            }
+        }
+        val outputOptions = ImageCapture.OutputFileOptions.Builder(
+            context.contentResolver,
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            contentValues
+        ).build()
+
+        shutterFlashAlpha = 0.55f
+        capture.takePicture(
+            outputOptions,
+            ContextCompat.getMainExecutor(context),
+            object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                    val savedUri = outputFileResults.savedUri
+                    latestMediaUri = savedUri
+                    latestThumbBitmap = loadLatestMedia(context)?.second
+                    Toast.makeText(context, "Foto tersimpan", Toast.LENGTH_SHORT).show()
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    Toast.makeText(context, "Gagal mengambil foto", Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
+    }
+
+    fun toggleVideoRecording() {
+        val currentRec = activeRecording
+        if (currentRec != null && isRecording) {
+            currentRec.stop()
+            activeRecording = null
+            isRecording = false
+            return
+        }
+
+        val vidCap = videoCapture ?: return
+        val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
+        val contentValues = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_VID_$name")
+            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/eMARK")
+            }
+        }
+        val mediaStoreOutput = MediaStoreOutputOptions.Builder(
+            context.contentResolver,
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        ).setContentValues(contentValues).build()
+
+        val pendingRecording = vidCap.output.prepareRecording(context, mediaStoreOutput).apply {
+            if (audioGranted && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                withAudioEnabled()
+            }
+        }
+
+        activeRecording = pendingRecording.start(ContextCompat.getMainExecutor(context)) { event ->
+            when (event) {
+                is VideoRecordEvent.Start -> {
+                    isRecording = true
+                }
+                is VideoRecordEvent.Finalize -> {
+                    isRecording = false
+                    activeRecording = null
+                    if (!event.hasError()) {
+                        latestMediaUri = event.outputResults.outputUri
+                        latestThumbBitmap = loadLatestMedia(context)?.second
+                        Toast.makeText(context, "Video tersimpan", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Gagal menyimpan video", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
+    fun openGallery() {
+        val uri = latestMediaUri
+        val intent = if (uri != null) {
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, if (selectedMode == "VIDEO") "video/*" else "image/*")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } else {
+            Intent(Intent.ACTION_VIEW, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+        }
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(context, "Tidak ada aplikasi galeri yang tersedia", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     if (granted) {
         Box(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
             AndroidView(
@@ -175,12 +395,21 @@ private fun CameraFoundationScreen() {
                 factory = { previewView }
             )
 
-            // Baris Kontrol Atas: Flash di kiri atas, Night di kanan atas.
+            // Efek kilatan singkat saat foto diambil
+            if (animatedFlashAlpha > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.White.copy(alpha = animatedFlashAlpha))
+                )
+            }
+
+            // Baris Kontrol Atas: Flash di kiri atas & Bulan Sabit di kanan atas
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(92.dp)
+                    .height(88.dp)
                     .background(Color(0x66000000))
                     .statusBarsPadding()
                     .padding(horizontal = 24.dp),
@@ -192,6 +421,24 @@ private fun CameraFoundationScreen() {
                     active = flashEnabled,
                     onClick = { flashEnabled = !flashEnabled }
                 )
+
+                if (isRecording) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color(0xAA18181A))
+                            .border(1.dp, Color(0xFFE53945).copy(alpha = 0.8f), CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "● REC",
+                            color = Color(0xFFE53945),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
                 TopCameraIcon(
                     kind = "night",
                     active = nightModeEnabled,
@@ -199,6 +446,7 @@ private fun CameraFoundationScreen() {
                 )
             }
 
+            // Dek Kontrol Bawah
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -247,7 +495,7 @@ private fun CameraFoundationScreen() {
                     }
                 }
 
-                // Tombol zoom kecil tepat di atas shutter, rata tengah dan di luar kartu
+                // Tombol zoom kecil di atas mode selector & shutter
                 ZoomTriggerBadge(
                     zoomRatio = zoomRatio,
                     isExpanded = showZoomDial,
@@ -265,17 +513,17 @@ private fun CameraFoundationScreen() {
                         val nextPreset = if (zoomRatio < 1.5f) 2.0f else 1.0f
                         zoomRatio = nextPreset.coerceIn(minZoom, maxZoom)
                     },
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = 8.dp)
                 )
 
-                // Pemilih mode VIDEO / PHOTO berada di atas tombol zoom dan shutter
+                // Pemilih mode VIDEO / PHOTO di atas tombol shutter
                 ModeSelectorLiquidGlass(
                     selectedMode = selectedMode,
                     onModeSelected = { selectedMode = it },
-                    modifier = Modifier.padding(bottom = 10.dp)
+                    modifier = Modifier.padding(bottom = 14.dp)
                 )
 
-                // Baris shutter tetap di tengah, tombol 9 titik di kanan
+                // Baris Tengah: tombol shutter di tengah, 9 titik di kanan
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -287,11 +535,22 @@ private fun CameraFoundationScreen() {
                             .align(Alignment.Center)
                             .size(86.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.28f))
+                            .background(
+                                if (isRecording) Color(0xFFE53945).copy(alpha = 0.35f)
+                                else Color.White.copy(alpha = 0.28f)
+                            )
                             .padding(5.dp)
-                            .clip(CircleShape)
-                            .background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
-                            .clickable { },
+                            .clip(if (isRecording) RoundedCornerShape(24.dp) else CircleShape)
+                            .background(
+                                if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White
+                            )
+                            .clickable {
+                                if (selectedMode == "VIDEO") {
+                                    toggleVideoRecording()
+                                } else {
+                                    takePhoto()
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {}
 
@@ -307,7 +566,7 @@ private fun CameraFoundationScreen() {
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Galeri di kiri dan switch kamera di kanan
+                // Baris Bawah: galeri di kiri & alih kamera di kanan
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -319,8 +578,9 @@ private fun CameraFoundationScreen() {
                         symbol = "gallery",
                         active = false,
                         size = 52,
-                        onClick = { },
-                        gallery = true
+                        onClick = { openGallery() },
+                        gallery = true,
+                        thumbnail = latestThumbBitmap
                     )
 
                     RoundControl(
@@ -344,6 +604,43 @@ private fun CameraFoundationScreen() {
     }
 }
 
+private fun loadLatestMedia(context: Context): Pair<Uri, Bitmap?>? {
+    return try {
+        val projection = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED)
+        context.contentResolver.query(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            projection,
+            null,
+            null,
+            "${MediaStore.Images.Media.DATE_ADDED} DESC"
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID))
+                val uri = Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toString())
+                val thumb = try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        context.contentResolver.loadThumbnail(uri, Size(128, 128), null)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        ThumbnailUtils.extractThumbnail(
+                            MediaStore.Images.Media.getBitmap(context.contentResolver, uri),
+                            128,
+                            128
+                        )
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+                uri to thumb
+            } else {
+                null
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
 @Composable
 private fun ZoomTriggerBadge(
     zoomRatio: Float,
@@ -361,11 +658,11 @@ private fun ZoomTriggerBadge(
 
     Box(
         modifier = modifier
-            .size(48.dp)
+            .size(36.dp)
             .clip(CircleShape)
             .background(if (isExpanded) AccentYellow.copy(alpha = 0.22f) else Color(0x5518181A))
             .border(
-                width = 1.2.dp,
+                width = 1.1.dp,
                 color = if (isExpanded) AccentYellow else Color.White.copy(alpha = 0.28f),
                 shape = CircleShape
             )
@@ -390,7 +687,7 @@ private fun ZoomTriggerBadge(
         Text(
             text = formattedZoom,
             color = if (isExpanded || zoomRatio > 1.05f) AccentYellow else Color.White,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold
         )
     }
@@ -410,8 +707,6 @@ fun IphoneArcZoomDial(
 
     val degreesPerZoomUnit = if (safeRange <= 6f) 26f else 12f
     val textMeasurer = rememberTextMeasurer()
-    val currentZoomRatio by rememberUpdatedState(zoomRatio)
-    val currentOnZoomChange by rememberUpdatedState(onZoomChange)
 
     val scaleMarks = remember(safeMin, safeMax) {
         listOf(
@@ -438,9 +733,7 @@ fun IphoneArcZoomDial(
                 detectHorizontalDragGestures { change, dragAmount ->
                     change.consume()
                     val deltaZoom = (dragAmount / 220f) * safeRange
-                    currentOnZoomChange(
-                        (currentZoomRatio + deltaZoom).coerceIn(safeMin, safeMax)
-                    )
+                    onZoomChange((zoomRatio + deltaZoom).coerceIn(safeMin, safeMax))
                 }
             }
     ) {
@@ -448,10 +741,11 @@ fun IphoneArcZoomDial(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                    compositingStrategy = CompositingStrategy.Offscreen
                 }
         ) {
             val w = size.width
+
             val arcTopY = 18.dp.toPx()
             val radiusPx = w * 1.0f
             val centerX = w / 2f
@@ -592,6 +886,7 @@ fun IphoneArcZoomDial(
         )
     }
 }
+
 @Composable
 fun ModeSelectorLiquidGlass(
     selectedMode: String,
@@ -614,27 +909,26 @@ fun ModeSelectorLiquidGlass(
         label = "liquid_pill_stretch"
     )
 
-    val containerGlassBrush = Brush.verticalGradient(
+    val outerCapsuleBg = Brush.verticalGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.14f),
-            Color.White.copy(alpha = 0.05f)
+            Color(0x99242321),
+            Color(0x77161514)
         )
     )
-    val containerBorderBrush = Brush.linearGradient(
+    val outerCapsuleBorder = Brush.linearGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.36f),
-            Color.White.copy(alpha = 0.10f),
-            Color.White.copy(alpha = 0.22f)
+            Color.White.copy(alpha = 0.28f),
+            Color.White.copy(alpha = 0.08f),
+            Color.White.copy(alpha = 0.18f)
         )
     )
 
-    // Kapsul kaca luar tetap membungkus dua pil yang terpisah.
     Row(
         modifier = modifier
             .wrapContentSize()
             .clip(CircleShape)
-            .background(containerGlassBrush)
-            .border(1.dp, containerBorderBrush, CircleShape)
+            .background(outerCapsuleBg)
+            .border(1.dp, outerCapsuleBorder, CircleShape)
             .padding(4.dp)
             .pointerInput(selectedIndex) {
                 detectHorizontalDragGestures(
@@ -667,7 +961,7 @@ fun ModeSelectorLiquidGlass(
                     }
                 )
             },
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         modes.forEach { mode ->
@@ -696,20 +990,7 @@ fun ModeSelectorLiquidGlass(
                     Color.White.copy(alpha = 0.25f)
                 )
             )
-            val inactivePillBrush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.08f),
-                    Color.White.copy(alpha = 0.03f)
-                )
-            )
-            val inactivePillBorder = Brush.linearGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.22f),
-                    Color.White.copy(alpha = 0.08f)
-                )
-            )
 
-            // Masing-masing VIDEO dan PHOTO punya pil sendiri
             Box(
                 modifier = Modifier
                     .graphicsLayer {
@@ -717,10 +998,10 @@ fun ModeSelectorLiquidGlass(
                         this.scaleY = scaleY
                     }
                     .clip(CircleShape)
-                    .background(if (isSelected) activePillBrush else inactivePillBrush)
+                    .background(if (isSelected) activePillBrush else Color.Transparent)
                     .border(
-                        width = if (isSelected) 1.2.dp else 1.dp,
-                        brush = if (isSelected) activePillBorder else inactivePillBorder,
+                        width = if (isSelected) 1.2.dp else 0.dp,
+                        brush = if (isSelected) activePillBorder else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)),
                         shape = CircleShape
                     )
                     .clickable(
@@ -809,7 +1090,8 @@ private fun RoundControl(
     active: Boolean = false,
     size: Int = 52,
     onClick: () -> Unit,
-    gallery: Boolean = false
+    gallery: Boolean = false,
+    thumbnail: Bitmap? = null
 ) {
     if (gallery) {
         Box(
@@ -820,8 +1102,18 @@ private fun RoundControl(
                 .padding(3.dp)
                 .clip(CircleShape)
                 .background(Color.Black)
-                .clickable(onClick = onClick)
-        )
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            if (thumbnail != null) {
+                Image(
+                    bitmap = thumbnail.asImageBitmap(),
+                    contentDescription = "Galeri terakhir",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
     } else {
         Box(
             modifier = Modifier
