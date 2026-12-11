@@ -152,6 +152,7 @@ import java.io.FileInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import dev.chrisbanes.haze.*
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -1131,6 +1132,7 @@ private fun CameraFoundationScreen() {
 
         granted -> {
             BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
+                val cameraHazeState = rememberHazeState()
                 val activeRatioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
                 val portraitAspectRatio = when (activeRatioKey) {
                     "16:9" -> 9f / 16f
@@ -1169,6 +1171,7 @@ private fun CameraFoundationScreen() {
                         .size(previewWidth, previewHeight)
                         .align(Alignment.Center)
                         .clipToBounds()
+                        .hazeSource(cameraHazeState)
                         .pointerInput(cameraInstance) {
                             detectTapGestures { tapOffset ->
                                 cameraControlsExpanded = false
@@ -1244,6 +1247,24 @@ private fun CameraFoundationScreen() {
                     )
                 }
 
+                // Scrim gradient menjaga kontras elemen kamera tanpa menutup preview.
+                if (!showTemplateEditor) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to Color.Black.copy(alpha = 0.20f),
+                                        0.16f to Color.Transparent,
+                                        0.70f to Color.Transparent,
+                                        1.0f to Color.Black.copy(alpha = 0.26f)
+                                    )
+                                )
+                            )
+                    )
+                }
+
                 if (countdownIsActive && countdownRemaining > 0) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -1264,6 +1285,33 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .fillMaxSize()
                             .background(Color.White.copy(alpha = animatedFlashAlpha))
+                    )
+                }
+
+                // Glass blur di tepi atas; kontrol tetap berada di layer terpisah agar seluruh aksi tetap bisa disentuh.
+                if (!showTemplateEditor) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(116.dp)
+                            .align(Alignment.TopCenter)
+                            .zIndex(9f)
+                            .hazeEffect(
+                                cameraHazeState,
+                                style = HazeStyle(
+                                    blurRadius = 28.dp,
+                                    tint = HazeTint(Color(0x30252A32))
+                                )
+                            )
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color(0x70212630),
+                                        Color(0x38212630),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
                     )
                 }
 
@@ -1647,13 +1695,32 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(BottomPanelTop, BottomPanelBottom)
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .clip(RoundedCornerShape(30.dp))
+                            .hazeEffect(
+                                cameraHazeState,
+                                style = HazeStyle(
+                                    blurRadius = 30.dp,
+                                    tint = HazeTint(Color(0x40212630))
                                 )
                             )
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color(0x4A343A45),
+                                        Color(0xA8171B22)
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.07f))
+                                ),
+                                shape = RoundedCornerShape(30.dp)
+                            )
                             .navigationBarsPadding()
-                            .padding(horizontal = 22.dp, vertical = 14.dp),
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         AnimatedVisibility(
