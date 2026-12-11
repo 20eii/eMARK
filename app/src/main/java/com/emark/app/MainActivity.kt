@@ -3188,46 +3188,51 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
 
 private fun loadLatestMedia(context: Context): Pair<Uri, Bitmap?>? {
     return try {
-        val collection = MediaStore.Files.getContentUri("external")
-        val projection = arrayOf(
-            MediaStore.Files.FileColumns._ID,
-            MediaStore.Files.FileColumns.DATE_ADDED,
-            MediaStore.Files.FileColumns.MEDIA_TYPE
-        )
-        val selection = "${MediaStore.Files.FileColumns.MEDIA_TYPE}=? OR ${MediaStore.Files.FileColumns.MEDIA_TYPE}=?"
-        val selectionArgs = arrayOf(
-            MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString(),
-            MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString()
-        )
-        context.contentResolver.query(
-            collection,
-            projection,
-            selection,
-            selectionArgs,
-            "${MediaStore.Files.FileColumns.DATE_ADDED} DESC"
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID))
-                val uri = Uri.withAppendedId(collection, id)
-                val thumb = try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        context.contentResolver.loadThumbnail(uri, Size(128, 128), null)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        ThumbnailUtils.extractThumbnail(
-                            MediaStore.Images.Media.getBitmap(context.contentResolver, uri),
-                            128,
-                            128
-                        )
-                    }
-                } catch (_: Exception) {
+        fun findLatest(collection: Uri, idColumn: String, dateColumn: String): Pair<Uri, Long>? {
+            return context.contentResolver.query(
+                collection,
+                arrayOf(idColumn, dateColumn),
+                null,
+                null,
+                "$dateColumn DESC"
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) {
                     null
+                } else {
+                    val id = cursor.getLong(cursor.getColumnIndexOrThrow(idColumn))
+                    val date = cursor.getLong(cursor.getColumnIndexOrThrow(dateColumn))
+                    Uri.withAppendedPath(collection, id.toString()) to date
                 }
-                uri to thumb
-            } else {
-                null
             }
         }
+
+        val latestImage = findLatest(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.Media.DATE_ADDED
+        )
+        val latestVideo = findLatest(
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DATE_ADDED
+        )
+        val latest = listOfNotNull(latestImage, latestVideo).maxByOrNull { it.second } ?: return null
+        val uri = latest.first
+        val thumb = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                context.contentResolver.loadThumbnail(uri, Size(128, 128), null)
+            } else {
+                @Suppress("DEPRECATION")
+                ThumbnailUtils.extractThumbnail(
+                    MediaStore.Images.Media.getBitmap(context.contentResolver, uri),
+                    128,
+                    128
+                )
+            }
+        } catch (_: Exception) {
+            null
+        }
+        uri to thumb
     } catch (_: Exception) {
         null
     }
