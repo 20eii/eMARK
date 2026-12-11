@@ -78,6 +78,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -378,6 +379,8 @@ private fun CameraFoundationScreen() {
     var focusIndicatorPosition by remember { mutableStateOf(Offset.Zero) }
     var showFocusIndicator by remember { mutableStateOf(false) }
     var focusAnimationSequence by remember { mutableIntStateOf(0) }
+    var showExposureControl by remember { mutableStateOf(false) }
+    var exposureAnimationSequence by remember { mutableIntStateOf(0) }
 
     var zoomRatio by remember { mutableFloatStateOf(1.0f) }
     var minZoom by remember { mutableFloatStateOf(1.0f) }
@@ -414,6 +417,14 @@ private fun CameraFoundationScreen() {
             showFocusIndicator = true
             delay(850L)
             showFocusIndicator = false
+        }
+    }
+
+    LaunchedEffect(exposureAnimationSequence) {
+        if (exposureAnimationSequence > 0) {
+            showExposureControl = true
+            delay(3000L)
+            showExposureControl = false
         }
     }
 
@@ -1180,6 +1191,8 @@ private fun CameraFoundationScreen() {
 
                                 focusIndicatorPosition = tapOffset
                                 focusAnimationSequence += 1
+                                showExposureControl = true
+                                exposureAnimationSequence += 1
 
                                 val currentCamera = cameraInstance
                                 if (currentCamera != null) {
@@ -1243,6 +1256,12 @@ private fun CameraFoundationScreen() {
                     FocusReticle(
                         visible = showFocusIndicator,
                         position = focusIndicatorPosition,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    ExposureControlOverlay(
+                        camera = cameraInstance,
+                        position = focusIndicatorPosition,
+                        visible = showExposureControl,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -2041,6 +2060,112 @@ private fun FocusReticle(
                 radius = 2.dp.toPx(),
                 center = Offset(size.width / 2f, size.height / 2f)
             )
+        }
+    }
+}
+
+
+@Composable
+private fun ExposureControlOverlay(
+    camera: Camera?,
+    position: Offset,
+    visible: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val exposureState = camera?.cameraInfo?.exposureState
+    val range = exposureState?.exposureCompensationRange
+    var exposureIndex by remember(camera) {
+        mutableIntStateOf(exposureState?.exposureCompensationIndex ?: 0)
+    }
+
+    LaunchedEffect(camera, exposureState?.exposureCompensationIndex) {
+        exposureIndex = exposureState?.exposureCompensationIndex ?: 0
+    }
+
+    if (camera == null || range == null || range.lower == range.upper) return
+
+    BoxWithConstraints(modifier) {
+        val sliderWidth = with(density) { 40.dp.toPx() }
+        val sliderHeight = with(density) { 144.dp.toPx() }
+        val left = (position.x + with(density) { 46.dp.toPx() })
+            .coerceIn(0f, (constraints.maxWidth - sliderWidth).coerceAtLeast(0f))
+        val top = (position.y - sliderHeight / 2f)
+            .coerceIn(0f, (constraints.maxHeight - sliderHeight).coerceAtLeast(0f))
+        val fraction = ((exposureIndex - range.lower).toFloat() /
+            (range.upper - range.lower).toFloat()).coerceIn(0f, 1f)
+
+        AnimatedVisibility(
+            visible = visible,
+            modifier = Modifier.offset {
+                IntOffset(left.roundToInt(), top.roundToInt())
+            },
+            enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.9f),
+            exit = fadeOut(tween(180))
+        ) {
+            Box(
+                Modifier
+                    .size(width = 40.dp, height = 144.dp)
+                    .pointerInput(camera, range) {
+                        detectTapGestures { tap ->
+                            val f = (1f - tap.y / size.height).coerceIn(0f, 1f)
+                            val next = (range.lower + f * (range.upper - range.lower))
+                                .roundToInt().coerceIn(range.lower, range.upper)
+                            exposureIndex = next
+                            camera.cameraControl.setExposureCompensationIndex(next)
+                        }
+                    }
+                    .pointerInput(camera, range) {
+                        detectVerticalDragGestures { change, dragAmount ->
+                            change.consume()
+                            val nextFloat = exposureIndex -
+                                (dragAmount / size.height) * (range.upper - range.lower)
+                            val next = nextFloat.roundToInt().coerceIn(range.lower, range.upper)
+                            if (next != exposureIndex) {
+                                exposureIndex = next
+                                camera.cameraControl.setExposureCompensationIndex(next)
+                            }
+                        }
+                    }
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val centerX = size.width / 2f
+                    val topY = 10.dp.toPx()
+                    val bottomY = size.height - 10.dp.toPx()
+                    val thumbY = bottomY - fraction * (bottomY - topY)
+                    drawLine(
+                        Color.White.copy(alpha = 0.78f),
+                        Offset(centerX, topY),
+                        Offset(centerX, bottomY),
+                        strokeWidth = 2.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    for (tick in 0..4) {
+                        val y = topY + (bottomY - topY) * tick / 4f
+                        drawLine(
+                            Color.White.copy(alpha = 0.55f),
+                            Offset(centerX - 5.dp.toPx(), y),
+                            Offset(centerX + 5.dp.toPx(), y),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    }
+                    drawCircle(
+                        Color(0xFF17191D).copy(alpha = 0.92f),
+                        radius = 11.dp.toPx(),
+                        center = Offset(centerX, thumbY)
+                    )
+                    drawCircle(
+                        AccentYellow,
+                        radius = 8.dp.toPx(),
+                        center = Offset(centerX, thumbY)
+                    )
+                    drawCircle(
+                        Color.White,
+                        radius = 3.dp.toPx(),
+                        center = Offset(centerX, thumbY)
+                    )
+                }
+            }
         }
     }
 }
