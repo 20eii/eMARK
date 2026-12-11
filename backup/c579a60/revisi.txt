@@ -8,26 +8,26 @@ Hapus tombol Settings dari samping shutter.
 Sesuaikan seluruh ikon dengan fungsi dan aksi masing-masing.
 Perilaku otomatis:
 Saat aplikasi dimulai, pil header terbuka.
-Setelah 300 ms, pil menutup otomatis.
+Setelah 1 detik, pil menutup otomatis.
 Saat pil diketuk, pil terbuka.
-Jika tidak ada sentuhan selama 1 detik, pil menutup otomatis.
-Aktivitas atau sentuhan baru memperbarui waktu penutupan otomatis.
+Pil akan tertutup saat icon x disentuh.
+Aktivitas atau sentuhan di luar pil mempengaruhi penutupan otomatis.
 2. Posisi pil REC dan header
 Ketentuan:
-Pil REC berada di sebelah kiri, pil header di sebelah kanan.
+Pil REC berada di sebelah center, pil header di sebelah kiri.
 Pil REC muncul ketika perekaman dimulai.
 Pil REC berisi dot merah berkedip dan timer berjalan.
-Pil REC menggunakan latar hitam transparan.
+Pil REC menggunakan latar glass.
 Ketika header dibuka saat REC aktif:
 Pil REC bergeser ke atas.
-Pil header bergeser ke samping.
+Pil header bergeser ke samping kanan.
 Keduanya menyesuaikan jarak agar tidak bertumpuk.
 Susunan dan ukuran ikon header tetap rapi.
 Gunakan animasi perpindahan yang halus.
 Pastikan kedua pil tidak keluar dari area aman layar.
 3. Zoom
 Pertahankan fitur zoom diagonal dari file backup.
-Gunakan tiga preset: 0.5x, 1x, dan 2x.
+Gunakan 5 preset: 0.5x, 0.6, 1x, 2x, 3x, 4x dan 5x.
 Saat aplikasi baru dibuka, tampilkan semua preset yang didukung.
 Setelah preset dipilih, sembunyikan ketiga pilihan dan tampilkan hanya angka zoom terpilih.
 Saat aplikasi dimulai ulang, ketiga preset yang didukung tampil kembali.
@@ -39,7 +39,6 @@ Perbarui daftar saat kamera depan/belakang berganti.
 Pertahankan kartu rasio melayang dari backup.
 Posisi di atas preview kamera.
 Pilihan 4:3, 16:9, dan 1:1.
-Ada tombol Selesai.
 Ketukan area luar menutup kartu.
 Pertahankan animasi fade dan scale.
 Jangan menggantinya dengan pengaturan rasio di dalam Settings.
@@ -50,7 +49,7 @@ Pertahankan fungsi galeri, PHOTO/VIDEO, shutter, dan kamera switch.
 Tombol Settings tidak lagi berada di samping shutter.
 6. Aturan pengerjaan
 Gunakan backup c579a60 sebagai dasar.
-Gunakan file baru sebagai sumber desain dan fitur yang disepakati.
+Gunakan file baru sebagai sumber desain dan fitur yang disepakati yaitu file mainactivity revisi.kt
 Audit perbedaan kedua file sebelum penggabungan.
 Jangan membuat ulang struktur proyek.
 Pertahankan fitur lama yang tidak diminta untuk diubah.
