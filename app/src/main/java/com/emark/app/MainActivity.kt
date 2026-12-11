@@ -487,7 +487,7 @@ private fun CameraFoundationScreen() {
                             .apply { setCropAspectRatio(ratio) }
 
                         val recorder = Recorder.Builder()
-                            .setQualitySelector(QualitySelector.from(Quality.HIGHEST))
+                            .setQualitySelector(QualitySelector.from(Quality.FHD, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
                             .build()
                         val builtVideoCapture = VideoCapture.withOutput(recorder)
 
