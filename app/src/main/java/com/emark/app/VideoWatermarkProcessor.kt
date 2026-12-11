@@ -101,7 +101,7 @@ private fun createOverlayBitmap(
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         setShadowLayer(5f, 0f, 2f, Color.BLACK)
     }
-    val renderedLines = lines.flatMap { it.split('\\n') }
+    val renderedLines = lines.flatMap { it.split('\n') }
     val lineHeight = textSize * 1.35f
     val blockHeight = renderedLines.size * lineHeight + margin * 1.5f
     val scrim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
