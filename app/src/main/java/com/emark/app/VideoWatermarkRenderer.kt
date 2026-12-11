@@ -31,7 +31,7 @@ import kotlin.math.min
  * Exports a new MP4 with a raster watermark composited into every video frame.
  * The input is never modified. The caller must save only the returned output file.
  */
-@OptIn(UnstableApi::class)
+@UnstableApi
 internal suspend fun renderVideoWithWatermark(
     context: Context,
     inputFile: File,
