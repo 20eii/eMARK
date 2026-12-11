@@ -996,43 +996,10 @@ private fun CameraFoundationScreen() {
         granted -> {
             BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
                 val hazeState = rememberHazeState()
-                val activeRatioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
-                val portraitAspectRatio = when (activeRatioKey) {
-                    "16:9" -> 9f / 16f
-                    "1:1" -> 1f
-                    else -> 3f / 4f
-                }
-                val previewAspectRatio = if (maxWidth > maxHeight) {
-                    1f / portraitAspectRatio
-                } else {
-                    portraitAspectRatio
-                }
-                val screenAspectRatio = maxWidth / maxHeight
-                val targetWidth: androidx.compose.ui.unit.Dp
-                val targetHeight: androidx.compose.ui.unit.Dp
-                if (screenAspectRatio > previewAspectRatio) {
-                    targetHeight = maxHeight
-                    targetWidth = maxHeight * previewAspectRatio
-                } else {
-                    targetWidth = maxWidth
-                    targetHeight = maxWidth / previewAspectRatio
-                }
-
-                val previewWidth by animateDpAsState(
-                    targetValue = targetWidth,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                    label = "preview_width"
-                )
-                val previewHeight by animateDpAsState(
-                    targetValue = targetHeight,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                    label = "preview_height"
-                )
-
+                // Mockup menggunakan preview kamera penuh; rasio capture tetap diatur terpisah.
                 Box(
                     modifier = Modifier
-                        .size(previewWidth, previewHeight)
-                        .align(Alignment.Center)
+                        .fillMaxSize()
                         .clipToBounds()
                 ) {
                     AndroidView(
@@ -1071,7 +1038,9 @@ private fun CameraFoundationScreen() {
                             currentTimeMillis = currentTimeMillis,
                             photoCode = previewPhotoCode,
                             hazeState = hazeState,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bottom = maxHeight * 0.27f)
                         )
                     }
                 }
@@ -1423,6 +1392,18 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
+                            .hazeEffect(state = hazeState) {
+                                blurRadius = 40.dp
+                            }
+                            .background(
+                                Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to Color.Transparent,
+                                        0.22f to Color(0x3D1E2127),
+                                        1.0f to Color(0x6615171B)
+                                    )
+                                )
+                            )
                             .navigationBarsPadding()
                             .padding(top = 10.dp, bottom = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
