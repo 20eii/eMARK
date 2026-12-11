@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
+import android.os.Looper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -590,6 +591,17 @@ private fun CameraFoundationScreen() {
                     wmConfig.addressEnabled || wmConfig.coordEnabled ||
                     wmConfig.weatherEnabled || wmConfig.altitudeEnabled
                 )
+                val locationPermissionGranted =
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (needsFreshLocation && !locationPermissionGranted) {
+                    isCapturingPhoto = false
+                    locationPermissionLauncher.launch(
+                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                    )
+                    return@launch
+                }
+
                 val locationData = if (needsFreshLocation) {
                     withContext(Dispatchers.IO) { fetchWatermarkLocation(context) }
                 } else null
@@ -3205,6 +3217,34 @@ private data class WatermarkLocationData(
     val altitude: String
 )
 
+private suspend fun requestSingleLocation(manager: LocationManager, provider: String): Location? {
+    return withTimeoutOrNull(12_000L) {
+        suspendCancellableCoroutine { continuation ->
+            val listener = object : android.location.LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    if (continuation.isActive) continuation.resume(location)
+                    try { manager.removeUpdates(this) } catch (_: SecurityException) { }
+                }
+
+                @Deprecated("Deprecated in Android API")
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+
+                override fun onProviderEnabled(provider: String) = Unit
+                override fun onProviderDisabled(provider: String) = Unit
+            }
+            try {
+                @Suppress("DEPRECATION")
+                manager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+            } catch (_: Exception) {
+                if (continuation.isActive) continuation.resume(null)
+            }
+            continuation.invokeOnCancellation {
+                try { manager.removeUpdates(listener) } catch (_: SecurityException) { }
+            }
+        }
+    }
+}
+
 private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationData? {
     return withContext(Dispatchers.IO) {
         val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -3219,9 +3259,9 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
                 }
 
             var location: Location? = null
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                for (provider in providers) {
-                    val current = withTimeoutOrNull(12_000L) {
+            for (provider in providers) {
+                val current = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    withTimeoutOrNull(12_000L) {
                         suspendCancellableCoroutine<Location?> { continuation ->
                             try {
                                 manager.getCurrentLocation(provider, null, context.mainExecutor) { result ->
@@ -3232,10 +3272,12 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
                             }
                         }
                     }
-                    if (current != null) {
-                        location = current
-                        break
-                    }
+                } else {
+                    requestSingleLocation(manager, provider)
+                }
+                if (current != null) {
+                    location = current
+                    break
                 }
             }
 
