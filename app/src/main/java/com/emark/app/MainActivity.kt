@@ -998,7 +998,7 @@ fun ModeSelectorLiquidGlass(
                         this.scaleY = scaleY
                     }
                     .clip(CircleShape)
-                    .background(if (isSelected) activePillBrush else Color.Transparent)
+                    .background(if (isSelected) activePillBrush else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)))
                     .border(
                         width = if (isSelected) 1.2.dp else 0.dp,
                         brush = if (isSelected) activePillBorder else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)),
