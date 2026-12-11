@@ -41,7 +41,7 @@ import androidx.camera.core.Preview
 import androidx.camera.extensions.ExtensionMode
 import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
@@ -136,6 +136,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FileInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -305,6 +306,7 @@ private fun CameraFoundationScreen() {
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var isRecording by remember { mutableStateOf(false) }
+    var isPreparingVideo by remember { mutableStateOf(false) }
     var shutterFlashAlpha by remember { mutableFloatStateOf(0f) }
     var countdownRemaining by remember { mutableIntStateOf(0) }
     var countdownIsActive by remember { mutableStateOf(false) }
@@ -746,47 +748,108 @@ private fun CameraFoundationScreen() {
         val currentRec = activeRecording
         if (currentRec != null && isRecording) {
             currentRec.stop()
-            activeRecording = null
-            isRecording = false
             return
         }
-
+        if (isPreparingVideo) return
         val vidCap = videoCapture ?: return
-        val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
-        val contentValues = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_VID_$name")
-            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/eMARK")
-            }
-        }
-        val mediaStoreOutput = MediaStoreOutputOptions.Builder(
-            context.contentResolver,
-            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-        ).setContentValues(contentValues).build()
+        isPreparingVideo = true
 
-        val pendingRecording = vidCap.output.prepareRecording(context, mediaStoreOutput).apply {
-            if (audioGranted && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                withAudioEnabled()
+        coroutineScope.launch {
+            val captureDate = Date()
+            val videoCode = generatePhotoCode()
+            val needsFreshLocation = wmConfig.enabled && (
+                wmConfig.addressEnabled || wmConfig.coordEnabled ||
+                wmConfig.weatherEnabled || wmConfig.altitudeEnabled
+            )
+            val hasLocationPermission =
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (needsFreshLocation && !hasLocationPermission) {
+                isPreparingVideo = false
+                locationPermissionLauncher.launch(
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                )
+                return@launch
             }
-        }
 
-        activeRecording = pendingRecording.start(ContextCompat.getMainExecutor(context)) { event ->
-            when (event) {
-                is VideoRecordEvent.Start -> {
-                    isRecording = true
+            val locationData = if (needsFreshLocation) {
+                withContext(Dispatchers.IO) { fetchWatermarkLocation(context) }
+            } else null
+            if (needsFreshLocation && locationData == null) {
+                isPreparingVideo = false
+                Toast.makeText(context, "Lokasi terbaru belum tersedia. Video tidak dimulai.", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+
+            val videoConfig = if (locationData != null) {
+                wmConfig.copy(
+                    addressText = locationData.address,
+                    coordText = locationData.coordinates,
+                    weatherText = locationData.weather,
+                    altitudeText = locationData.altitude
+                ).also {
+                    wmConfig = it
+                    saveWatermarkConfig(cameraPreferences, it)
                 }
-                is VideoRecordEvent.Finalize -> {
-                    isRecording = false
-                    activeRecording = null
-                    if (!event.hasError()) {
-                        latestMediaUri = event.outputResults.outputUri
-                        coroutineScope.launch {
-                            latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
+            } else wmConfig
+
+            val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(captureDate)
+            val rawVideo = File(context.cacheDir, "emark_raw_$name.mp4")
+            val fileOutput = FileOutputOptions.Builder(rawVideo).build()
+            val pendingRecording = vidCap.output.prepareRecording(context, fileOutput).apply {
+                if (audioGranted && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    withAudioEnabled()
+                }
+            }
+
+            activeRecording = pendingRecording.start(ContextCompat.getMainExecutor(context)) { event ->
+                when (event) {
+                    is VideoRecordEvent.Start -> {
+                        isPreparingVideo = false
+                        isRecording = true
+                    }
+                    is VideoRecordEvent.Finalize -> {
+                        isRecording = false
+                        isPreparingVideo = false
+                        activeRecording = null
+                        if (!event.hasError() && rawVideo.exists() && rawVideo.length() > 0L) {
+                            coroutineScope.launch {
+                                Toast.makeText(context, "Video selesai. Memproses watermark…", Toast.LENGTH_SHORT).show()
+                                val processedFile = if (videoConfig.enabled) {
+                                    val lines = buildList {
+                                        if (videoConfig.companyEnabled && videoConfig.companyText.isNotBlank()) add(videoConfig.companyText)
+                                        if (videoConfig.nameEnabled && videoConfig.nameText.isNotBlank()) add(videoConfig.nameText)
+                                        if (videoConfig.timeEnabled) add(
+                                            SimpleDateFormat("EEEE, dd MMMM yyyy • HH:mm", Locale("id", "ID")).format(captureDate)
+                                        )
+                                        if (videoConfig.addressEnabled && videoConfig.addressText.isNotBlank()) add(videoConfig.addressText)
+                                        if (videoConfig.coordEnabled && videoConfig.coordText.isNotBlank()) add(videoConfig.coordText)
+                                        if (videoConfig.weatherEnabled && videoConfig.weatherText.isNotBlank()) add(videoConfig.weatherText)
+                                        if (videoConfig.altitudeEnabled && videoConfig.altitudeText.isNotBlank()) add(videoConfig.altitudeText)
+                                        if (videoConfig.photoCodeEnabled) add("Kode Foto: $videoCode")
+                                    }
+                                    withContext(Dispatchers.IO) {
+                                        renderVideoWithWatermark(context, rawVideo, lines, processedLogoBitmap.takeIf { videoConfig.logoEnabled })
+                                    }
+                                } else rawVideo
+
+                                val savedUri = processedFile?.let {
+                                    withContext(Dispatchers.IO) { saveVideoToMediaStore(context, it, "eMARK_VID_$name") }
+                                }
+                                if (processedFile != null && processedFile != rawVideo) processedFile.delete()
+                                rawVideo.delete()
+                                if (savedUri != null) {
+                                    latestMediaUri = savedUri
+                                    latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
+                                    Toast.makeText(context, "Video dengan watermark tersimpan", Toast.LENGTH_LONG).show()
+                                } else {
+                                    Toast.makeText(context, "Gagal memproses watermark video", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        } else {
+                            rawVideo.delete()
+                            Toast.makeText(context, "Gagal menyimpan video", Toast.LENGTH_SHORT).show()
                         }
-                        Toast.makeText(context, "Video tersimpan", Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(context, "Gagal menyimpan video", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -3384,6 +3447,33 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
         }
     }
 }
+
+
+private fun saveVideoToMediaStore(context: Context, sourceFile: File, displayName: String): Uri? {
+    val values = ContentValues().apply {
+        put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+        put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/eMARK")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+    }
+    val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+    return try {
+        context.contentResolver.openOutputStream(uri)?.use { output ->
+            FileInputStream(sourceFile).use { input -> input.copyTo(output) }
+        } ?: throw IllegalStateException("Output stream unavailable")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            context.contentResolver.update(uri, ready, null, null)
+        }
+        uri
+    } catch (_: Exception) {
+        context.contentResolver.delete(uri, null, null)
+        null
+    }
+}
+
 
 private fun loadLatestMedia(context: Context): Pair<Uri, Bitmap?>? {
     return try {
