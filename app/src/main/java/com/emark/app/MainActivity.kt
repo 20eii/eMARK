@@ -1427,39 +1427,49 @@ private fun CameraFoundationScreen() {
                             .padding(top = 10.dp, bottom = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        AnimatedVisibility(
-                            visible = showZoomDial,
-                            enter = fadeIn() + scaleIn(initialScale = 0.92f),
-                            exit = fadeOut() + scaleOut(targetScale = 0.92f)
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color(0xAA858991), Color(0x88474B53))
+                                    )
+                                )
+                                .border(
+                                    1.dp,
+                                    Color.White.copy(alpha = 0.32f),
+                                    CircleShape
+                                )
+                                .padding(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            IphoneArcZoomDial(
-                                zoomRatio = zoomRatio,
-                                minZoom = minZoom,
-                                maxZoom = maxZoom,
-                                onZoomChange = { zoomRatio = it },
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            listOf(0.5f, 1.0f, 2.0f).forEach { preset ->
+                                val supported = preset >= minZoom && preset <= maxZoom
+                                val selected = kotlin.math.abs(zoomRatio - preset) < 0.08f
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(if (selected) AccentYellow else Color.Transparent)
+                                        .clickable(enabled = supported) {
+                                            zoomRatio = preset.coerceIn(minZoom, maxZoom)
+                                        }
+                                        .padding(horizontal = 13.dp, vertical = 7.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (preset == 1f) "1" else preset.toString(),
+                                        color = when {
+                                            selected -> Color(0xFF171717)
+                                            supported -> Color.White
+                                            else -> Color.White.copy(alpha = 0.35f)
+                                        },
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
-
-                        ZoomTriggerBadge(
-                            zoomRatio = zoomRatio,
-                            isExpanded = showZoomDial,
-                            onLongPressStart = { showZoomDial = true },
-                            onDragZoomDelta = { deltaX ->
-                                showZoomDial = true
-                                val range = (maxZoom - minZoom).coerceAtLeast(0.5f)
-                                val next = zoomRatio + (deltaX / 260f) * range
-                                zoomRatio = next.coerceIn(minZoom, maxZoom)
-                            },
-                            onDragRelease = {
-                                showZoomDial = false
-                            },
-                            onQuickTap = {
-                                val nextPreset = if (zoomRatio < 1.5f) 2.0f else 1.0f
-                                zoomRatio = nextPreset.coerceIn(minZoom, maxZoom)
-                            },
-                            modifier = Modifier.padding(bottom = 5.dp)
-                        )
 
                         Box(
                             modifier = Modifier
