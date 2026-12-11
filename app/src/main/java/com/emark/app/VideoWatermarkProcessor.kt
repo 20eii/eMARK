@@ -32,6 +32,14 @@ internal suspend fun renderVideoWithWatermark(
     logo: Bitmap?
 ): File? = suspendCancellableCoroutine { continuation ->
     val output = File.createTempFile("emark_video_wm_", ".mp4", context.cacheDir)
+    // Transformer membutuhkan path output yang belum memiliki file.
+    // createTempFile membuat file kosong, jadi hapus sebelum proses ekspor dimulai.
+    if (!output.delete()) {
+        throw java.io.IOException("Tidak dapat menyiapkan file sementara untuk ekspor video")
+    }
+    if (!source.exists() || source.length() <= 0L) {
+        throw java.io.IOException("Video sumber untuk watermark kosong atau tidak tersedia")
+    }
     val metadata = MediaMetadataRetriever()
     val videoSize = try {
         metadata.setDataSource(source.absolutePath)
@@ -54,7 +62,14 @@ internal suspend fun renderVideoWithWatermark(
         .addListener(object : Transformer.Listener {
             override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                 overlayBitmap.recycle()
-                if (continuation.isActive) continuation.resume(output)
+                if (continuation.isActive) {
+                    if (output.exists() && output.length() > 0L) {
+                        continuation.resume(output)
+                    } else {
+                        output.delete()
+                        continuation.resume(null)
+                    }
+                }
             }
 
             override fun onError(
