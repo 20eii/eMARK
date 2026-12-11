@@ -125,9 +125,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -161,8 +158,8 @@ import kotlin.math.sin
 
 private val ScreenBlack = Color(0xFF08090B)
 private val CardDark = Color(0xFF15171B)
-private val AccentYellow = Color(0xFFFFD200)
-private val BrandYellow = Color(0xFFFFD200)
+private val AccentYellow = Color(0xFFF3DE45)
+private val BrandYellow = Color(0xFFF7B500)
 private val BrandRed = Color(0xFFF42A41)
 private val BrandBlue = Color(0xFF0088FF)
 private const val CUSTOM_WATERMARK_FILENAME = "custom_watermark_logo.png"
@@ -178,7 +175,7 @@ private data class WatermarkConfig(
     val logoOutline: Boolean = false,
     val logoRounded: Boolean = false,
     val logoRemoveBg: Boolean = false,
-    val brandColorHex: Long = 0xFFFFD200L,
+    val brandColorHex: Long = 0xFFF7B500L,
     val companyEnabled: Boolean = false,
     val companyText: String = "",
     val nameEnabled: Boolean = false,
@@ -323,7 +320,6 @@ private fun CameraFoundationScreen() {
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var isRecording by remember { mutableStateOf(false) }
     var isPreparingVideo by remember { mutableStateOf(false) }
-    var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
     var shutterFlashAlpha by remember { mutableFloatStateOf(0f) }
     var countdownRemaining by remember { mutableIntStateOf(0) }
     var countdownIsActive by remember { mutableStateOf(false) }
@@ -760,18 +756,6 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(isRecording) {
-        if (!isRecording) {
-            recordingElapsedSeconds = 0
-            return@LaunchedEffect
-        }
-        recordingElapsedSeconds = 0
-        while (isRecording) {
-            delay(1000L)
-            recordingElapsedSeconds += 1
-        }
-    }
-
     fun requestPhotoCapture() {
         if (countdownIsActive) return
         if (timerSeconds == 0) {
@@ -813,11 +797,21 @@ private fun CameraFoundationScreen() {
                 val hasLocationPermission =
                     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                val locationData = if (needsFreshLocation && hasLocationPermission) {
+                if (needsFreshLocation && !hasLocationPermission) {
+                    isPreparingVideo = false
+                    locationPermissionLauncher.launch(
+                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                    )
+                    return@launch
+                }
+
+                val locationData = if (needsFreshLocation) {
                     withContext(Dispatchers.IO) { fetchWatermarkLocation(context) }
                 } else null
                 if (needsFreshLocation && locationData == null) {
-                    Toast.makeText(context, "Lokasi terbaru tidak tersedia; video tetap direkam.", Toast.LENGTH_SHORT).show()
+                    isPreparingVideo = false
+                    Toast.makeText(context, "Lokasi terbaru belum tersedia. Video tidak dimulai.", Toast.LENGTH_LONG).show()
+                    return@launch
                 }
 
                 val videoConfig = if (locationData != null) {
@@ -833,12 +827,7 @@ private fun CameraFoundationScreen() {
                 } else wmConfig
 
                 val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(captureDate)
-                val videoDirectory = context.getExternalFilesDir("Movies")
-                    ?: File(context.filesDir, "Movies")
-                if (!videoDirectory.exists() && !videoDirectory.mkdirs()) {
-                    throw java.io.IOException("Tidak dapat menyiapkan folder video")
-                }
-                val outputFile = File(videoDirectory, "emark_raw_$name.mp4")
+                val outputFile = File(context.cacheDir, "emark_raw_$name.mp4")
                 rawVideo = outputFile
                 val fileOutput = FileOutputOptions.Builder(outputFile).build()
                 val pendingRecording = vidCap.output.prepareRecording(context, fileOutput).apply {
@@ -851,7 +840,6 @@ private fun CameraFoundationScreen() {
                     when (event) {
                         is VideoRecordEvent.Start -> {
                             isPreparingVideo = false
-                            recordingElapsedSeconds = 0
                             isRecording = true
                         }
                         is VideoRecordEvent.Finalize -> {
@@ -861,7 +849,6 @@ private fun CameraFoundationScreen() {
                             if (!event.hasError() && outputFile.exists() && outputFile.length() > 0L) {
                                 coroutineScope.launch {
                                     var processedFile: File? = null
-                                    var savedToMediaStore = false
                                     try {
                                         Toast.makeText(context, "Video selesai. Memproses watermark…", Toast.LENGTH_SHORT).show()
                                         processedFile = if (videoConfig.enabled) {
@@ -878,63 +865,36 @@ private fun CameraFoundationScreen() {
                                                 if (videoConfig.photoCodeEnabled) add("Kode Foto: $videoCode")
                                             }
                                             withContext(Dispatchers.IO) {
-                                                renderVideoWithWatermark(
-                                                    context,
-                                                    outputFile,
-                                                    lines,
-                                                    processedLogoBitmap.takeIf { videoConfig.logoEnabled },
-                                                    videoDirectory
-                                                )
+                                                renderVideoWithWatermark(context, outputFile, lines, processedLogoBitmap.takeIf { videoConfig.logoEnabled })
                                             }
                                         } else outputFile
 
-                                        val watermarkApplied = !videoConfig.enabled || processedFile != null
-                                        val readyFile = processedFile ?: outputFile
+                                        val readyFile = processedFile
+                                            ?: throw java.io.IOException("Proses watermark video tidak menghasilkan file")
                                         if (!readyFile.exists() || readyFile.length() <= 0L) {
                                             throw java.io.IOException("File video hasil kosong atau tidak ditemukan")
                                         }
                                         val savedUri = withContext(Dispatchers.IO) {
                                             saveVideoToMediaStore(context, readyFile, "eMARK_VID_$name.mp4")
                                         }
-                                        savedToMediaStore = true
                                         latestMediaUri = savedUri
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
-                                        Toast.makeText(
-                                            context,
-                                            if (watermarkApplied) "Video tersimpan" else "Watermark gagal diproses; video asli tetap tersimpan",
-                                            Toast.LENGTH_LONG
-                                        ).show()
+                                        Toast.makeText(context, "Video tersimpan", Toast.LENGTH_LONG).show()
                                     } catch (exception: Exception) {
-                                        val recoverableFile = processedFile?.takeIf { it.exists() && it.length() > 0L }
-                                            ?: outputFile.takeIf { it.exists() && it.length() > 0L }
                                         Toast.makeText(
                                             context,
-                                            if (recoverableFile != null) {
-                                                "Gagal menyimpan ke galeri; video tetap tersimpan di ${recoverableFile.absolutePath}"
-                                            } else {
-                                                "Gagal menyimpan video: ${exception.localizedMessage ?: exception.javaClass.simpleName}"
-                                            },
+                                            "Gagal menyimpan video: ${exception.localizedMessage ?: exception.javaClass.simpleName}",
                                             Toast.LENGTH_LONG
                                         ).show()
                                     } finally {
-                                        if (savedToMediaStore) {
-                                            if (processedFile != null && processedFile != outputFile) processedFile.delete()
-                                            outputFile.delete()
-                                        }
+                                        if (processedFile != null && processedFile != outputFile) processedFile.delete()
+                                        outputFile.delete()
                                     }
                                 }
                             } else {
+                                outputFile.delete()
                                 val reason = event.cause?.localizedMessage ?: "kode ${event.error}"
-                                if (outputFile.exists() && outputFile.length() > 0L) {
-                                    Toast.makeText(
-                                        context,
-                                        "Perekaman gagal: $reason. File sementara dipertahankan di ${outputFile.absolutePath}",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                } else {
-                                    outputFile.delete()
-                                    Toast.makeText(context, "Perekaman gagal: $reason", Toast.LENGTH_LONG).show()
-                                }
+                                Toast.makeText(context, "Perekaman gagal: $reason", Toast.LENGTH_LONG).show()
                             }
                         }
                     }
@@ -1032,17 +992,47 @@ private fun CameraFoundationScreen() {
 
         granted -> {
             BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
-                val hazeState = rememberHazeState()
-                // Mockup menggunakan preview kamera penuh; rasio capture tetap diatur terpisah.
+                val activeRatioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
+                val portraitAspectRatio = when (activeRatioKey) {
+                    "16:9" -> 9f / 16f
+                    "1:1" -> 1f
+                    else -> 3f / 4f
+                }
+                val previewAspectRatio = if (maxWidth > maxHeight) {
+                    1f / portraitAspectRatio
+                } else {
+                    portraitAspectRatio
+                }
+                val screenAspectRatio = maxWidth / maxHeight
+                val targetWidth: androidx.compose.ui.unit.Dp
+                val targetHeight: androidx.compose.ui.unit.Dp
+                if (screenAspectRatio > previewAspectRatio) {
+                    targetHeight = maxHeight
+                    targetWidth = maxHeight * previewAspectRatio
+                } else {
+                    targetWidth = maxWidth
+                    targetHeight = maxWidth / previewAspectRatio
+                }
+
+                val previewWidth by animateDpAsState(
+                    targetValue = targetWidth,
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                    label = "preview_width"
+                )
+                val previewHeight by animateDpAsState(
+                    targetValue = targetHeight,
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                    label = "preview_height"
+                )
+
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .size(previewWidth, previewHeight)
+                        .align(Alignment.Center)
                         .clipToBounds()
                 ) {
                     AndroidView(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .hazeSource(state = hazeState),
+                        modifier = Modifier.fillMaxSize(),
                         factory = { previewView }
                     )
 
@@ -1068,21 +1058,13 @@ private fun CameraFoundationScreen() {
                     }
 
                     // Pratinjau Watermark Timemark-style langsung di layar kamera
-                    if ((wmConfig.enabled || (selectedMode == "VIDEO" && isRecording)) && !showTemplateEditor) {
+                    if (wmConfig.enabled && selectedMode == "PHOTO" && !showTemplateEditor) {
                         WatermarkStampOverlay(
-                            config = if (wmConfig.enabled) wmConfig else WatermarkConfig(
-                                timeEnabled = false,
-                                photoCodeEnabled = false
-                            ),
+                            config = wmConfig,
                             logoBitmap = processedLogoBitmap,
                             currentTimeMillis = currentTimeMillis,
                             photoCode = previewPhotoCode,
-                            hazeState = hazeState,
-                            isVideoRecording = selectedMode == "VIDEO" && isRecording,
-                            recordingElapsedSeconds = recordingElapsedSeconds,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(bottom = this@BoxWithConstraints.maxHeight * 0.27f)
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
@@ -1130,30 +1112,13 @@ private fun CameraFoundationScreen() {
                     ) {
                         Row(
                             modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .hazeEffect(state = hazeState) {
-                                    blurRadius = 40.dp
-                                }
+                                .wrapContentWidth(Alignment.Start)
+                                .animateContentSize(
+                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+                                )
                                 .clip(CircleShape)
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color(0x5A24272D),
-                                            Color(0x36181A1F)
-                                        )
-                                    )
-                                )
-                                .border(
-                                    1.dp,
-                                    Brush.linearGradient(
-                                        colors = listOf(
-                                            Color.White.copy(alpha = 0.30f),
-                                            Color.White.copy(alpha = 0.10f),
-                                            Color.White.copy(alpha = 0.22f)
-                                        )
-                                    ),
-                                    CircleShape
-                                )
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
                                 .padding(horizontal = 10.dp, vertical = 7.dp),
                             horizontalArrangement = Arrangement.Start,
                             verticalAlignment = Alignment.CenterVertically
@@ -1168,52 +1133,100 @@ private fun CameraFoundationScreen() {
                                 visible = cameraControlsExpanded,
                                 enter = expandHorizontally(
                                     expandFrom = Alignment.Start,
-                                    animationSpec = tween(190, easing = FastOutSlowInEasing)
-                                ) + fadeIn(animationSpec = tween(110)),
+                                    animationSpec = tween(420, easing = FastOutSlowInEasing)
+                                ) + fadeIn(animationSpec = tween(220, delayMillis = 70)),
                                 exit = shrinkHorizontally(
                                     shrinkTowards = Alignment.Start,
-                                    animationSpec = tween(160, easing = FastOutSlowInEasing)
-                                ) + fadeOut(animationSpec = tween(90))
+                                    animationSpec = tween(320, easing = FastOutSlowInEasing)
+                                ) + fadeOut(animationSpec = tween(150))
                             ) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    TopCameraIcon(
-                                        kind = "edit",
-                                        active = false,
-                                        onClick = {
-                                            cameraControlsExpanded = false
-                                            showTemplateEditor = true
-                                        }
-                                    )
-
-                                    TopCameraIcon(
-                                        kind = "timer",
-                                        active = timerSeconds > 0,
-                                        onClick = { showTimerPopup = !showTimerPopup }
-                                    )
-
-                                    TopCameraIcon(
-                                        kind = "flash",
-                                        active = flashMode != "OFF",
-                                        onClick = {
-                                            if (nightModeEnabled) {
-                                                Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
-                                            } else if (useFrontCamera || cameraInstance?.cameraInfo?.hasFlashUnit() == false) {
-                                                Toast.makeText(context, "Flash tidak tersedia pada kamera ini", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                flashMode = when (flashMode) {
-                                                    "AUTO" -> "ON"
-                                                    "ON" -> "OFF"
-                                                    else -> "AUTO"
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        TopCameraIcon(
+                                            kind = "flash",
+                                            active = flashMode != "OFF",
+                                            onClick = {
+                                                if (nightModeEnabled) {
+                                                    Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
+                                                } else if (useFrontCamera || cameraInstance?.cameraInfo?.hasFlashUnit() == false) {
+                                                    Toast.makeText(context, "Flash tidak tersedia pada kamera ini", Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    flashMode = when (flashMode) {
+                                                        "AUTO" -> "ON"
+                                                        "ON" -> "OFF"
+                                                        else -> "AUTO"
+                                                    }
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Flash: " + when (flashMode) {
+                                                            "AUTO" -> "Auto"
+                                                            "ON" -> "On"
+                                                            else -> "Off"
+                                                        },
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
                                                 }
-                                                Toast.makeText(context, "Flash: " + when (flashMode) {
-                                                    "AUTO" -> "Auto"
-                                                    "ON" -> "On"
-                                                    else -> "Off"
-                                                }, Toast.LENGTH_SHORT).show()
                                             }
+                                        )
+                                        Text(
+                                            text = flashMode,
+                                            color = if (flashMode == "OFF") Color.White.copy(alpha = 0.65f) else AccentYellow,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(start = 3.dp)
+                                        )
+                                    }
+
+                                    if (isRecording) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(Color(0xAA18181A))
+                                                .border(1.dp, Color(0xFFE53945).copy(alpha = 0.8f), CircleShape)
+                                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                                        ) {
+                                            Text(
+                                                text = "● REC",
+                                                color = Color(0xFFE53945),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    } else if (selectedMode == "PHOTO") {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (showRatioPopup) AccentYellow.copy(alpha = 0.22f)
+                                                    else Color.White.copy(alpha = 0.12f)
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (showRatioPopup) AccentYellow.copy(alpha = 0.75f)
+                                                    else Color.White.copy(alpha = 0.28f),
+                                                    CircleShape
+                                                )
+                                                .clickable { showRatioPopup = !showRatioPopup }
+                                                .padding(horizontal = 14.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(
+                                                text = photoAspectRatio,
+                                                color = if (showRatioPopup) AccentYellow else Color.White,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+
+                                    TopCameraIcon(
+                                        kind = "grid",
+                                        active = gridEnabled,
+                                        onClick = {
+                                            gridEnabled = !gridEnabled
+                                            cameraPreferences.edit().putBoolean("grid_enabled", gridEnabled).apply()
                                         }
                                     )
 
@@ -1235,14 +1248,9 @@ private fun CameraFoundationScreen() {
                                     )
 
                                     TopCameraIcon(
-                                        kind = "settings",
-                                        active = false,
-                                        onClick = {
-                                            cameraControlsExpanded = false
-                                            cancelPhotoCountdown()
-                                            showRatioPopup = false
-                                            showSettings = true
-                                        }
+                                        kind = "timer",
+                                        active = timerSeconds > 0,
+                                        onClick = { showTimerPopup = !showTimerPopup }
                                     )
                                 }
                             }
@@ -1434,185 +1442,143 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .hazeEffect(state = hazeState) {
-                                blurRadius = 40.dp
-                            }
                             .background(
                                 Brush.verticalGradient(
-                                    colorStops = arrayOf(
-                                        0.0f to Color.Transparent,
-                                        0.22f to Color(0x3D1E2127),
-                                        1.0f to Color(0x6615171B)
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color(0x3D1E2127),
+                                        Color(0x6615171B)
                                     )
                                 )
                             )
                             .navigationBarsPadding()
-                            .padding(top = 10.dp, bottom = 18.dp),
+                            .padding(top = 12.dp, bottom = 22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(Color(0xAA858991), Color(0x88474B53))
-                                    )
-                                )
-                                .border(
-                                    1.dp,
-                                    Color.White.copy(alpha = 0.32f),
-                                    CircleShape
-                                )
-                                .padding(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        AnimatedVisibility(
+                            visible = showZoomDial,
+                            enter = fadeIn() + scaleIn(initialScale = 0.92f),
+                            exit = fadeOut() + scaleOut(targetScale = 0.92f)
                         ) {
-                            listOf(0.5f, 1.0f, 2.0f).forEach { preset ->
-                                val supported = preset >= minZoom && preset <= maxZoom
-                                val selected = kotlin.math.abs(zoomRatio - preset) < 0.08f
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(if (selected) AccentYellow else Color.Transparent)
-                                        .clickable(enabled = supported) {
-                                            zoomRatio = preset.coerceIn(minZoom, maxZoom)
-                                        }
-                                        .padding(horizontal = 13.dp, vertical = 7.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (preset == 1f) "1" else preset.toString(),
-                                        color = when {
-                                            selected -> Color(0xFF171717)
-                                            supported -> Color.White
-                                            else -> Color.White.copy(alpha = 0.35f)
-                                        },
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(Color(0x6630343A))
-                                .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
-                                .clickable { showRatioPopup = !showRatioPopup }
-                                .padding(horizontal = 11.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = "Rasio  $photoAspectRatio",
-                                color = if (showRatioPopup) AccentYellow else Color.White.copy(alpha = 0.88f),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold
+                            IphoneArcZoomDial(
+                                zoomRatio = zoomRatio,
+                                minZoom = minZoom,
+                                maxZoom = maxZoom,
+                                onZoomChange = { zoomRatio = it },
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 12.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.88f)
-                                    .hazeEffect(state = hazeState) {
-                                        blurRadius = 40.dp
+                        ZoomTriggerBadge(
+                            zoomRatio = zoomRatio,
+                            isExpanded = showZoomDial,
+                            onLongPressStart = { showZoomDial = true },
+                            onDragZoomDelta = { deltaX ->
+                                showZoomDial = true
+                                val range = (maxZoom - minZoom).coerceAtLeast(0.5f)
+                                val next = zoomRatio + (deltaX / 260f) * range
+                                zoomRatio = next.coerceIn(minZoom, maxZoom)
+                            },
+                            onDragRelease = {
+                                showZoomDial = false
+                            },
+                            onQuickTap = {
+                                val nextPreset = if (zoomRatio < 1.5f) 2.0f else 1.0f
+                                zoomRatio = nextPreset.coerceIn(minZoom, maxZoom)
+                            },
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+
+                        ModeSelectorLiquidGlass(
+                            selectedMode = selectedMode,
+                            onModeSelected = {
+                                if (countdownIsActive) cancelPhotoCountdown()
+                                if (it == "VIDEO") {
+                                    showRatioPopup = false
+                                    if (nightModeEnabled) {
+                                        nightModeEnabled = false
+                                        Toast.makeText(context, "Mode malam dimatikan untuk perekaman video", Toast.LENGTH_SHORT).show()
                                     }
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color(0x3D1E2127),
-                                                Color(0x6615171B)
-                                            )
-                                        )
-                                    )
-                                    .border(
-                                        1.dp,
-                                        Brush.linearGradient(
-                                            colors = listOf(
-                                                Color.White.copy(alpha = 0.34f),
-                                                Color.White.copy(alpha = 0.10f),
-                                                Color.White.copy(alpha = 0.24f)
-                                            )
-                                        ),
-                                        RoundedCornerShape(22.dp)
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 12.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    RoundControl(
-                                        symbol = "gallery",
-                                        active = false,
-                                        size = 48,
-                                        onClick = { openGallery() },
-                                        gallery = true,
-                                        thumbnail = latestThumbBitmap
-                                    )
-
-                                    ModeSelectorLiquidGlass(
-                                        selectedMode = selectedMode,
-                                        onModeSelected = {
-                                            if (countdownIsActive) cancelPhotoCountdown()
-                                            if (it == "VIDEO") {
-                                                showRatioPopup = false
-                                                if (nightModeEnabled) {
-                                                    nightModeEnabled = false
-                                                    Toast.makeText(context, "Mode malam dimatikan untuk perekaman video", Toast.LENGTH_SHORT).show()
-                                                }
-                                            }
-                                            selectedMode = it
-                                        }
-                                    )
-
-                                    RoundControl(
-                                        symbol = "switch",
-                                        active = false,
-                                        size = 48,
-                                        onClick = {
-                                            if (countdownIsActive) cancelPhotoCountdown()
-                                            if (!useFrontCamera && nightModeEnabled) {
-                                                nightModeEnabled = false
-                                                Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
-                                            }
-                                            useFrontCamera = !useFrontCamera
-                                        }
-                                    )
                                 }
-                            }
-                        }
+                                selectedMode = it
+                            },
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
 
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(86.dp),
-                            contentAlignment = Alignment.Center
+                                .height(94.dp)
+                                .padding(horizontal = 26.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(78.dp)
+                                    .align(Alignment.Center)
+                                    .size(84.dp)
                                     .clip(CircleShape)
                                     .background(
                                         if (isRecording) Color(0xFFE53945).copy(alpha = 0.35f)
-                                        else Color.White.copy(alpha = 0.24f)
+                                        else Color.White.copy(alpha = 0.28f)
                                     )
-                                    .border(1.2.dp, Color.White.copy(alpha = 0.55f), CircleShape)
                                     .padding(5.dp)
-                                    .clip(if (isRecording) RoundedCornerShape(22.dp) else CircleShape)
-                                    .background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
+                                    .clip(if (isRecording) RoundedCornerShape(24.dp) else CircleShape)
+                                    .background(
+                                        if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White
+                                    )
                                     .clickable {
-                                        if (selectedMode == "VIDEO") toggleVideoRecording()
-                                        else requestPhotoCapture()
+                                        if (selectedMode == "VIDEO") {
+                                            toggleVideoRecording()
+                                        } else {
+                                            requestPhotoCapture()
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {}
+
+                            Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                                RoundControl(
+                                    symbol = "settings",
+                                    active = false,
+                                    size = 52,
+                                    onClick = {
+                                        cancelPhotoCountdown()
+                                        showRatioPopup = false
+                                        showSettings = true
                                     }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RoundControl(
+                                symbol = "gallery",
+                                active = false,
+                                size = 52,
+                                onClick = { openGallery() },
+                                gallery = true,
+                                thumbnail = latestThumbBitmap
+                            )
+
+                            RoundControl(
+                                symbol = "switch",
+                                active = false,
+                                size = 52,
+                                onClick = {
+                                    if (countdownIsActive) cancelPhotoCountdown()
+                                    if (!useFrontCamera && nightModeEnabled) {
+                                        nightModeEnabled = false
+                                        Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
+                                    }
+                                    useFrontCamera = !useFrontCamera
+                                }
                             )
                         }
                     }
@@ -1660,9 +1626,6 @@ private fun WatermarkStampOverlay(
     logoBitmap: Bitmap?,
     currentTimeMillis: Long,
     photoCode: String,
-    hazeState: dev.chrisbanes.haze.HazeState? = null,
-    isVideoRecording: Boolean = false,
-    recordingElapsedSeconds: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val localeId = remember { Locale("id", "ID") }
@@ -1674,13 +1637,6 @@ private fun WatermarkStampOverlay(
     }
     val dayText = remember(currentTimeMillis) {
         SimpleDateFormat("EEEE", localeId).format(Date(currentTimeMillis))
-    }
-    val recordingTimeText = remember(recordingElapsedSeconds) {
-        "%02d:%02d".format(
-            Locale.US,
-            recordingElapsedSeconds / 60,
-            recordingElapsedSeconds % 60
-        )
     }
     val brandColor = Color(config.brandColorHex)
     val textShadow = Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 2f), blurRadius = 6f)
@@ -1710,38 +1666,7 @@ private fun WatermarkStampOverlay(
 
         // Blok timestamp & informasi di kiri bawah (gaya Timemark)
         Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth(0.82f)
-                .then(
-                    if (hazeState != null) {
-                        Modifier.hazeEffect(state = hazeState) {
-                            blurRadius = 40.dp
-                        }
-                    } else {
-                        Modifier
-                    }
-                )
-                .clip(RoundedCornerShape(16.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xAA858991),
-                            Color(0x88474B53)
-                        )
-                    )
-                )
-                .border(
-                    1.dp,
-                    Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.48f),
-                            Color.White.copy(alpha = 0.12f)
-                        )
-                    ),
-                    RoundedCornerShape(16.dp)
-                )
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.align(Alignment.BottomStart),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (config.logoEnabled && logoBitmap != null && config.logoPosition == "FOLLOW") {
@@ -1757,60 +1682,40 @@ private fun WatermarkStampOverlay(
                 )
             }
 
-            if (config.timeEnabled || isVideoRecording) {
+            if (config.timeEnabled) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (config.timeEnabled) {
+                    Text(
+                        text = timeText,
+                        color = Color.White,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-1.2).sp,
+                        style = TextStyle(shadow = textShadow)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(2.5.dp)
+                            .height(34.dp)
+                            .background(brandColor, RoundedCornerShape(2.dp))
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = timeText,
+                            text = dateText,
                             color = Color.White,
-                            fontSize = 36.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-1.2).sp,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
                             style = TextStyle(shadow = textShadow)
                         )
-                    }
-                    if (isVideoRecording) {
                         Text(
-                            text = recordingTimeText,
+                            text = dayText,
                             color = Color.White,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1
+                            style = TextStyle(shadow = textShadow)
                         )
-                        Text(
-                            text = "● REC",
-                            color = Color(0xFFFF3B30),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1
-                        )
-                    }
-                    if (config.timeEnabled) {
-                        Box(
-                            modifier = Modifier
-                                .width(2.5.dp)
-                                .height(34.dp)
-                                .background(brandColor, RoundedCornerShape(2.dp))
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = dateText,
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                style = TextStyle(shadow = textShadow)
-                            )
-                            Text(
-                                text = dayText,
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                style = TextStyle(shadow = textShadow)
-                            )
-                        }
                     }
                 }
             }
@@ -2209,9 +2114,9 @@ private fun WatermarkTemplateEditorOverlay(
                         .border(1.dp, Color(0xFFD1D5DB), RoundedCornerShape(10.dp))
                         .clickable {
                             val nextColor = when (config.brandColorHex) {
-                                0xFFFFD200L -> 0xFFF42A41L
+                                0xFFF7B500L -> 0xFFF42A41L
                                 0xFFF42A41L -> 0xFF0088FFL
-                                else -> 0xFFFFD200L
+                                else -> 0xFFF7B500L
                             }
                             onUpdateConfig { it.copy(brandColorHex = nextColor, enabled = true) }
                         },
@@ -2477,7 +2382,7 @@ private fun AddLogoScreen(
                         singleLine = true
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(0xFFF42A41L, 0xFFFFD200L, 0xFF0088FFL, 0xFF111827L).forEach { hex ->
+                        listOf(0xFFF42A41L, 0xFFF7B500L, 0xFF0088FFL, 0xFF111827L).forEach { hex ->
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
@@ -2791,7 +2696,7 @@ private fun LogoStudioScreen(
                     // Warna Merek
                     Text("Warna Merek", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        listOf(0xFFFFD200L, 0xFFF42A41L, 0xFF0088FFL).forEach { hex ->
+                        listOf(0xFFF7B500L, 0xFFF42A41L, 0xFF0088FFL).forEach { hex ->
                             val selected = config.brandColorHex == hex
                             Box(
                                 modifier = Modifier
@@ -3014,7 +2919,7 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         logoOutline = prefs.getBoolean("wm_logo_outline", false),
         logoRounded = prefs.getBoolean("wm_logo_rounded", false),
         logoRemoveBg = prefs.getBoolean("wm_logo_remove_bg", false),
-        brandColorHex = prefs.getLong("wm_brand_color", 0xFFFFD200L),
+        brandColorHex = prefs.getLong("wm_brand_color", 0xFFF7B500L),
         companyEnabled = prefs.getBoolean("wm_company_enabled", false),
         companyText = prefs.getString("wm_company_text", "") ?: "",
         nameEnabled = prefs.getBoolean("wm_name_enabled", false),
@@ -4282,23 +4187,6 @@ private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
                     )
                 }
                 drawCircle(color = tint, radius = w * 0.10f, center = center, style = Stroke(width = 1.5.dp.toPx()))
-            } else if (kind == "edit") {
-                val pencil = Path().apply {
-                    moveTo(w * 0.20f, h * 0.72f)
-                    lineTo(w * 0.27f, h * 0.48f)
-                    lineTo(w * 0.68f, h * 0.08f)
-                    lineTo(w * 0.91f, h * 0.31f)
-                    lineTo(w * 0.50f, h * 0.72f)
-                    close()
-                }
-                drawPath(pencil, color = tint)
-                drawLine(
-                    color = tint,
-                    start = Offset(w * 0.18f, h * 0.82f),
-                    end = Offset(w * 0.49f, h * 0.76f),
-                    strokeWidth = 1.8.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
             } else if (kind == "close") {
                 drawLine(color = tint, start = Offset(w * 0.22f, h * 0.22f), end = Offset(w * 0.78f, h * 0.78f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
                 drawLine(color = tint, start = Offset(w * 0.78f, h * 0.22f), end = Offset(w * 0.22f, h * 0.78f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
@@ -4402,20 +4290,8 @@ private fun RoundControl(
             modifier = Modifier
                 .size(size.dp)
                 .clip(CircleShape)
-                .background(
-                    Brush.verticalGradient(
-                        colors = if (active) {
-                            listOf(Color(0x8840444B), Color(0x6630343A))
-                        } else {
-                            listOf(Color(0x6630343A), Color(0x4417191D))
-                        }
-                    )
-                )
-                .border(
-                    1.dp,
-                    Color.White.copy(alpha = if (active) 0.42f else 0.26f),
-                    CircleShape
-                )
+                .background(if (active) Color(0x5534363A) else Color(0x4418181A))
+                .border(1.dp, Color.White.copy(alpha = if (active) 0.35f else 0.20f), CircleShape)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
