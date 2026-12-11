@@ -6,6 +6,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.media.ExifInterface
 import android.media.ThumbnailUtils
 import android.net.Uri
 import android.os.Build
@@ -37,6 +46,7 @@ import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -45,6 +55,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -58,14 +70,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -74,17 +93,24 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -94,6 +120,12 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -101,11 +133,44 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val ScreenBlack = Color(0xFF08090B)
 private val CardDark = Color(0xFF15171B)
 private val AccentYellow = Color(0xFFF3DE45)
+private val BrandYellow = Color(0xFFF7B500)
+private val BrandRed = Color(0xFFF42A41)
+private val BrandBlue = Color(0xFF0088FF)
+private const val CUSTOM_WATERMARK_FILENAME = "custom_watermark_logo.png"
+
+private data class WatermarkConfig(
+    val enabled: Boolean = true,
+    val logoEnabled: Boolean = false,
+    val logoPosition: String = "FOLLOW", // FOLLOW, TOP_LEFT, TOP_RIGHT, CENTER
+    val logoScale: Float = 1.0f,
+    val logoAlpha: Float = 1.0f,
+    val logoOutline: Boolean = false,
+    val logoRounded: Boolean = false,
+    val logoRemoveBg: Boolean = false,
+    val brandColorHex: Long = 0xFFF7B500L,
+    val companyEnabled: Boolean = false,
+    val companyText: String = "",
+    val nameEnabled: Boolean = false,
+    val nameText: String = "",
+    val timeEnabled: Boolean = true,
+    val addressEnabled: Boolean = false,
+    val addressText: String = "",
+    val coordEnabled: Boolean = false,
+    val coordText: String = "",
+    val weatherEnabled: Boolean = false,
+    val weatherText: String = "",
+    val altitudeEnabled: Boolean = false,
+    val altitudeText: String = "",
+    val photoCodeEnabled: Boolean = true
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -129,6 +194,7 @@ class MainActivity : ComponentActivity() {
 private fun CameraFoundationScreen() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val coroutineScope = rememberCoroutineScope()
 
     var granted by remember {
         mutableStateOf(
@@ -146,17 +212,12 @@ private fun CameraFoundationScreen() {
     var flashEnabled by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showRatioPopup by remember { mutableStateOf(false) }
+    var showTemplateEditor by remember { mutableStateOf(false) }
+    var showAddLogoScreen by remember { mutableStateOf(false) }
+    var showLogoStudio by remember { mutableStateOf(false) }
     var nightModeEnabled by remember { mutableStateOf(false) }
     var nightExtensionAvailable by remember { mutableStateOf<Boolean?>(null) }
     var useFrontCamera by remember { mutableStateOf(false) }
-
-    BackHandler(enabled = showSettings) {
-        showSettings = false
-    }
-
-    BackHandler(enabled = showRatioPopup && !showSettings) {
-        showRatioPopup = false
-    }
 
     val cameraPreferences = remember(context) {
         context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
@@ -172,6 +233,60 @@ private fun CameraFoundationScreen() {
             cameraPreferences.getString("photo_aspect_ratio", "4:3")
                 ?.takeIf { it in listOf("4:3", "16:9", "1:1") } ?: "4:3"
         )
+    }
+
+    var wmConfig by remember {
+        mutableStateOf(loadWatermarkConfig(cameraPreferences))
+    }
+    fun updateWatermark(transform: (WatermarkConfig) -> WatermarkConfig) {
+        val updated = transform(wmConfig)
+        wmConfig = updated
+        saveWatermarkConfig(cameraPreferences, updated)
+    }
+
+    var rawLogoBitmap by remember {
+        mutableStateOf(loadSavedWatermarkLogo(context))
+    }
+    val processedLogoBitmap = remember(
+        rawLogoBitmap,
+        wmConfig.logoRemoveBg,
+        wmConfig.logoOutline,
+        wmConfig.logoRounded
+    ) {
+        rawLogoBitmap?.let {
+            processLogoBitmap(
+                source = it,
+                removeBg = wmConfig.logoRemoveBg,
+                addOutline = wmConfig.logoOutline,
+                roundedCorners = wmConfig.logoRounded
+            )
+        }
+    }
+
+    // Kode foto acak untuk pratinjau; kode baru dibuat otomatis setiap kali foto diambil
+    var previewPhotoCode by remember { mutableStateOf(generatePhotoCode()) }
+    var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            currentTimeMillis = System.currentTimeMillis()
+            delay(15_000L)
+        }
+    }
+
+    BackHandler(enabled = showLogoStudio) {
+        showLogoStudio = false
+    }
+    BackHandler(enabled = showAddLogoScreen && !showLogoStudio) {
+        showAddLogoScreen = false
+    }
+    BackHandler(enabled = showTemplateEditor && !showAddLogoScreen && !showLogoStudio) {
+        showTemplateEditor = false
+    }
+    BackHandler(enabled = showSettings && !showTemplateEditor && !showAddLogoScreen && !showLogoStudio) {
+        showSettings = false
+    }
+    BackHandler(enabled = showRatioPopup && !showSettings && !showTemplateEditor) {
+        showRatioPopup = false
     }
 
     var cameraInstance by remember { mutableStateOf<Camera?>(null) }
@@ -200,22 +315,38 @@ private fun CameraFoundationScreen() {
     }
 
     val permissionsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        granted = result[Manifest.permission.CAMERA] == true || granted
-        audioGranted = result[Manifest.permission.RECORD_AUDIO] == true || audioGranted
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        granted = isGranted || granted
+    }
+
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        audioGranted = isGranted
+        if (!isGranted) {
+            Toast.makeText(context, "Video akan direkam tanpa suara", Toast.LENGTH_SHORT).show()
+        }
     }
 
     LaunchedEffect(Unit) {
         if (!granted && !permissionRequested) {
             permissionRequested = true
-            permissionsLauncher.launch(
-                arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
-            )
+            permissionsLauncher.launch(Manifest.permission.CAMERA)
         } else if (granted) {
             val latest = loadLatestMedia(context)
             latestMediaUri = latest?.first
             latestThumbBitmap = latest?.second
+        }
+    }
+
+    LaunchedEffect(selectedMode) {
+        if (
+            selectedMode == "VIDEO" &&
+            !audioGranted &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        ) {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -378,40 +509,91 @@ private fun CameraFoundationScreen() {
 
     LaunchedEffect(shutterFlashAlpha) {
         if (shutterFlashAlpha > 0f) {
-            kotlinx.coroutines.delay(90L)
+            delay(90L)
             shutterFlashAlpha = 0f
         }
     }
 
     fun takePhoto() {
         val capture = imageCapture ?: return
-        val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
-        val contentValues = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_$name")
-            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/eMARK")
-            }
-        }
-        val outputOptions = ImageCapture.OutputFileOptions.Builder(
-            context.contentResolver,
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-            contentValues
-        ).build()
-
+        val now = Date()
+        val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(now)
         shutterFlashAlpha = 0.55f
+
+        if (!wmConfig.enabled) {
+            val contentValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_$name")
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/eMARK")
+                }
+            }
+            val outputOptions = ImageCapture.OutputFileOptions.Builder(
+                context.contentResolver,
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                contentValues
+            ).build()
+
+            capture.takePicture(
+                outputOptions,
+                ContextCompat.getMainExecutor(context),
+                object : ImageCapture.OnImageSavedCallback {
+                    override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                        latestMediaUri = outputFileResults.savedUri
+                        latestThumbBitmap = loadLatestMedia(context)?.second
+                        Toast.makeText(context, "Foto tersimpan", Toast.LENGTH_SHORT).show()
+                    }
+
+                    override fun onError(exception: ImageCaptureException) {
+                        Toast.makeText(context, "Gagal mengambil foto", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+            return
+        }
+
+        val tempFile = File.createTempFile("emark_raw_$name", ".jpg", context.cacheDir)
+        val tempOutputOptions = ImageCapture.OutputFileOptions.Builder(tempFile).build()
+        val configSnapshot = wmConfig
+        val logoSnapshot = processedLogoBitmap
+        val codeSnapshot = generatePhotoCode()
+        previewPhotoCode = generatePhotoCode()
+
         capture.takePicture(
-            outputOptions,
+            tempOutputOptions,
             ContextCompat.getMainExecutor(context),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                    val savedUri = outputFileResults.savedUri
-                    latestMediaUri = savedUri
-                    latestThumbBitmap = loadLatestMedia(context)?.second
-                    Toast.makeText(context, "Foto tersimpan", Toast.LENGTH_SHORT).show()
+                    coroutineScope.launch {
+                        val savedUri = withContext(Dispatchers.IO) {
+                            try {
+                                savePhotoWithWatermarkTemplate(
+                                    context = context,
+                                    sourceFile = tempFile,
+                                    displayName = "eMARK_$name",
+                                    config = configSnapshot,
+                                    logoBitmap = logoSnapshot,
+                                    captureDate = now,
+                                    photoCode = codeSnapshot
+                                )
+                            } finally {
+                                tempFile.delete()
+                            }
+                        }
+                        if (savedUri != null) {
+                            latestMediaUri = savedUri
+                            latestThumbBitmap = withContext(Dispatchers.IO) {
+                                loadLatestMedia(context)?.second
+                            }
+                            Toast.makeText(context, "Foto dengan watermark tersimpan", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Gagal menyimpan foto watermark", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
 
                 override fun onError(exception: ImageCaptureException) {
+                    tempFile.delete()
                     Toast.makeText(context, "Gagal mengambil foto", Toast.LENGTH_SHORT).show()
                 }
             }
@@ -421,7 +603,7 @@ private fun CameraFoundationScreen() {
     LaunchedEffect(countdownRemaining, countdownIsActive) {
         if (!countdownIsActive) return@LaunchedEffect
         if (countdownRemaining > 0) {
-            kotlinx.coroutines.delay(1000L)
+            delay(1000L)
             countdownRemaining -= 1
         } else {
             countdownIsActive = false
@@ -510,451 +692,1587 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    if (granted && showSettings) {
-        CameraSettingsScreen(
-            gridEnabled = gridEnabled,
-            timerSeconds = timerSeconds,
-            photoAspectRatio = photoAspectRatio,
-            onGridChanged = {
-                gridEnabled = it
-                cameraPreferences.edit().putBoolean("grid_enabled", it).apply()
-            },
-            onTimerChanged = {
-                timerSeconds = it
-                cameraPreferences.edit().putInt("timer_seconds", it).apply()
-            },
-            onOpenRatioPicker = {
-                showSettings = false
-                showRatioPopup = true
-            },
-            onBack = { showSettings = false }
-        )
-    } else if (granted) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
-            val activeRatioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
-            val portraitAspectRatio = when (activeRatioKey) {
-                "16:9" -> 9f / 16f
-                "1:1" -> 1f
-                else -> 3f / 4f
-            }
-            val previewAspectRatio = if (maxWidth > maxHeight) {
-                1f / portraitAspectRatio
-            } else {
-                portraitAspectRatio
-            }
-            val screenAspectRatio = maxWidth / maxHeight
-            val targetWidth: androidx.compose.ui.unit.Dp
-            val targetHeight: androidx.compose.ui.unit.Dp
-            if (screenAspectRatio > previewAspectRatio) {
-                targetHeight = maxHeight
-                targetWidth = maxHeight * previewAspectRatio
-            } else {
-                targetWidth = maxWidth
-                targetHeight = maxWidth / previewAspectRatio
-            }
-
-            val previewWidth by animateDpAsState(
-                targetValue = targetWidth,
-                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                label = "preview_width"
+    when {
+        granted && showLogoStudio -> {
+            LogoStudioScreen(
+                config = wmConfig,
+                processedLogo = processedLogoBitmap,
+                currentTimeMillis = currentTimeMillis,
+                photoCode = previewPhotoCode,
+                onUpdateConfig = ::updateWatermark,
+                onChangeLogo = { showAddLogoScreen = true },
+                onBack = { showLogoStudio = false },
+                onSave = {
+                    updateWatermark { it.copy(enabled = true, logoEnabled = true) }
+                    showLogoStudio = false
+                }
             )
-            val previewHeight by animateDpAsState(
-                targetValue = targetHeight,
-                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                label = "preview_height"
-            )
+        }
 
-            Box(
-                modifier = Modifier
-                    .size(previewWidth, previewHeight)
-                    .align(Alignment.Center)
-                    .clipToBounds()
-            ) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { previewView }
+        granted && showAddLogoScreen -> {
+            AddLogoScreen(
+                onLogoSelected = { uri ->
+                    coroutineScope.launch {
+                        val saved = withContext(Dispatchers.IO) {
+                            saveCustomWatermarkLogo(context, uri)
+                        }
+                        if (saved != null) {
+                            rawLogoBitmap = saved
+                            updateWatermark { it.copy(enabled = true, logoEnabled = true) }
+                            showAddLogoScreen = false
+                            showLogoStudio = true
+                        } else {
+                            Toast.makeText(context, "Gagal memuat gambar logo", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                onTextLogoGenerated = { generatedBitmap ->
+                    coroutineScope.launch {
+                        withContext(Dispatchers.IO) {
+                            persistWatermarkBitmap(context, generatedBitmap)
+                        }
+                        rawLogoBitmap = generatedBitmap
+                        updateWatermark { it.copy(enabled = true, logoEnabled = true) }
+                        showAddLogoScreen = false
+                        showLogoStudio = true
+                    }
+                },
+                onBack = { showAddLogoScreen = false }
+            )
+        }
+
+        granted && showSettings -> {
+            CameraSettingsScreen(
+                gridEnabled = gridEnabled,
+                timerSeconds = timerSeconds,
+                photoAspectRatio = photoAspectRatio,
+                wmConfig = wmConfig,
+                processedLogo = processedLogoBitmap,
+                onGridChanged = {
+                    gridEnabled = it
+                    cameraPreferences.edit().putBoolean("grid_enabled", it).apply()
+                },
+                onTimerChanged = {
+                    timerSeconds = it
+                    cameraPreferences.edit().putInt("timer_seconds", it).apply()
+                },
+                onWatermarkToggle = { enabled ->
+                    updateWatermark { it.copy(enabled = enabled) }
+                },
+                onOpenWatermarkEditor = {
+                    showSettings = false
+                    showTemplateEditor = true
+                },
+                onOpenRatioPicker = {
+                    showSettings = false
+                    showRatioPopup = true
+                },
+                onBack = { showSettings = false }
+            )
+        }
+
+        granted -> {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
+                val activeRatioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
+                val portraitAspectRatio = when (activeRatioKey) {
+                    "16:9" -> 9f / 16f
+                    "1:1" -> 1f
+                    else -> 3f / 4f
+                }
+                val previewAspectRatio = if (maxWidth > maxHeight) {
+                    1f / portraitAspectRatio
+                } else {
+                    portraitAspectRatio
+                }
+                val screenAspectRatio = maxWidth / maxHeight
+                val targetWidth: androidx.compose.ui.unit.Dp
+                val targetHeight: androidx.compose.ui.unit.Dp
+                if (screenAspectRatio > previewAspectRatio) {
+                    targetHeight = maxHeight
+                    targetWidth = maxHeight * previewAspectRatio
+                } else {
+                    targetWidth = maxWidth
+                    targetHeight = maxWidth / previewAspectRatio
+                }
+
+                val previewWidth by animateDpAsState(
+                    targetValue = targetWidth,
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                    label = "preview_width"
+                )
+                val previewHeight by animateDpAsState(
+                    targetValue = targetHeight,
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                    label = "preview_height"
                 )
 
-                if (gridEnabled) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val thirdWidth = size.width / 3f
-                        val thirdHeight = size.height / 3f
-                        for (line in 1..2) {
-                            drawLine(
-                                Color.White.copy(alpha = 0.48f),
-                                Offset(thirdWidth * line, 0f),
-                                Offset(thirdWidth * line, size.height),
-                                strokeWidth = 1.dp.toPx()
+                Box(
+                    modifier = Modifier
+                        .size(previewWidth, previewHeight)
+                        .align(Alignment.Center)
+                        .clipToBounds()
+                ) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { previewView }
+                    )
+
+                    if (gridEnabled) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val thirdWidth = size.width / 3f
+                            val thirdHeight = size.height / 3f
+                            for (line in 1..2) {
+                                drawLine(
+                                    Color.White.copy(alpha = 0.48f),
+                                    Offset(thirdWidth * line, 0f),
+                                    Offset(thirdWidth * line, size.height),
+                                    strokeWidth = 1.dp.toPx()
+                                )
+                                drawLine(
+                                    Color.White.copy(alpha = 0.48f),
+                                    Offset(0f, thirdHeight * line),
+                                    Offset(size.width, thirdHeight * line),
+                                    strokeWidth = 1.dp.toPx()
+                                )
+                            }
+                        }
+                    }
+
+                    // Pratinjau Watermark Timemark-style langsung di layar kamera
+                    if (wmConfig.enabled && selectedMode == "PHOTO" && !showTemplateEditor) {
+                        WatermarkStampOverlay(
+                            config = wmConfig,
+                            logoBitmap = processedLogoBitmap,
+                            currentTimeMillis = currentTimeMillis,
+                            photoCode = previewPhotoCode,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+
+                if (countdownIsActive && countdownRemaining > 0) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = countdownRemaining.toString(),
+                            color = Color.White,
+                            fontSize = 88.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                // Efek kilatan singkat saat foto diambil
+                if (animatedFlashAlpha > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.White.copy(alpha = animatedFlashAlpha))
+                    )
+                }
+
+                // Baris Kontrol Atas: Flash di kiri atas, Rasio/REC di tengah, Mode Malam di kanan atas
+                if (!showTemplateEditor) {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .background(Color(0x66000000))
+                            .statusBarsPadding()
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TopCameraIcon(
+                            kind = "flash",
+                            active = flashEnabled,
+                            onClick = {
+                                if (nightModeEnabled) {
+                                    Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    flashEnabled = !flashEnabled
+                                }
+                            }
+                        )
+
+                        if (isRecording) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(Color(0xAA18181A))
+                                    .border(1.dp, Color(0xFFE53945).copy(alpha = 0.8f), CircleShape)
+                                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = "● REC",
+                                    color = Color(0xFFE53945),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        } else if (selectedMode == "PHOTO") {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (showRatioPopup) AccentYellow.copy(alpha = 0.22f)
+                                        else Color.White.copy(alpha = 0.12f)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (showRatioPopup) AccentYellow.copy(alpha = 0.75f)
+                                        else Color.White.copy(alpha = 0.28f),
+                                        CircleShape
+                                    )
+                                    .clickable { showRatioPopup = !showRatioPopup }
+                                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = photoAspectRatio,
+                                    color = if (showRatioPopup) AccentYellow else Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        TopCameraIcon(
+                            kind = "night",
+                            active = nightModeEnabled,
+                            onClick = {
+                                when {
+                                    selectedMode != "PHOTO" -> Toast.makeText(context, "Mode malam hanya tersedia untuk foto", Toast.LENGTH_SHORT).show()
+                                    useFrontCamera -> Toast.makeText(context, "Mode malam hanya tersedia di kamera belakang", Toast.LENGTH_SHORT).show()
+                                    nightExtensionAvailable == true -> {
+                                        if (!nightModeEnabled) flashEnabled = false
+                                        nightModeEnabled = !nightModeEnabled
+                                    }
+                                    nightExtensionAvailable == false -> Toast.makeText(context, "Mode malam tidak didukung kamera ini", Toast.LENGTH_SHORT).show()
+                                    else -> Toast.makeText(context, "Sedang memeriksa dukungan mode malam", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        )
+                    }
+                }
+
+                // Scrim transparan untuk menutup popup rasio saat mengetuk area luar
+                if (showRatioPopup) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .zIndex(9f)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { showRatioPopup = false }
+                    )
+                }
+
+                // Popup pilihan rasio di layar atas agar perubahan preview langsung terlihat
+                AnimatedVisibility(
+                    visible = showRatioPopup,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(10f)
+                        .statusBarsPadding()
+                        .padding(top = 66.dp, start = 20.dp, end = 20.dp),
+                    enter = fadeIn() + scaleIn(initialScale = 0.95f),
+                    exit = fadeOut() + scaleOut(targetScale = 0.95f)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xEB181A1E))
+                            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {}
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "RASIO PREVIEW",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.6.sp
                             )
-                            drawLine(
-                                Color.White.copy(alpha = 0.48f),
-                                Offset(0f, thirdHeight * line),
-                                Offset(size.width, thirdHeight * line),
-                                strokeWidth = 1.dp.toPx()
+                            Text(
+                                text = "Selesai",
+                                color = AccentYellow,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showRatioPopup = false }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("4:3", "16:9", "1:1").forEach { ratio ->
+                                val selected = photoAspectRatio == ratio
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            if (selected) AccentYellow.copy(alpha = 0.2f)
+                                            else Color.White.copy(alpha = 0.08f)
+                                        )
+                                        .border(
+                                            1.dp,
+                                            if (selected) AccentYellow else Color.White.copy(alpha = 0.14f),
+                                            RoundedCornerShape(12.dp)
+                                        )
+                                        .clickable {
+                                            if (selectedMode != "PHOTO") {
+                                                selectedMode = "PHOTO"
+                                            }
+                                            photoAspectRatio = ratio
+                                            cameraPreferences.edit().putString("photo_aspect_ratio", ratio).apply()
+                                        }
+                                        .padding(vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = ratio,
+                                        color = if (selected) AccentYellow else Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Dek Kontrol Bawah
+                if (!showTemplateEditor) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(Color(0x6622201E))
+                            .navigationBarsPadding()
+                            .padding(top = 12.dp, bottom = 22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        AnimatedVisibility(
+                            visible = showZoomDial,
+                            enter = fadeIn() + scaleIn(initialScale = 0.92f),
+                            exit = fadeOut() + scaleOut(targetScale = 0.92f)
+                        ) {
+                            IphoneArcZoomDial(
+                                zoomRatio = zoomRatio,
+                                minZoom = minZoom,
+                                maxZoom = maxZoom,
+                                onZoomChange = { zoomRatio = it },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        ZoomTriggerBadge(
+                            zoomRatio = zoomRatio,
+                            isExpanded = showZoomDial,
+                            onLongPressStart = { showZoomDial = true },
+                            onDragZoomDelta = { deltaX ->
+                                showZoomDial = true
+                                val range = (maxZoom - minZoom).coerceAtLeast(0.5f)
+                                val next = zoomRatio + (deltaX / 260f) * range
+                                zoomRatio = next.coerceIn(minZoom, maxZoom)
+                            },
+                            onDragRelease = {
+                                showZoomDial = false
+                            },
+                            onQuickTap = {
+                                val nextPreset = if (zoomRatio < 1.5f) 2.0f else 1.0f
+                                zoomRatio = nextPreset.coerceIn(minZoom, maxZoom)
+                            },
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+
+                        ModeSelectorLiquidGlass(
+                            selectedMode = selectedMode,
+                            onModeSelected = {
+                                if (countdownIsActive) cancelPhotoCountdown()
+                                if (it == "VIDEO") {
+                                    showRatioPopup = false
+                                    if (nightModeEnabled) {
+                                        nightModeEnabled = false
+                                        Toast.makeText(context, "Mode malam dimatikan untuk perekaman video", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                selectedMode = it
+                            },
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(94.dp)
+                                .padding(horizontal = 26.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .size(84.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isRecording) Color(0xFFE53945).copy(alpha = 0.35f)
+                                        else Color.White.copy(alpha = 0.28f)
+                                    )
+                                    .padding(5.dp)
+                                    .clip(if (isRecording) RoundedCornerShape(24.dp) else CircleShape)
+                                    .background(
+                                        if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White
+                                    )
+                                    .clickable {
+                                        if (selectedMode == "VIDEO") {
+                                            toggleVideoRecording()
+                                        } else {
+                                            requestPhotoCapture()
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {}
+
+                            Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                                RoundControl(
+                                    symbol = "settings",
+                                    active = false,
+                                    size = 52,
+                                    onClick = {
+                                        cancelPhotoCountdown()
+                                        showRatioPopup = false
+                                        showSettings = true
+                                    }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RoundControl(
+                                symbol = "gallery",
+                                active = false,
+                                size = 52,
+                                onClick = { openGallery() },
+                                gallery = true,
+                                thumbnail = latestThumbBitmap
+                            )
+
+                            RoundControl(
+                                symbol = "switch",
+                                active = false,
+                                size = 52,
+                                onClick = {
+                                    if (countdownIsActive) cancelPhotoCountdown()
+                                    if (!useFrontCamera && nightModeEnabled) {
+                                        nightModeEnabled = false
+                                        Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
+                                    }
+                                    useFrontCamera = !useFrontCamera
+                                }
                             )
                         }
                     }
                 }
+
+                // Overlay Editor Template Watermark (seperti layar "Edit template" dengan pratinjau di atas)
+                AnimatedVisibility(
+                    visible = showTemplateEditor,
+                    modifier = Modifier.fillMaxSize().zIndex(15f),
+                    enter = fadeIn() + slideInVertically { it / 3 },
+                    exit = fadeOut() + slideOutVertically { it / 3 }
+                ) {
+                    WatermarkTemplateEditorOverlay(
+                        config = wmConfig,
+                        processedLogo = processedLogoBitmap,
+                        currentTimeMillis = currentTimeMillis,
+                        photoCode = previewPhotoCode,
+                        onUpdateConfig = ::updateWatermark,
+                        onOpenAddLogo = { showAddLogoScreen = true },
+                        onOpenLogoStudio = { showLogoStudio = true },
+                        onClose = { showTemplateEditor = false }
+                    )
+                }
+            }
+        }
+
+        else -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF101010)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Izin kamera diperlukan untuk membuka eMARK", color = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WatermarkStampOverlay(
+    config: WatermarkConfig,
+    logoBitmap: Bitmap?,
+    currentTimeMillis: Long,
+    photoCode: String,
+    modifier: Modifier = Modifier
+) {
+    val localeId = remember { Locale("id", "ID") }
+    val timeText = remember(currentTimeMillis) {
+        SimpleDateFormat("HH:mm", localeId).format(Date(currentTimeMillis))
+    }
+    val dateText = remember(currentTimeMillis) {
+        SimpleDateFormat("dd MMMM yyyy", localeId).format(Date(currentTimeMillis))
+    }
+    val dayText = remember(currentTimeMillis) {
+        SimpleDateFormat("EEEE", localeId).format(Date(currentTimeMillis))
+    }
+    val brandColor = Color(config.brandColorHex)
+    val textShadow = Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 2f), blurRadius = 6f)
+
+    Box(
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 18.dp)
+    ) {
+        // Logo di posisi terpisah jika bukan FOLLOW
+        if (config.logoEnabled && logoBitmap != null && config.logoPosition != "FOLLOW") {
+            val logoAlign = when (config.logoPosition) {
+                "TOP_LEFT" -> Alignment.TopStart
+                "TOP_RIGHT" -> Alignment.TopEnd
+                "CENTER" -> Alignment.Center
+                else -> Alignment.TopStart
+            }
+            Image(
+                bitmap = logoBitmap.asImageBitmap(),
+                contentDescription = "Logo watermark",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .align(logoAlign)
+                    .widthIn(max = (92f * config.logoScale).dp)
+                    .heightIn(max = (54f * config.logoScale).dp)
+                    .alpha(config.logoAlpha)
+            )
+        }
+
+        // Blok timestamp & informasi di kiri bawah (gaya Timemark)
+        Column(
+            modifier = Modifier.align(Alignment.BottomStart),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (config.logoEnabled && logoBitmap != null && config.logoPosition == "FOLLOW") {
+                Image(
+                    bitmap = logoBitmap.asImageBitmap(),
+                    contentDescription = "Logo watermark",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .padding(bottom = 4.dp)
+                        .widthIn(max = (92f * config.logoScale).dp)
+                        .heightIn(max = (54f * config.logoScale).dp)
+                        .alpha(config.logoAlpha)
+                )
             }
 
-            if (countdownIsActive && countdownRemaining > 0) {
+            if (config.timeEnabled) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = timeText,
+                        color = Color.White,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-1.2).sp,
+                        style = TextStyle(shadow = textShadow)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(2.5.dp)
+                            .height(34.dp)
+                            .background(brandColor, RoundedCornerShape(2.dp))
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = dateText,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            style = TextStyle(shadow = textShadow)
+                        )
+                        Text(
+                            text = dayText,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            style = TextStyle(shadow = textShadow)
+                        )
+                    }
+                }
+            }
+
+            if (config.companyEnabled && config.companyText.isNotBlank()) {
+                Text(
+                    text = config.companyText,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    style = TextStyle(shadow = textShadow)
+                )
+            }
+
+            if (config.nameEnabled && config.nameText.isNotBlank()) {
+                Text(
+                    text = config.nameText,
+                    color = Color.White.copy(alpha = 0.95f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(shadow = textShadow)
+                )
+            }
+
+            if (config.addressEnabled && config.addressText.isNotBlank()) {
+                Text(
+                    text = config.addressText,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 17.sp,
+                    style = TextStyle(shadow = textShadow)
+                )
+            }
+
+            if (config.coordEnabled && config.coordText.isNotBlank()) {
+                Text(
+                    text = "Koordinat: ${config.coordText}",
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    style = TextStyle(shadow = textShadow)
+                )
+            }
+
+            if ((config.weatherEnabled && config.weatherText.isNotBlank()) ||
+                (config.altitudeEnabled && config.altitudeText.isNotBlank())
+            ) {
+                val extraLine = listOfNotNull(
+                    config.weatherText.takeIf { config.weatherEnabled && it.isNotBlank() },
+                    config.altitudeText.takeIf { config.altitudeEnabled && it.isNotBlank() }?.let { "Alt: $it" }
+                ).joinToString(" • ")
+                Text(
+                    text = extraLine,
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    style = TextStyle(shadow = textShadow)
+                )
+            }
+
+            if (config.photoCodeEnabled) {
+                Spacer(modifier = Modifier.height(2.dp))
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxWidth(0.65f)
+                        .height(1.dp)
+                        .background(Color.White.copy(alpha = 0.28f))
+                )
+                Text(
+                    text = "Kode Foto: $photoCode",
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(shadow = textShadow)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WatermarkTemplateEditorOverlay(
+    config: WatermarkConfig,
+    processedLogo: Bitmap?,
+    currentTimeMillis: Long,
+    photoCode: String,
+    onUpdateConfig: ((WatermarkConfig) -> WatermarkConfig) -> Unit,
+    onOpenAddLogo: () -> Unit,
+    onOpenLogoStudio: () -> Unit,
+    onClose: () -> Unit
+) {
+    val localeId = remember { Locale("id", "ID") }
+    val formattedPreviewTime = remember(currentTimeMillis) {
+        SimpleDateFormat("EEEE, dd MMMM yyyy HH:mm", localeId).format(Date(currentTimeMillis))
+    }
+
+    var editingFieldKey by remember { mutableStateOf<String?>(null) }
+    var editingFieldLabel by remember { mutableStateOf("") }
+    var editingFieldValue by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        // Bagian atas: preview kamera live dengan stamp watermark di bagian bawahnya
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.32f)
+                .background(Color.Black.copy(alpha = 0.25f))
+                .statusBarsPadding()
+        ) {
+            WatermarkStampOverlay(
+                config = config.copy(enabled = true),
+                logoBitmap = processedLogo,
+                currentTimeMillis = currentTimeMillis,
+                photoCode = photoCode,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        // Bagian bawah: Sheet "Edit template"
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.68f)
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .background(Color(0xFFFAFAFC))
+                .navigationBarsPadding()
+        ) {
+            // Header Sheet
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Edit template",
+                    color = Color(0xFF1A1C1E),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onClose),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("✕", color = Color(0xFF222428), fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+            HorizontalDivider(color = Color(0xFFE5E7EB))
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+            ) {
+                // Baris Logo (dengan tombol + Tambah atau Edit)
+                TemplateToggleRow(
+                    checked = config.logoEnabled,
+                    label = "Logo",
+                    hasValue = processedLogo != null,
+                    onCheckedChange = { checked ->
+                        if (checked && processedLogo == null) {
+                            onOpenAddLogo()
+                        } else {
+                            onUpdateConfig { it.copy(logoEnabled = checked, enabled = true) }
+                        }
+                    },
+                    trailingContent = {
+                        if (processedLogo == null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { onOpenAddLogo() }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(BrandBlue),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("+", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Text(
+                                    text = "Tambah",
+                                    color = BrandBlue,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onOpenLogoStudio() }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                            ) {
+                                Image(
+                                    bitmap = processedLogo.asImageBitmap(),
+                                    contentDescription = "Logo",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Text("Atur ›", color = BrandBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    },
+                    onRowClick = {
+                        if (processedLogo == null) onOpenAddLogo() else onOpenLogoStudio()
+                    }
+                )
+
+                TemplateToggleRow(
+                    checked = config.companyEnabled,
+                    label = if (config.companyText.isNotBlank()) "Perusahaan: ${config.companyText}" else "Perusahaan",
+                    hasValue = config.companyEnabled,
+                    onCheckedChange = { c -> onUpdateConfig { it.copy(companyEnabled = c, enabled = true) } },
+                    onRowClick = {
+                        editingFieldKey = "company"
+                        editingFieldLabel = "Perusahaan"
+                        editingFieldValue = config.companyText
+                    }
+                )
+
+                TemplateToggleRow(
+                    checked = config.nameEnabled,
+                    label = if (config.nameText.isNotBlank()) "Nama: ${config.nameText}" else "Nama",
+                    hasValue = config.nameEnabled,
+                    onCheckedChange = { c -> onUpdateConfig { it.copy(nameEnabled = c, enabled = true) } },
+                    onRowClick = {
+                        editingFieldKey = "name"
+                        editingFieldLabel = "Nama"
+                        editingFieldValue = config.nameText
+                    }
+                )
+
+                TemplateToggleRow(
+                    checked = config.timeEnabled,
+                    label = "Waktu: $formattedPreviewTime",
+                    hasValue = config.timeEnabled,
+                    onCheckedChange = { c -> onUpdateConfig { it.copy(timeEnabled = c, enabled = true) } },
+                    onRowClick = {
+                        onUpdateConfig { it.copy(timeEnabled = !it.timeEnabled, enabled = true) }
+                    }
+                )
+
+                TemplateToggleRow(
+                    checked = config.addressEnabled,
+                    label = if (config.addressText.isNotBlank()) "Alamat: ${config.addressText}" else "Alamat",
+                    hasValue = config.addressEnabled,
+                    onCheckedChange = { c -> onUpdateConfig { it.copy(addressEnabled = c, enabled = true) } },
+                    onRowClick = {
+                        editingFieldKey = "address"
+                        editingFieldLabel = "Alamat"
+                        editingFieldValue = config.addressText
+                    }
+                )
+
+                TemplateToggleRow(
+                    checked = config.coordEnabled,
+                    label = if (config.coordText.isNotBlank()) "Koordinat: ${config.coordText}" else "Koordinat",
+                    hasValue = config.coordEnabled,
+                    onCheckedChange = { c -> onUpdateConfig { it.copy(coordEnabled = c, enabled = true) } },
+                    onRowClick = {
+                        editingFieldKey = "coord"
+                        editingFieldLabel = "Koordinat"
+                        editingFieldValue = config.coordText
+                    }
+                )
+
+                TemplateToggleRow(
+                    checked = config.weatherEnabled,
+                    label = if (config.weatherText.isNotBlank()) "Cuaca: ${config.weatherText}" else "Cuaca",
+                    hasValue = config.weatherEnabled,
+                    onCheckedChange = { c -> onUpdateConfig { it.copy(weatherEnabled = c, enabled = true) } },
+                    onRowClick = {
+                        editingFieldKey = "weather"
+                        editingFieldLabel = "Cuaca"
+                        editingFieldValue = config.weatherText
+                    }
+                )
+
+                TemplateToggleRow(
+                    checked = config.altitudeEnabled,
+                    label = if (config.altitudeText.isNotBlank()) "Ketinggian: ${config.altitudeText}" else "Ketinggian",
+                    hasValue = config.altitudeEnabled,
+                    onCheckedChange = { c -> onUpdateConfig { it.copy(altitudeEnabled = c, enabled = true) } },
+                    onRowClick = {
+                        editingFieldKey = "altitude"
+                        editingFieldLabel = "Ketinggian"
+                        editingFieldValue = config.altitudeText
+                    }
+                )
+
+                TemplateToggleRow(
+                    checked = config.photoCodeEnabled,
+                    label = "Kode Foto: $photoCode",
+                    hasValue = config.photoCodeEnabled,
+                    onCheckedChange = { c -> onUpdateConfig { it.copy(photoCodeEnabled = c, enabled = true) } },
+                    onRowClick = {
+                        onUpdateConfig { it.copy(photoCodeEnabled = !it.photoCodeEnabled, enabled = true) }
+                    }
+                )
+            }
+
+            HorizontalDivider(color = Color(0xFFE5E7EB))
+            // Baris Bawah: Tombol Warna + Tombol Selesai biru
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(0.32f)
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, Color(0xFFD1D5DB), RoundedCornerShape(10.dp))
+                        .clickable {
+                            val nextColor = when (config.brandColorHex) {
+                                0xFFF7B500L -> 0xFFF42A41L
+                                0xFFF42A41L -> 0xFF0088FFL
+                                else -> 0xFFF7B500L
+                            }
+                            onUpdateConfig { it.copy(brandColorHex = nextColor, enabled = true) }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(Color(config.brandColorHex))
+                        )
+                        Text(
+                            text = "Warna",
+                            color = Color(0xFF1F2937),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(0.68f)
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(BrandBlue)
+                        .clickable {
+                            onUpdateConfig { it.copy(enabled = true) }
+                            onClose()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = countdownRemaining.toString(),
+                        text = "Selesai",
                         color = Color.White,
-                        fontSize = 88.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
+        }
+    }
 
-            // Efek kilatan singkat saat foto diambil
-            if (animatedFlashAlpha > 0f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.White.copy(alpha = animatedFlashAlpha))
+    if (editingFieldKey != null) {
+        AlertDialog(
+            onDismissRequest = { editingFieldKey = null },
+            title = { Text("Ubah $editingFieldLabel", fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = editingFieldValue,
+                    onValueChange = { editingFieldValue = it },
+                    label = { Text(editingFieldLabel) },
+                    singleLine = editingFieldKey != "address",
+                    maxLines = if (editingFieldKey == "address") 3 else 1
                 )
-            }
-
-            // Baris Kontrol Atas: Flash di kiri atas, Rasio/REC di tengah, Mode Malam di kanan atas
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .background(Color(0x66000000))
-                    .statusBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TopCameraIcon(
-                    kind = "flash",
-                    active = flashEnabled,
+            },
+            confirmButton = {
+                TextButton(
                     onClick = {
-                        if (nightModeEnabled) {
-                            Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
-                        } else {
-                            flashEnabled = !flashEnabled
+                        val value = editingFieldValue.trim()
+                        when (editingFieldKey) {
+                            "company" -> onUpdateConfig { it.copy(companyText = value, companyEnabled = value.isNotEmpty(), enabled = true) }
+                            "name" -> onUpdateConfig { it.copy(nameText = value, nameEnabled = value.isNotEmpty(), enabled = true) }
+                            "address" -> onUpdateConfig { it.copy(addressText = value, addressEnabled = value.isNotEmpty(), enabled = true) }
+                            "coord" -> onUpdateConfig { it.copy(coordText = value, coordEnabled = value.isNotEmpty(), enabled = true) }
+                            "weather" -> onUpdateConfig { it.copy(weatherText = value, weatherEnabled = value.isNotEmpty(), enabled = true) }
+                            "altitude" -> onUpdateConfig { it.copy(altitudeText = value, altitudeEnabled = value.isNotEmpty(), enabled = true) }
                         }
+                        editingFieldKey = null
                     }
-                )
+                ) {
+                    Text("Simpan", color = BrandBlue, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingFieldKey = null }) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
+}
 
-                if (isRecording) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(Color(0xAA18181A))
-                            .border(1.dp, Color(0xFFE53945).copy(alpha = 0.8f), CircleShape)
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = "● REC",
-                            color = Color(0xFFE53945),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                } else if (selectedMode == "PHOTO") {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(
-                                if (showRatioPopup) AccentYellow.copy(alpha = 0.22f)
-                                else Color.White.copy(alpha = 0.12f)
+@Composable
+private fun TemplateToggleRow(
+    checked: Boolean,
+    label: String,
+    hasValue: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    onRowClick: () -> Unit,
+    trailingContent: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onRowClick)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color(0xFF22C55E),
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color(0xFFE5E7EB),
+                uncheckedBorderColor = Color.Transparent
+            )
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = label,
+            color = if (hasValue) Color(0xFF111827) else Color(0xFF9CA3AF),
+            fontSize = 14.sp,
+            fontWeight = if (hasValue) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        if (trailingContent != null) {
+            trailingContent()
+        } else {
+            Text("›", color = Color(0xFF9CA3AF), fontSize = 20.sp)
+        }
+    }
+}
+
+@Composable
+private fun AddLogoScreen(
+    onLogoSelected: (Uri) -> Unit,
+    onTextLogoGenerated: (Bitmap) -> Unit,
+    onBack: () -> Unit
+) {
+    val albumLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            onLogoSelected(uri)
+        }
+    }
+
+    var showTextLogoDialog by remember { mutableStateOf(false) }
+    var textLogoInput by remember { mutableStateOf("eMARK") }
+    var textLogoColorHex by remember { mutableStateOf(0xFFF42A41L) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF8F9FB))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text("‹", color = Color(0xFF1F2937), fontSize = 28.sp, fontWeight = FontWeight.Medium)
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "Tambahkan logo",
+                color = Color(0xFF1F2937),
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Buat foto Anda terlihat lebih profesional",
+                color = Color(0xFF6B7280),
+                fontSize = 13.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        AddLogoOptionCard(
+            iconBg = BrandBlue,
+            iconText = "🖼",
+            title = "Pilih dari album",
+            onClick = { albumLauncher.launch("image/*") }
+        )
+
+        AddLogoOptionCard(
+            iconBg = Color(0xFF4CAF50),
+            iconText = "T",
+            title = "Hasilkan logo dengan teks",
+            onClick = { showTextLogoDialog = true }
+        )
+    }
+
+    if (showTextLogoDialog) {
+        AlertDialog(
+            onDismissRequest = { showTextLogoDialog = false },
+            title = { Text("Buat Logo Teks", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = textLogoInput,
+                        onValueChange = { textLogoInput = it },
+                        label = { Text("Nama Merek / Perusahaan") },
+                        singleLine = true
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf(0xFFF42A41L, 0xFFF7B500L, 0xFF0088FFL, 0xFF111827L).forEach { hex ->
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(hex))
+                                    .border(
+                                        width = if (textLogoColorHex == hex) 2.5.dp else 1.dp,
+                                        color = if (textLogoColorHex == hex) Color.Black else Color.LightGray,
+                                        shape = CircleShape
+                                    )
+                                    .clickable { textLogoColorHex = hex }
                             )
-                            .border(
-                                1.dp,
-                                if (showRatioPopup) AccentYellow.copy(alpha = 0.75f)
-                                else Color.White.copy(alpha = 0.28f),
-                                CircleShape
-                            )
-                            .clickable { showRatioPopup = !showRatioPopup }
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = photoAspectRatio,
-                            color = if (showRatioPopup) AccentYellow else Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        }
                     }
                 }
-
-                TopCameraIcon(
-                    kind = "night",
-                    active = nightModeEnabled,
+            },
+            confirmButton = {
+                TextButton(
                     onClick = {
-                        when {
-                            selectedMode != "PHOTO" -> Toast.makeText(context, "Mode malam hanya tersedia untuk foto", Toast.LENGTH_SHORT).show()
-                            useFrontCamera -> Toast.makeText(context, "Mode malam hanya tersedia di kamera belakang", Toast.LENGTH_SHORT).show()
-                            nightExtensionAvailable == true -> {
-                                if (!nightModeEnabled) flashEnabled = false
-                                nightModeEnabled = !nightModeEnabled
-                            }
-                            nightExtensionAvailable == false -> Toast.makeText(context, "Mode malam tidak didukung kamera ini", Toast.LENGTH_SHORT).show()
-                            else -> Toast.makeText(context, "Sedang memeriksa dukungan mode malam", Toast.LENGTH_SHORT).show()
-                        }
+                        val cleanText = textLogoInput.trim().ifEmpty { "eMARK" }
+                        val bmp = generateTextBadgeBitmap(cleanText, Color(textLogoColorHex).toArgb())
+                        showTextLogoDialog = false
+                        onTextLogoGenerated(bmp)
                     }
-                )
-            }
-
-            // Scrim transparan untuk menutup popup rasio saat mengetuk area luar
-            if (showRatioPopup) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .zIndex(9f)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { showRatioPopup = false }
-                )
-            }
-
-            // Popup pilihan rasio di layar atas agar perubahan preview langsung terlihat
-            AnimatedVisibility(
-                visible = showRatioPopup,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .zIndex(10f)
-                    .statusBarsPadding()
-                    .padding(top = 66.dp, start = 20.dp, end = 20.dp),
-                enter = fadeIn() + scaleIn(initialScale = 0.95f),
-                exit = fadeOut() + scaleOut(targetScale = 0.95f)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xEB181A1E))
-                        .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {}
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Text("Buat Logo", color = BrandBlue, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTextLogoDialog = false }) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun AddLogoOptionCard(
+    iconBg: Color,
+    iconText: String,
+    title: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White)
+            .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(iconBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(iconText, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(modifier = Modifier.width(14.dp))
+        Text(
+            text = title,
+            color = Color(0xFF374151),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f)
+        )
+        Text("›", color = Color(0xFF9CA3AF), fontSize = 22.sp)
+    }
+}
+
+@Composable
+private fun LogoStudioScreen(
+    config: WatermarkConfig,
+    processedLogo: Bitmap?,
+    currentTimeMillis: Long,
+    photoCode: String,
+    onUpdateConfig: ((WatermarkConfig) -> WatermarkConfig) -> Unit,
+    onChangeLogo: () -> Unit,
+    onBack: () -> Unit,
+    onSave: () -> Unit
+) {
+    // Sub-panel aktif: null (menu utama), "POSITION", "SIZE", "ALPHA"
+    var activeSubPanel by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF4B4B4D))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        // Top Bar Pratinjau
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "‹",
+                color = Color(0xFF1F2937),
+                fontSize = 26.sp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = 8.dp)
+            )
+            Text(
+                text = "Pratinjau",
+                color = Color(0xFF111827),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(BrandBlue)
+                    .clickable(onClick = onSave)
+                    .padding(horizontal = 16.dp, vertical = 7.dp)
+            ) {
+                Text("Simpan", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        // Area Pratinjau Watermark
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF6B6A66), Color(0xFF4D4B48))
+                    )
+                )
+        ) {
+            WatermarkStampOverlay(
+                config = config.copy(enabled = true, logoEnabled = true),
+                logoBitmap = processedLogo,
+                currentTimeMillis = currentTimeMillis,
+                photoCode = photoCode,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        // Panel Bawah: Kontrol Logo
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .background(Color.White)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            when (activeSubPanel) {
+                "POSITION" -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "RASIO PREVIEW",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.6.sp
+                            text = "✕",
+                            color = Color(0xFF1F2937),
+                            fontSize = 18.sp,
+                            modifier = Modifier.clickable { activeSubPanel = null }
                         )
+                        Text("Posisi", color = Color(0xFF111827), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Text(
                             text = "Selesai",
-                            color = AccentYellow,
-                            fontSize = 12.sp,
+                            color = BrandBlue,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { showRatioPopup = false }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.clickable { activeSubPanel = null }
                         )
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        listOf("4:3", "16:9", "1:1").forEach { ratio ->
-                            val selected = photoAspectRatio == ratio
-                            Box(
+                        val positions = listOf(
+                            "FOLLOW" to "Ikuti",
+                            "TOP_LEFT" to "Kiri atas",
+                            "TOP_RIGHT" to "Kanan atas",
+                            "CENTER" to "Tengah"
+                        )
+                        positions.forEach { (key, label) ->
+                            val selected = config.logoPosition == key
+                            Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        if (selected) AccentYellow.copy(alpha = 0.2f)
-                                        else Color.White.copy(alpha = 0.08f)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (selected) AccentYellow else Color.White.copy(alpha = 0.14f),
-                                        RoundedCornerShape(12.dp)
-                                    )
-                                    .clickable {
-                                        if (selectedMode != "PHOTO") {
-                                            selectedMode = "PHOTO"
-                                        }
-                                        photoAspectRatio = ratio
-                                        cameraPreferences.edit().putString("photo_aspect_ratio", ratio).apply()
-                                    }
-                                    .padding(vertical = 12.dp),
-                                contentAlignment = Alignment.Center
+                                    .clickable { onUpdateConfig { it.copy(logoPosition = key) } },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(84.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (selected) Color(0xFFEAF2FF) else Color(0xFFE5E5E7))
+                                        .border(
+                                            width = if (selected) 1.5.dp else 0.dp,
+                                            color = if (selected) BrandBlue else Color.Transparent,
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                        .padding(6.dp)
+                                ) {
+                                    // Miniatur garis teks timestamp di bawah
+                                    Column(
+                                        modifier = Modifier.align(Alignment.BottomStart),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(28.dp)
+                                                .height(3.dp)
+                                                .background(if (selected) BrandBlue.copy(alpha = 0.35f) else Color.Gray.copy(alpha = 0.35f))
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .width(38.dp)
+                                                .height(3.dp)
+                                                .background(if (selected) BrandBlue.copy(alpha = 0.25f) else Color.Gray.copy(alpha = 0.25f))
+                                        )
+                                    }
+
+                                    // Kotak mini "LOGO" sesuai posisi
+                                    val badgeAlign = when (key) {
+                                        "TOP_LEFT" -> Alignment.TopStart
+                                        "TOP_RIGHT" -> Alignment.TopEnd
+                                        "CENTER" -> Alignment.Center
+                                        else -> Alignment.BottomStart
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .align(badgeAlign)
+                                            .padding(bottom = if (key == "FOLLOW") 14.dp else 0.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(if (selected) BrandBlue else Color(0xFF7D7D82))
+                                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                                    ) {
+                                        Text("LOGO", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
                                 Text(
-                                    text = ratio,
-                                    color = if (selected) AccentYellow else Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
+                                    text = label,
+                                    color = if (selected) BrandBlue else Color(0xFF1F2937),
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                 )
                             }
                         }
                     }
                 }
-            }
 
-            // Dek Kontrol Bawah
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(Color(0x6622201E))
-                    .navigationBarsPadding()
-                    .padding(top = 12.dp, bottom = 22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                AnimatedVisibility(
-                    visible = showZoomDial,
-                    enter = fadeIn() + scaleIn(initialScale = 0.92f),
-                    exit = fadeOut() + scaleOut(targetScale = 0.92f)
-                ) {
-                    IphoneArcZoomDial(
-                        zoomRatio = zoomRatio,
-                        minZoom = minZoom,
-                        maxZoom = maxZoom,
-                        onZoomChange = { zoomRatio = it },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                // Tombol zoom kecil di atas mode selector & shutter
-                ZoomTriggerBadge(
-                    zoomRatio = zoomRatio,
-                    isExpanded = showZoomDial,
-                    onLongPressStart = { showZoomDial = true },
-                    onDragZoomDelta = { deltaX ->
-                        showZoomDial = true
-                        val range = (maxZoom - minZoom).coerceAtLeast(0.5f)
-                        val next = zoomRatio + (deltaX / 260f) * range
-                        zoomRatio = next.coerceIn(minZoom, maxZoom)
-                    },
-                    onDragRelease = {
-                        showZoomDial = false
-                    },
-                    onQuickTap = {
-                        val nextPreset = if (zoomRatio < 1.5f) 2.0f else 1.0f
-                        zoomRatio = nextPreset.coerceIn(minZoom, maxZoom)
-                    },
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                // Pemilih mode VIDEO / PHOTO di atas tombol shutter
-                ModeSelectorLiquidGlass(
-                    selectedMode = selectedMode,
-                    onModeSelected = {
-                        if (countdownIsActive) cancelPhotoCountdown()
-                        if (it == "VIDEO") {
-                            showRatioPopup = false
-                            if (nightModeEnabled) {
-                                nightModeEnabled = false
-                                Toast.makeText(context, "Mode malam dimatikan untuk perekaman video", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                        selectedMode = it
-                    },
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
-
-                // Baris Tengah: tombol shutter di tengah, pengaturan di kanan
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(94.dp)
-                        .padding(horizontal = 26.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(84.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isRecording) Color(0xFFE53945).copy(alpha = 0.35f)
-                                else Color.White.copy(alpha = 0.28f)
-                            )
-                            .padding(5.dp)
-                            .clip(if (isRecording) RoundedCornerShape(24.dp) else CircleShape)
-                            .background(
-                                if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White
-                            )
-                            .clickable {
-                                if (selectedMode == "VIDEO") {
-                                    toggleVideoRecording()
-                                } else {
-                                    requestPhotoCapture()
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {}
-
-                    Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                        RoundControl(
-                            symbol = "settings",
-                            active = false,
-                            size = 52,
-                            onClick = {
-                                cancelPhotoCountdown()
-                                showRatioPopup = false
-                                showSettings = true
-                            }
+                "SIZE" -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Ukuran Logo", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "Selesai",
+                            color = BrandBlue,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable { activeSubPanel = null }
                         )
                     }
+                    Slider(
+                        value = config.logoScale,
+                        onValueChange = { scale -> onUpdateConfig { it.copy(logoScale = scale) } },
+                        valueRange = 0.5f..1.8f,
+                        colors = SliderDefaults.colors(thumbColor = BrandBlue, activeTrackColor = BrandBlue)
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Baris Bawah: galeri di kiri & alih kamera di kanan
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RoundControl(
-                        symbol = "gallery",
-                        active = false,
-                        size = 52,
-                        onClick = { openGallery() },
-                        gallery = true,
-                        thumbnail = latestThumbBitmap
+                "ALPHA" -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Transparansi", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "Selesai",
+                            color = BrandBlue,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable { activeSubPanel = null }
+                        )
+                    }
+                    Slider(
+                        value = config.logoAlpha,
+                        onValueChange = { alpha -> onUpdateConfig { it.copy(logoAlpha = alpha) } },
+                        valueRange = 0.25f..1.0f,
+                        colors = SliderDefaults.colors(thumbColor = BrandBlue, activeTrackColor = BrandBlue)
                     )
+                }
 
-                    RoundControl(
-                        symbol = "switch",
-                        active = false,
-                        size = 52,
-                        onClick = {
-                            if (countdownIsActive) cancelPhotoCountdown()
-                            if (!useFrontCamera && nightModeEnabled) {
-                                nightModeEnabled = false
-                                Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
+                else -> {
+                    // Warna Merek
+                    Text("Warna Merek", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        listOf(0xFFF7B500L, 0xFFF42A41L, 0xFF0088FFL).forEach { hex ->
+                            val selected = config.brandColorHex == hex
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(hex))
+                                    .clickable { onUpdateConfig { it.copy(brandColorHex = hex) } },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) {
+                                    Text("✓", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
-                            useFrontCamera = !useFrontCamera
                         }
-                    )
+                    }
+
+                    // Pengaturan Logo (2 baris ikon)
+                    Text("Pengaturan Logo", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        LogoToolAction("❐", "Posisi", false) { activeSubPanel = "POSITION" }
+                        LogoToolAction("⤢", "Ukuran", false) { activeSubPanel = "SIZE" }
+                        LogoToolAction("◐", "Transparansi", false) { activeSubPanel = "ALPHA" }
+                        LogoToolAction("🖼", "Ganti Logo", false) { onChangeLogo() }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        LogoToolAction("▢", "Garis tepi", config.logoOutline) {
+                            onUpdateConfig { it.copy(logoOutline = !it.logoOutline) }
+                        }
+                        LogoToolAction("▣", "Sudut Bulat", config.logoRounded) {
+                            onUpdateConfig { it.copy(logoRounded = !it.logoRounded) }
+                        }
+                        LogoToolAction("✂", "Hapus latar\nbelakang", config.logoRemoveBg) {
+                            onUpdateConfig { it.copy(logoRemoveBg = !it.logoRemoveBg) }
+                        }
+                        Spacer(modifier = Modifier.width(68.dp))
+                    }
                 }
             }
         }
-    } else {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFF101010)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("Izin kamera diperlukan untuk membuka eMARK", color = Color.White)
-        }
+    }
+}
+
+@Composable
+private fun LogoToolAction(
+    icon: String,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .width(74.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = icon,
+            color = if (active) BrandBlue else Color(0xFF374151),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = label,
+            color = if (active) BrandBlue else Color(0xFF4B5563),
+            fontSize = 11.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            lineHeight = 14.sp
+        )
     }
 }
 
@@ -963,8 +2281,12 @@ private fun CameraSettingsScreen(
     gridEnabled: Boolean,
     timerSeconds: Int,
     photoAspectRatio: String,
+    wmConfig: WatermarkConfig,
+    processedLogo: Bitmap?,
     onGridChanged: (Boolean) -> Unit,
     onTimerChanged: (Int) -> Unit,
+    onWatermarkToggle: (Boolean) -> Unit,
+    onOpenWatermarkEditor: () -> Unit,
     onOpenRatioPicker: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -1094,7 +2416,7 @@ private fun CameraSettingsScreen(
             }
         }
 
-        // Kartu Rasio Foto (membuka popup rasio di atas layar kamera)
+        // Kartu Rasio Foto
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1135,6 +2457,537 @@ private fun CameraSettingsScreen(
                 Text("›", color = Color.White.copy(alpha = 0.5f), fontSize = 20.sp)
             }
         }
+
+        // Kartu Watermark & Template
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(CardDark)
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Watermark", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Tampilkan stempel waktu, alamat & logo di foto",
+                        color = Color.White.copy(alpha = 0.6f),
+                        fontSize = 12.sp
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Switch(
+                    checked = wmConfig.enabled,
+                    onCheckedChange = onWatermarkToggle,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = ScreenBlack,
+                        checkedTrackColor = AccentYellow,
+                        uncheckedThumbColor = Color.LightGray,
+                        uncheckedTrackColor = Color(0xFF2C2F36),
+                        uncheckedBorderColor = Color.Transparent
+                    )
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                    .clickable(onClick = onOpenWatermarkEditor)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (processedLogo != null && wmConfig.logoEnabled) {
+                        Image(
+                            bitmap = processedLogo.asImageBitmap(),
+                            contentDescription = "Logo",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(Color(wmConfig.brandColorHex))
+                        )
+                    }
+                    Text(
+                        text = "Edit template & custom logo",
+                        color = AccentYellow,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text("›", color = AccentYellow, fontSize = 20.sp)
+            }
+        }
+    }
+}
+
+private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): WatermarkConfig {
+    return WatermarkConfig(
+        enabled = prefs.getBoolean("wm_enabled", true),
+        logoEnabled = prefs.getBoolean("wm_logo_enabled", false),
+        logoPosition = prefs.getString("wm_logo_position", "FOLLOW") ?: "FOLLOW",
+        logoScale = prefs.getFloat("wm_logo_scale", 1.0f),
+        logoAlpha = prefs.getFloat("wm_logo_alpha", 1.0f),
+        logoOutline = prefs.getBoolean("wm_logo_outline", false),
+        logoRounded = prefs.getBoolean("wm_logo_rounded", false),
+        logoRemoveBg = prefs.getBoolean("wm_logo_remove_bg", false),
+        brandColorHex = prefs.getLong("wm_brand_color", 0xFFF7B500L),
+        companyEnabled = prefs.getBoolean("wm_company_enabled", false),
+        companyText = prefs.getString("wm_company_text", "") ?: "",
+        nameEnabled = prefs.getBoolean("wm_name_enabled", false),
+        nameText = prefs.getString("wm_name_text", "") ?: "",
+        timeEnabled = prefs.getBoolean("wm_time_enabled", true),
+        addressEnabled = prefs.getBoolean("wm_address_enabled", true),
+        addressText = prefs.getString("wm_address_text", "") ?: "",
+        coordEnabled = prefs.getBoolean("wm_coord_enabled", false),
+        coordText = prefs.getString("wm_coord_text", "") ?: "",
+        weatherEnabled = prefs.getBoolean("wm_weather_enabled", false),
+        weatherText = prefs.getString("wm_weather_text", "") ?: "",
+        altitudeEnabled = prefs.getBoolean("wm_altitude_enabled", false),
+        altitudeText = prefs.getString("wm_altitude_text", "") ?: "",
+        photoCodeEnabled = prefs.getBoolean("wm_photo_code_enabled", true)
+    )
+}
+
+private fun saveWatermarkConfig(prefs: android.content.SharedPreferences, c: WatermarkConfig) {
+    prefs.edit()
+        .putBoolean("wm_enabled", c.enabled)
+        .putBoolean("wm_logo_enabled", c.logoEnabled)
+        .putString("wm_logo_position", c.logoPosition)
+        .putFloat("wm_logo_scale", c.logoScale)
+        .putFloat("wm_logo_alpha", c.logoAlpha)
+        .putBoolean("wm_logo_outline", c.logoOutline)
+        .putBoolean("wm_logo_rounded", c.logoRounded)
+        .putBoolean("wm_logo_remove_bg", c.logoRemoveBg)
+        .putLong("wm_brand_color", c.brandColorHex)
+        .putBoolean("wm_company_enabled", c.companyEnabled)
+        .putString("wm_company_text", c.companyText)
+        .putBoolean("wm_name_enabled", c.nameEnabled)
+        .putString("wm_name_text", c.nameText)
+        .putBoolean("wm_time_enabled", c.timeEnabled)
+        .putBoolean("wm_address_enabled", c.addressEnabled)
+        .putString("wm_address_text", c.addressText)
+        .putBoolean("wm_coord_enabled", c.coordEnabled)
+        .putString("wm_coord_text", c.coordText)
+        .putBoolean("wm_weather_enabled", c.weatherEnabled)
+        .putString("wm_weather_text", c.weatherText)
+        .putBoolean("wm_altitude_enabled", c.altitudeEnabled)
+        .putString("wm_altitude_text", c.altitudeText)
+        .putBoolean("wm_photo_code_enabled", c.photoCodeEnabled)
+        .apply()
+}
+
+private fun generatePhotoCode(): String {
+    val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return (1..14).map { chars.random() }.joinToString("")
+}
+
+private fun loadSavedWatermarkLogo(context: Context): Bitmap? {
+    val file = File(context.filesDir, CUSTOM_WATERMARK_FILENAME)
+    if (!file.exists()) return null
+    return try {
+        BitmapFactory.decodeFile(file.absolutePath)
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun persistWatermarkBitmap(context: Context, bitmap: Bitmap) {
+    val outFile = File(context.filesDir, CUSTOM_WATERMARK_FILENAME)
+    FileOutputStream(outFile).use { out ->
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+    }
+}
+
+private fun saveCustomWatermarkLogo(context: Context, uri: Uri): Bitmap? {
+    return try {
+        val rawBitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream)
+        } ?: return null
+
+        val maxSide = 512f
+        val scale = min(1f, maxSide / maxOf(rawBitmap.width, rawBitmap.height).toFloat())
+        val finalBitmap = if (scale < 1f) {
+            Bitmap.createScaledBitmap(
+                rawBitmap,
+                (rawBitmap.width * scale).roundToInt().coerceAtLeast(1),
+                (rawBitmap.height * scale).roundToInt().coerceAtLeast(1),
+                true
+            ).also {
+                if (it !== rawBitmap) rawBitmap.recycle()
+            }
+        } else {
+            rawBitmap
+        }
+
+        persistWatermarkBitmap(context, finalBitmap)
+        finalBitmap
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun generateTextBadgeBitmap(text: String, bgColor: Int): Bitmap {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        textSize = 54f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val textWidth = paint.measureText(text)
+    val padX = 40
+    val padY = 26
+    val w = (textWidth + padX * 2).roundToInt().coerceAtLeast(140)
+    val h = (paint.fontMetrics.descent - paint.fontMetrics.ascent + padY * 2).roundToInt().coerceAtLeast(80)
+
+    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor }
+    canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), 22f, 22f, bgPaint)
+    val textY = h / 2f - (paint.fontMetrics.ascent + paint.fontMetrics.descent) / 2f
+    canvas.drawText(text, (w - textWidth) / 2f, textY, paint)
+    return bitmap
+}
+
+private fun processLogoBitmap(
+    source: Bitmap,
+    removeBg: Boolean,
+    addOutline: Boolean,
+    roundedCorners: Boolean
+): Bitmap {
+    var working = source.copy(Bitmap.Config.ARGB_8888, true)
+
+    if (removeBg) {
+        val w = working.width
+        val h = working.height
+        val pixels = IntArray(w * h)
+        working.getPixels(pixels, 0, w, 0, 0, w, h)
+        // Ambil warna latar dari piksel sudut kiri atas sebagai referensi
+        val cornerColor = pixels[0]
+        val cr = android.graphics.Color.red(cornerColor)
+        val cg = android.graphics.Color.green(cornerColor)
+        val cb = android.graphics.Color.blue(cornerColor)
+        val ca = android.graphics.Color.alpha(cornerColor)
+
+        if (ca > 128) {
+            for (i in pixels.indices) {
+                val p = pixels[i]
+                val r = android.graphics.Color.red(p)
+                val g = android.graphics.Color.green(p)
+                val b = android.graphics.Color.blue(p)
+                val diff = abs(r - cr) + abs(g - cg) + abs(b - cb)
+                if (diff < 75) {
+                    pixels[i] = android.graphics.Color.TRANSPARENT
+                }
+            }
+            working.setPixels(pixels, 0, w, 0, 0, w, h)
+        }
+    }
+
+    if (roundedCorners) {
+        val rounded = Bitmap.createBitmap(working.width, working.height, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(rounded)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val radius = min(working.width, working.height) * 0.18f
+        canvas.drawRoundRect(
+            RectF(0f, 0f, working.width.toFloat(), working.height.toFloat()),
+            radius,
+            radius,
+            paint
+        )
+        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+        canvas.drawBitmap(working, 0f, 0f, paint)
+        working = rounded
+    }
+
+    if (addOutline) {
+        val strokePx = max(4, (min(working.width, working.height) * 0.045f).roundToInt())
+        val outlined = Bitmap.createBitmap(
+            working.width + strokePx * 2,
+            working.height + strokePx * 2,
+            Bitmap.Config.ARGB_8888
+        )
+        val canvas = android.graphics.Canvas(outlined)
+        val whitePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            colorFilter = PorterDuffColorFilter(android.graphics.Color.WHITE, PorterDuff.Mode.SRC_IN)
+        }
+        val offsets = listOf(
+            -strokePx to 0, strokePx to 0, 0 to -strokePx, 0 to strokePx,
+            -strokePx to -strokePx, strokePx to -strokePx, -strokePx to strokePx, strokePx to strokePx
+        )
+        offsets.forEach { (dx, dy) ->
+            canvas.drawBitmap(working, (strokePx + dx).toFloat(), (strokePx + dy).toFloat(), whitePaint)
+        }
+        canvas.drawBitmap(working, strokePx.toFloat(), strokePx.toFloat(), null)
+        working = outlined
+    }
+
+    return working
+}
+
+private fun decodeRotatedBitmap(file: File): Bitmap? {
+    val decoded = BitmapFactory.decodeFile(file.absolutePath) ?: return null
+    val orientation = try {
+        ExifInterface(file.absolutePath).getAttributeInt(
+            ExifInterface.TAG_ORIENTATION,
+            ExifInterface.ORIENTATION_NORMAL
+        )
+    } catch (_: Exception) {
+        ExifInterface.ORIENTATION_NORMAL
+    }
+
+    val matrix = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+        else -> return decoded
+    }
+
+    val rotated = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+    if (rotated !== decoded) {
+        decoded.recycle()
+    }
+    return rotated
+}
+
+private fun savePhotoWithWatermarkTemplate(
+    context: Context,
+    sourceFile: File,
+    displayName: String,
+    config: WatermarkConfig,
+    logoBitmap: Bitmap?,
+    captureDate: Date,
+    photoCode: String
+): Uri? {
+    val baseBitmap = decodeRotatedBitmap(sourceFile) ?: return null
+    val mutableBitmap = baseBitmap.copy(Bitmap.Config.ARGB_8888, true)
+    if (mutableBitmap !== baseBitmap) {
+        baseBitmap.recycle()
+    }
+
+    val canvas = android.graphics.Canvas(mutableBitmap)
+    val w = mutableBitmap.width.toFloat()
+    val h = mutableBitmap.height.toFloat()
+    val shortSide = min(w, h)
+    val margin = (shortSide * 0.042f).coerceAtLeast(28f)
+    val shadowColor = android.graphics.Color.argb(175, 0, 0, 0)
+
+    val localeId = Locale("id", "ID")
+    val timeStr = SimpleDateFormat("HH:mm", localeId).format(captureDate)
+    val dateStr = SimpleDateFormat("dd MMMM yyyy", localeId).format(captureDate)
+    val dayStr = SimpleDateFormat("EEEE", localeId).format(captureDate)
+
+    // Siapkan logo jika aktif
+    var scaledLogo: Bitmap? = null
+    if (config.logoEnabled && logoBitmap != null) {
+        val targetW = (shortSide * 0.22f * config.logoScale).coerceIn(80f, w * 0.45f)
+        val ratio = targetW / logoBitmap.width.toFloat()
+        val targetH = (logoBitmap.height * ratio).coerceAtMost(h * 0.25f)
+        val finalW = (targetH / logoBitmap.height.toFloat() * logoBitmap.width.toFloat()).roundToInt().coerceAtLeast(1)
+        val finalH = targetH.roundToInt().coerceAtLeast(1)
+        scaledLogo = Bitmap.createScaledBitmap(logoBitmap, finalW, finalH, true)
+
+        if (config.logoPosition != "FOLLOW") {
+            val lx = when (config.logoPosition) {
+                "TOP_RIGHT" -> w - scaledLogo.width - margin
+                "CENTER" -> (w - scaledLogo.width) / 2f
+                else -> margin
+            }
+            val ly = when (config.logoPosition) {
+                "CENTER" -> (h - scaledLogo.height) / 2f
+                else -> margin
+            }
+            val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                alpha = (config.logoAlpha * 255).roundToInt().coerceIn(40, 255)
+            }
+            canvas.drawBitmap(scaledLogo, lx, ly, logoPaint)
+        }
+    }
+
+    // Gambar blok teks dari bawah ke atas (di kiri bawah)
+    var cursorBottomY = h - margin
+
+    val codePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(210, 255, 255, 255)
+        textSize = (shortSide * 0.024f).coerceIn(20f, 52f)
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        setShadowLayer(4f, 0f, 2f, shadowColor)
+    }
+
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        textSize = (shortSide * 0.032f).coerceIn(26f, 68f)
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        setShadowLayer(6f, 0f, 2f, shadowColor)
+    }
+
+    if (config.photoCodeEnabled) {
+        val fm = codePaint.fontMetrics
+        val textY = cursorBottomY - fm.descent
+        canvas.drawText("Kode Foto: $photoCode", margin, textY, codePaint)
+        cursorBottomY -= (fm.descent - fm.ascent) + shortSide * 0.014f
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb(90, 255, 255, 255)
+            strokeWidth = 2f
+        }
+        canvas.drawLine(margin, cursorBottomY, margin + w * 0.55f, cursorBottomY, linePaint)
+        cursorBottomY -= shortSide * 0.018f
+    }
+
+    fun drawWrappedLine(text: String, paint: Paint) {
+        if (text.isBlank()) return
+        val maxLineWidth = w - margin * 2
+        val words = text.split(" ")
+        val lines = mutableListOf<String>()
+        var current = ""
+        for (word in words) {
+            val candidate = if (current.isEmpty()) word else "$current $word"
+            if (paint.measureText(candidate) <= maxLineWidth) {
+                current = candidate
+            } else {
+                if (current.isNotEmpty()) lines.add(current)
+                current = word
+            }
+        }
+        if (current.isNotEmpty()) lines.add(current)
+
+        val fm = paint.fontMetrics
+        val lineH = fm.descent - fm.ascent
+        for (line in lines.reversed()) {
+            canvas.drawText(line, margin, cursorBottomY - fm.descent, paint)
+            cursorBottomY -= lineH * 1.08f
+        }
+        cursorBottomY -= shortSide * 0.008f
+    }
+
+    if (config.weatherEnabled || config.altitudeEnabled) {
+        val extra = listOfNotNull(
+            config.weatherText.takeIf { config.weatherEnabled && it.isNotBlank() },
+            config.altitudeText.takeIf { config.altitudeEnabled && it.isNotBlank() }?.let { "Alt: $it" }
+        ).joinToString(" • ")
+        drawWrappedLine(extra, codePaint)
+    }
+
+    if (config.coordEnabled) {
+        drawWrappedLine("Koordinat: ${config.coordText}", codePaint)
+    }
+
+    if (config.addressEnabled) {
+        drawWrappedLine(config.addressText, bodyPaint)
+    }
+
+    if (config.nameEnabled) {
+        drawWrappedLine(config.nameText, bodyPaint)
+    }
+
+    if (config.companyEnabled) {
+        drawWrappedLine(config.companyText, bodyPaint)
+    }
+
+    if (config.timeEnabled) {
+        val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = (shortSide * 0.088f).coerceIn(64f, 180f)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setShadowLayer(8f, 0f, 3f, shadowColor)
+        }
+        val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = (shortSide * 0.032f).coerceIn(26f, 68f)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setShadowLayer(6f, 0f, 2f, shadowColor)
+        }
+        val timeFm = timePaint.fontMetrics
+        val timeHeight = timeFm.descent - timeFm.ascent
+        val timeBaseline = cursorBottomY - timeFm.descent
+        canvas.drawText(timeStr, margin, timeBaseline, timePaint)
+
+        val timeWidth = timePaint.measureText(timeStr)
+        val barX = margin + timeWidth + shortSide * 0.022f
+        val barTop = cursorBottomY - timeHeight * 0.86f
+        val barBottom = cursorBottomY - timeHeight * 0.12f
+        val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color(config.brandColorHex).toArgb()
+            strokeWidth = (shortSide * 0.0065f).coerceAtLeast(5f)
+            strokeCap = Paint.Cap.ROUND
+        }
+        canvas.drawLine(barX, barTop, barX, barBottom, barPaint)
+
+        val rightX = barX + shortSide * 0.024f
+        val dateFm = datePaint.fontMetrics
+        canvas.drawText(dateStr, rightX, barTop - dateFm.ascent, datePaint)
+        canvas.drawText(dayStr, rightX, barBottom - dateFm.descent, datePaint)
+
+        cursorBottomY -= timeHeight * 0.96f
+    }
+
+    // Logo posisi FOLLOW tepat di atas blok waktu
+    if (scaledLogo != null && config.logoPosition == "FOLLOW") {
+        val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            alpha = (config.logoAlpha * 255).roundToInt().coerceIn(40, 255)
+        }
+        val topY = (cursorBottomY - scaledLogo.height - shortSide * 0.015f).coerceAtLeast(margin)
+        canvas.drawBitmap(scaledLogo, margin, topY, logoPaint)
+    }
+    if (scaledLogo != null && scaledLogo !== logoBitmap) {
+        scaledLogo.recycle()
+    }
+
+    val contentValues = ContentValues().apply {
+        put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/eMARK")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+    }
+
+    val resolver = context.contentResolver
+    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
+    if (uri == null) {
+        mutableBitmap.recycle()
+        return null
+    }
+
+    return try {
+        val output = resolver.openOutputStream(uri)
+            ?: throw java.io.IOException("Tidak dapat membuka file hasil")
+        val compressed = output.use { out ->
+            mutableBitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+        }
+        if (!compressed) throw java.io.IOException("Gagal mengompres foto")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val doneValues = ContentValues().apply {
+                put(MediaStore.Images.Media.IS_PENDING, 0)
+            }
+            resolver.update(uri, doneValues, null, null)
+        }
+        uri
+    } catch (_: Exception) {
+        resolver.delete(uri, null, null)
+        null
+    } finally {
+        mutableBitmap.recycle()
     }
 }
 
@@ -1409,7 +3262,6 @@ fun IphoneArcZoomDial(
             )
         }
 
-        // Diposisikan di bawah label MM agar tidak bertumpuk dengan angka zoom & panjang fokal
         Text(
             text = activeZoomLabel,
             color = AccentYellow,
@@ -1430,15 +3282,36 @@ fun ModeSelectorLiquidGlass(
 ) {
     val modes = listOf("VIDEO", "PHOTO")
     val selectedIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
+    val density = LocalDensity.current
+
+    val pillWidth = 92.dp
+    val pillHeight = 38.dp
+    val gapWidth = 4.dp
+    val travelPx = with(density) { (pillWidth + gapWidth).toPx() }
 
     var isDragging by remember { mutableStateOf(false) }
-    var dragAccumulatedX by remember { mutableFloatStateOf(0f) }
-    var stretchIntensity by remember { mutableFloatStateOf(0f) }
+    var dragProgress by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
+    var dragVelocityBoost by remember { mutableFloatStateOf(0f) }
 
-    val animatedStretch by animateFloatAsState(
-        targetValue = if (isDragging) stretchIntensity else 0f,
+    val targetProgress = if (isDragging) dragProgress else selectedIndex.toFloat()
+    val animatedProgress by animateFloatAsState(
+        targetValue = targetProgress,
         animationSpec = spring(
-            dampingRatio = 0.65f,
+            dampingRatio = 0.72f,
+            stiffness = if (isDragging) Spring.StiffnessHigh else Spring.StiffnessMediumLow
+        ),
+        label = "liquid_pill_slide"
+    )
+
+    val stretchTarget = if (isDragging) {
+        dragVelocityBoost.coerceIn(0.15f, 1f)
+    } else {
+        (abs(animatedProgress - selectedIndex.toFloat()) * 1.6f).coerceIn(0f, 1f)
+    }
+    val animatedStretch by animateFloatAsState(
+        targetValue = stretchTarget,
+        animationSpec = spring(
+            dampingRatio = 0.68f,
             stiffness = Spring.StiffnessMedium
         ),
         label = "liquid_pill_stretch"
@@ -1457,104 +3330,112 @@ fun ModeSelectorLiquidGlass(
             Color.White.copy(alpha = 0.18f)
         )
     )
+    val activePillBrush = Brush.verticalGradient(
+        colors = listOf(
+            AccentYellow.copy(alpha = 0.36f),
+            AccentYellow.copy(alpha = 0.15f)
+        )
+    )
+    val activePillBorder = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.88f),
+            AccentYellow.copy(alpha = 0.65f),
+            Color.White.copy(alpha = 0.25f)
+        )
+    )
 
-    Row(
+    val currentModeState by rememberUpdatedState(selectedMode)
+
+    Box(
         modifier = modifier
             .wrapContentSize()
             .clip(CircleShape)
             .background(outerCapsuleBg)
             .border(1.dp, outerCapsuleBorder, CircleShape)
             .padding(4.dp)
-            .pointerInput(selectedIndex) {
+            .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = {
                         isDragging = true
-                        dragAccumulatedX = 0f
-                        stretchIntensity = 0.35f
+                        dragProgress = if (currentModeState == "PHOTO") 1f else 0f
+                        dragVelocityBoost = 0.25f
                     },
                     onHorizontalDrag = { change, dragAmount ->
                         change.consume()
-                        dragAccumulatedX += dragAmount
-                        stretchIntensity = (abs(dragAmount) / 26f).coerceIn(0.25f, 1f)
-                        if (dragAccumulatedX > 28f && selectedMode != "PHOTO") {
+                        val nextProgress = (dragProgress + dragAmount / travelPx).coerceIn(0f, 1f)
+                        dragProgress = nextProgress
+                        dragVelocityBoost = (abs(dragAmount) / 18f).coerceIn(0.2f, 1f)
+                        if (nextProgress >= 0.55f && currentModeState != "PHOTO") {
                             onModeSelected("PHOTO")
-                            dragAccumulatedX = 0f
-                        } else if (dragAccumulatedX < -28f && selectedMode != "VIDEO") {
+                        } else if (nextProgress <= 0.45f && currentModeState != "VIDEO") {
                             onModeSelected("VIDEO")
-                            dragAccumulatedX = 0f
                         }
                     },
                     onDragEnd = {
+                        val finalMode = if (dragProgress >= 0.5f) "PHOTO" else "VIDEO"
+                        if (finalMode != currentModeState) {
+                            onModeSelected(finalMode)
+                        }
                         isDragging = false
-                        dragAccumulatedX = 0f
-                        stretchIntensity = 0f
+                        dragVelocityBoost = 0f
                     },
                     onDragCancel = {
                         isDragging = false
-                        dragAccumulatedX = 0f
-                        stretchIntensity = 0f
+                        dragVelocityBoost = 0f
                     }
                 )
-            },
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
+            }
     ) {
-        modes.forEach { mode ->
-            val isSelected = mode == selectedMode
-            val scaleX by animateFloatAsState(
-                targetValue = if (isSelected && isDragging) 1f + (0.06f * animatedStretch) else 1f,
-                animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
-                label = "pill_scale_x_$mode"
-            )
-            val scaleY by animateFloatAsState(
-                targetValue = if (isSelected && isDragging) 1f - (0.06f * animatedStretch) else 1f,
-                animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
-                label = "pill_scale_y_$mode"
-            )
+        // Pil kaca aktif yang meluncur halus mengikuti posisi/sentuhan
+        Box(
+            modifier = Modifier
+                .offset { IntOffset((animatedProgress * travelPx).roundToInt(), 0) }
+                .size(pillWidth, pillHeight)
+                .graphicsLayer {
+                    scaleX = 1f + (0.09f * animatedStretch)
+                    scaleY = 1f - (0.06f * animatedStretch)
+                }
+                .clip(CircleShape)
+                .background(activePillBrush)
+                .border(width = 1.2.dp, brush = activePillBorder, shape = CircleShape)
+        )
 
-            val activePillBrush = Brush.verticalGradient(
-                colors = listOf(
-                    AccentYellow.copy(alpha = 0.34f),
-                    AccentYellow.copy(alpha = 0.14f)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(gapWidth),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            modes.forEachIndexed { index, mode ->
+                val isSelected = if (isDragging) {
+                    abs(animatedProgress - index.toFloat()) < 0.5f
+                } else {
+                    mode == selectedMode
+                }
+                val textColor by animateColorAsState(
+                    targetValue = if (isSelected) AccentYellow else Color.White.copy(alpha = 0.82f),
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "pill_text_color_$mode"
                 )
-            )
-            val activePillBorder = Brush.linearGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.88f),
-                    AccentYellow.copy(alpha = 0.62f),
-                    Color.White.copy(alpha = 0.25f)
-                )
-            )
 
-            Box(
-                modifier = Modifier
-                    .graphicsLayer {
-                        this.scaleX = scaleX
-                        this.scaleY = scaleY
-                    }
-                    .clip(CircleShape)
-                    .background(if (isSelected) activePillBrush else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)))
-                    .border(
-                        width = if (isSelected) 1.2.dp else 0.dp,
-                        brush = if (isSelected) activePillBorder else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)),
-                        shape = CircleShape
+                Box(
+                    modifier = Modifier
+                        .size(pillWidth, pillHeight)
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            onModeSelected(mode)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = mode,
+                        color = textColor,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp
                     )
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        onModeSelected(mode)
-                    }
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = mode,
-                    color = if (isSelected) AccentYellow else Color.White.copy(alpha = 0.82f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp
-                )
+                }
             }
         }
     }
