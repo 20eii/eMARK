@@ -405,7 +405,6 @@ fun IphoneArcZoomDial(
 
     val degreesPerZoomUnit = if (safeRange <= 6f) 26f else 12f
     val textMeasurer = rememberTextMeasurer()
-    // Selalu gunakan nilai zoom terbaru selama gesture berlangsung.
     val currentZoomRatio by rememberUpdatedState(zoomRatio)
     val currentOnZoomChange by rememberUpdatedState(onZoomChange)
 
@@ -448,8 +447,6 @@ fun IphoneArcZoomDial(
                 }
         ) {
             val w = size.width
-
-            // Patok puncak busur 18.dp dari atas Canvas.
             val arcTopY = 18.dp.toPx()
             val radiusPx = w * 1.0f
             val centerX = w / 2f
@@ -475,6 +472,7 @@ fun IphoneArcZoomDial(
             val stepDeg = 2.0f
             val minAngleDeg = -90f + (safeMin - zoomRatio) * degreesPerZoomUnit
             val maxAngleDeg = -90f + (safeMax - zoomRatio) * degreesPerZoomUnit
+
             val startIdx = floor((minAngleDeg - (-90f)) / stepDeg).toInt()
             val endIdx = ceil((maxAngleDeg - (-90f)) / stepDeg).toInt()
 
@@ -506,8 +504,7 @@ fun IphoneArcZoomDial(
                     },
                     start = pInner,
                     end = pOuter,
-                    strokeWidth = if (isCenterPointerTick) 2.2.dp.toPx()
-                    else if (isMajor) 1.4.dp.toPx() else 1.dp.toPx(),
+                    strokeWidth = if (isCenterPointerTick) 2.2.dp.toPx() else if (isMajor) 1.4.dp.toPx() else 1.dp.toPx(),
                     cap = StrokeCap.Round
                 )
             }
@@ -520,9 +517,13 @@ fun IphoneArcZoomDial(
                 val labelRadius = radiusPx - 28.dp.toPx()
                 val lx = centerX + (labelRadius * cos(angleRad)).toFloat()
                 val ly = centerY + (labelRadius * sin(angleRad)).toFloat()
+
                 val isNearActive = abs(zoomRatio - markZoom) < 0.35f
-                val numString = if (markZoom == 1.0f) "1"
-                else String.format(Locale.US, "%.1f", markZoom).removeSuffix(".0")
+                val numString = if (markZoom == 1.0f) {
+                    "1"
+                } else {
+                    String.format(Locale.US, "%.1f", markZoom).removeSuffix(".0")
+                }
 
                 val numStyle = TextStyle(
                     color = if (isNearActive) AccentYellow else Color.White.copy(alpha = 0.92f),
@@ -539,8 +540,7 @@ fun IphoneArcZoomDial(
                 )
 
                 val mmStyle = TextStyle(
-                    color = if (isNearActive) AccentYellow.copy(alpha = 0.85f)
-                    else Color.White.copy(alpha = 0.52f),
+                    color = if (isNearActive) AccentYellow.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.52f),
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -554,7 +554,6 @@ fun IphoneArcZoomDial(
                 )
             }
 
-            // Segitiga penunjuk kuning utuh di atas puncak busur.
             val tipY = arcTopY - 2.dp.toPx()
             val baseY = tipY - 8.5.dp.toPx()
             val halfW = 5.5.dp.toPx()
@@ -588,7 +587,6 @@ fun IphoneArcZoomDial(
         )
     }
 }
-
 @Composable
 fun ModeSelectorLiquidGlass(
     selectedMode: String,
