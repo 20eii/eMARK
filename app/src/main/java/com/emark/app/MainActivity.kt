@@ -639,7 +639,7 @@ private fun CameraFoundationScreen() {
                         boundCamera.cameraControl.setZoomRatio(zoomRatio)
 
                         if (boundCamera.cameraInfo.hasFlashUnit() && !useFrontCamera && !nightModeEnabled) {
-                            boundCamera.cameraControl.enableTorch(selectedMode == "VIDEO" && flashMode == "ON")
+                            boundCamera.cameraControl.enableTorch(flashMode == "ON")
                         } else {
                             boundCamera.cameraControl.enableTorch(false)
                         }
@@ -702,7 +702,7 @@ private fun CameraFoundationScreen() {
                 else -> ImageCapture.FLASH_MODE_AUTO
             }
             val cam = cameraInstance ?: return@LaunchedEffect
-            val torchEnabled = selectedMode == "VIDEO" && flashMode == "ON" &&
+            val torchEnabled = flashMode == "ON" &&
                 cam.cameraInfo.hasFlashUnit() && !useFrontCamera && !nightModeEnabled
             cam.cameraControl.enableTorch(torchEnabled)
         } catch (_: Exception) {
@@ -1394,7 +1394,7 @@ private fun CameraFoundationScreen() {
 
                                         TopCameraIcon(
                                             kind = "flash",
-                                            active = flashMode != "OFF",
+                                            active = flashMode == "ON",
                                             onClick = {
                                                 if (nightModeEnabled) {
                                                     Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
