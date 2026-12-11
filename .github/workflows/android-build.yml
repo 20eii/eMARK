@@ -1,0 +1,73 @@
+name: eMARK Rebuild Android CI
+
+on:
+  push:
+    branches: [rebuild]
+  pull_request:
+    branches: [rebuild]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Gradle lint, unit tests, and APK build
+        shell: bash
+        run: |
+          set -o pipefail
+
+          run_gradle_with_429_retry() {
+            local task="$1"
+            local attempt=1
+            local max_attempts=5
+            local log_file
+            log_file="$(mktemp)"
+
+            while true; do
+              echo "::group::Gradle $task (attempt $attempt/$max_attempts)"
+              set +e
+              ./gradlew --no-daemon "$task" 2>&1 | tee "$log_file"
+              local status=${PIPESTATUS[0]}
+              set -e
+              echo "::endgroup::"
+
+              if [ "$status" -eq 0 ]; then
+                rm -f "$log_file"
+                return 0
+              fi
+
+              if ! grep -Eiq 'status code 429|HTTP 429|Too Many Requests' "$log_file" || [ "$attempt" -ge "$max_attempts" ]; then
+                rm -f "$log_file"
+                return "$status"
+              fi
+
+              local delay=$((15 * 2 ** (attempt - 1)))
+              echo "::warning::Received HTTP 429; retrying $task in ${delay}s (attempt $((attempt + 1))/$max_attempts)."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          }
+
+          run_gradle_with_429_retry :app:lintDebug
+          run_gradle_with_429_retry :app:testDebugUnitTest
+          run_gradle_with_429_retry :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eMARK-rebuild-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
