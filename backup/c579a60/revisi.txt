@@ -27,7 +27,7 @@ Gunakan animasi perpindahan yang halus.
 Pastikan kedua pil tidak keluar dari area aman layar.
 3. Zoom
 Pertahankan fitur zoom diagonal dari file backup.
-Gunakan 5 preset: 0.5x, 0.6, 1x, 2x, 3x, 4x dan 5x.
+Gunakan 5 preset: 0.5x, 0.6, 1x, 2x, dan 3x.
 Saat aplikasi baru dibuka, tampilkan semua preset yang didukung.
 Setelah preset dipilih, sembunyikan ketiga pilihan dan tampilkan hanya angka zoom terpilih.
 Saat aplikasi dimulai ulang, ketiga preset yang didukung tampil kembali.
@@ -47,7 +47,9 @@ Pertahankan konsep dan tata letak dari file baru.
 Jangan mengganti struktur tanpa alasan teknis.
 Pertahankan fungsi galeri, PHOTO/VIDEO, shutter, dan kamera switch.
 Tombol Settings tidak lagi berada di samping shutter.
-6. Aturan pengerjaan
+6. Tambahkan fitur fokus atau auto fokus dengan animasi lembut.
+7. Tambahkan fitur galeri external untuk review dan edit hasil photo atau video.
+8. Aturan pengerjaan
 Gunakan backup c579a60 sebagai dasar.
 Gunakan file baru sebagai sumber desain dan fitur yang disepakati yaitu file mainactivity revisi.kt
 Audit perbedaan kedua file sebelum penggabungan.
