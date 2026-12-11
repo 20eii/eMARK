@@ -19,6 +19,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.AspectRatio
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
@@ -37,6 +38,7 @@ import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -52,18 +54,20 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -81,10 +85,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -100,6 +104,7 @@ import kotlin.math.floor
 import kotlin.math.sin
 
 private val ScreenBlack = Color(0xFF08090B)
+private val CardDark = Color(0xFF15171B)
 private val AccentYellow = Color(0xFFF3DE45)
 
 class MainActivity : ComponentActivity() {
@@ -140,12 +145,17 @@ private fun CameraFoundationScreen() {
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashEnabled by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showRatioPopup by remember { mutableStateOf(false) }
     var nightModeEnabled by remember { mutableStateOf(false) }
     var nightExtensionAvailable by remember { mutableStateOf<Boolean?>(null) }
     var useFrontCamera by remember { mutableStateOf(false) }
 
     BackHandler(enabled = showSettings) {
         showSettings = false
+    }
+
+    BackHandler(enabled = showRatioPopup && !showSettings) {
+        showRatioPopup = false
     }
 
     val cameraPreferences = remember(context) {
@@ -244,11 +254,22 @@ private fun CameraFoundationScreen() {
                     CameraSelector.DEFAULT_BACK_CAMERA
                 }
 
+                @Suppress("DEPRECATION")
                 fun bindCamera(selector: CameraSelector) {
                     try {
-                        val preview = Preview.Builder().build().also {
-                            it.surfaceProvider = previewView.surfaceProvider
+                        val targetAspect = if (photoAspectRatio == "16:9" || selectedMode == "VIDEO") {
+                            AspectRatio.RATIO_16_9
+                        } else {
+                            AspectRatio.RATIO_4_3
                         }
+
+                        val preview = Preview.Builder()
+                            .setTargetAspectRatio(targetAspect)
+                            .build()
+                            .also {
+                                it.surfaceProvider = previewView.surfaceProvider
+                            }
+
                         val ratio = when (photoAspectRatio) {
                             "16:9" -> Rational(16, 9)
                             "1:1" -> Rational(1, 1)
@@ -256,6 +277,7 @@ private fun CameraFoundationScreen() {
                         }
                         val builtImageCapture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                            .setTargetAspectRatio(targetAspect)
                             .build()
                             .apply { setCropAspectRatio(ratio) }
 
@@ -501,16 +523,16 @@ private fun CameraFoundationScreen() {
                 timerSeconds = it
                 cameraPreferences.edit().putInt("timer_seconds", it).apply()
             },
-            onAspectRatioChanged = {
-                photoAspectRatio = it
-                cameraPreferences.edit().putString("photo_aspect_ratio", it).apply()
+            onOpenRatioPicker = {
                 showSettings = false
+                showRatioPopup = true
             },
             onBack = { showSettings = false }
         )
     } else if (granted) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
-            val portraitAspectRatio = when (photoAspectRatio) {
+            val activeRatioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
+            val portraitAspectRatio = when (activeRatioKey) {
                 "16:9" -> 9f / 16f
                 "1:1" -> 1f
                 else -> 3f / 4f
@@ -521,20 +543,32 @@ private fun CameraFoundationScreen() {
                 portraitAspectRatio
             }
             val screenAspectRatio = maxWidth / maxHeight
-            val previewWidth: androidx.compose.ui.unit.Dp
-            val previewHeight: androidx.compose.ui.unit.Dp
+            val targetWidth: androidx.compose.ui.unit.Dp
+            val targetHeight: androidx.compose.ui.unit.Dp
             if (screenAspectRatio > previewAspectRatio) {
-                previewHeight = maxHeight
-                previewWidth = maxHeight * previewAspectRatio
+                targetHeight = maxHeight
+                targetWidth = maxHeight * previewAspectRatio
             } else {
-                previewWidth = maxWidth
-                previewHeight = maxWidth / previewAspectRatio
+                targetWidth = maxWidth
+                targetHeight = maxWidth / previewAspectRatio
             }
+
+            val previewWidth by animateDpAsState(
+                targetValue = targetWidth,
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                label = "preview_width"
+            )
+            val previewHeight by animateDpAsState(
+                targetValue = targetHeight,
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                label = "preview_height"
+            )
 
             Box(
                 modifier = Modifier
                     .size(previewWidth, previewHeight)
                     .align(Alignment.Center)
+                    .clipToBounds()
             ) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
@@ -586,15 +620,14 @@ private fun CameraFoundationScreen() {
                 )
             }
 
-            // Baris Kontrol Atas: Flash di kiri atas & Bulan Sabit di kanan atas
+            // Baris Kontrol Atas: Flash di kiri atas, Rasio/REC di tengah, Mode Malam di kanan atas
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(88.dp)
                     .background(Color(0x66000000))
                     .statusBarsPadding()
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -625,6 +658,30 @@ private fun CameraFoundationScreen() {
                             fontWeight = FontWeight.Bold
                         )
                     }
+                } else if (selectedMode == "PHOTO") {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(
+                                if (showRatioPopup) AccentYellow.copy(alpha = 0.22f)
+                                else Color.White.copy(alpha = 0.12f)
+                            )
+                            .border(
+                                1.dp,
+                                if (showRatioPopup) AccentYellow.copy(alpha = 0.75f)
+                                else Color.White.copy(alpha = 0.28f),
+                                CircleShape
+                            )
+                            .clickable { showRatioPopup = !showRatioPopup }
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = photoAspectRatio,
+                            color = if (showRatioPopup) AccentYellow else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
                 TopCameraIcon(
@@ -645,6 +702,108 @@ private fun CameraFoundationScreen() {
                 )
             }
 
+            // Scrim transparan untuk menutup popup rasio saat mengetuk area luar
+            if (showRatioPopup) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .zIndex(9f)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { showRatioPopup = false }
+                )
+            }
+
+            // Popup pilihan rasio di layar atas agar perubahan preview langsung terlihat
+            AnimatedVisibility(
+                visible = showRatioPopup,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(10f)
+                    .statusBarsPadding()
+                    .padding(top = 66.dp, start = 20.dp, end = 20.dp),
+                enter = fadeIn() + scaleIn(initialScale = 0.95f),
+                exit = fadeOut() + scaleOut(targetScale = 0.95f)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xEB181A1E))
+                        .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {}
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "RASIO PREVIEW",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp
+                        )
+                        Text(
+                            text = "Selesai",
+                            color = AccentYellow,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showRatioPopup = false }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("4:3", "16:9", "1:1").forEach { ratio ->
+                            val selected = photoAspectRatio == ratio
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (selected) AccentYellow.copy(alpha = 0.2f)
+                                        else Color.White.copy(alpha = 0.08f)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (selected) AccentYellow else Color.White.copy(alpha = 0.14f),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable {
+                                        if (selectedMode != "PHOTO") {
+                                            selectedMode = "PHOTO"
+                                        }
+                                        photoAspectRatio = ratio
+                                        cameraPreferences.edit().putString("photo_aspect_ratio", ratio).apply()
+                                    }
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = ratio,
+                                    color = if (selected) AccentYellow else Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Dek Kontrol Bawah
             Column(
                 modifier = Modifier
@@ -652,7 +811,7 @@ private fun CameraFoundationScreen() {
                     .fillMaxWidth()
                     .background(Color(0x6622201E))
                     .navigationBarsPadding()
-                    .padding(top = 12.dp, bottom = 28.dp),
+                    .padding(top = 12.dp, bottom = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 AnimatedVisibility(
@@ -695,26 +854,29 @@ private fun CameraFoundationScreen() {
                     selectedMode = selectedMode,
                     onModeSelected = {
                         if (countdownIsActive) cancelPhotoCountdown()
-                        if (it == "VIDEO" && nightModeEnabled) {
-                            nightModeEnabled = false
-                            Toast.makeText(context, "Mode malam dimatikan untuk perekaman video", Toast.LENGTH_SHORT).show()
+                        if (it == "VIDEO") {
+                            showRatioPopup = false
+                            if (nightModeEnabled) {
+                                nightModeEnabled = false
+                                Toast.makeText(context, "Mode malam dimatikan untuk perekaman video", Toast.LENGTH_SHORT).show()
+                            }
                         }
                         selectedMode = it
                     },
-                    modifier = Modifier.padding(bottom = 14.dp)
+                    modifier = Modifier.padding(bottom = 12.dp)
                 )
 
-                // Baris Tengah: tombol shutter di tengah, 9 titik di kanan
+                // Baris Tengah: tombol shutter di tengah, pengaturan di kanan
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(104.dp)
+                        .height(94.dp)
                         .padding(horizontal = 26.dp)
                 ) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .size(86.dp)
+                            .size(84.dp)
                             .clip(CircleShape)
                             .background(
                                 if (isRecording) Color(0xFFE53945).copy(alpha = 0.35f)
@@ -739,16 +901,17 @@ private fun CameraFoundationScreen() {
                         RoundControl(
                             symbol = "settings",
                             active = false,
-                            size = 54,
+                            size = 52,
                             onClick = {
                                 cancelPhotoCountdown()
+                                showRatioPopup = false
                                 showSettings = true
                             }
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Baris Bawah: galeri di kiri & alih kamera di kanan
                 Row(
@@ -802,132 +965,174 @@ private fun CameraSettingsScreen(
     photoAspectRatio: String,
     onGridChanged: (Boolean) -> Unit,
     onTimerChanged: (Int) -> Unit,
-    onAspectRatioChanged: (String) -> Unit,
+    onOpenRatioPicker: () -> Unit,
     onBack: () -> Unit
 ) {
-    var showRatioPicker by remember { mutableStateOf(false) }
-
-    Box(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
-        Column(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ScreenBlack)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Header Pengaturan
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+                .fillMaxWidth()
+                .padding(bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
-                TextButton(onClick = onBack) {
-                    Text("KEMBALI", color = AccentYellow, fontWeight = FontWeight.Bold)
-                }
                 Text(
-                    text = "PENGATURAN KAMERA",
-                    color = Color.White,
-                    fontSize = 16.sp,
+                    text = "← Kembali",
+                    color = AccentYellow,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
+            Text(
+                text = "PENGATURAN KAMERA",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp
+            )
+            Spacer(modifier = Modifier.width(64.dp))
+        }
 
+        // Kartu Grid
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(CardDark)
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Grid Komposisi", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Tampilkan garis bantu 3×3 di preview kamera",
+                    color = Color.White.copy(alpha = 0.6f),
+                    fontSize = 12.sp
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Switch(
+                checked = gridEnabled,
+                onCheckedChange = onGridChanged,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = ScreenBlack,
+                    checkedTrackColor = AccentYellow,
+                    uncheckedThumbColor = Color.LightGray,
+                    uncheckedTrackColor = Color(0xFF2C2F36),
+                    uncheckedBorderColor = Color.Transparent
+                )
+            )
+        }
+
+        // Kartu Timer Foto
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(CardDark)
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Timer Foto", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Hitung mundur sebelum foto diambil",
+                    color = Color.White.copy(alpha = 0.6f),
+                    fontSize = 12.sp
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Grid", color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Text("Tampilkan panduan komposisi di preview", color = Color.LightGray, fontSize = 12.sp)
-                }
-                Switch(checked = gridEnabled, onCheckedChange = onGridChanged)
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Timer foto", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0, 3, 10).forEach { seconds ->
-                        FilterChip(
-                            selected = timerSeconds == seconds,
-                            onClick = { onTimerChanged(seconds) },
-                            label = { Text(if (seconds == 0) "Off" else "$seconds dtk") }
+                listOf(0, 3, 10).forEach { seconds ->
+                    val selected = timerSeconds == seconds
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (selected) AccentYellow.copy(alpha = 0.2f)
+                                else Color.White.copy(alpha = 0.06f)
+                            )
+                            .border(
+                                1.dp,
+                                if (selected) AccentYellow else Color.White.copy(alpha = 0.12f),
+                                RoundedCornerShape(10.dp)
+                            )
+                            .clickable { onTimerChanged(seconds) }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (seconds == 0) "Off" else "$seconds dtk",
+                            color = if (selected) AccentYellow else Color.White.copy(alpha = 0.85f),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
             }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Rasio foto", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.07f))
-                        .clickable { showRatioPicker = true }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Pilih rasio", color = Color.White)
-                    Text(photoAspectRatio, color = AccentYellow, fontWeight = FontWeight.Bold)
-                }
-            }
         }
 
-        AnimatedVisibility(
-            visible = showRatioPicker,
+        // Kartu Rasio Foto (membuka popup rasio di atas layar kamera)
+        Row(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 12.dp, start = 20.dp, end = 20.dp),
-            enter = fadeIn() + scaleIn(initialScale = 0.96f),
-            exit = fadeOut() + scaleOut(targetScale = 0.96f)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(CardDark)
+                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                .clickable(onClick = onOpenRatioPicker)
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xE61E2024))
-                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Rasio Foto", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "RASIO PREVIEW",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+                    "Buka popup rasio di atas preview kamera",
+                    color = Color.White.copy(alpha = 0.6f),
+                    fontSize = 12.sp
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(AccentYellow.copy(alpha = 0.18f))
+                        .border(1.dp, AccentYellow.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
-                    listOf("4:3", "16:9", "1:1").forEach { ratio ->
-                        val selected = photoAspectRatio == ratio
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (selected) AccentYellow.copy(alpha = 0.2f)
-                                    else Color.White.copy(alpha = 0.07f)
-                                )
-                                .border(
-                                    1.dp,
-                                    if (selected) AccentYellow else Color.White.copy(alpha = 0.12f),
-                                    RoundedCornerShape(12.dp)
-                                )
-                                .clickable { onAspectRatioChanged(ratio) }
-                                .padding(vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                ratio,
-                                color = if (selected) AccentYellow else Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+                    Text(
+                        text = photoAspectRatio,
+                        color = AccentYellow,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
+                Text("›", color = Color.White.copy(alpha = 0.5f), fontSize = 20.sp)
             }
         }
     }
@@ -1204,6 +1409,7 @@ fun IphoneArcZoomDial(
             )
         }
 
+        // Diposisikan di bawah label MM agar tidak bertumpuk dengan angka zoom & panjang fokal
         Text(
             text = activeZoomLabel,
             color = AccentYellow,
@@ -1211,7 +1417,7 @@ fun IphoneArcZoomDial(
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 52.dp)
+                .padding(top = 86.dp)
         )
     }
 }
@@ -1506,27 +1712,27 @@ private fun RoundControl(
                     drawPath(bottomArrow, Color.White, style = stroke)
                 }
             } else if (symbol == "settings") {
-                Canvas(Modifier.size(24.dp)) {
+                Canvas(Modifier.size(22.dp)) {
                     val center = Offset(this.size.width / 2f, this.size.height / 2f)
-                    val innerRadius = 8.dp.toPx()
-                    val outerRadius = 11.dp.toPx()
+                    val innerRadius = 7.dp.toPx()
+                    val outerRadius = 10.dp.toPx()
                     for (spoke in 0..7) {
                         val angle = Math.toRadians(spoke * 45.0)
                         drawLine(
                             color = Color.White,
                             start = Offset(
-                                center.x + (kotlin.math.cos(angle) * innerRadius).toFloat(),
-                                center.y + (kotlin.math.sin(angle) * innerRadius).toFloat()
+                                center.x + (cos(angle) * innerRadius).toFloat(),
+                                center.y + (sin(angle) * innerRadius).toFloat()
                             ),
                             end = Offset(
-                                center.x + (kotlin.math.cos(angle) * outerRadius).toFloat(),
-                                center.y + (kotlin.math.sin(angle) * outerRadius).toFloat()
+                                center.x + (cos(angle) * outerRadius).toFloat(),
+                                center.y + (sin(angle) * outerRadius).toFloat()
                             ),
                             strokeWidth = 2.dp.toPx(),
                             cap = StrokeCap.Round
                         )
                     }
-                    drawCircle(Color.White, radius = 6.dp.toPx(), center = center, style = Stroke(width = 2.dp.toPx()))
+                    drawCircle(Color.White, radius = 5.5.dp.toPx(), center = center, style = Stroke(width = 1.8.dp.toPx()))
                     drawCircle(Color.White, radius = 2.dp.toPx(), center = center)
                 }
             }
