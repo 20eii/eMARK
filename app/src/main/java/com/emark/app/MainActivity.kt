@@ -3890,14 +3890,14 @@ private fun savePhotoWithWatermarkTemplate(
 
     val codePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.argb(210, 255, 255, 255)
-        textSize = (shortSide * 0.024f).coerceIn(20f, 52f)
+        textSize = (shortSide * 0.021f).coerceIn(18f, 44f)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         setShadowLayer(4f, 0f, 2f, shadowColor)
     }
 
     val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.WHITE
-        textSize = (shortSide * 0.032f).coerceIn(26f, 68f)
+        textSize = (shortSide * 0.026f).coerceIn(22f, 54f)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         setShadowLayer(6f, 0f, 2f, shadowColor)
     }
