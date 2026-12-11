@@ -1,3 +1,4 @@
+// Media3 Transformer and Effect modules provide frame-level permanent video watermark export.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
