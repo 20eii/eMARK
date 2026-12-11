@@ -5,6 +5,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -124,6 +127,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -326,6 +335,58 @@ private fun CameraFoundationScreen() {
         audioGranted = isGranted
         if (!isGranted) {
             Toast.makeText(context, "Video akan direkam tanpa suara", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        if (permissions.values.any { it }) {
+            coroutineScope.launch {
+                val locationData = withContext(Dispatchers.IO) { fetchWatermarkLocation(context) }
+                if (locationData != null) {
+                    updateWatermark {
+                        it.copy(
+                            addressText = locationData.address,
+                            coordText = locationData.coordinates,
+                            weatherText = locationData.weather,
+                            altitudeText = locationData.altitude
+                        )
+                    }
+                    Toast.makeText(context, "Data GPS dan watermark diperbarui", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Lokasi belum tersedia. Aktifkan GPS dan coba lagi.", Toast.LENGTH_LONG).show()
+                }
+            }
+        } else {
+            Toast.makeText(context, "Izin lokasi diperlukan untuk watermark GPS", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun refreshWatermarkLocation() {
+        val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fineGranted || coarseGranted) {
+            coroutineScope.launch {
+                val locationData = withContext(Dispatchers.IO) { fetchWatermarkLocation(context) }
+                if (locationData != null) {
+                    updateWatermark {
+                        it.copy(
+                            addressText = locationData.address,
+                            coordText = locationData.coordinates,
+                            weatherText = locationData.weather,
+                            altitudeText = locationData.altitude
+                        )
+                    }
+                    Toast.makeText(context, "Data GPS dan watermark diperbarui", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Lokasi belum tersedia. Aktifkan GPS dan coba lagi.", Toast.LENGTH_LONG).show()
+                }
+            }
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            )
         }
     }
 
@@ -1212,6 +1273,7 @@ private fun CameraFoundationScreen() {
                         currentTimeMillis = currentTimeMillis,
                         photoCode = previewPhotoCode,
                         onUpdateConfig = ::updateWatermark,
+                        onRefreshLocation = ::refreshWatermarkLocation,
                         onOpenAddLogo = { showAddLogoScreen = true },
                         onOpenLogoStudio = { showLogoStudio = true },
                         onClose = { showTemplateEditor = false }
@@ -1417,6 +1479,7 @@ private fun WatermarkTemplateEditorOverlay(
     currentTimeMillis: Long,
     photoCode: String,
     onUpdateConfig: ((WatermarkConfig) -> WatermarkConfig) -> Unit,
+    onRefreshLocation: () -> Unit,
     onOpenAddLogo: () -> Unit,
     onOpenLogoStudio: () -> Unit,
     onClose: () -> Unit
@@ -1586,6 +1649,24 @@ private fun WatermarkTemplateEditorOverlay(
                         onUpdateConfig { it.copy(timeEnabled = !it.timeEnabled, enabled = true) }
                     }
                 )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFEAF2FF))
+                        .clickable { onRefreshLocation() }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "⌖  Ambil data GPS, alamat, cuaca & ketinggian",
+                        color = BrandBlue,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
 
                 TemplateToggleRow(
                     checked = config.addressEnabled,
@@ -2988,6 +3069,120 @@ private fun savePhotoWithWatermarkTemplate(
         null
     } finally {
         mutableBitmap.recycle()
+    }
+}
+
+private data class WatermarkLocationData(
+    val address: String,
+    val coordinates: String,
+    val weather: String,
+    val altitude: String
+)
+
+private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationData? {
+    return withContext(Dispatchers.IO) {
+        val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fineGranted && !coarseGranted) return@withContext null
+
+        try {
+            val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                .filter { provider ->
+                    try { manager.isProviderEnabled(provider) } catch (_: Exception) { false }
+                }
+
+            var location: Location? = null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                for (provider in providers) {
+                    val current = withTimeoutOrNull(12_000L) {
+                        suspendCancellableCoroutine<Location?> { continuation ->
+                            try {
+                                manager.getCurrentLocation(provider, null, context.mainExecutor) { result ->
+                                    if (continuation.isActive) continuation.resume(result)
+                                }
+                            } catch (_: Exception) {
+                                if (continuation.isActive) continuation.resume(null)
+                            }
+                        }
+                    }
+                    if (current != null) {
+                        location = current
+                        break
+                    }
+                }
+            }
+
+            if (location == null) {
+                location = providers.mapNotNull { provider ->
+                    try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null }
+                }.maxByOrNull { it.time }
+            }
+            val fix = location ?: return@withContext null
+
+            val coordinates = String.format(Locale.US, "%.6f, %.6f", fix.latitude, fix.longitude)
+            val address = try {
+                if (Geocoder.isPresent()) {
+                    @Suppress("DEPRECATION")
+                    Geocoder(context, Locale("id", "ID"))
+                        .getFromLocation(fix.latitude, fix.longitude, 1)
+                        ?.firstOrNull()
+                        ?.getAddressLine(0)
+                        .orEmpty()
+                } else ""
+            } catch (_: Exception) { "" }
+
+            val altitude = if (fix.hasAltitude()) {
+                String.format(Locale("id", "ID"), "%.1f m", fix.altitude)
+            } else ""
+
+            val weather = try {
+                val endpoint = URL(
+                    "https://api.open-meteo.com/v1/forecast?latitude=${fix.latitude}&longitude=${fix.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&timezone=auto"
+                )
+                val connection = (endpoint.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    requestMethod = "GET"
+                }
+                try {
+                    val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                    val current = json.getJSONObject("current")
+                    val code = current.optInt("weather_code", -1)
+                    val description = when (code) {
+                        0 -> "Cerah"
+                        1, 2 -> "Cerah berawan"
+                        3 -> "Berawan"
+                        45, 48 -> "Berkabut"
+                        51, 53, 55, 56, 57 -> "Gerimis"
+                        61, 63, 65, 66, 67 -> "Hujan"
+                        71, 73, 75, 77 -> "Salju"
+                        80, 81, 82 -> "Hujan lokal"
+                        85, 86 -> "Hujan salju"
+                        95, 96, 99 -> "Badai petir"
+                        else -> "Cuaca"
+                    }
+                    val temp = current.optDouble("temperature_2m", Double.NaN)
+                    val humidity = current.optInt("relative_humidity_2m", -1)
+                    if (temp.isNaN()) description else
+                        "$description • ${String.format(Locale.US, "%.1f", temp)}°C" +
+                            if (humidity >= 0) " • RH $humidity%" else ""
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (_: Exception) { "" }
+
+            WatermarkLocationData(
+                address = address,
+                coordinates = coordinates,
+                weather = weather,
+                altitude = altitude
+            )
+        } catch (_: SecurityException) {
+            null
+        } catch (_: Exception) {
+            null
+        }
     }
 }
 
