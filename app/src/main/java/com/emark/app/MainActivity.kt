@@ -29,6 +29,7 @@ import android.util.Rational
 import android.util.Size
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.media3.common.util.UnstableApi
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -234,6 +235,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@UnstableApi
 @Composable
 private fun CameraFoundationScreen() {
     val context = LocalContext.current
