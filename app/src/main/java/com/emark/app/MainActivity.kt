@@ -161,8 +161,8 @@ import kotlin.math.sin
 
 private val ScreenBlack = Color(0xFF08090B)
 private val CardDark = Color(0xFF15171B)
-private val AccentYellow = Color(0xFFF3DE45)
-private val BrandYellow = Color(0xFFF7B500)
+private val AccentYellow = Color(0xFFFFD200)
+private val BrandYellow = Color(0xFFFFD200)
 private val BrandRed = Color(0xFFF42A41)
 private val BrandBlue = Color(0xFF0088FF)
 private const val CUSTOM_WATERMARK_FILENAME = "custom_watermark_logo.png"
@@ -178,7 +178,7 @@ private data class WatermarkConfig(
     val logoOutline: Boolean = false,
     val logoRounded: Boolean = false,
     val logoRemoveBg: Boolean = false,
-    val brandColorHex: Long = 0xFFF7B500L,
+    val brandColorHex: Long = 0xFFFFD200L,
     val companyEnabled: Boolean = false,
     val companyText: String = "",
     val nameEnabled: Boolean = false,
@@ -1618,7 +1618,7 @@ private fun WatermarkStampOverlay(
     logoBitmap: Bitmap?,
     currentTimeMillis: Long,
     photoCode: String,
-    hazeState: dev.chrisbanes.haze.HazeState,
+    hazeState: dev.chrisbanes.haze.HazeState? = null,
     modifier: Modifier = Modifier
 ) {
     val localeId = remember { Locale("id", "ID") }
@@ -1662,9 +1662,15 @@ private fun WatermarkStampOverlay(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth(0.82f)
-                .hazeEffect(state = hazeState) {
-                    blurRadius = 40.dp
-                }
+                .then(
+                    if (hazeState != null) {
+                        Modifier.hazeEffect(state = hazeState) {
+                            blurRadius = 40.dp
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
                 .clip(RoundedCornerShape(16.dp))
                 .background(
                     Brush.verticalGradient(
@@ -2132,9 +2138,9 @@ private fun WatermarkTemplateEditorOverlay(
                         .border(1.dp, Color(0xFFD1D5DB), RoundedCornerShape(10.dp))
                         .clickable {
                             val nextColor = when (config.brandColorHex) {
-                                0xFFF7B500L -> 0xFFF42A41L
+                                0xFFFFD200L -> 0xFFF42A41L
                                 0xFFF42A41L -> 0xFF0088FFL
-                                else -> 0xFFF7B500L
+                                else -> 0xFFFFD200L
                             }
                             onUpdateConfig { it.copy(brandColorHex = nextColor, enabled = true) }
                         },
@@ -2400,7 +2406,7 @@ private fun AddLogoScreen(
                         singleLine = true
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(0xFFF42A41L, 0xFFF7B500L, 0xFF0088FFL, 0xFF111827L).forEach { hex ->
+                        listOf(0xFFF42A41L, 0xFFFFD200L, 0xFF0088FFL, 0xFF111827L).forEach { hex ->
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
@@ -2714,7 +2720,7 @@ private fun LogoStudioScreen(
                     // Warna Merek
                     Text("Warna Merek", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        listOf(0xFFF7B500L, 0xFFF42A41L, 0xFF0088FFL).forEach { hex ->
+                        listOf(0xFFFFD200L, 0xFFF42A41L, 0xFF0088FFL).forEach { hex ->
                             val selected = config.brandColorHex == hex
                             Box(
                                 modifier = Modifier
@@ -2937,7 +2943,7 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         logoOutline = prefs.getBoolean("wm_logo_outline", false),
         logoRounded = prefs.getBoolean("wm_logo_rounded", false),
         logoRemoveBg = prefs.getBoolean("wm_logo_remove_bg", false),
-        brandColorHex = prefs.getLong("wm_brand_color", 0xFFF7B500L),
+        brandColorHex = prefs.getLong("wm_brand_color", 0xFFFFD200L),
         companyEnabled = prefs.getBoolean("wm_company_enabled", false),
         companyText = prefs.getString("wm_company_text", "") ?: "",
         nameEnabled = prefs.getBoolean("wm_name_enabled", false),
