@@ -951,13 +951,8 @@ private fun CameraFoundationScreen() {
 
         granted && showSettings -> {
             CameraSettingsScreen(
-                timerSeconds = timerSeconds,
                 wmConfig = wmConfig,
                 processedLogo = processedLogoBitmap,
-                onTimerChanged = {
-                    timerSeconds = it
-                    cameraPreferences.edit().putInt("timer_seconds", it).apply()
-                },
                 onWatermarkToggle = { enabled ->
                     updateWatermark { it.copy(enabled = enabled) }
                 },
@@ -1153,12 +1148,6 @@ private fun CameraFoundationScreen() {
                             }
 
                             TopCameraIcon(
-                                kind = "timer",
-                                active = timerSeconds > 0,
-                                onClick = { showTimerPopup = !showTimerPopup }
-                            )
-
-                            TopCameraIcon(
                                 kind = "grid",
                                 active = gridEnabled,
                                 onClick = {
@@ -1183,7 +1172,13 @@ private fun CameraFoundationScreen() {
                                     }
                                 }
                             )
-                        }
+
+
+                            TopCameraIcon(
+                                kind = "timer",
+                                active = timerSeconds > 0,
+                                onClick = { showTimerPopup = !showTimerPopup }
+                            )                        }
                     }
                 }
 
@@ -2641,10 +2636,8 @@ private fun LogoToolAction(
 
 @Composable
 private fun CameraSettingsScreen(
-    timerSeconds: Int,
     wmConfig: WatermarkConfig,
     processedLogo: Bitmap?,
-    onTimerChanged: (Int) -> Unit,
     onWatermarkToggle: (Boolean) -> Unit,
     onOpenWatermarkEditor: () -> Unit,
     onBack: () -> Unit
@@ -2689,58 +2682,6 @@ private fun CameraSettingsScreen(
                 letterSpacing = 0.6.sp
             )
             Spacer(modifier = Modifier.width(64.dp))
-        }
-
-        // Kartu Timer Foto
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(CardDark)
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Timer Foto", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Hitung mundur sebelum foto diambil",
-                    color = Color.White.copy(alpha = 0.6f),
-                    fontSize = 12.sp
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(0, 3, 10).forEach { seconds ->
-                    val selected = timerSeconds == seconds
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (selected) AccentYellow.copy(alpha = 0.2f)
-                                else Color.White.copy(alpha = 0.06f)
-                            )
-                            .border(
-                                1.dp,
-                                if (selected) AccentYellow else Color.White.copy(alpha = 0.12f),
-                                RoundedCornerShape(10.dp)
-                            )
-                            .clickable { onTimerChanged(seconds) }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (seconds == 0) "Off" else "$seconds dtk",
-                            color = if (selected) AccentYellow else Color.White.copy(alpha = 0.85f),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
         }
 
         // Kartu Watermark & Template
