@@ -2,9 +2,9 @@ name: eMARK Rebuild Android CI
 
 on:
   push:
-    branches: [rebuild]
+    branches: [rebuild, fix/watermark-gps-capture]
   pull_request:
-    branches: [rebuild]
+    branches: [rebuild, fix/watermark-gps-capture]
   workflow_dispatch:
 
 permissions:
