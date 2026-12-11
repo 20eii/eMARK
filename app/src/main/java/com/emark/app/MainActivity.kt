@@ -382,7 +382,6 @@ private fun CameraFoundationScreen() {
     var minZoom by remember { mutableFloatStateOf(1.0f) }
     var maxZoom by remember { mutableFloatStateOf(1.0f) }
     var showZoomDial by remember { mutableStateOf(false) }
-    var showZoomPresets by remember { mutableStateOf(true) }
 
     LaunchedEffect(isRecording) {
         if (isRecording) {
@@ -1389,6 +1388,16 @@ private fun CameraFoundationScreen() {
                                         )
 
                                         TopCameraIcon(
+                                            kind = "ratio",
+                                            active = showRatioPopup,
+                                            onClick = {
+                                                showSettings = false
+                                                showTimerPopup = false
+                                                showRatioPopup = !showRatioPopup
+                                            }
+                                        )
+
+                                        TopCameraIcon(
                                             kind = "settings",
                                             active = showSettings,
                                             onClick = {
@@ -1422,35 +1431,8 @@ private fun CameraFoundationScreen() {
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.5.sp
                                     )
-                                    Text("⌄", color = AccentYellow, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
-                        }
-                    }
-
-                    // Chip rasio berada di luar Settings agar kartu rasio melayang tetap menjadi kontrol tersendiri.
-                    if (selectedMode == "PHOTO" && !cameraControlsExpanded) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .statusBarsPadding()
-                                .padding(top = 40.dp, end = 16.dp)
-                                .liquidGlassSurface(shape = RoundedCornerShape(50))
-                                .clickable {
-                                    cameraControlsExpanded = false
-                                    showSettings = false
-                                    showTimerPopup = false
-                                    showRatioPopup = !showRatioPopup
-                                }
-                                .padding(horizontal = 13.dp, vertical = 10.dp)
-                                .zIndex(10f)
-                        ) {
-                            Text(
-                                text = photoAspectRatio,
-                                color = if (showRatioPopup) AccentYellow else Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
                         }
                     }
 
@@ -1688,70 +1670,19 @@ private fun CameraFoundationScreen() {
                             )
                         }
 
-                        val availableZoomPresets = listOf(
-                            0.5f to "0.5x",
-                            0.6f to "0.6x",
-                            1.0f to "1x",
-                            2.0f to "2x",
-                            3.0f to "3x"
-                        ).filter { (value, _) ->
-                            value >= minZoom - 0.01f && value <= maxZoom + 0.01f
-                        }
-
-                        if (showZoomPresets && availableZoomPresets.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier
-                                    .liquidGlassSurface(shape = RoundedCornerShape(50))
-                                    .padding(horizontal = 5.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                availableZoomPresets.forEach { (value, label) ->
-                                    val selected = abs(zoomRatio - value) < 0.05f
-                                    val bgColor by animateColorAsState(
-                                        targetValue = if (selected) AccentYellow else Color.Transparent,
-                                        label = "zoom_preset_bg_$label"
-                                    )
-                                    val textColor by animateColorAsState(
-                                        targetValue = if (selected) ScreenBlack else Color.White,
-                                        label = "zoom_preset_text_$label"
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(bgColor)
-                                            .clickable {
-                                                zoomRatio = value.coerceIn(minZoom, maxZoom)
-                                                showZoomPresets = false
-                                                showZoomDial = false
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            color = textColor,
-                                            fontSize = 11.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            ZoomTriggerBadge(
-                                zoomRatio = zoomRatio,
-                                isExpanded = showZoomDial,
-                                onLongPressStart = { showZoomDial = true },
-                                onDragZoomDelta = { deltaX ->
-                                    showZoomDial = true
-                                    val range = (maxZoom - minZoom).coerceAtLeast(0.1f)
-                                    zoomRatio = (zoomRatio + (deltaX / 260f) * range).coerceIn(minZoom, maxZoom)
-                                },
-                                onDragRelease = { showZoomDial = false },
-                                onQuickTap = { showZoomPresets = true },
-                                modifier = Modifier.padding(bottom = 2.dp)
-                            )
-                        }
+                        ZoomTriggerBadge(
+                            zoomRatio = zoomRatio,
+                            isExpanded = showZoomDial,
+                            onLongPressStart = { showZoomDial = true },
+                            onDragZoomDelta = { deltaX ->
+                                showZoomDial = true
+                                val range = (maxZoom - minZoom).coerceAtLeast(0.1f)
+                                zoomRatio = (zoomRatio + (deltaX / 260f) * range).coerceIn(minZoom, maxZoom)
+                            },
+                            onDragRelease = { showZoomDial = false },
+                            onQuickTap = { showZoomDial = true },
+                            modifier = Modifier.padding(bottom = 2.dp)
+                        )
 
                         Spacer(modifier = Modifier.height(12.dp))
 
@@ -1804,7 +1735,6 @@ private fun CameraFoundationScreen() {
                                         Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
                                     }
                                     useFrontCamera = !useFrontCamera
-                                    showZoomPresets = true
                                     showZoomDial = false
                                 }
                             )
@@ -4799,19 +4729,14 @@ fun ModeSelectorLiquidGlass(
 @Composable
 private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
     val tint = if (active) AccentYellow else Color.White
-    val bgColor = if (active) AccentYellow.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.08f)
-    val borderColor = if (active) AccentYellow.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.25f)
 
     Box(
         modifier = Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(bgColor)
-            .border(1.dp, borderColor, CircleShape)
+            .size(24.dp)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(18.dp)) {
+        Canvas(Modifier.size(17.dp)) {
             val w = size.width
             val h = size.height
             val strokeStyle = Stroke(
@@ -4863,6 +4788,24 @@ private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
                             cap = StrokeCap.Round
                         )
                     }
+                }
+                "ratio" -> {
+                    val frame = Path().apply {
+                        moveTo(w * 0.16f, h * 0.34f)
+                        lineTo(w * 0.16f, h * 0.16f)
+                        lineTo(w * 0.34f, h * 0.16f)
+                        moveTo(w * 0.66f, h * 0.16f)
+                        lineTo(w * 0.84f, h * 0.16f)
+                        lineTo(w * 0.84f, h * 0.34f)
+                        moveTo(w * 0.84f, h * 0.66f)
+                        lineTo(w * 0.84f, h * 0.84f)
+                        lineTo(w * 0.66f, h * 0.84f)
+                        moveTo(w * 0.34f, h * 0.84f)
+                        lineTo(w * 0.16f, h * 0.84f)
+                        lineTo(w * 0.16f, h * 0.66f)
+                    }
+                    drawPath(frame, tint, style = strokeStyle)
+                    drawLine(tint, Offset(w * 0.38f, h * 0.5f), Offset(w * 0.62f, h * 0.5f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
                 }
                 "night" -> {
                     val moon = Path().apply {
