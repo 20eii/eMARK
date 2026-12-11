@@ -1295,7 +1295,7 @@ private fun CameraFoundationScreen() {
                                     animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
                                 )
                                 .liquidGlassSurface(shape = RoundedCornerShape(50))
-                                .padding(horizontal = 7.dp, vertical = 7.dp),
+                                .padding(horizontal = 10.dp, vertical = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -2420,10 +2420,10 @@ private fun WatermarkStampOverlay(
                 Text(
                     text = config.addressText,
                     color = Color.White,
-                    fontSize = 13.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    lineHeight = 17.sp,
-                    modifier = Modifier.fillMaxWidth(0.84f),
+                    lineHeight = 14.sp,
+                    modifier = Modifier.fillMaxWidth(0.78f),
                     style = TextStyle(shadow = textShadow)
                 )
             }
@@ -2432,7 +2432,7 @@ private fun WatermarkStampOverlay(
                 Text(
                     text = "Koordinat: ${config.coordText}",
                     color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                     style = TextStyle(shadow = textShadow)
                 )
@@ -2448,7 +2448,7 @@ private fun WatermarkStampOverlay(
                 Text(
                     text = extraLine,
                     color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                     style = TextStyle(shadow = textShadow)
                 )
@@ -3978,9 +3978,9 @@ private fun savePhotoWithWatermarkTemplate(
         val lineH = fm.descent - fm.ascent
         for (line in lines.reversed()) {
             if (line.isNotBlank()) canvas.drawText(line, margin, cursorBottomY - fm.descent, paint)
-            cursorBottomY -= lineH * 1.08f
+            cursorBottomY -= lineH * 1.02f
         }
-        cursorBottomY -= shortSide * 0.008f
+        cursorBottomY -= shortSide * 0.005f
     }
 
     if (config.weatherEnabled || config.altitudeEnabled) {
@@ -4234,7 +4234,7 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
                                     object : Geocoder.GeocodeListener {
                                         override fun onGeocode(addresses: MutableList<android.location.Address>) {
                                             if (continuation.isActive) {
-                                                continuation.resume(addresses.firstOrNull()?.getAddressLine(0).orEmpty())
+                                                continuation.resume(addresses.firstOrNull()?.getAddressLine(0)?.let(::formatWatermarkAddress).orEmpty())
                                             }
                                         }
 
@@ -4942,41 +4942,34 @@ private fun RoundControl(
             contentAlignment = Alignment.Center
         ) {
             if (symbol == "switch") {
-                // Ikon kamera dengan panah alih di tengah (sesuai mockup)
-                Canvas(Modifier.size(22.dp)) {
-                    val stroke = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    val w = this.size.width
-                    val h = this.size.height
-                    val body = Path().apply {
-                        moveTo(w * 0.12f, h * 0.30f)
-                        lineTo(w * 0.30f, h * 0.30f)
-                        lineTo(w * 0.38f, h * 0.18f)
-                        lineTo(w * 0.62f, h * 0.18f)
-                        lineTo(w * 0.70f, h * 0.30f)
-                        lineTo(w * 0.88f, h * 0.30f)
-                        lineTo(w * 0.88f, h * 0.82f)
-                        lineTo(w * 0.12f, h * 0.82f)
-                        close()
+                // Ikon alih kamera profesional dengan dua panah rotasi dan lensa di tengah.
+                Canvas(Modifier.size(24.dp)) {
+                    val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val w = size.width
+                    val h = size.height
+                    drawArc(
+                        color = Color.White, startAngle = 205f, sweepAngle = 145f,
+                        useCenter = false, topLeft = Offset(w * 0.18f, h * 0.18f),
+                        size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.64f), style = stroke
+                    )
+                    drawArc(
+                        color = Color.White, startAngle = 25f, sweepAngle = 145f,
+                        useCenter = false, topLeft = Offset(w * 0.18f, h * 0.18f),
+                        size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.64f), style = stroke
+                    )
+                    val upperArrow = Path().apply {
+                        moveTo(w * 0.18f, h * 0.28f)
+                        lineTo(w * 0.18f, h * 0.08f)
+                        lineTo(w * 0.38f, h * 0.13f)
                     }
-                    drawPath(body, Color.White, style = stroke)
-                    drawArc(
-                        color = Color.White,
-                        startAngle = 210f,
-                        sweepAngle = 140f,
-                        useCenter = false,
-                        topLeft = Offset(w * 0.34f, h * 0.40f),
-                        size = androidx.compose.ui.geometry.Size(w * 0.32f, h * 0.30f),
-                        style = stroke
-                    )
-                    drawArc(
-                        color = Color.White,
-                        startAngle = 30f,
-                        sweepAngle = 140f,
-                        useCenter = false,
-                        topLeft = Offset(w * 0.34f, h * 0.40f),
-                        size = androidx.compose.ui.geometry.Size(w * 0.32f, h * 0.30f),
-                        style = stroke
-                    )
+                    val lowerArrow = Path().apply {
+                        moveTo(w * 0.82f, h * 0.72f)
+                        lineTo(w * 0.82f, h * 0.92f)
+                        lineTo(w * 0.62f, h * 0.87f)
+                    }
+                    drawPath(upperArrow, Color.White, style = stroke)
+                    drawPath(lowerArrow, Color.White, style = stroke)
+                    drawCircle(Color.White, radius = w * 0.13f, center = Offset(w * 0.5f, h * 0.5f), style = stroke)
                 }
             }
         }
