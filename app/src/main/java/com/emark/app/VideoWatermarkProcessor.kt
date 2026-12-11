@@ -24,7 +24,7 @@ import kotlin.coroutines.resume
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 internal suspend fun renderVideoWithWatermark(
     context: Context,
     source: File,
