@@ -504,33 +504,61 @@ private fun CameraFoundationScreen() {
             onAspectRatioChanged = {
                 photoAspectRatio = it
                 cameraPreferences.edit().putString("photo_aspect_ratio", it).apply()
+                showSettings = false
             },
             onBack = { showSettings = false }
         )
     } else if (granted) {
-        Box(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { previewView }
-            )
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
+            val portraitAspectRatio = when (photoAspectRatio) {
+                "16:9" -> 9f / 16f
+                "1:1" -> 1f
+                else -> 3f / 4f
+            }
+            val previewAspectRatio = if (maxWidth > maxHeight) {
+                1f / portraitAspectRatio
+            } else {
+                portraitAspectRatio
+            }
+            val screenAspectRatio = maxWidth / maxHeight
+            val previewWidth: androidx.compose.ui.unit.Dp
+            val previewHeight: androidx.compose.ui.unit.Dp
+            if (screenAspectRatio > previewAspectRatio) {
+                previewHeight = maxHeight
+                previewWidth = maxHeight * previewAspectRatio
+            } else {
+                previewWidth = maxWidth
+                previewHeight = maxWidth / previewAspectRatio
+            }
 
-            if (gridEnabled) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val thirdWidth = size.width / 3f
-                    val thirdHeight = size.height / 3f
-                    for (line in 1..2) {
-                        drawLine(
-                            Color.White.copy(alpha = 0.48f),
-                            Offset(thirdWidth * line, 0f),
-                            Offset(thirdWidth * line, size.height),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                        drawLine(
-                            Color.White.copy(alpha = 0.48f),
-                            Offset(0f, thirdHeight * line),
-                            Offset(size.width, thirdHeight * line),
-                            strokeWidth = 1.dp.toPx()
-                        )
+            Box(
+                modifier = Modifier
+                    .size(previewWidth, previewHeight)
+                    .align(Alignment.Center)
+            ) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { previewView }
+                )
+
+                if (gridEnabled) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val thirdWidth = size.width / 3f
+                        val thirdHeight = size.height / 3f
+                        for (line in 1..2) {
+                            drawLine(
+                                Color.White.copy(alpha = 0.48f),
+                                Offset(thirdWidth * line, 0f),
+                                Offset(thirdWidth * line, size.height),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                            drawLine(
+                                Color.White.copy(alpha = 0.48f),
+                                Offset(0f, thirdHeight * line),
+                                Offset(size.width, thirdHeight * line),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                        }
                     }
                 }
             }
@@ -777,63 +805,128 @@ private fun CameraSettingsScreen(
     onAspectRatioChanged: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ScreenBlack)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onBack) {
-                Text("KEMBALI", color = AccentYellow, fontWeight = FontWeight.Bold)
-            }
-            Text(
-                text = "PENGATURAN KAMERA",
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+    var showRatioPicker by remember { mutableStateOf(false) }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+    Box(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Grid", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text("Tampilkan panduan komposisi di preview", color = Color.LightGray, fontSize = 12.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onBack) {
+                    Text("KEMBALI", color = AccentYellow, fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    text = "PENGATURAN KAMERA",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
-            Switch(checked = gridEnabled, onCheckedChange = onGridChanged)
-        }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Timer foto", color = Color.White, fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(0, 3, 10).forEach { seconds ->
-                    FilterChip(
-                        selected = timerSeconds == seconds,
-                        onClick = { onTimerChanged(seconds) },
-                        label = { Text(if (seconds == 0) "Off" else "$seconds dtk") }
-                    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Grid", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Tampilkan panduan komposisi di preview", color = Color.LightGray, fontSize = 12.sp)
+                }
+                Switch(checked = gridEnabled, onCheckedChange = onGridChanged)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Timer foto", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0, 3, 10).forEach { seconds ->
+                        FilterChip(
+                            selected = timerSeconds == seconds,
+                            onClick = { onTimerChanged(seconds) },
+                            label = { Text(if (seconds == 0) "Off" else "$seconds dtk") }
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Rasio foto", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.07f))
+                        .clickable { showRatioPicker = true }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Pilih rasio", color = Color.White)
+                    Text(photoAspectRatio, color = AccentYellow, fontWeight = FontWeight.Bold)
                 }
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Rasio foto", color = Color.White, fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("4:3", "16:9", "1:1").forEach { ratio ->
-                    FilterChip(
-                        selected = photoAspectRatio == ratio,
-                        onClick = { onAspectRatioChanged(ratio) },
-                        label = { Text(ratio) }
-                    )
+        AnimatedVisibility(
+            visible = showRatioPicker,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 12.dp, start = 20.dp, end = 20.dp),
+            enter = fadeIn() + scaleIn(initialScale = 0.96f),
+            exit = fadeOut() + scaleOut(targetScale = 0.96f)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xE61E2024))
+                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    "RASIO PREVIEW",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("4:3", "16:9", "1:1").forEach { ratio ->
+                        val selected = photoAspectRatio == ratio
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (selected) AccentYellow.copy(alpha = 0.2f)
+                                    else Color.White.copy(alpha = 0.07f)
+                                )
+                                .border(
+                                    1.dp,
+                                    if (selected) AccentYellow else Color.White.copy(alpha = 0.12f),
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .clickable { onAspectRatioChanged(ratio) }
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                ratio,
+                                color = if (selected) AccentYellow else Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
         }
