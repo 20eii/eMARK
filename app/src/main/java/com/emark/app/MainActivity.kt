@@ -323,6 +323,7 @@ private fun CameraFoundationScreen() {
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var isRecording by remember { mutableStateOf(false) }
     var isPreparingVideo by remember { mutableStateOf(false) }
+    var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
     var shutterFlashAlpha by remember { mutableFloatStateOf(0f) }
     var countdownRemaining by remember { mutableIntStateOf(0) }
     var countdownIsActive by remember { mutableStateOf(false) }
@@ -759,6 +760,18 @@ private fun CameraFoundationScreen() {
         }
     }
 
+    LaunchedEffect(isRecording) {
+        if (!isRecording) {
+            recordingElapsedSeconds = 0
+            return@LaunchedEffect
+        }
+        recordingElapsedSeconds = 0
+        while (isRecording) {
+            delay(1000L)
+            recordingElapsedSeconds += 1
+        }
+    }
+
     fun requestPhotoCapture() {
         if (countdownIsActive) return
         if (timerSeconds == 0) {
@@ -800,21 +813,11 @@ private fun CameraFoundationScreen() {
                 val hasLocationPermission =
                     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                if (needsFreshLocation && !hasLocationPermission) {
-                    isPreparingVideo = false
-                    locationPermissionLauncher.launch(
-                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                    )
-                    return@launch
-                }
-
-                val locationData = if (needsFreshLocation) {
+                val locationData = if (needsFreshLocation && hasLocationPermission) {
                     withContext(Dispatchers.IO) { fetchWatermarkLocation(context) }
                 } else null
                 if (needsFreshLocation && locationData == null) {
-                    isPreparingVideo = false
-                    Toast.makeText(context, "Lokasi terbaru belum tersedia. Video tidak dimulai.", Toast.LENGTH_LONG).show()
-                    return@launch
+                    Toast.makeText(context, "Lokasi terbaru tidak tersedia; video tetap direkam.", Toast.LENGTH_SHORT).show()
                 }
 
                 val videoConfig = if (locationData != null) {
@@ -830,7 +833,12 @@ private fun CameraFoundationScreen() {
                 } else wmConfig
 
                 val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(captureDate)
-                val outputFile = File(context.cacheDir, "emark_raw_$name.mp4")
+                val videoDirectory = context.getExternalFilesDir("Movies")
+                    ?: File(context.filesDir, "Movies")
+                if (!videoDirectory.exists() && !videoDirectory.mkdirs()) {
+                    throw java.io.IOException("Tidak dapat menyiapkan folder video")
+                }
+                val outputFile = File(videoDirectory, "emark_raw_$name.mp4")
                 rawVideo = outputFile
                 val fileOutput = FileOutputOptions.Builder(outputFile).build()
                 val pendingRecording = vidCap.output.prepareRecording(context, fileOutput).apply {
@@ -843,6 +851,7 @@ private fun CameraFoundationScreen() {
                     when (event) {
                         is VideoRecordEvent.Start -> {
                             isPreparingVideo = false
+                            recordingElapsedSeconds = 0
                             isRecording = true
                         }
                         is VideoRecordEvent.Finalize -> {
@@ -852,6 +861,7 @@ private fun CameraFoundationScreen() {
                             if (!event.hasError() && outputFile.exists() && outputFile.length() > 0L) {
                                 coroutineScope.launch {
                                     var processedFile: File? = null
+                                    var savedToMediaStore = false
                                     try {
                                         Toast.makeText(context, "Video selesai. Memproses watermark…", Toast.LENGTH_SHORT).show()
                                         processedFile = if (videoConfig.enabled) {
@@ -868,36 +878,63 @@ private fun CameraFoundationScreen() {
                                                 if (videoConfig.photoCodeEnabled) add("Kode Foto: $videoCode")
                                             }
                                             withContext(Dispatchers.IO) {
-                                                renderVideoWithWatermark(context, outputFile, lines, processedLogoBitmap.takeIf { videoConfig.logoEnabled })
+                                                renderVideoWithWatermark(
+                                                    context,
+                                                    outputFile,
+                                                    lines,
+                                                    processedLogoBitmap.takeIf { videoConfig.logoEnabled },
+                                                    videoDirectory
+                                                )
                                             }
                                         } else outputFile
 
-                                        val readyFile = processedFile
-                                            ?: throw java.io.IOException("Proses watermark video tidak menghasilkan file")
+                                        val watermarkApplied = !videoConfig.enabled || processedFile != null
+                                        val readyFile = processedFile ?: outputFile
                                         if (!readyFile.exists() || readyFile.length() <= 0L) {
                                             throw java.io.IOException("File video hasil kosong atau tidak ditemukan")
                                         }
                                         val savedUri = withContext(Dispatchers.IO) {
                                             saveVideoToMediaStore(context, readyFile, "eMARK_VID_$name.mp4")
                                         }
+                                        savedToMediaStore = true
                                         latestMediaUri = savedUri
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
-                                        Toast.makeText(context, "Video tersimpan", Toast.LENGTH_LONG).show()
-                                    } catch (exception: Exception) {
                                         Toast.makeText(
                                             context,
-                                            "Gagal menyimpan video: ${exception.localizedMessage ?: exception.javaClass.simpleName}",
+                                            if (watermarkApplied) "Video tersimpan" else "Watermark gagal diproses; video asli tetap tersimpan",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    } catch (exception: Exception) {
+                                        val recoverableFile = processedFile?.takeIf { it.exists() && it.length() > 0L }
+                                            ?: outputFile.takeIf { it.exists() && it.length() > 0L }
+                                        Toast.makeText(
+                                            context,
+                                            if (recoverableFile != null) {
+                                                "Gagal menyimpan ke galeri; video tetap tersimpan di ${recoverableFile.absolutePath}"
+                                            } else {
+                                                "Gagal menyimpan video: ${exception.localizedMessage ?: exception.javaClass.simpleName}"
+                                            },
                                             Toast.LENGTH_LONG
                                         ).show()
                                     } finally {
-                                        if (processedFile != null && processedFile != outputFile) processedFile.delete()
-                                        outputFile.delete()
+                                        if (savedToMediaStore) {
+                                            if (processedFile != null && processedFile != outputFile) processedFile.delete()
+                                            outputFile.delete()
+                                        }
                                     }
                                 }
                             } else {
-                                outputFile.delete()
                                 val reason = event.cause?.localizedMessage ?: "kode ${event.error}"
-                                Toast.makeText(context, "Perekaman gagal: $reason", Toast.LENGTH_LONG).show()
+                                if (outputFile.exists() && outputFile.length() > 0L) {
+                                    Toast.makeText(
+                                        context,
+                                        "Perekaman gagal: $reason. File sementara dipertahankan di ${outputFile.absolutePath}",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                } else {
+                                    outputFile.delete()
+                                    Toast.makeText(context, "Perekaman gagal: $reason", Toast.LENGTH_LONG).show()
+                                }
                             }
                         }
                     }
@@ -1031,13 +1068,18 @@ private fun CameraFoundationScreen() {
                     }
 
                     // Pratinjau Watermark Timemark-style langsung di layar kamera
-                    if (wmConfig.enabled && selectedMode == "PHOTO" && !showTemplateEditor) {
+                    if ((wmConfig.enabled || (selectedMode == "VIDEO" && isRecording)) && !showTemplateEditor) {
                         WatermarkStampOverlay(
-                            config = wmConfig,
+                            config = if (wmConfig.enabled) wmConfig else WatermarkConfig(
+                                timeEnabled = false,
+                                photoCodeEnabled = false
+                            ),
                             logoBitmap = processedLogoBitmap,
                             currentTimeMillis = currentTimeMillis,
                             photoCode = previewPhotoCode,
                             hazeState = hazeState,
+                            isVideoRecording = selectedMode == "VIDEO" && isRecording,
+                            recordingElapsedSeconds = recordingElapsedSeconds,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(bottom = this@BoxWithConstraints.maxHeight * 0.27f)
@@ -1619,6 +1661,8 @@ private fun WatermarkStampOverlay(
     currentTimeMillis: Long,
     photoCode: String,
     hazeState: dev.chrisbanes.haze.HazeState? = null,
+    isVideoRecording: Boolean = false,
+    recordingElapsedSeconds: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val localeId = remember { Locale("id", "ID") }
@@ -1630,6 +1674,13 @@ private fun WatermarkStampOverlay(
     }
     val dayText = remember(currentTimeMillis) {
         SimpleDateFormat("EEEE", localeId).format(Date(currentTimeMillis))
+    }
+    val recordingTimeText = remember(recordingElapsedSeconds) {
+        "%02d:%02d".format(
+            Locale.US,
+            recordingElapsedSeconds / 60,
+            recordingElapsedSeconds % 60
+        )
     }
     val brandColor = Color(config.brandColorHex)
     val textShadow = Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 2f), blurRadius = 6f)
@@ -1706,40 +1757,60 @@ private fun WatermarkStampOverlay(
                 )
             }
 
-            if (config.timeEnabled) {
+            if (config.timeEnabled || isVideoRecording) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = timeText,
-                        color = Color.White,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-1.2).sp,
-                        style = TextStyle(shadow = textShadow)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(2.5.dp)
-                            .height(34.dp)
-                            .background(brandColor, RoundedCornerShape(2.dp))
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (config.timeEnabled) {
                         Text(
-                            text = dateText,
+                            text = timeText,
                             color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 36.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-1.2).sp,
                             style = TextStyle(shadow = textShadow)
                         )
+                    }
+                    if (isVideoRecording) {
                         Text(
-                            text = dayText,
+                            text = recordingTimeText,
                             color = Color.White,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            style = TextStyle(shadow = textShadow)
+                            maxLines = 1
                         )
+                        Text(
+                            text = "● REC",
+                            color = Color(0xFFFF3B30),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                    }
+                    if (config.timeEnabled) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.5.dp)
+                                .height(34.dp)
+                                .background(brandColor, RoundedCornerShape(2.dp))
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = dateText,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                style = TextStyle(shadow = textShadow)
+                            )
+                            Text(
+                                text = dayText,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                style = TextStyle(shadow = textShadow)
+                            )
+                        }
                     }
                 }
             }

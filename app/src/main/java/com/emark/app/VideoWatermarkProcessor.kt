@@ -29,9 +29,13 @@ internal suspend fun renderVideoWithWatermark(
     context: Context,
     source: File,
     lines: List<String>,
-    logo: Bitmap?
+    logo: Bitmap?,
+    outputDirectory: File = context.cacheDir
 ): File? = suspendCancellableCoroutine { continuation ->
-    val output = File.createTempFile("emark_video_wm_", ".mp4", context.cacheDir)
+    if (!outputDirectory.exists() && !outputDirectory.mkdirs()) {
+        throw java.io.IOException("Tidak dapat menyiapkan folder ekspor video")
+    }
+    val output = File.createTempFile("emark_video_wm_", ".mp4", outputDirectory)
     // Transformer membutuhkan path output yang belum memiliki file.
     // createTempFile membuat file kosong, jadi hapus sebelum proses ekspor dimulai.
     if (!output.delete()) {
