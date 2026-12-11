@@ -837,21 +837,11 @@ private fun CameraFoundationScreen() {
                 val hasLocationPermission =
                     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                if (needsFreshLocation && !hasLocationPermission) {
-                    isPreparingVideo = false
-                    locationPermissionLauncher.launch(
-                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                    )
-                    return@launch
-                }
-
-                val locationData = if (needsFreshLocation) {
+                val locationData = if (needsFreshLocation && hasLocationPermission) {
                     withContext(Dispatchers.IO) { fetchWatermarkLocation(context) }
                 } else null
                 if (needsFreshLocation && locationData == null) {
-                    isPreparingVideo = false
-                    Toast.makeText(context, "Lokasi terbaru belum tersedia. Video tidak dimulai.", Toast.LENGTH_LONG).show()
-                    return@launch
+                    Toast.makeText(context, "Lokasi terbaru tidak tersedia; video tetap direkam.", Toast.LENGTH_SHORT).show()
                 }
 
                 val videoConfig = if (locationData != null) {
@@ -867,7 +857,12 @@ private fun CameraFoundationScreen() {
                 } else wmConfig
 
                 val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(captureDate)
-                val outputFile = File(context.cacheDir, "emark_raw_$name.mp4")
+                val videoDirectory = context.getExternalFilesDir("Movies")
+                    ?: File(context.filesDir, "Movies")
+                if (!videoDirectory.exists() && !videoDirectory.mkdirs()) {
+                    throw java.io.IOException("Tidak dapat menyiapkan folder video")
+                }
+                val outputFile = File(videoDirectory, "emark_raw_$name.mp4")
                 rawVideo = outputFile
                 val fileOutput = FileOutputOptions.Builder(outputFile).build()
                 val pendingRecording = vidCap.output.prepareRecording(context, fileOutput).apply {
@@ -880,6 +875,7 @@ private fun CameraFoundationScreen() {
                     when (event) {
                         is VideoRecordEvent.Start -> {
                             isPreparingVideo = false
+                            recordingElapsedSeconds = 0
                             isRecording = true
                         }
                         is VideoRecordEvent.Finalize -> {
@@ -889,6 +885,7 @@ private fun CameraFoundationScreen() {
                             if (!event.hasError() && outputFile.exists() && outputFile.length() > 0L) {
                                 coroutineScope.launch {
                                     var processedFile: File? = null
+                                    var savedToMediaStore = false
                                     try {
                                         Toast.makeText(context, "Video selesai. Memproses watermark…", Toast.LENGTH_SHORT).show()
                                         processedFile = if (videoConfig.enabled) {
@@ -905,36 +902,63 @@ private fun CameraFoundationScreen() {
                                                 if (videoConfig.photoCodeEnabled) add("Kode Foto: $videoCode")
                                             }
                                             withContext(Dispatchers.IO) {
-                                                renderVideoWithWatermark(context, outputFile, lines, processedLogoBitmap.takeIf { videoConfig.logoEnabled })
+                                                renderVideoWithWatermark(
+                                                    context,
+                                                    outputFile,
+                                                    lines,
+                                                    processedLogoBitmap.takeIf { videoConfig.logoEnabled },
+                                                    videoDirectory
+                                                )
                                             }
                                         } else outputFile
 
-                                        val readyFile = processedFile
-                                            ?: throw java.io.IOException("Proses watermark video tidak menghasilkan file")
+                                        val watermarkApplied = !videoConfig.enabled || processedFile != null
+                                        val readyFile = processedFile ?: outputFile
                                         if (!readyFile.exists() || readyFile.length() <= 0L) {
                                             throw java.io.IOException("File video hasil kosong atau tidak ditemukan")
                                         }
                                         val savedUri = withContext(Dispatchers.IO) {
                                             saveVideoToMediaStore(context, readyFile, "eMARK_VID_$name.mp4")
                                         }
+                                        savedToMediaStore = true
                                         latestMediaUri = savedUri
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
-                                        Toast.makeText(context, "Video tersimpan", Toast.LENGTH_LONG).show()
-                                    } catch (exception: Exception) {
                                         Toast.makeText(
                                             context,
-                                            "Gagal menyimpan video: ${exception.localizedMessage ?: exception.javaClass.simpleName}",
+                                            if (watermarkApplied) "Video tersimpan" else "Watermark gagal diproses; video asli tetap tersimpan",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    } catch (exception: Exception) {
+                                        val recoverableFile = processedFile?.takeIf { it.exists() && it.length() > 0L }
+                                            ?: outputFile.takeIf { it.exists() && it.length() > 0L }
+                                        Toast.makeText(
+                                            context,
+                                            if (recoverableFile != null) {
+                                                "Gagal menyimpan ke galeri; video tetap tersimpan di ${recoverableFile.absolutePath}"
+                                            } else {
+                                                "Gagal menyimpan video: ${exception.localizedMessage ?: exception.javaClass.simpleName}"
+                                            },
                                             Toast.LENGTH_LONG
                                         ).show()
                                     } finally {
-                                        if (processedFile != null && processedFile != outputFile) processedFile.delete()
-                                        outputFile.delete()
+                                        if (savedToMediaStore) {
+                                            if (processedFile != null && processedFile != outputFile) processedFile.delete()
+                                            outputFile.delete()
+                                        }
                                     }
                                 }
                             } else {
-                                outputFile.delete()
                                 val reason = event.cause?.localizedMessage ?: "kode ${event.error}"
-                                Toast.makeText(context, "Perekaman gagal: $reason", Toast.LENGTH_LONG).show()
+                                if (outputFile.exists() && outputFile.length() > 0L) {
+                                    Toast.makeText(
+                                        context,
+                                        "Perekaman gagal: $reason. File sementara dipertahankan di ${outputFile.absolutePath}",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                } else {
+                                    outputFile.delete()
+                                    Toast.makeText(context, "Perekaman gagal: $reason", Toast.LENGTH_LONG).show()
+                                }
                             }
                         }
                     }
@@ -1588,35 +1612,18 @@ private fun CameraFoundationScreen() {
                             )
                         }
 
-                        ZoomTriggerBadge(
-                            zoomRatio = zoomRatio,
-                            isExpanded = showZoomDial,
-                            onLongPressStart = { showZoomDial = true },
-                            onDragZoomDelta = { deltaX ->
-                                showZoomDial = true
-                                val range = (maxZoom - minZoom).coerceAtLeast(0.5f)
-                                val next = zoomRatio + (deltaX / 260f) * range
-                                zoomRatio = next.coerceIn(minZoom, maxZoom)
-                            },
-                            onDragRelease = {
-                                showZoomDial = false
-                            },
-                            onQuickTap = {
-                                val nextPreset = if (zoomRatio < 1.5f) 2.0f else 1.0f
-                                zoomRatio = nextPreset.coerceIn(minZoom, maxZoom)
-                            },
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-
-                        ModeSelectorLiquidGlass(
-                            selectedMode = selectedMode,
-                            onModeSelected = {
-                                if (countdownIsActive) cancelPhotoCountdown()
-                                if (it == "VIDEO") {
-                                    showRatioPopup = false
-                                    if (nightModeEnabled) {
-                                        nightModeEnabled = false
-                                        Toast.makeText(context, "Mode malam dimatikan untuk perekaman video", Toast.LENGTH_SHORT).show()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.88f)
+                                    .hazeEffect(state = hazeState) {
+                                        blurRadius = 40.dp
                                     }
                                     .clip(RoundedCornerShape(22.dp))
                                     .background(
@@ -1684,86 +1691,32 @@ private fun CameraFoundationScreen() {
                                         }
                                     )
                                 }
-                                selectedMode = it
-                            },
-                            modifier = Modifier.padding(bottom = 12.dp)
-                        )
+                            }
+                        }
 
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(94.dp)
-                                .padding(horizontal = 26.dp)
+                                .height(86.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .size(84.dp)
+                                    .size(78.dp)
                                     .clip(CircleShape)
                                     .background(
                                         if (isRecording) Color(0xFFE53945).copy(alpha = 0.35f)
-                                        else Color.White.copy(alpha = 0.28f)
+                                        else Color.White.copy(alpha = 0.24f)
                                     )
+                                    .border(1.2.dp, Color.White.copy(alpha = 0.55f), CircleShape)
                                     .padding(5.dp)
-                                    .clip(if (isRecording) RoundedCornerShape(24.dp) else CircleShape)
-                                    .background(
-                                        if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White
-                                    )
+                                    .clip(if (isRecording) RoundedCornerShape(22.dp) else CircleShape)
+                                    .background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
                                     .clickable {
-                                        if (selectedMode == "VIDEO") {
-                                            toggleVideoRecording()
-                                        } else {
-                                            requestPhotoCapture()
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center
+                                        if (selectedMode == "VIDEO") toggleVideoRecording()
+                                        else requestPhotoCapture()
+                                    }
                             ) {}
-
-                            Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                                RoundControl(
-                                    symbol = "settings",
-                                    active = false,
-                                    size = 52,
-                                    onClick = {
-                                        cancelPhotoCountdown()
-                                        showRatioPopup = false
-                                        showSettings = true
-                                    }
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RoundControl(
-                                symbol = "gallery",
-                                active = false,
-                                size = 52,
-                                onClick = { openGallery() },
-                                gallery = true,
-                                thumbnail = latestThumbBitmap
-                            )
-
-                            RoundControl(
-                                symbol = "switch",
-                                active = false,
-                                size = 52,
-                                onClick = {
-                                    if (countdownIsActive) cancelPhotoCountdown()
-                                    if (!useFrontCamera && nightModeEnabled) {
-                                        nightModeEnabled = false
-                                        Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
-                                    }
-                                    useFrontCamera = !useFrontCamera
-                                }
-                            )
                         }
                     }
                 }
