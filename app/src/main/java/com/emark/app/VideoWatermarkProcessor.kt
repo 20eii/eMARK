@@ -6,7 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.util.Size
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.media3.common.Effects
 import androidx.media3.common.MediaItem
@@ -32,7 +32,19 @@ internal suspend fun renderVideoWithWatermark(
     logo: Bitmap?
 ): File? = suspendCancellableCoroutine { continuation ->
     val output = File.createTempFile("emark_video_wm_", ".mp4", context.cacheDir)
-    val overlayBitmap = createOverlayBitmap(1080, 1920, lines, logo)
+    val metadata = MediaMetadataRetriever()
+    val videoSize = try {
+        metadata.setDataSource(source.absolutePath)
+        val rawWidth = metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 1080
+        val rawHeight = metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 1920
+        val rotation = metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+        if (rotation == 90 || rotation == 270) rawHeight to rawWidth else rawWidth to rawHeight
+    } catch (_: Exception) {
+        1080 to 1920
+    } finally {
+        metadata.release()
+    }
+    val overlayBitmap = createOverlayBitmap(videoSize.first, videoSize.second, lines, logo)
     val overlayEffect = OverlayEffect(listOf(BitmapOverlay.createStaticBitmapOverlay(overlayBitmap)))
     val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(source)))
         .setEffects(Effects(emptyList(), listOf(overlayEffect)))
