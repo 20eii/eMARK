@@ -3208,7 +3208,7 @@ private fun savePhotoWithWatermarkTemplate(
         if (text.isBlank()) return
         val maxLineWidth = (w - margin * 2) * 0.84f
         val lines = mutableListOf<String>()
-        text.split('\\n').forEach { paragraph ->
+        text.split('\n').forEach { paragraph ->
             if (paragraph.isBlank()) {
                 lines.add("")
             } else {
@@ -3400,7 +3400,7 @@ private fun formatWatermarkAddress(raw: String): String {
         val firstLine = middle.take(2).joinToString(", ")
         val secondLine = middle.drop(2).take(2).joinToString(", ")
         val finalLine = listOf(postal, country).filter { it.isNotBlank() }.joinToString(", ")
-        return listOf(firstLine, secondLine, finalLine).filter { it.isNotBlank() }.joinToString("\\n")
+        return listOf(firstLine, secondLine, finalLine).filter { it.isNotBlank() }.joinToString("\n")
     }
 
     val grouped = middle.chunked(2).map { it.joinToString(", ") }.toMutableList()
