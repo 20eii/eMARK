@@ -38,7 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -62,7 +64,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -171,14 +175,16 @@ private fun CameraFoundationScreen() {
                 factory = { previewView }
             )
 
+            // Baris Kontrol Atas: Flash di kiri atas, Night di kanan atas.
             Row(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .height(92.dp)
                     .background(Color(0x66000000))
-                    .statusBarsPadding(),
-                horizontalArrangement = Arrangement.Center,
+                    .statusBarsPadding()
+                    .padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TopCameraIcon(
@@ -186,7 +192,6 @@ private fun CameraFoundationScreen() {
                     active = flashEnabled,
                     onClick = { flashEnabled = !flashEnabled }
                 )
-                Spacer(Modifier.width(16.dp))
                 TopCameraIcon(
                     kind = "night",
                     active = nightModeEnabled,
@@ -200,7 +205,7 @@ private fun CameraFoundationScreen() {
                     .fillMaxWidth()
                     .background(Color(0x6622201E))
                     .navigationBarsPadding()
-                    .padding(top = 10.dp, bottom = 18.dp),
+                    .padding(top = 12.dp, bottom = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 AnimatedVisibility(
@@ -395,83 +400,86 @@ fun IphoneArcZoomDial(
     modifier: Modifier = Modifier
 ) {
     val safeMin = minZoom.coerceAtLeast(0.5f)
-    val safeMax = maxZoom.coerceAtLeast(safeMin + 0.5f)
+    val safeMax = maxZoom.coerceAtLeast(safeMin + 1.0f).coerceAtMost(25.0f)
     val safeRange = (safeMax - safeMin).coerceAtLeast(0.5f)
-
-    // Setiap 1.0x zoom menggeser busur sebanyak 28 derajat supaya skala 0.5x, 1x, 2x, 3x, 5x proporsional
-    val degreesPerZoomUnit = 28f
+    val degreesPerZoomUnit = if (safeRange <= 6f) 26f else 11f
     val textMeasurer = rememberTextMeasurer()
+    val currentZoomRatio by rememberUpdatedState(zoomRatio)
+    val currentOnZoomChange by rememberUpdatedState(onZoomChange)
 
-    val presets = remember(safeMin, safeMax) {
-        buildList {
-            if (safeMin <= 0.6f) add(0.5f to "13MM")
-            add(1.0f.coerceIn(safeMin, safeMax) to "26MM")
-            if (safeMax >= 2.0f) add(2.0f to "52MM")
-            if (safeMax >= 3.0f) add(3.0f to "78MM")
-            if (safeMax >= 5.0f) add(5.0f to "120MM")
-        }.distinctBy { it.first }
+    val scaleMarks = remember(safeMin, safeMax) {
+        listOf(
+            0.5f to "13 MM",
+            1.0f to "26 MM",
+            2.0f to "52 MM",
+            3.0f to "78 MM",
+            5.0f to "120 MM",
+            10.0f to "240 MM",
+            15.0f to "360 MM",
+            25.0f to "600 MM"
+        ).filter { (value, _) -> value in (safeMin - 0.01f)..(safeMax + 0.01f) }
+    }
+    val activeZoomLabel = remember(zoomRatio) {
+        String.format(Locale.US, "%.1fx", zoomRatio)
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(136.dp)
+            .height(148.dp)
             .pointerInput(safeMin, safeMax) {
                 detectHorizontalDragGestures { change, dragAmount ->
                     change.consume()
-                    // Geser ke kanan -> zoom naik, geser ke kiri -> zoom turun
-                    val deltaZoom = (dragAmount / 240f) * safeRange
-                    onZoomChange((zoomRatio + deltaZoom).coerceIn(safeMin, safeMax))
+                    val deltaZoom = (dragAmount / 220f) * safeRange
+                    currentOnZoomChange(
+                        (currentZoomRatio + deltaZoom).coerceIn(safeMin, safeMax)
+                    )
                 }
             }
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+        ) {
             val w = size.width
             val h = size.height
-
-            // Busur lebar proporsional di atas area tombol shutter
-            val radiusPx = w * 0.96f
+            val radiusPx = w * 1.02f
             val centerX = w / 2f
-            val centerY = h + radiusPx * 0.68f
+            val centerY = h + radiusPx * 0.62f
 
-            // Cakram gelap transparan di bawah busur
             drawCircle(
                 brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Black.copy(alpha = 0.62f),
-                        Color.Black.copy(alpha = 0.24f)
-                    )
+                    0.0f to Color.Black.copy(alpha = 0.72f),
+                    0.35f to Color.Black.copy(alpha = 0.48f),
+                    1.0f to Color.Black.copy(alpha = 0.12f)
                 ),
                 radius = radiusPx,
                 center = Offset(centerX, centerY)
             )
-
-            // Garis busur utama
             drawCircle(
-                color = Color.White.copy(alpha = 0.24f),
+                color = Color.White.copy(alpha = 0.28f),
                 radius = radiusPx,
                 center = Offset(centerX, centerY),
-                style = Stroke(width = 1.2.dp.toPx())
+                style = Stroke(width = 1.3.dp.toPx())
             )
 
-            // Gambar ticks sepanjang busur berdasarkan zoomRatio
+            val stepDeg = 2.0f
             val minAngleDeg = -90f + (safeMin - zoomRatio) * degreesPerZoomUnit
             val maxAngleDeg = -90f + (safeMax - zoomRatio) * degreesPerZoomUnit
-            val stepDeg = 2.8f
+            val startIdx = floor((minAngleDeg - (-90f)) / stepDeg).toInt()
+            val endIdx = ceil((maxAngleDeg - (-90f)) / stepDeg).toInt()
 
-            val startIndex = kotlin.math.floor((minAngleDeg - (-90f)) / stepDeg).toInt()
-            val endIndex = kotlin.math.ceil((maxAngleDeg - (-90f)) / stepDeg).toInt()
-
-            for (idx in startIndex..endIndex) {
+            for (idx in startIdx..endIdx) {
                 val angleDeg = -90f + idx * stepDeg
-                if (angleDeg < -134f || angleDeg > -46f) continue
-
+                if (angleDeg < -138f || angleDeg > -42f) continue
                 val angleRad = Math.toRadians(angleDeg.toDouble())
                 val isMajor = idx % 5 == 0
-                val tickLen = if (isMajor) 10.dp.toPx() else 5.5.dp.toPx()
+                val tickLen = if (isMajor) 10.5.dp.toPx() else 5.5.dp.toPx()
                 val outerR = radiusPx - 3.dp.toPx()
                 val innerR = outerR - tickLen
-
                 val pOuter = Offset(
                     x = centerX + (outerR * cos(angleRad)).toFloat(),
                     y = centerY + (outerR * sin(angleRad)).toFloat()
@@ -480,69 +488,62 @@ fun IphoneArcZoomDial(
                     x = centerX + (innerR * cos(angleRad)).toFloat(),
                     y = centerY + (innerR * sin(angleRad)).toFloat()
                 )
-
-                val isNearPointer = abs(angleDeg - (-90f)) < (stepDeg * 0.55f)
+                val isCenterPointerTick = abs(angleDeg - (-90f)) < (stepDeg * 0.55f)
                 drawLine(
                     color = when {
-                        isNearPointer -> AccentYellow
-                        isMajor -> Color.White.copy(alpha = 0.72f)
-                        else -> Color.White.copy(alpha = 0.30f)
+                        isCenterPointerTick -> AccentYellow
+                        isMajor -> Color.White.copy(alpha = 0.78f)
+                        else -> Color.White.copy(alpha = 0.34f)
                     },
                     start = pInner,
                     end = pOuter,
-                    strokeWidth = if (isNearPointer) 2.2.dp.toPx() else if (isMajor) 1.4.dp.toPx() else 1.dp.toPx(),
+                    strokeWidth = if (isCenterPointerTick) 2.2.dp.toPx()
+                    else if (isMajor) 1.4.dp.toPx() else 1.dp.toPx(),
                     cap = StrokeCap.Round
                 )
             }
 
-            // Gambar angka & label lensa (0.5 / 13MM, 1x / 26MM, 2, 3, 5) proporsional di sepanjang busur
-            presets.forEach { (presetZoom, mmLabel) ->
-                val angleDeg = -90f + (presetZoom - zoomRatio) * degreesPerZoomUnit
-                if (angleDeg < -128f || angleDeg > -52f) return@forEach
-
+            scaleMarks.forEach { (markZoom, mmText) ->
+                val angleDeg = -90f + (markZoom - zoomRatio) * degreesPerZoomUnit
+                if (angleDeg < -132f || angleDeg > -48f) return@forEach
                 val angleRad = Math.toRadians(angleDeg.toDouble())
                 val labelRadius = radiusPx - 28.dp.toPx()
                 val lx = centerX + (labelRadius * cos(angleRad)).toFloat()
                 val ly = centerY + (labelRadius * sin(angleRad)).toFloat()
+                val isNearActive = abs(zoomRatio - markZoom) < 0.35f
+                val numString = if (markZoom == 1.0f) "1"
+                else String.format(Locale.US, "%.1f", markZoom).removeSuffix(".0")
 
-                val isSelected = abs(zoomRatio - presetZoom) < 0.25f
-                val zoomLabelText = if (presetZoom == 1.0f) {
-                    "1x"
-                } else {
-                    String.format(Locale.US, "%.1f", presetZoom).removeSuffix(".0")
-                }
-
-                val zoomStyle = TextStyle(
-                    color = if (isSelected) AccentYellow else Color.White.copy(alpha = 0.88f),
+                val numStyle = TextStyle(
+                    color = if (isNearActive) AccentYellow else Color.White.copy(alpha = 0.90f),
                     fontSize = 13.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                    fontWeight = if (isNearActive) FontWeight.Bold else FontWeight.SemiBold
                 )
-                val zoomLayout = textMeasurer.measure(text = zoomLabelText, style = zoomStyle)
+                val numLayout = textMeasurer.measure(text = numString, style = numStyle)
                 drawText(
-                    textLayoutResult = zoomLayout,
+                    textLayoutResult = numLayout,
                     topLeft = Offset(
-                        x = lx - zoomLayout.size.width / 2f,
-                        y = ly - zoomLayout.size.height / 2f
+                        x = lx - numLayout.size.width / 2f,
+                        y = ly - numLayout.size.height / 2f
                     )
                 )
-
                 val mmStyle = TextStyle(
-                    color = if (isSelected) AccentYellow.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.52f),
+                    color = if (isNearActive) AccentYellow.copy(alpha = 0.85f)
+                    else Color.White.copy(alpha = 0.50f),
                     fontSize = 8.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Medium
                 )
-                val mmLayout = textMeasurer.measure(text = mmLabel, style = mmStyle)
+                val mmLayout = textMeasurer.measure(text = mmText, style = mmStyle)
                 drawText(
                     textLayoutResult = mmLayout,
                     topLeft = Offset(
                         x = lx - mmLayout.size.width / 2f,
-                        y = ly + zoomLayout.size.height / 2f + 1.dp.toPx()
+                        y = ly + numLayout.size.height / 2f + 1.dp.toPx()
                     )
                 )
             }
 
-            // Segitiga penunjuk kuning tetap di tengah atas busur
-            val tipY = centerY - radiusPx + 2.dp.toPx()
+            val tipY = centerY - radiusPx - 0.5.dp.toPx()
             val baseY = tipY - 8.dp.toPx()
             val halfW = 5.5.dp.toPx()
             val pointerPath = Path().apply {
@@ -552,7 +553,27 @@ fun IphoneArcZoomDial(
                 close()
             }
             drawPath(pointerPath, color = AccentYellow)
+
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    0.00f to Color.Transparent,
+                    0.14f to Color.Black,
+                    0.86f to Color.Black,
+                    1.00f to Color.Transparent
+                ),
+                blendMode = BlendMode.DstIn
+            )
         }
+
+        Text(
+            text = activeZoomLabel,
+            color = AccentYellow,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 36.dp)
+        )
     }
 }
 
@@ -716,18 +737,18 @@ private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
 
     Box(
         modifier = Modifier
-            .size(42.dp)
+            .size(36.dp)
             .clip(CircleShape)
             .background(bgColor)
             .border(1.dp, borderColor, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(22.dp)) {
+        Canvas(Modifier.size(18.dp)) {
             val w = size.width
             val h = size.height
             val strokeStyle = Stroke(
-                width = 1.6.dp.toPx(),
+                width = 1.45.dp.toPx(),
                 cap = StrokeCap.Round,
                 join = StrokeJoin.Round
             )
@@ -749,7 +770,7 @@ private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
                         color = tint,
                         start = Offset(w * 0.14f, h * 0.22f),
                         end = Offset(w * 0.86f, h * 0.78f),
-                        strokeWidth = 1.6.dp.toPx(),
+                        strokeWidth = 1.45.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                 }
