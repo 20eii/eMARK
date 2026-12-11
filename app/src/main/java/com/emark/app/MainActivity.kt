@@ -1341,8 +1341,9 @@ private fun CameraFoundationScreen() {
                                 .animateContentSize(
                                     animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
                                 )
+                                .height(28.dp)
                                 .liquidGlassSurface(shape = RoundedCornerShape(50))
-                                .padding(horizontal = 10.dp, vertical = 2.dp),
+                                .padding(horizontal = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1968,12 +1969,13 @@ private fun RecordingStatusPill(
 
     Row(
         modifier = Modifier
+            .height(28.dp)
             .liquidGlassSurface(
                 shape = RoundedCornerShape(50),
                 topColor = Color(0xCC26282D),
                 bottomColor = Color(0xB816181C)
             )
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1986,14 +1988,14 @@ private fun RecordingStatusPill(
         Text(
             text = "REC",
             color = BrandRed,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 0.5.sp
         )
         Text(
             text = timerLabel,
             color = Color.White,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold
         )
     }
@@ -4841,7 +4843,7 @@ private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(17.dp)) {
+        Canvas(Modifier.size(16.dp)) {
             val w = size.width
             val h = size.height
             val strokeStyle = Stroke(
