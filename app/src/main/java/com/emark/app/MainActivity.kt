@@ -565,11 +565,16 @@ private fun CameraFoundationScreen() {
                             "1:1" -> Rational(1, 1)
                             else -> Rational(4, 3)
                         }
-                        // CameraX memilih ukuran yang didukung perangkat; rasio crop tetap dijaga.
-                        // Ini menghindari bind gagal pada HAL yang tidak menyediakan ukuran 4K/12MP tertentu.
-                        val builtImageCapture = ImageCapture.Builder()
+                        // Coba resolusi pilihan pengguna terlebih dahulu. Jika HAL perangkat menolak
+                        // ukuran tersebut saat binding, CameraX diulang dengan resolusi kompatibel.
+                        val targetPhotoSize = if (photoResolution == "12MP") {
+                            Size(4032, 3024)
+                        } else {
+                            Size(3840, 2160)
+                        }
+                        val preferredImageCapture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                            .setTargetAspectRatio(targetAspect)
+                            .setTargetResolution(targetPhotoSize)
                             .setFlashMode(
                                 when (flashMode) {
                                     "ON" -> ImageCapture.FLASH_MODE_ON
@@ -586,14 +591,40 @@ private fun CameraFoundationScreen() {
                         val builtVideoCapture = VideoCapture.withOutput(recorder)
 
                         cameraProvider.unbindAll()
-                        val boundCamera = if (selectedMode == "VIDEO") {
-                            cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, builtVideoCapture)
+                        val binding = if (selectedMode == "VIDEO") {
+                            Pair(
+                                cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, builtVideoCapture),
+                                null
+                            )
                         } else {
-                            cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, builtImageCapture)
+                            try {
+                                Pair(
+                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, preferredImageCapture),
+                                    preferredImageCapture
+                                )
+                            } catch (_: Exception) {
+                                cameraProvider.unbindAll()
+                                val fallbackImageCapture = ImageCapture.Builder()
+                                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                                    .setTargetAspectRatio(targetAspect)
+                                    .setFlashMode(
+                                        when (flashMode) {
+                                            "ON" -> ImageCapture.FLASH_MODE_ON
+                                            "OFF" -> ImageCapture.FLASH_MODE_OFF
+                                            else -> ImageCapture.FLASH_MODE_AUTO
+                                        }
+                                    )
+                                    .build()
+                                    .apply { setCropAspectRatio(ratio) }
+                                Pair(
+                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, fallbackImageCapture),
+                                    fallbackImageCapture
+                                )
+                            }
                         }
-
+                        val boundCamera = binding.first
                         cameraInstance = boundCamera
-                        imageCapture = if (selectedMode == "PHOTO") builtImageCapture else null
+                        imageCapture = binding.second
                         videoCapture = if (selectedMode == "VIDEO") builtVideoCapture else null
 
                         val zoomState = boundCamera.cameraInfo.zoomState.value
