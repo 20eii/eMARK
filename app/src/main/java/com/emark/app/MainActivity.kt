@@ -11,9 +11,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.util.Rational
 import android.util.Size
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,6 +24,8 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.Quality
@@ -50,9 +54,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -132,16 +139,40 @@ private fun CameraFoundationScreen() {
 
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashEnabled by remember { mutableStateOf(false) }
-    var showingMore by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var nightModeEnabled by remember { mutableStateOf(false) }
+    var nightExtensionAvailable by remember { mutableStateOf<Boolean?>(null) }
     var useFrontCamera by remember { mutableStateOf(false) }
 
+    BackHandler(enabled = showSettings) {
+        showSettings = false
+    }
+
+    val cameraPreferences = remember(context) {
+        context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
+    }
+    var gridEnabled by remember {
+        mutableStateOf(cameraPreferences.getBoolean("grid_enabled", false))
+    }
+    var timerSeconds by remember {
+        mutableIntStateOf(cameraPreferences.getInt("timer_seconds", 0).takeIf { it in listOf(0, 3, 10) } ?: 0)
+    }
+    var photoAspectRatio by remember {
+        mutableStateOf(
+            cameraPreferences.getString("photo_aspect_ratio", "4:3")
+                ?.takeIf { it in listOf("4:3", "16:9", "1:1") } ?: "4:3"
+        )
+    }
+
     var cameraInstance by remember { mutableStateOf<Camera?>(null) }
+    var cameraBindVersion by remember { mutableIntStateOf(0) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var isRecording by remember { mutableStateOf(false) }
     var shutterFlashAlpha by remember { mutableFloatStateOf(0f) }
+    var countdownRemaining by remember { mutableIntStateOf(0) }
+    var countdownIsActive by remember { mutableStateOf(false) }
 
     var latestMediaUri by remember { mutableStateOf<Uri?>(null) }
     var latestThumbBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -186,76 +217,119 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    // Bind CameraX Preview + ImageCapture + VideoCapture
-    LaunchedEffect(granted, useFrontCamera, selectedMode) {
-        if (granted) {
-            // Hentikan perekaman aktif jika mode atau kamera diganti
-            activeRecording?.stop()
-            activeRecording = null
-            isRecording = false
+    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, showSettings) {
+        if (!granted) return@LaunchedEffect
 
-            val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
-            cameraProviderFuture.addListener({
-                try {
-                    val cameraProvider = cameraProviderFuture.get()
-                    val preview = Preview.Builder().build().also {
-                        it.surfaceProvider = previewView.surfaceProvider
-                    }
+        val bindVersion = ++cameraBindVersion
+        activeRecording?.stop()
+        activeRecording = null
+        isRecording = false
 
-                    val builtImageCapture = ImageCapture.Builder()
-                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                        .build()
+        val mainExecutor = ContextCompat.getMainExecutor(context)
+        val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+        cameraProviderFuture.addListener(providerListener@{
+            if (bindVersion != cameraBindVersion) return@providerListener
 
-                    val recorder = Recorder.Builder()
-                        .setQualitySelector(QualitySelector.from(Quality.HIGHEST))
-                        .build()
-                    val builtVideoCapture = VideoCapture.withOutput(recorder)
-
+            try {
+                val cameraProvider = cameraProviderFuture.get()
+                if (showSettings) {
                     cameraProvider.unbindAll()
-
-                    val selector = if (useFrontCamera) {
-                        CameraSelector.DEFAULT_FRONT_CAMERA
-                    } else {
-                        CameraSelector.DEFAULT_BACK_CAMERA
-                    }
-
-                    val boundCamera = if (selectedMode == "VIDEO") {
-                        cameraProvider.bindToLifecycle(
-                            lifecycleOwner,
-                            selector,
-                            preview,
-                            builtVideoCapture
-                        )
-                    } else {
-                        cameraProvider.bindToLifecycle(
-                            lifecycleOwner,
-                            selector,
-                            preview,
-                            builtImageCapture
-                        )
-                    }
-
-                    cameraInstance = boundCamera
-                    imageCapture = builtImageCapture
-                    videoCapture = builtVideoCapture
-
-                    val zoomState = boundCamera.cameraInfo.zoomState.value
-                    val newMin = zoomState?.minZoomRatio ?: 1.0f
-                    val newMax = (zoomState?.maxZoomRatio ?: 5.0f).coerceAtLeast(newMin + 0.5f)
-                    minZoom = newMin
-                    maxZoom = newMax
-                    zoomRatio = zoomRatio.coerceIn(newMin, newMax)
-                    boundCamera.cameraControl.setZoomRatio(zoomRatio)
-
-                    if (boundCamera.cameraInfo.hasFlashUnit() && !useFrontCamera) {
-                        boundCamera.cameraControl.enableTorch(flashEnabled)
-                    } else {
-                        flashEnabled = false
-                    }
-                } catch (_: Exception) {
+                    cameraInstance = null
+                    return@providerListener
                 }
-            }, ContextCompat.getMainExecutor(context))
-        }
+
+                val baseSelector = if (useFrontCamera) {
+                    CameraSelector.DEFAULT_FRONT_CAMERA
+                } else {
+                    CameraSelector.DEFAULT_BACK_CAMERA
+                }
+
+                fun bindCamera(selector: CameraSelector) {
+                    try {
+                        val preview = Preview.Builder().build().also {
+                            it.surfaceProvider = previewView.surfaceProvider
+                        }
+                        val ratio = when (photoAspectRatio) {
+                            "16:9" -> Rational(16, 9)
+                            "1:1" -> Rational(1, 1)
+                            else -> Rational(4, 3)
+                        }
+                        val builtImageCapture = ImageCapture.Builder()
+                            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                            .build()
+                            .apply { setCropAspectRatio(ratio) }
+
+                        val recorder = Recorder.Builder()
+                            .setQualitySelector(QualitySelector.from(Quality.HIGHEST))
+                            .build()
+                        val builtVideoCapture = VideoCapture.withOutput(recorder)
+
+                        cameraProvider.unbindAll()
+                        val boundCamera = if (selectedMode == "VIDEO") {
+                            cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, builtVideoCapture)
+                        } else {
+                            cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, builtImageCapture)
+                        }
+
+                        cameraInstance = boundCamera
+                        imageCapture = builtImageCapture
+                        videoCapture = builtVideoCapture
+
+                        val zoomState = boundCamera.cameraInfo.zoomState.value
+                        val newMin = zoomState?.minZoomRatio ?: 1.0f
+                        val newMax = (zoomState?.maxZoomRatio ?: 5.0f).coerceAtLeast(newMin + 0.5f)
+                        minZoom = newMin
+                        maxZoom = newMax
+                        zoomRatio = zoomRatio.coerceIn(newMin, newMax)
+                        boundCamera.cameraControl.setZoomRatio(zoomRatio)
+
+                        if (boundCamera.cameraInfo.hasFlashUnit() && !useFrontCamera && !nightModeEnabled) {
+                            boundCamera.cameraControl.enableTorch(flashEnabled)
+                        } else {
+                            flashEnabled = false
+                        }
+                    } catch (exception: Exception) {
+                        cameraInstance = null
+                        Toast.makeText(context, "Kamera gagal diaktifkan: ${exception.localizedMessage}", Toast.LENGTH_LONG).show()
+                    }
+                }
+
+                if (selectedMode == "PHOTO" && !useFrontCamera) {
+                    nightExtensionAvailable = null
+                    val extensionsFuture = ExtensionsManager.getInstanceAsync(context, cameraProvider)
+                    extensionsFuture.addListener(extensionsListener@{
+                        if (bindVersion != cameraBindVersion) return@extensionsListener
+                        try {
+                            val extensionsManager = extensionsFuture.get()
+                            val available = extensionsManager.isExtensionAvailable(baseSelector, ExtensionMode.NIGHT)
+                            nightExtensionAvailable = available
+                            if (nightModeEnabled && available) {
+                                bindCamera(extensionsManager.getExtensionEnabledCameraSelector(baseSelector, ExtensionMode.NIGHT))
+                            } else {
+                                if (nightModeEnabled && !available) {
+                                    nightModeEnabled = false
+                                    Toast.makeText(context, "Mode malam tidak didukung kamera ini", Toast.LENGTH_SHORT).show()
+                                }
+                                bindCamera(baseSelector)
+                            }
+                        } catch (exception: Exception) {
+                            nightExtensionAvailable = false
+                            if (nightModeEnabled) {
+                                nightModeEnabled = false
+                                Toast.makeText(context, "Mode malam tidak tersedia: ${exception.localizedMessage}", Toast.LENGTH_SHORT).show()
+                            }
+                            bindCamera(baseSelector)
+                        }
+                    }, mainExecutor)
+                } else {
+                    nightExtensionAvailable = false
+                    bindCamera(baseSelector)
+                }
+            } catch (exception: Exception) {
+                cameraInstance = null
+                Toast.makeText(context, "Kamera gagal diinisialisasi: ${exception.localizedMessage}", Toast.LENGTH_LONG).show()
+            }
+        }, mainExecutor)
     }
 
     LaunchedEffect(zoomRatio, cameraInstance) {
@@ -265,10 +339,10 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(flashEnabled, cameraInstance, useFrontCamera) {
+    LaunchedEffect(flashEnabled, cameraInstance, useFrontCamera, nightModeEnabled) {
         try {
             val cam = cameraInstance ?: return@LaunchedEffect
-            if (cam.cameraInfo.hasFlashUnit() && !useFrontCamera) {
+            if (cam.cameraInfo.hasFlashUnit() && !useFrontCamera && !nightModeEnabled) {
                 cam.cameraControl.enableTorch(flashEnabled)
             }
         } catch (_: Exception) {
@@ -320,6 +394,32 @@ private fun CameraFoundationScreen() {
                 }
             }
         )
+    }
+
+    LaunchedEffect(countdownRemaining, countdownIsActive) {
+        if (!countdownIsActive) return@LaunchedEffect
+        if (countdownRemaining > 0) {
+            kotlinx.coroutines.delay(1000L)
+            countdownRemaining -= 1
+        } else {
+            countdownIsActive = false
+            takePhoto()
+        }
+    }
+
+    fun requestPhotoCapture() {
+        if (countdownIsActive) return
+        if (timerSeconds == 0) {
+            takePhoto()
+        } else {
+            countdownRemaining = timerSeconds
+            countdownIsActive = true
+        }
+    }
+
+    fun cancelPhotoCountdown() {
+        countdownIsActive = false
+        countdownRemaining = 0
     }
 
     fun toggleVideoRecording() {
@@ -388,12 +488,66 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    if (granted) {
+    if (granted && showSettings) {
+        CameraSettingsScreen(
+            gridEnabled = gridEnabled,
+            timerSeconds = timerSeconds,
+            photoAspectRatio = photoAspectRatio,
+            onGridChanged = {
+                gridEnabled = it
+                cameraPreferences.edit().putBoolean("grid_enabled", it).apply()
+            },
+            onTimerChanged = {
+                timerSeconds = it
+                cameraPreferences.edit().putInt("timer_seconds", it).apply()
+            },
+            onAspectRatioChanged = {
+                photoAspectRatio = it
+                cameraPreferences.edit().putString("photo_aspect_ratio", it).apply()
+            },
+            onBack = { showSettings = false }
+        )
+    } else if (granted) {
         Box(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { previewView }
             )
+
+            if (gridEnabled) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val thirdWidth = size.width / 3f
+                    val thirdHeight = size.height / 3f
+                    for (line in 1..2) {
+                        drawLine(
+                            Color.White.copy(alpha = 0.48f),
+                            Offset(thirdWidth * line, 0f),
+                            Offset(thirdWidth * line, size.height),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                        drawLine(
+                            Color.White.copy(alpha = 0.48f),
+                            Offset(0f, thirdHeight * line),
+                            Offset(size.width, thirdHeight * line),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    }
+                }
+            }
+
+            if (countdownIsActive && countdownRemaining > 0) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = countdownRemaining.toString(),
+                        color = Color.White,
+                        fontSize = 88.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
 
             // Efek kilatan singkat saat foto diambil
             if (animatedFlashAlpha > 0f) {
@@ -419,7 +573,13 @@ private fun CameraFoundationScreen() {
                 TopCameraIcon(
                     kind = "flash",
                     active = flashEnabled,
-                    onClick = { flashEnabled = !flashEnabled }
+                    onClick = {
+                        if (nightModeEnabled) {
+                            Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
+                        } else {
+                            flashEnabled = !flashEnabled
+                        }
+                    }
                 )
 
                 if (isRecording) {
@@ -442,7 +602,18 @@ private fun CameraFoundationScreen() {
                 TopCameraIcon(
                     kind = "night",
                     active = nightModeEnabled,
-                    onClick = { nightModeEnabled = !nightModeEnabled }
+                    onClick = {
+                        when {
+                            selectedMode != "PHOTO" -> Toast.makeText(context, "Mode malam hanya tersedia untuk foto", Toast.LENGTH_SHORT).show()
+                            useFrontCamera -> Toast.makeText(context, "Mode malam hanya tersedia di kamera belakang", Toast.LENGTH_SHORT).show()
+                            nightExtensionAvailable == true -> {
+                                if (!nightModeEnabled) flashEnabled = false
+                                nightModeEnabled = !nightModeEnabled
+                            }
+                            nightExtensionAvailable == false -> Toast.makeText(context, "Mode malam tidak didukung kamera ini", Toast.LENGTH_SHORT).show()
+                            else -> Toast.makeText(context, "Sedang memeriksa dukungan mode malam", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 )
             }
 
@@ -470,31 +641,6 @@ private fun CameraFoundationScreen() {
                     )
                 }
 
-                if (showingMore) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 8.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xAA1E2024))
-                            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            "PENGATURAN KAMERA",
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "Grid   •   Timer   •   Rasio   •   Pengaturan",
-                            color = Color(0xFFE0E4EA),
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-
                 // Tombol zoom kecil di atas mode selector & shutter
                 ZoomTriggerBadge(
                     zoomRatio = zoomRatio,
@@ -519,7 +665,14 @@ private fun CameraFoundationScreen() {
                 // Pemilih mode VIDEO / PHOTO di atas tombol shutter
                 ModeSelectorLiquidGlass(
                     selectedMode = selectedMode,
-                    onModeSelected = { selectedMode = it },
+                    onModeSelected = {
+                        if (countdownIsActive) cancelPhotoCountdown()
+                        if (it == "VIDEO" && nightModeEnabled) {
+                            nightModeEnabled = false
+                            Toast.makeText(context, "Mode malam dimatikan untuk perekaman video", Toast.LENGTH_SHORT).show()
+                        }
+                        selectedMode = it
+                    },
                     modifier = Modifier.padding(bottom = 14.dp)
                 )
 
@@ -548,7 +701,7 @@ private fun CameraFoundationScreen() {
                                 if (selectedMode == "VIDEO") {
                                     toggleVideoRecording()
                                 } else {
-                                    takePhoto()
+                                    requestPhotoCapture()
                                 }
                             },
                         contentAlignment = Alignment.Center
@@ -556,10 +709,13 @@ private fun CameraFoundationScreen() {
 
                     Box(modifier = Modifier.align(Alignment.CenterEnd)) {
                         RoundControl(
-                            symbol = "dots",
-                            active = showingMore,
+                            symbol = "settings",
+                            active = false,
                             size = 54,
-                            onClick = { showingMore = !showingMore }
+                            onClick = {
+                                cancelPhotoCountdown()
+                                showSettings = true
+                            }
                         )
                     }
                 }
@@ -587,7 +743,14 @@ private fun CameraFoundationScreen() {
                         symbol = "switch",
                         active = false,
                         size = 52,
-                        onClick = { useFrontCamera = !useFrontCamera }
+                        onClick = {
+                            if (countdownIsActive) cancelPhotoCountdown()
+                            if (!useFrontCamera && nightModeEnabled) {
+                                nightModeEnabled = false
+                                Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
+                            }
+                            useFrontCamera = !useFrontCamera
+                        }
                     )
                 }
             }
@@ -600,6 +763,79 @@ private fun CameraFoundationScreen() {
             contentAlignment = Alignment.Center
         ) {
             Text("Izin kamera diperlukan untuk membuka eMARK", color = Color.White)
+        }
+    }
+}
+
+@Composable
+private fun CameraSettingsScreen(
+    gridEnabled: Boolean,
+    timerSeconds: Int,
+    photoAspectRatio: String,
+    onGridChanged: (Boolean) -> Unit,
+    onTimerChanged: (Int) -> Unit,
+    onAspectRatioChanged: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ScreenBlack)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) {
+                Text("KEMBALI", color = AccentYellow, fontWeight = FontWeight.Bold)
+            }
+            Text(
+                text = "PENGATURAN KAMERA",
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Grid", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("Tampilkan panduan komposisi di preview", color = Color.LightGray, fontSize = 12.sp)
+            }
+            Switch(checked = gridEnabled, onCheckedChange = onGridChanged)
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Timer foto", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0, 3, 10).forEach { seconds ->
+                    FilterChip(
+                        selected = timerSeconds == seconds,
+                        onClick = { onTimerChanged(seconds) },
+                        label = { Text(if (seconds == 0) "Off" else "$seconds dtk") }
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Rasio foto", color = Color.White, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("4:3", "16:9", "1:1").forEach { ratio ->
+                    FilterChip(
+                        selected = photoAspectRatio == ratio,
+                        onClick = { onAspectRatioChanged(ratio) },
+                        label = { Text(ratio) }
+                    )
+                }
+            }
         }
     }
 }
@@ -1175,6 +1411,30 @@ private fun RoundControl(
                         lineTo(w * 0.34f, h * 0.58f)
                     }
                     drawPath(bottomArrow, Color.White, style = stroke)
+                }
+            } else if (symbol == "settings") {
+                Canvas(Modifier.size(24.dp)) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val innerRadius = 8.dp.toPx()
+                    val outerRadius = 11.dp.toPx()
+                    for (spoke in 0..7) {
+                        val angle = Math.toRadians(spoke * 45.0)
+                        drawLine(
+                            color = Color.White,
+                            start = Offset(
+                                center.x + (kotlin.math.cos(angle) * innerRadius).toFloat(),
+                                center.y + (kotlin.math.sin(angle) * innerRadius).toFloat()
+                            ),
+                            end = Offset(
+                                center.x + (kotlin.math.cos(angle) * outerRadius).toFloat(),
+                                center.y + (kotlin.math.sin(angle) * outerRadius).toFloat()
+                            ),
+                            strokeWidth = 2.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    drawCircle(Color.White, radius = 6.dp.toPx(), center = center, style = Stroke(width = 2.dp.toPx()))
+                    drawCircle(Color.White, radius = 2.dp.toPx(), center = center)
                 }
             }
         }
