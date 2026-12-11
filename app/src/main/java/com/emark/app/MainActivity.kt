@@ -125,6 +125,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -992,6 +995,7 @@ private fun CameraFoundationScreen() {
 
         granted -> {
             BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
+                val hazeState = rememberHazeState()
                 val activeRatioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
                 val portraitAspectRatio = when (activeRatioKey) {
                     "16:9" -> 9f / 16f
@@ -1032,7 +1036,9 @@ private fun CameraFoundationScreen() {
                         .clipToBounds()
                 ) {
                     AndroidView(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .hazeSource(state = hazeState),
                         factory = { previewView }
                     )
 
@@ -1064,6 +1070,7 @@ private fun CameraFoundationScreen() {
                             logoBitmap = processedLogoBitmap,
                             currentTimeMillis = currentTimeMillis,
                             photoCode = previewPhotoCode,
+                            hazeState = hazeState,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -1113,6 +1120,9 @@ private fun CameraFoundationScreen() {
                         Row(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
+                                .hazeEffect(state = hazeState) {
+                                    blurRadius = 40.dp
+                                }
                                 .clip(CircleShape)
                                 .background(
                                     Brush.verticalGradient(
@@ -1413,6 +1423,9 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
+                            .hazeEffect(state = hazeState) {
+                                blurRadius = 40.dp
+                            }
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
@@ -1592,6 +1605,7 @@ private fun WatermarkStampOverlay(
     logoBitmap: Bitmap?,
     currentTimeMillis: Long,
     photoCode: String,
+    hazeState: dev.chrisbanes.haze.HazeState,
     modifier: Modifier = Modifier
 ) {
     val localeId = remember { Locale("id", "ID") }
@@ -1635,6 +1649,9 @@ private fun WatermarkStampOverlay(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth(0.82f)
+                .hazeEffect(state = hazeState) {
+                    blurRadius = 40.dp
+                }
                 .clip(RoundedCornerShape(16.dp))
                 .background(
                     Brush.verticalGradient(
