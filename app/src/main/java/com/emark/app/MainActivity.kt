@@ -132,6 +132,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.util.UnstableApi
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -4435,8 +4438,8 @@ private fun TopCameraIcon(
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.size(size * 0.5f)) {
-            val w = size.width
-            val h = size.height
+            val w = this.size.width
+            val h = this.size.height
             val strokeStyle = Stroke(
                 width = 1.45.dp.toPx(),
                 cap = StrokeCap.Round,
