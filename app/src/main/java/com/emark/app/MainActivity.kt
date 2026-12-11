@@ -1322,7 +1322,7 @@ private fun CameraFoundationScreen() {
                     label = "header_recording_offset"
                 )
                 val animatedRecOffset by animateDpAsState(
-                    targetValue = if (isRecording && cameraControlsExpanded) (-30).dp else 0.dp,
+                    targetValue = if (isRecording && cameraControlsExpanded) (-10).dp else 0.dp,
                     animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
                     label = "rec_header_offset"
                 )
