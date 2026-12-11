@@ -1117,8 +1117,25 @@ private fun CameraFoundationScreen() {
                                     animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
                                 )
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color(0xB326292F),
+                                            Color(0x9915171B)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    1.dp,
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.30f),
+                                            Color.White.copy(alpha = 0.10f),
+                                            Color.White.copy(alpha = 0.22f)
+                                        )
+                                    ),
+                                    CircleShape
+                                )
                                 .padding(horizontal = 10.dp, vertical = 7.dp),
                             horizontalArrangement = Arrangement.Start,
                             verticalAlignment = Alignment.CenterVertically
@@ -1446,13 +1463,13 @@ private fun CameraFoundationScreen() {
                                 Brush.verticalGradient(
                                     colors = listOf(
                                         Color.Transparent,
-                                        Color(0x3D1E2127),
-                                        Color(0x6615171B)
+                                        Color(0x5424272D),
+                                        Color(0x7715171B)
                                     )
                                 )
                             )
                             .navigationBarsPadding()
-                            .padding(top = 12.dp, bottom = 22.dp),
+                            .padding(top = 10.dp, bottom = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         AnimatedVisibility(
@@ -1519,6 +1536,11 @@ private fun CameraFoundationScreen() {
                                     .background(
                                         if (isRecording) Color(0xFFE53945).copy(alpha = 0.35f)
                                         else Color.White.copy(alpha = 0.28f)
+                                    )
+                                    .border(
+                                        1.2.dp,
+                                        Color.White.copy(alpha = if (isRecording) 0.22f else 0.48f),
+                                        CircleShape
                                     )
                                     .padding(5.dp)
                                     .clip(if (isRecording) RoundedCornerShape(24.dp) else CircleShape)
@@ -4290,8 +4312,20 @@ private fun RoundControl(
             modifier = Modifier
                 .size(size.dp)
                 .clip(CircleShape)
-                .background(if (active) Color(0x5534363A) else Color(0x4418181A))
-                .border(1.dp, Color.White.copy(alpha = if (active) 0.35f else 0.20f), CircleShape)
+                .background(
+                    Brush.verticalGradient(
+                        colors = if (active) {
+                            listOf(Color(0x8840444B), Color(0x6630343A))
+                        } else {
+                            listOf(Color(0x6630343A), Color(0x4417191D))
+                        }
+                    )
+                )
+                .border(
+                    1.dp,
+                    Color.White.copy(alpha = if (active) 0.42f else 0.26f),
+                    CircleShape
+                )
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
