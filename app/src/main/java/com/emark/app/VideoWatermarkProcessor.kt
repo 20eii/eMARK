@@ -101,8 +101,9 @@ private fun createOverlayBitmap(
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         setShadowLayer(5f, 0f, 2f, Color.BLACK)
     }
+    val renderedLines = lines.flatMap { it.split('\\n') }
     val lineHeight = textSize * 1.35f
-    val blockHeight = lines.size * lineHeight + margin * 1.5f
+    val blockHeight = renderedLines.size * lineHeight + margin * 1.5f
     val scrim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = android.graphics.LinearGradient(
             0f, (height - blockHeight - margin).coerceAtLeast(0f), 0f, height.toFloat(),
@@ -114,13 +115,15 @@ private fun createOverlayBitmap(
         width.toFloat(), height.toFloat(), scrim)
 
     var y = height - margin
-    lines.asReversed().forEach { line ->
+    renderedLines.asReversed().forEach { line ->
         var safeLine = line
         while (safeLine.length > 8 && paint.measureText(safeLine) > width - margin * 2f) {
             safeLine = safeLine.dropLast(1)
         }
         if (safeLine != line) safeLine += "…"
-        canvas.drawText(safeLine, margin, y - paint.fontMetrics.descent, paint)
+        if (safeLine.isNotBlank()) {
+            canvas.drawText(safeLine, margin, y - paint.fontMetrics.descent, paint)
+        }
         y -= lineHeight
     }
 
