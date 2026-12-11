@@ -158,6 +158,8 @@ private val BrandYellow = Color(0xFFF7B500)
 private val BrandRed = Color(0xFFF42A41)
 private val BrandBlue = Color(0xFF0088FF)
 private const val CUSTOM_WATERMARK_FILENAME = "custom_watermark_logo.png"
+// Token sengaja dikosongkan; nilainya akan diatur pada tahap akhir.
+private const val PHOTO_CODE_DISABLE_TOKEN = ""
 
 private data class WatermarkConfig(
     val enabled: Boolean = true,
@@ -279,7 +281,7 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    // Kode foto acak untuk pratinjau; kode baru dibuat otomatis setiap kali foto diambil
+    // Kode watermark default eMARK
     var previewPhotoCode by remember { mutableStateOf(generatePhotoCode()) }
     var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -1770,6 +1772,9 @@ private fun WatermarkTemplateEditorOverlay(
     var editingFieldKey by remember { mutableStateOf<String?>(null) }
     var editingFieldLabel by remember { mutableStateOf("") }
     var editingFieldValue by remember { mutableStateOf("") }
+    var showPhotoCodeTokenDialog by remember { mutableStateOf(false) }
+    var photoCodeTokenInput by remember { mutableStateOf("") }
+    var photoCodeTokenError by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -1998,9 +2003,23 @@ private fun WatermarkTemplateEditorOverlay(
                     checked = config.photoCodeEnabled,
                     label = "Kode Foto: $photoCode",
                     hasValue = config.photoCodeEnabled,
-                    onCheckedChange = { c -> onUpdateConfig { it.copy(photoCodeEnabled = c, enabled = true) } },
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            onUpdateConfig { it.copy(photoCodeEnabled = true, enabled = true) }
+                        } else {
+                            photoCodeTokenInput = ""
+                            photoCodeTokenError = ""
+                            showPhotoCodeTokenDialog = true
+                        }
+                    },
                     onRowClick = {
-                        onUpdateConfig { it.copy(photoCodeEnabled = !it.photoCodeEnabled, enabled = true) }
+                        if (config.photoCodeEnabled) {
+                            photoCodeTokenInput = ""
+                            photoCodeTokenError = ""
+                            showPhotoCodeTokenDialog = true
+                        } else {
+                            onUpdateConfig { it.copy(photoCodeEnabled = true, enabled = true) }
+                        }
                     }
                 )
             }
@@ -2070,6 +2089,57 @@ private fun WatermarkTemplateEditorOverlay(
                 }
             }
         }
+    }
+
+    if (showPhotoCodeTokenDialog) {
+        AlertDialog(
+            onDismissRequest = { showPhotoCodeTokenDialog = false },
+            title = { Text("Matikan Kode Foto", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Masukkan token untuk menonaktifkan kode foto.")
+                    OutlinedTextField(
+                        value = photoCodeTokenInput,
+                        onValueChange = {
+                            photoCodeTokenInput = it
+                            photoCodeTokenError = ""
+                        },
+                        label = { Text("Token") },
+                        singleLine = true
+                    )
+                    if (photoCodeTokenError.isNotBlank()) {
+                        Text(
+                            photoCodeTokenError,
+                            color = Color(0xFFD32F2F),
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        when {
+                            PHOTO_CODE_DISABLE_TOKEN.isBlank() -> {
+                                photoCodeTokenError = "Token belum diatur. Pengaturannya dilakukan nanti."
+                            }
+                            photoCodeTokenInput == PHOTO_CODE_DISABLE_TOKEN -> {
+                                onUpdateConfig { it.copy(photoCodeEnabled = false, enabled = true) }
+                                showPhotoCodeTokenDialog = false
+                            }
+                            else -> photoCodeTokenError = "Token tidak valid."
+                        }
+                    }
+                ) {
+                    Text("Verifikasi", color = BrandBlue, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPhotoCodeTokenDialog = false }) {
+                    Text("Batal")
+                }
+            }
+        )
     }
 
     if (editingFieldKey != null) {
@@ -2822,10 +2892,7 @@ private fun saveWatermarkConfig(prefs: android.content.SharedPreferences, c: Wat
         .apply()
 }
 
-private fun generatePhotoCode(): String {
-    val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    return (1..14).map { chars.random() }.joinToString("")
-}
+private fun generatePhotoCode(): String = "eMARK"
 
 private fun loadSavedWatermarkLogo(context: Context): Bitmap? {
     val file = File(context.filesDir, CUSTOM_WATERMARK_FILENAME)
@@ -3140,24 +3207,29 @@ private fun savePhotoWithWatermarkTemplate(
     fun drawWrappedLine(text: String, paint: Paint) {
         if (text.isBlank()) return
         val maxLineWidth = (w - margin * 2) * 0.84f
-        val words = text.split(" ")
         val lines = mutableListOf<String>()
-        var current = ""
-        for (word in words) {
-            val candidate = if (current.isEmpty()) word else "$current $word"
-            if (paint.measureText(candidate) <= maxLineWidth) {
-                current = candidate
+        text.split('\\n').forEach { paragraph ->
+            if (paragraph.isBlank()) {
+                lines.add("")
             } else {
+                var current = ""
+                for (word in paragraph.split(" ")) {
+                    val candidate = if (current.isEmpty()) word else "$current $word"
+                    if (paint.measureText(candidate) <= maxLineWidth) {
+                        current = candidate
+                    } else {
+                        if (current.isNotEmpty()) lines.add(current)
+                        current = word
+                    }
+                }
                 if (current.isNotEmpty()) lines.add(current)
-                current = word
             }
         }
-        if (current.isNotEmpty()) lines.add(current)
 
         val fm = paint.fontMetrics
         val lineH = fm.descent - fm.ascent
         for (line in lines.reversed()) {
-            canvas.drawText(line, margin, cursorBottomY - fm.descent, paint)
+            if (line.isNotBlank()) canvas.drawText(line, margin, cursorBottomY - fm.descent, paint)
             cursorBottomY -= lineH * 1.08f
         }
         cursorBottomY -= shortSide * 0.008f
@@ -3311,6 +3383,33 @@ private suspend fun requestSingleLocation(manager: LocationManager, provider: St
     }
 }
 
+private fun formatWatermarkAddress(raw: String): String {
+    val plusCodePattern = Regex("^[A-Z0-9]{2,}\\+[A-Z0-9]{2,}$", RegexOption.IGNORE_CASE)
+    val postalPattern = Regex("\\b\\d{5}\\b")
+    val parts = raw.split(",")
+        .map { it.trim() }
+        .filter { it.isNotBlank() && !plusCodePattern.matches(it) }
+    if (parts.isEmpty()) return ""
+
+    val postal = parts.firstNotNullOfOrNull { postalPattern.find(it)?.value }.orEmpty()
+    val cleaned = parts.map { postalPattern.replace(it, "").trim() }.filter { it.isNotBlank() }
+    val country = cleaned.lastOrNull().orEmpty()
+    val middle = cleaned.dropLast(1)
+
+    if (middle.size >= 4) {
+        val firstLine = middle.take(2).joinToString(", ")
+        val secondLine = middle.drop(2).take(2).joinToString(", ")
+        val finalLine = listOf(postal, country).filter { it.isNotBlank() }.joinToString(", ")
+        return listOf(firstLine, secondLine, finalLine).filter { it.isNotBlank() }.joinToString("\\n")
+    }
+
+    val grouped = middle.chunked(2).map { it.joinToString(", ") }.toMutableList()
+    if (postal.isNotBlank() || country.isNotBlank()) {
+        grouped.add(listOf(postal, country).filter { it.isNotBlank() }.joinToString(", "))
+    }
+    return grouped.filter { it.isNotBlank() }.joinToString("\\n")
+}
+
 private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationData? {
     return withContext(Dispatchers.IO) {
         val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -3403,6 +3502,7 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
                         geocoder.getFromLocation(fix.latitude, fix.longitude, 1)
                             ?.firstOrNull()
                             ?.getAddressLine(0)
+                            ?.let(::formatWatermarkAddress)
                             .orEmpty()
                     }
                 }
