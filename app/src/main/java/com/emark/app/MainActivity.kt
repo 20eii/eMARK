@@ -3407,7 +3407,7 @@ private fun formatWatermarkAddress(raw: String): String {
     if (postal.isNotBlank() || country.isNotBlank()) {
         grouped.add(listOf(postal, country).filter { it.isNotBlank() }.joinToString(", "))
     }
-    return grouped.filter { it.isNotBlank() }.joinToString("\\n")
+    return grouped.filter { it.isNotBlank() }.joinToString("\n")
 }
 
 private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationData? {
