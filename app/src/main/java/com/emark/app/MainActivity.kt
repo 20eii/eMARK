@@ -3343,15 +3343,26 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
 
         try {
             val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            // Gunakan lokasi tersimpan yang benar-benar baru terlebih dahulu agar shutter tidak tertahan.
+            // Network diprioritaskan karena biasanya memperoleh fix lebih cepat di dalam ruangan.
+            val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
                 .filter { provider ->
                     try { manager.isProviderEnabled(provider) } catch (_: Exception) { false }
                 }
+            if (providers.isEmpty()) return@withContext null
 
-            var location: Location? = null
+            val now = System.currentTimeMillis()
+            var location: Location? = providers.mapNotNull { provider ->
+                try { manager.getLastKnownLocation(provider) } catch (_: Exception) { null }
+            }.filter { candidate ->
+                val age = now - candidate.time
+                age in 0L..120_000L
+            }.maxByOrNull { it.time }
+
             for (provider in providers) {
+                if (location != null) break
                 val current = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    withTimeoutOrNull(12_000L) {
+                    withTimeoutOrNull(15_000L) {
                         suspendCancellableCoroutine<Location?> { continuation ->
                             try {
                                 manager.getCurrentLocation(provider, null, context.mainExecutor) { result ->
@@ -3371,18 +3382,18 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
                 }
             }
 
+            // Jika permintaan lokasi baru gagal, gunakan cache paling lama 2 menit.
             if (location == null) {
-                val now = System.currentTimeMillis()
                 location = providers.mapNotNull { provider ->
-                    try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null }
+                    try { manager.getLastKnownLocation(provider) } catch (_: Exception) { null }
                 }.filter { candidate ->
-                    val age = now - candidate.time
-                    age in 0L..60_000L
+                    val age = System.currentTimeMillis() - candidate.time
+                    age in 0L..120_000L
                 }.maxByOrNull { it.time }
             }
             val fix = location ?: return@withContext null
             val locationAge = System.currentTimeMillis() - fix.time
-            if (locationAge !in 0L..60_000L) return@withContext null
+            if (locationAge !in 0L..120_000L) return@withContext null
 
             val coordinates = String.format(Locale.US, "%.6f, %.6f", fix.latitude, fix.longitude)
             val address = try {
