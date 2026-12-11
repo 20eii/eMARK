@@ -1178,7 +1178,8 @@ private fun CameraFoundationScreen() {
                                 kind = "timer",
                                 active = timerSeconds > 0,
                                 onClick = { showTimerPopup = !showTimerPopup }
-                            )                        }
+                            )
+                        }
                     }
                 }
 
