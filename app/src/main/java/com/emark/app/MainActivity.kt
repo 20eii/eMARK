@@ -1414,7 +1414,7 @@ private fun RoundControl(
                 }
             } else if (symbol == "settings") {
                 Canvas(Modifier.size(24.dp)) {
-                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val center = Offset(this.size.width / 2f, this.size.height / 2f)
                     val innerRadius = 8.dp.toPx()
                     val outerRadius = 11.dp.toPx()
                     for (spoke in 0..7) {
