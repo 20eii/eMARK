@@ -1423,18 +1423,6 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .hazeEffect(state = hazeState) {
-                                blurRadius = 40.dp
-                            }
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        Color(0x3D1E2127),
-                                        Color(0x6615171B)
-                                    )
-                                )
-                            )
                             .navigationBarsPadding()
                             .padding(top = 10.dp, bottom = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -1492,48 +1480,82 @@ private fun CameraFoundationScreen() {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 22.dp)
-                                .padding(bottom = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                                .padding(bottom = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            RoundControl(
-                                symbol = "gallery",
-                                active = false,
-                                size = 48,
-                                onClick = { openGallery() },
-                                gallery = true,
-                                thumbnail = latestThumbBitmap
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.88f)
+                                    .hazeEffect(state = hazeState) {
+                                        blurRadius = 40.dp
+                                    }
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color(0x3D1E2127),
+                                                Color(0x6615171B)
+                                            )
+                                        )
+                                    )
+                                    .border(
+                                        1.dp,
+                                        Brush.linearGradient(
+                                            colors = listOf(
+                                                Color.White.copy(alpha = 0.34f),
+                                                Color.White.copy(alpha = 0.10f),
+                                                Color.White.copy(alpha = 0.24f)
+                                            )
+                                        ),
+                                        RoundedCornerShape(22.dp)
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RoundControl(
+                                        symbol = "gallery",
+                                        active = false,
+                                        size = 48,
+                                        onClick = { openGallery() },
+                                        gallery = true,
+                                        thumbnail = latestThumbBitmap
+                                    )
 
-                            ModeSelectorLiquidGlass(
-                                selectedMode = selectedMode,
-                                onModeSelected = {
-                                    if (countdownIsActive) cancelPhotoCountdown()
-                                    if (it == "VIDEO") {
-                                        showRatioPopup = false
-                                        if (nightModeEnabled) {
-                                            nightModeEnabled = false
-                                            Toast.makeText(context, "Mode malam dimatikan untuk perekaman video", Toast.LENGTH_SHORT).show()
+                                    ModeSelectorLiquidGlass(
+                                        selectedMode = selectedMode,
+                                        onModeSelected = {
+                                            if (countdownIsActive) cancelPhotoCountdown()
+                                            if (it == "VIDEO") {
+                                                showRatioPopup = false
+                                                if (nightModeEnabled) {
+                                                    nightModeEnabled = false
+                                                    Toast.makeText(context, "Mode malam dimatikan untuk perekaman video", Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                            selectedMode = it
                                         }
-                                    }
-                                    selectedMode = it
-                                }
-                            )
+                                    )
 
-                            RoundControl(
-                                symbol = "switch",
-                                active = false,
-                                size = 48,
-                                onClick = {
-                                    if (countdownIsActive) cancelPhotoCountdown()
-                                    if (!useFrontCamera && nightModeEnabled) {
-                                        nightModeEnabled = false
-                                        Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
-                                    }
-                                    useFrontCamera = !useFrontCamera
+                                    RoundControl(
+                                        symbol = "switch",
+                                        active = false,
+                                        size = 48,
+                                        onClick = {
+                                            if (countdownIsActive) cancelPhotoCountdown()
+                                            if (!useFrontCamera && nightModeEnabled) {
+                                                nightModeEnabled = false
+                                                Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
+                                            }
+                                            useFrontCamera = !useFrontCamera
+                                        }
+                                    )
                                 }
-                            )
+                            }
                         }
 
                         Box(
