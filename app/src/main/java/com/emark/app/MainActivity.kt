@@ -227,6 +227,7 @@ private fun CameraFoundationScreen() {
     var flashEnabled by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showRatioPopup by remember { mutableStateOf(false) }
+    var showTimerPopup by remember { mutableStateOf(false) }
     var showTemplateEditor by remember { mutableStateOf(false) }
     var showAddLogoScreen by remember { mutableStateOf(false) }
     var showLogoStudio by remember { mutableStateOf(false) }
@@ -951,7 +952,6 @@ private fun CameraFoundationScreen() {
         granted && showSettings -> {
             CameraSettingsScreen(
                 timerSeconds = timerSeconds,
-                photoAspectRatio = photoAspectRatio,
                 wmConfig = wmConfig,
                 processedLogo = processedLogoBitmap,
                 onTimerChanged = {
@@ -964,10 +964,6 @@ private fun CameraFoundationScreen() {
                 onOpenWatermarkEditor = {
                     showSettings = false
                     showTemplateEditor = true
-                },
-                onOpenRatioPicker = {
-                    showSettings = false
-                    showRatioPopup = true
                 },
                 onBack = { showSettings = false }
             )
@@ -1157,6 +1153,12 @@ private fun CameraFoundationScreen() {
                             }
 
                             TopCameraIcon(
+                                kind = "timer",
+                                active = timerSeconds > 0,
+                                onClick = { showTimerPopup = !showTimerPopup }
+                            )
+
+                            TopCameraIcon(
                                 kind = "grid",
                                 active = gridEnabled,
                                 onClick = {
@@ -1186,7 +1188,7 @@ private fun CameraFoundationScreen() {
                 }
 
                 // Scrim transparan untuk menutup popup rasio saat mengetuk area luar
-                if (showRatioPopup) {
+                if (showRatioPopup || showTimerPopup) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1194,7 +1196,10 @@ private fun CameraFoundationScreen() {
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
-                            ) { showRatioPopup = false }
+                            ) {
+                                showRatioPopup = false
+                                showTimerPopup = false
+                            }
                     )
                 }
 
@@ -1277,6 +1282,79 @@ private fun CameraFoundationScreen() {
                                 ) {
                                     Text(
                                         text = ratio,
+                                        color = if (selected) AccentYellow else Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+
+                AnimatedVisibility(
+                    visible = showTimerPopup,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(10f)
+                        .statusBarsPadding()
+                        .padding(top = 86.dp, start = 20.dp, end = 20.dp),
+                    enter = fadeIn() + scaleIn(initialScale = 0.95f),
+                    exit = fadeOut() + scaleOut(targetScale = 0.95f)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xEB181A1E))
+                            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {}
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("TIMER FOTO", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Selesai",
+                                color = AccentYellow,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showTimerPopup = false }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(0, 3, 10).forEach { seconds ->
+                                val selected = timerSeconds == seconds
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (selected) AccentYellow.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.08f))
+                                        .border(1.dp, if (selected) AccentYellow else Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            timerSeconds = seconds
+                                            cameraPreferences.edit().putInt("timer_seconds", seconds).apply()
+                                            showTimerPopup = false
+                                        }
+                                        .padding(vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (seconds == 0) "Off" else "$seconds dtk",
                                         color = if (selected) AccentYellow else Color.White,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold
@@ -2564,13 +2642,11 @@ private fun LogoToolAction(
 @Composable
 private fun CameraSettingsScreen(
     timerSeconds: Int,
-    photoAspectRatio: String,
     wmConfig: WatermarkConfig,
     processedLogo: Bitmap?,
     onTimerChanged: (Int) -> Unit,
     onWatermarkToggle: (Boolean) -> Unit,
     onOpenWatermarkEditor: () -> Unit,
-    onOpenRatioPicker: () -> Unit,
     onBack: () -> Unit
 ) {
     Column(
@@ -2664,48 +2740,6 @@ private fun CameraSettingsScreen(
                         )
                     }
                 }
-            }
-        }
-
-        // Kartu Rasio Foto
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(CardDark)
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                .clickable(onClick = onOpenRatioPicker)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Rasio Foto", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Buka popup rasio di atas preview kamera",
-                    color = Color.White.copy(alpha = 0.6f),
-                    fontSize = 12.sp
-                )
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(AccentYellow.copy(alpha = 0.18f))
-                        .border(1.dp, AccentYellow.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        text = photoAspectRatio,
-                        color = AccentYellow,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text("›", color = Color.White.copy(alpha = 0.5f), fontSize = 20.sp)
             }
         }
 
@@ -4002,7 +4036,11 @@ private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
                 join = StrokeJoin.Round
             )
 
-            if (kind == "flash") {
+            if (kind == "timer") {
+                drawCircle(color = tint, radius = w * 0.39f, center = Offset(w * 0.5f, h * 0.52f), style = strokeStyle)
+                drawLine(color = tint, start = Offset(w * 0.5f, h * 0.52f), end = Offset(w * 0.5f, h * 0.28f), strokeWidth = 1.45.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(color = tint, start = Offset(w * 0.5f, h * 0.52f), end = Offset(w * 0.69f, h * 0.62f), strokeWidth = 1.45.dp.toPx(), cap = StrokeCap.Round)
+            } else if (kind == "flash") {
                 val bolt = Path().apply {
                     moveTo(w * 0.56f, h * 0.08f)
                     lineTo(w * 0.24f, h * 0.54f)
