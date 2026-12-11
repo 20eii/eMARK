@@ -578,10 +578,28 @@ fun ModeSelectorLiquidGlass(
         label = "liquid_pill_stretch"
     )
 
-    // Dua tombol berdiri sendiri; tanpa kapsul kaca pembungkus.
+    val containerGlassBrush = Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.14f),
+            Color.White.copy(alpha = 0.05f)
+        )
+    )
+    val containerBorderBrush = Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.36f),
+            Color.White.copy(alpha = 0.10f),
+            Color.White.copy(alpha = 0.22f)
+        )
+    )
+
+    // Kapsul kaca luar tetap membungkus dua pil yang terpisah.
     Row(
         modifier = modifier
             .wrapContentSize()
+            .clip(CircleShape)
+            .background(containerGlassBrush)
+            .border(1.dp, containerBorderBrush, CircleShape)
+            .padding(4.dp)
             .pointerInput(selectedIndex) {
                 detectHorizontalDragGestures(
                     onDragStart = {
