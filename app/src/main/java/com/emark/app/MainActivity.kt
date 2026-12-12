@@ -267,7 +267,6 @@ private data class WatermarkConfig(
     val photoCodeEnabled: Boolean = true
 )
 
-@UnstableApi
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -288,7 +287,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@UnstableApi
 @Composable
 private fun CameraFoundationScreen() {
     val context = LocalContext.current
