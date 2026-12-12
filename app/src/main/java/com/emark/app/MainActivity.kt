@@ -4649,7 +4649,6 @@ private fun ZoomPresetSelector(
                     }
                 }
             }
-            }
         }
 
         AnimatedVisibility(
