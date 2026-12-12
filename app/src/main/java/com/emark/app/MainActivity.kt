@@ -1771,6 +1771,7 @@ private fun CameraFoundationScreen() {
                                     }
                                 }
                         )
+                        }
                     }
                 }
 
