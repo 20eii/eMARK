@@ -4719,11 +4719,6 @@ fun IphoneArcZoomDial(
                     latestOnZoomChange((latestZoomRatio + deltaZoom).coerceIn(safeMin, safeMax))
                 }
             }
-            .pointerInput(presetsExpanded) {
-                detectTapGestures(onTap = {
-                    if (presetsExpanded) presetsExpanded = false
-                })
-            }
     ) {
         Canvas(
             modifier = Modifier
