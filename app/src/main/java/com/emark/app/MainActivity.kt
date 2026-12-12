@@ -1172,19 +1172,6 @@ private fun CameraFoundationScreen() {
                             }
                         }
                     }
-                    .pointerInput(cameraControlsExpanded, headerBoundsInRoot, cameraRootPosition) {
-                        if (cameraControlsExpanded) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                val rootPoint = down.position + cameraRootPosition
-                                val startedInsidePill = headerBoundsInRoot?.contains(rootPoint) == true
-                                do {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                } while (event.changes.any { it.pressed })
-                                if (!startedInsidePill) cameraControlsExpanded = false
-                            }
-                        }
-                    }
             ) {
                 val previewAspectRatio = if (selectedMode == "VIDEO") {
                     9f / 16f
@@ -1353,16 +1340,16 @@ private fun CameraFoundationScreen() {
                                     )
                                 )
                                 .clip(RoundedCornerShape(50))
-                                // Klik SELURUH pil: tutup = buka menu, buka = tutup menu.
-                                // Ikon di dalam tetap menang (nested clickable inner mengalahkan outer).
+                                // Body kapsul hanya membuka saat tertutup; saat terbuka,
+                                // hanya tombol X yang boleh menutup kapsul.
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = ripple(bounded = true)
                                 ) {
                                     if (!cameraControlsExpanded) {
-                                        showSettings = false; showRatioPopup = false; cameraControlsExpanded = true
-                                    } else {
-                                        cameraControlsExpanded = false
+                                        showSettings = false
+                                        showRatioPopup = false
+                                        cameraControlsExpanded = true
                                     }
                                 }
                         ) {
@@ -1402,7 +1389,7 @@ private fun CameraFoundationScreen() {
                                                     cancelPhotoCountdown()
                                                     showRatioPopup = false
                                                     showSettings = false
-                                                    cameraControlsExpanded = false
+
                                                     showTemplateEditor = true
                                                 }
                                             )
@@ -1489,7 +1476,7 @@ private fun CameraFoundationScreen() {
                                                 onClick = {
                                                     cancelPhotoCountdown()
                                                     showRatioPopup = false
-                                                    cameraControlsExpanded = false
+
                                                     showSettings = !showSettings
                                                 }
                                             )
@@ -1647,7 +1634,7 @@ private fun CameraFoundationScreen() {
                                     showRatioPopup = false
                                 } else {
                                     showSettings = false
-                                    cameraControlsExpanded = false
+
                                 }
                             }
                     )
@@ -1736,11 +1723,11 @@ private fun CameraFoundationScreen() {
                                 active = false,
                                 size = 46,
                                 onClick = {
-                                    cameraControlsExpanded = false
+
                                     openGallery()
                                 },
                                 onLongClick = {
-                                    cameraControlsExpanded = false
+
                                     editLatestMedia()
                                 },
                                 gallery = true,
@@ -1752,7 +1739,7 @@ private fun CameraFoundationScreen() {
                                 onModeSelected = {
                                     // FIX P1-11: ganti mode saat recording = rebind = stop() mendadak + video terpotong.
                                     if (isRecording) { Toast.makeText(context, "Hentikan rekaman dulu sebelum ganti mode", Toast.LENGTH_SHORT).show(); return@ModeSelectorLiquidGlass }
-                                    cameraControlsExpanded = false
+
                                     if (countdownIsActive) cancelPhotoCountdown()
                                     if (it == "VIDEO") {
                                         showRatioPopup = false
@@ -1772,7 +1759,7 @@ private fun CameraFoundationScreen() {
                                 onClick = {
                                     // FIX P1-11: ganti kamera saat recording = rebind = video terpotong.
                                     if (isRecording) { Toast.makeText(context, "Hentikan rekaman dulu sebelum ganti kamera", Toast.LENGTH_SHORT).show(); return@RoundControl }
-                                    cameraControlsExpanded = false
+
                                     if (countdownIsActive) cancelPhotoCountdown()
                                     if (!useFrontCamera && nightModeEnabled) {
                                         nightModeEnabled = false
@@ -1796,7 +1783,7 @@ private fun CameraFoundationScreen() {
                                 .clip(if (isRecording) RoundedCornerShape(22.dp) else CircleShape)
                                 .background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
                                 .clickable {
-                                    cameraControlsExpanded = false
+
                                     if (selectedMode == "VIDEO") {
                                         toggleVideoRecording()
                                     } else {
@@ -4569,7 +4556,7 @@ private fun ZoomPresetSelector(
         ) {
             val activeMainIndex = mainPresets.indexOfFirst { abs(zoomRatio - it) <= 0.015f }
             val indicatorOffset by animateDpAsState(
-                targetValue = 36.dp * (if (activeMainIndex >= 0) activeMainIndex else 0) + 4.dp,
+                targetValue = 36.dp * (if (activeMainIndex >= 0) activeMainIndex else 0),
                 animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
                 label = "zoom_preset_indicator_position"
             )
@@ -4601,8 +4588,7 @@ private fun ZoomPresetSelector(
                         )
                         Box(
                             modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .size(28.dp)
+                                .size(width = 36.dp, height = 28.dp)
                                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                     onExpandedChange(true)
                                     selectPreset(preset)
