@@ -335,13 +335,6 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(cameraControlsExpanded, granted) {
-        if (cameraControlsExpanded && granted) {
-            delay(1_000L)
-            cameraControlsExpanded = false
-        }
-    }
-
     BackHandler(enabled = showLogoStudio) {
         showLogoStudio = false
     }
