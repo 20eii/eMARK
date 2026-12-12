@@ -1180,7 +1180,7 @@ private fun CameraFoundationScreen() {
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 2.dp),
+                        .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     val frameWidth = minOf(maxWidth, maxHeight * previewAspectRatio)
