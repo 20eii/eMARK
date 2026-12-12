@@ -1246,12 +1246,35 @@ private fun CameraFoundationScreen() {
 
 
         granted -> {
-            Box(modifier = Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clipToBounds()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+            ) {
+                val previewAspectRatio = if (selectedMode == "VIDEO") {
+                    9f / 16f
+                } else {
+                    when (photoAspectRatio) {
+                        "9:16" -> 9f / 16f
+                        "1:1" -> 1f
+                        "FULL", "3:4" -> 3f / 4f
+                        else -> 3f / 4f
+                    }
+                }
+
+                // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
+                // sehingga framing yang terlihat sama dengan crop hasil capture.
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
                 ) {
+                    val frameWidth = minOf(maxWidth, maxHeight * previewAspectRatio)
+                    val frameHeight = frameWidth / previewAspectRatio
+                    Box(
+                        modifier = Modifier
+                            .size(width = frameWidth, height = frameHeight)
+                            .clipToBounds()
+                    ) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
                         factory = { previewView }
@@ -1294,6 +1317,7 @@ private fun CameraFoundationScreen() {
                         camera = cameraInstance,
                         modifier = Modifier.matchParentSize()
                     )
+                    }
                 }
 
                 // FIX V3: TOP BAR glass morphism blur (dulu: gradient hitam tanpa blur).
@@ -1758,6 +1782,10 @@ private fun CameraFoundationScreen() {
                                 minZoom = minZoom,
                                 maxZoom = maxZoom,
                                 onZoomChange = { zoomRatio = it.coerceIn(minZoom, maxZoom) },
+                                onPresetSelected = {
+                                    zoomRatio = it.coerceIn(minZoom, maxZoom)
+                                    showZoomDial = false
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -4614,6 +4642,7 @@ fun IphoneArcZoomDial(
     minZoom: Float,
     maxZoom: Float,
     onZoomChange: (Float) -> Unit,
+    onPresetSelected: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val safeMin = minZoom.coerceAtLeast(0.1f)
@@ -4809,7 +4838,7 @@ fun IphoneArcZoomDial(
                         .border(1.dp, if (isActive) AccentYellow else Color.White.copy(alpha = 0.25f), CircleShape)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() }, indication = null
-                        ) { latestOnZoomChange(preset.coerceIn(safeMin, safeMax)) },
+                        ) { onPresetSelected(preset.coerceIn(safeMin, safeMax)) },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
