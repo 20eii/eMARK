@@ -4697,22 +4697,6 @@ fun IphoneArcZoomDial(
         String.format(Locale.US, "%.1fx", zoomRatio)
     }
 
-    // Preset tetap memakai rentang zoom perangkat; daftar ini adalah titik pilihan UI,
-    // bukan klaim jumlah lensa optik. Maksimal lima titik ditampilkan.
-    val availablePresets = remember(safeMin, safeMax) {
-        val stops = if (safeMin < 0.75f) {
-            listOf(0.5f, 1f, 2f, 4f, 10f, 15f, 25f)
-        } else {
-            listOf(1f, 2f, 5f, 10f, 15f, 25f)
-        }
-        stops.filter { it >= safeMin - 0.01f && it <= safeMax + 0.01f }.distinct()
-    }
-    var mainPresets by remember(safeMin, safeMax) {
-        mutableStateOf(availablePresets.take(3))
-    }
-    var presetsExpanded by remember(safeMin, safeMax) { mutableStateOf(false) }
-    val extraPresets = availablePresets.filterNot { it in mainPresets }.take(2)
-
     Box(
         modifier = modifier
             .fillMaxWidth()
