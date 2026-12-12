@@ -79,6 +79,9 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -104,6 +107,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -118,7 +122,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -386,6 +393,7 @@ private fun CameraFoundationScreen() {
     var minZoom by remember { mutableFloatStateOf(1.0f) }
     var maxZoom by remember { mutableFloatStateOf(1.0f) }
     var showZoomDial by remember { mutableStateOf(false) }
+    var zoomDialBounds by remember { mutableStateOf<Rect?>(null) }
 
     LaunchedEffect(isRecording) {
         if (isRecording) {
@@ -1158,7 +1166,24 @@ private fun CameraFoundationScreen() {
 
 
         granted -> {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ScreenBlack)
+                    .pointerInput(showZoomDial, zoomDialBounds) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(
+                                pass = PointerEventPass.Initial,
+                                requireUnconsumed = false
+                            )
+                            val dialBounds = zoomDialBounds
+                            if (showZoomDial && (dialBounds == null || !dialBounds.contains(down.position))) {
+                                showZoomDial = false
+                            }
+                            waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                        }
+                    }
+            ) {
                 val cameraHazeState = remember { HazeState() }
                 val activeRatioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
                 val portraitAspectRatio = when (activeRatioKey) {
@@ -1195,7 +1220,7 @@ private fun CameraFoundationScreen() {
 
                 Box(
                     modifier = Modifier
-                        .size(previewWidth, previewHeight)
+                        .fillMaxSize()
                         .align(Alignment.Center)
                         .clipToBounds()
                         .hazeSource(cameraHazeState)
@@ -1280,6 +1305,76 @@ private fun CameraFoundationScreen() {
                         visible = showExposureControl,
                         modifier = Modifier.fillMaxSize()
                     )
+                }
+
+                // Bingkai rasio berada di atas preview full-screen; area luar memakai frosted glass.
+                val outsideVertical = ((maxHeight - previewHeight) / 2f).coerceAtLeast(0.dp)
+                val outsideHorizontal = ((maxWidth - previewWidth) / 2f).coerceAtLeast(0.dp)
+                val ratioGlassStyle = HazeStyle(
+                    blurRadius = 24.dp,
+                    tint = HazeTint(Color(0x70212630))
+                )
+                if (!showTemplateEditor && outsideVertical > 0.dp) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(outsideVertical)
+                            .align(Alignment.TopCenter)
+                            .hazeEffect(cameraHazeState, style = ratioGlassStyle)
+                            .background(Color(0x4D11151B))
+                            .zIndex(2f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(outsideVertical)
+                            .align(Alignment.BottomCenter)
+                            .hazeEffect(cameraHazeState, style = ratioGlassStyle)
+                            .background(Color(0x4D11151B))
+                            .zIndex(2f)
+                    )
+                }
+                if (!showTemplateEditor && outsideHorizontal > 0.dp) {
+                    Box(
+                        modifier = Modifier
+                            .width(outsideHorizontal)
+                            .height(previewHeight)
+                            .align(Alignment.CenterStart)
+                            .hazeEffect(cameraHazeState, style = ratioGlassStyle)
+                            .background(Color(0x4D11151B))
+                            .zIndex(2f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(outsideHorizontal)
+                            .height(previewHeight)
+                            .align(Alignment.CenterEnd)
+                            .hazeEffect(cameraHazeState, style = ratioGlassStyle)
+                            .background(Color(0x4D11151B))
+                            .zIndex(2f)
+                    )
+                }
+                if (!showTemplateEditor) {
+                    Box(
+                        modifier = Modifier
+                            .size(previewWidth, previewHeight)
+                            .align(Alignment.Center)
+                            .border(1.dp, Color.White.copy(alpha = 0.82f), RoundedCornerShape(3.dp))
+                            .zIndex(3f)
+                    ) {
+                        Text(
+                            text = activeRatioKey,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 10.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.58f))
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
                 }
 
                 // Scrim gradient menjaga kontras elemen kamera tanpa menutup preview.
@@ -1785,7 +1880,9 @@ private fun CameraFoundationScreen() {
                                 minZoom = minZoom,
                                 maxZoom = maxZoom,
                                 onZoomChange = { zoomRatio = it.coerceIn(minZoom, maxZoom) },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onGloballyPositioned { zoomDialBounds = it.boundsInRoot() }
                             )
                         }
                     }
