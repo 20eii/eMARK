@@ -83,6 +83,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -122,9 +123,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -1959,7 +1957,6 @@ private fun SafeTapFocus(
     var tapPos by remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
 
-    // untuk animasi
     var scale by remember { mutableStateOf(1.5f) }
     val animatedScale by animateFloatAsState(
         targetValue = scale,
@@ -1969,66 +1966,45 @@ private fun SafeTapFocus(
 
     Box(
         modifier
+            // 1. TAP TO FOCUS
             .pointerInput(camera, previewView) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitFirstDown(false)
-                        val gestureEvent = awaitPointerEvent()
-                        var zoom = 1f
-                        var pan = Offset.Zero
+                detectTapGestures { offset ->
+                    tapPos = offset
+                    showUi = true
+                    scale = 1.5f
 
-                        // deteksi pinch atau tap dari jumlah jari yang sedang menyentuh
-                        val isPinch = gestureEvent.changes.count { it.pressed } > 1
+                    try {
+                        val factory = previewView.meteringPointFactory
+                        val point = factory.createPoint(offset.x, offset.y)
+                        val action = FocusMeteringAction.Builder(point)
+                            .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                            .build()
+                        camera?.cameraControl?.startFocusAndMetering(action)
+                    } catch (_: Exception) {}
 
-                        if (!isPinch) {
-                            // TAP TO FOCUS
-                            val offset = event.position
-                            tapPos = offset
-                            showUi = true
-                            scale = 1.5f
-
-                            try {
-                                val factory = previewView.meteringPointFactory
-                                val point = factory.createPoint(offset.x, offset.y)
-                                camera?.cameraControl?.startFocusAndMetering(
-                                    FocusMeteringAction.Builder(point).build()
-                                )
-                            } catch (e: Exception) {}
-
-                            scope.launch {
-                                scale = 1f
-                                delay(200)
-                                scale = 0.9f
-                                delay(2500)
-                                showUi = false
-                            }
-                            if (gestureEvent.changes.any { it.pressed }) {
-                                waitForUpOrCancellation()
-                            }
-                        } else {
-                            // PINCH TO ZOOM
-                            var e = gestureEvent
-                            do {
-                                val zoomChange = e.calculateZoom()
-                                zoom *= zoomChange
-
-                                val current = camera?.cameraInfo?.zoomState?.value
-                                val newZoom = (current?.zoomRatio ?: 1f) * zoom
-                                val maxZoom = current?.maxZoomRatio ?: 5f
-
-                                camera?.cameraControl?.setZoomRatio(
-                                    newZoom.coerceIn(1f, maxZoom)
-                                )
-                                zoom = 1f
-                                e = awaitPointerEvent()
-                            } while (e.changes.any { it.pressed })
-                        }
+                    scope.launch {
+                        scale = 1f
+                        delay(200)
+                        scale = 0.9f
+                        delay(2500)
+                        showUi = false
                     }
+                }
+            }
+            // 2. PINCH TO ZOOM (pisah, jadi nggak bentrok)
+            .pointerInput(camera) {
+                detectTransformGestures { _, _, zoom, _ ->
+                    val cam = camera ?: return@detectTransformGestures
+                    val state = cam.cameraInfo.zoomState.value ?: return@detectTransformGestures
+                    val newZoom = (state.zoomRatio * zoom).coerceIn(
+                        1f,
+                        state.maxZoomRatio
+                    )
+                    cam.cameraControl.setZoomRatio(newZoom)
                 }
             }
     ) {
         if (showUi) {
-            // pakai animatedScale biar ada efek ngecil
             Box(
                 Modifier
                     .offset { IntOffset((tapPos.x - 40).toInt(), (tapPos.y - 40).toInt()) }
@@ -2038,7 +2014,7 @@ private fun SafeTapFocus(
                         scaleY = animatedScale
                     }
             ) {
-                FocusBox(Offset(40f, 40f)) // gambar di tengah
+                FocusBox(Offset(40f, 40f))
             }
         }
     }
