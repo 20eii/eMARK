@@ -406,6 +406,11 @@ private fun CameraFoundationScreen() {
         showRatioPopup = false
     }
 
+    // Kapsul rasio otomatis ikut tertutup saat kapsul eMARK ditutup.
+    LaunchedEffect(cameraControlsExpanded) {
+        if (!cameraControlsExpanded) showRatioPopup = false
+    }
+
     var cameraInstance by remember { mutableStateOf<Camera?>(null) }
     var cameraBindVersion by remember { mutableIntStateOf(0) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
