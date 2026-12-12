@@ -1765,6 +1765,47 @@ private fun CameraFoundationScreen() {
                                 // panel ini hanya overlay di atas preview, BUKAN mengubah ViewPort/crop.
                                 .glassMorphSurface(shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), blurRadius = 30f, tint = Color.Black.copy(alpha = 0.18f))
                         )
+                        // Zoom badge + dial melayang di atas panel, di luar Column kontrol bawah.
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 220.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            AnimatedVisibility(
+                                visible = showZoomDial,
+                                enter = fadeIn() + scaleIn(initialScale = 0.92f),
+                                exit = fadeOut() + scaleOut(targetScale = 0.92f)
+                            ) {
+                                IphoneArcZoomDial(
+                                    zoomRatio = zoomRatio,
+                                    minZoom = minZoom,
+                                    maxZoom = maxZoom,
+                                    onZoomChange = { zoomRatio = it.coerceIn(minZoom, maxZoom) },
+                                    onPresetSelected = {
+                                        zoomRatio = it.coerceIn(minZoom, maxZoom)
+                                        showZoomDial = false
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            ZoomTriggerBadge(
+                                zoomRatio = zoomRatio,
+                                isExpanded = showZoomDial,
+                                onLongPressStart = { showZoomDial = true },
+                                onDragZoomDelta = { deltaX ->
+                                    val range = (maxZoom - minZoom).coerceAtLeast(0.1f)
+                                    zoomRatio = (zoomRatio + (deltaX / 260f) * range).coerceIn(minZoom, maxZoom)
+                                },
+                                onDragRelease = { showZoomDial = false },
+                                onQuickTap = {
+                                    zoomRatio = 1f.coerceIn(minZoom, maxZoom)
+                                    showZoomDial = false
+                                },
+                                modifier = Modifier.padding(bottom = 2.dp)
+                            )
+                        }
+
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1772,38 +1813,6 @@ private fun CameraFoundationScreen() {
                                 .padding(horizontal = 22.dp, vertical = 14.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                        AnimatedVisibility(
-                            visible = showZoomDial,
-                            enter = fadeIn() + scaleIn(initialScale = 0.92f),
-                            exit = fadeOut() + scaleOut(targetScale = 0.92f)
-                        ) {
-                            IphoneArcZoomDial(
-                                zoomRatio = zoomRatio,
-                                minZoom = minZoom,
-                                maxZoom = maxZoom,
-                                onZoomChange = { zoomRatio = it.coerceIn(minZoom, maxZoom) },
-                                onPresetSelected = {
-                                    zoomRatio = it.coerceIn(minZoom, maxZoom)
-                                    showZoomDial = false
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-
-                        ZoomTriggerBadge(
-                            zoomRatio = zoomRatio,
-                            isExpanded = showZoomDial,
-                            onLongPressStart = { showZoomDial = true },
-                            onDragZoomDelta = { deltaX ->
-                                showZoomDial = true
-                                val range = (maxZoom - minZoom).coerceAtLeast(0.1f)
-                                zoomRatio = (zoomRatio + (deltaX / 260f) * range).coerceIn(minZoom, maxZoom)
-                            },
-                            onDragRelease = { showZoomDial = false },
-                            onQuickTap = { showZoomDial = true },
-                            modifier = Modifier.padding(bottom = 2.dp)
-                        )
-
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Row(
@@ -4606,14 +4615,17 @@ private fun ZoomTriggerBadge(
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val downTime = System.currentTimeMillis()
-                    var isDrag = false
+                    var isLongPressed = false
                     var released = false
                     while (!released) {
                         val e = awaitPointerEvent()
+                        val held = System.currentTimeMillis() - downTime >= 220L
+                        if (held && !isLongPressed) {
+                            isLongPressed = true
+                            onLongPressStart()
+                        }
                         val moved = e.changes.any { (it.position - down.position).getDistance() > 10f }
-                        val held = System.currentTimeMillis() - downTime > 220L
-                        if ((moved && held) || (moved && isDrag)) {
-                            if (!isDrag) { isDrag = true; onLongPressStart() }
+                        if (isLongPressed && moved) {
                             e.changes.forEach { ch ->
                                 val d = ch.previousPosition.let { ch.position - it }
                                 if (d.getDistance() > 0f) onDragZoomDelta(d.x - d.y * 0.4f)
@@ -4622,7 +4634,7 @@ private fun ZoomTriggerBadge(
                         }
                         if (e.changes.all { !it.pressed }) released = true
                     }
-                    if (isDrag) onDragRelease() else onQuickTap()
+                    if (isLongPressed) onDragRelease() else onQuickTap()
                 }
             },
         contentAlignment = Alignment.Center
