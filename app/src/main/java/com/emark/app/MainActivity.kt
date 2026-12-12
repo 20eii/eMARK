@@ -26,6 +26,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Rational
+import android.view.Surface
 import android.util.Size
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -41,6 +42,9 @@ import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
+import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.ViewPort
 import androidx.camera.extensions.ExtensionMode
 import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -530,24 +534,44 @@ private fun CameraFoundationScreen() {
                 @Suppress("DEPRECATION")
                 fun bindCamera(selector: CameraSelector) {
                     try {
-                        val targetAspect = if (photoAspectRatio == "16:9" || selectedMode == "VIDEO") {
+                        // Video selalu 16:9; foto mengikuti rasio yang dipilih pengguna.
+                        val ratioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
+                        val targetAspect = if (ratioKey == "16:9") {
                             AspectRatio.RATIO_16_9
                         } else {
                             AspectRatio.RATIO_4_3
                         }
-
-                        val preview = Preview.Builder()
-                            .setTargetAspectRatio(targetAspect)
-                            .build()
-                            .also {
-                                it.surfaceProvider = previewView.surfaceProvider
-                            }
-
-                        val ratio = when (photoAspectRatio) {
+                        val cropRatio = when (ratioKey) {
                             "16:9" -> Rational(16, 9)
                             "1:1" -> Rational(1, 1)
                             else -> Rational(4, 3)
                         }
+                        val targetRotation = previewView.display?.rotation ?: Surface.ROTATION_0
+
+                        // ViewPort menyamakan area crop preview dan hasil capture.
+                        // Rasio 4:3 tetap memakai perilaku default; 1:1 dan 16:9 memakai crop bersama.
+                        val viewPort = when (ratioKey) {
+                            "16:9", "1:1" -> ViewPort.Builder(cropRatio, targetRotation)
+                                .setScaleType(ViewPort.FILL_CENTER)
+                                .build()
+                            else -> null
+                        }
+
+                        fun createPreviewUseCase(): Preview {
+                            return Preview.Builder()
+                                .setTargetAspectRatio(targetAspect)
+                                .build()
+                                .also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                        }
+
+                        fun createUseCaseGroup(previewUseCase: Preview, captureUseCase: UseCase): UseCaseGroup {
+                            return UseCaseGroup.Builder()
+                                .addUseCase(previewUseCase)
+                                .addUseCase(captureUseCase)
+                                .apply { viewPort?.let { setViewPort(it) } }
+                                .build()
+                        }
+
                         // Coba resolusi pilihan pengguna terlebih dahulu. Jika HAL perangkat menolak
                         // ukuran tersebut saat binding, CameraX diulang dengan resolusi kompatibel.
                         val targetPhotoSize = if (photoResolution == "12MP") {
@@ -566,7 +590,9 @@ private fun CameraFoundationScreen() {
                                 }
                             )
                             .build()
-                            .apply { setCropAspectRatio(ratio) }
+                            .apply {
+                                if (viewPort == null) setCropAspectRatio(cropRatio)
+                            }
 
                         val recorder = Recorder.Builder()
                             .setQualitySelector(QualitySelector.from(Quality.FHD, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
@@ -575,14 +601,16 @@ private fun CameraFoundationScreen() {
 
                         cameraProvider.unbindAll()
                         val binding = if (selectedMode == "VIDEO") {
+                            val videoGroup = createUseCaseGroup(createPreviewUseCase(), builtVideoCapture)
                             Pair(
-                                cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, builtVideoCapture),
+                                cameraProvider.bindToLifecycle(lifecycleOwner, selector, videoGroup),
                                 null
                             )
                         } else {
                             try {
+                                val photoGroup = createUseCaseGroup(createPreviewUseCase(), preferredImageCapture)
                                 Pair(
-                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, preferredImageCapture),
+                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, photoGroup),
                                     preferredImageCapture
                                 )
                             } catch (_: Exception) {
@@ -598,9 +626,12 @@ private fun CameraFoundationScreen() {
                                         }
                                     )
                                     .build()
-                                    .apply { setCropAspectRatio(ratio) }
+                                    .apply {
+                                        if (viewPort == null) setCropAspectRatio(cropRatio)
+                                    }
+                                val fallbackGroup = createUseCaseGroup(createPreviewUseCase(), fallbackImageCapture)
                                 Pair(
-                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, fallbackImageCapture),
+                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, fallbackGroup),
                                     fallbackImageCapture
                                 )
                             }
