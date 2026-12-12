@@ -4553,19 +4553,10 @@ private fun ZoomPresetSelector(
     val availablePresets = remember(safeMin, safeMax) {
         val stops = if (safeMin < 0.75f) listOf(0.5f, 1f, 2f, 4f, 10f, 15f, 25f)
         else listOf(1f, 2f, 5f, 10f, 15f, 25f)
-        val values = stops.filter { it >= safeMin - 0.01f && it <= safeMax + 0.01f }
-            .map { it.coerceIn(safeMin, safeMax) }.distinct().toMutableList()
-        // Pastikan tersedia tiga preset utama + dua preset tambahan pada rentang zoom perangkat.
-        while (values.size < 5 && safeMax - safeMin > 0.01f) {
-            val sorted = values.sorted()
-            val gap = sorted.zipWithNext().maxByOrNull { (a, b) ->
-                kotlin.math.ln((b / a).coerceAtLeast(1.0001f))
-            } ?: break
-            val midpoint = kotlin.math.sqrt(gap.first * gap.second)
-            if (values.any { abs(it - midpoint) < 0.01f }) break
-            values.add(midpoint)
-        }
-        values.sorted()
+        // Hanya tampilkan preset standar yang benar-benar berada dalam rentang kamera.
+        // Jangan membuat nilai interpolasi seperti 3.162x sebagai preset baru.
+        stops.filter { it >= safeMin - 0.01f && it <= safeMax + 0.01f }
+            .map { it.coerceIn(safeMin, safeMax) }.distinct()
     }
     var mainPresets by remember(safeMin, safeMax) { mutableStateOf(availablePresets.take(3)) }
     val extras = availablePresets.filterNot { it in mainPresets }.take(2)
@@ -4610,6 +4601,7 @@ private fun ZoomPresetSelector(
                 val active = abs(zoomRatio - preset) < 0.15f
                 Box(
                     modifier = Modifier
+                        .padding(horizontal = 4.dp)
                         .size(28.dp)
                         .then(
                             if (active) Modifier
