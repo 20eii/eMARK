@@ -1642,9 +1642,13 @@ private fun CameraFoundationScreen() {
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) {
-                                showRatioPopup = false
-                                showSettings = false
-                                cameraControlsExpanded = false
+                                if (showRatioPopup) {
+                                    // Menutup rasio tidak ikut meruntuhkan kapsul eMARK.
+                                    showRatioPopup = false
+                                } else {
+                                    showSettings = false
+                                    cameraControlsExpanded = false
+                                }
                             }
                     )
                 }
