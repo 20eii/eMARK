@@ -1524,7 +1524,7 @@ private fun CameraFoundationScreen() {
                     visible = showRatioPopup,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .offset(y = frameTopForHeader + 64.dp)
+                        .offset(y = 64.dp)
                         .zIndex(10f)
                         .padding(horizontal = 20.dp),
                     enter = fadeIn() + scaleIn(initialScale = 0.95f),
@@ -4554,11 +4554,7 @@ private fun ZoomPresetSelector(
         mutableStateOf(availablePresets.take(3))
     }
     val extras = availablePresets.filterNot { it in mainPresets }.take(2)
-    var selectedPreset by remember(widePreset) {
-        mutableFloatStateOf(widePreset ?: 1f)
-    }
     fun selectPreset(preset: Float) {
-        selectedPreset = preset
         onPresetSelected(preset.coerceIn(safeMin, safeMax))
     }
 
@@ -4598,35 +4594,61 @@ private fun ZoomPresetSelector(
             horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            mainPresets.forEachIndexed { index, preset ->
-                val active = selectedPreset == preset
+            val activeMainIndex = mainPresets.indexOfFirst { abs(zoomRatio - it) <= 0.015f }
+            val indicatorOffset by animateDpAsState(
+                targetValue = (if (activeMainIndex >= 0) activeMainIndex else 0) * 36.dp + 4.dp,
+                animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
+                label = "zoom_preset_indicator_position"
+            )
+            val indicatorAlpha by animateFloatAsState(
+                targetValue = if (activeMainIndex >= 0) 1f else 0f,
+                animationSpec = tween(durationMillis = 120),
+                label = "zoom_preset_indicator_alpha"
+            )
+            Box {
                 Box(
                     modifier = Modifier
-                        .padding(horizontal = 4.dp)
+                        .offset(x = indicatorOffset)
                         .size(28.dp)
-                        .then(
-                            if (active) Modifier
-                                .clip(CircleShape)
-                                .background(AccentYellow)
-                                .border(1.dp, AccentYellow, CircleShape)
-                            else Modifier
-                        )
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                            onExpandedChange(true)
-                            selectPreset(preset)
-                        },
-                    contentAlignment = Alignment.Center
+                        .graphicsLayer { alpha = indicatorAlpha }
+                        .clip(CircleShape)
+                        .background(AccentYellow)
+                        .border(1.dp, AccentYellow, CircleShape)
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
-                        color = if (active) Color.Black else Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        textAlign = TextAlign.Center
-                    )
+                    mainPresets.forEach { preset ->
+                        val active = abs(zoomRatio - preset) <= 0.015f
+                        val textColor by animateColorAsState(
+                            targetValue = if (active) Color.Black else Color.White,
+                            animationSpec = tween(durationMillis = 150),
+                            label = "zoom_preset_text_color"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 4.dp)
+                                .size(28.dp)
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                    onExpandedChange(true)
+                                    selectPreset(preset)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
+                                color = textColor,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
                 }
+            }
             }
         }
 
@@ -4637,7 +4659,7 @@ private fun ZoomPresetSelector(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 extras.forEach { preset ->
-                    val active = selectedPreset == preset
+                    val active = abs(zoomRatio - preset) <= 0.015f
                     Box(
                         modifier = Modifier
                             .size(28.dp)
