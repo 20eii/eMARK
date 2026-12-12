@@ -4550,13 +4550,26 @@ private fun ZoomPresetSelector(
 ) {
     val safeMin = minZoom.coerceAtLeast(0.1f)
     val safeMax = maxZoom.coerceAtLeast(safeMin).coerceAtMost(25f)
-    // Susunan preset UI tetap: (1x)(2x)(3x) lalu dua preset tambahan 5x dan 10x.
-    // Perangkat dengan batas zoom lebih rendah tetap menampilkan seluruh pilihan;
-    // nilai yang diminta ke CameraX dibatasi ke kemampuan aktual perangkat.
-    val availablePresets = remember { listOf(1f, 2f, 3f, 5f, 10f) }
-    var mainPresets by remember { mutableStateOf(availablePresets.take(3)) }
+    // Pilih ultrawide dari batas minimum CameraX, lalu pertahankan dua preset ekstra.
+    // Kamera 0.5x: 0.5 / 1 / 2; kamera 0.6x: 0.6 / 1 / 2;
+    // kamera tanpa ultrawide: 1 / 2 / 3. Ekstra selalu 5x dan 10x.
+    val widePreset = when {
+        safeMin <= 0.55f -> 0.5f
+        safeMin < 1f -> 0.6f
+        else -> null
+    }
+    val availablePresets = remember(widePreset) {
+        (listOfNotNull(widePreset) + listOf(1f, 2f) +
+            if (widePreset == null) listOf(3f) else emptyList() +
+            listOf(5f, 10f))
+    }
+    var mainPresets by remember(widePreset) {
+        mutableStateOf(availablePresets.take(3))
+    }
     val extras = availablePresets.filterNot { it in mainPresets }.take(2)
-    var selectedPreset by remember { mutableFloatStateOf(1f) }
+    var selectedPreset by remember(widePreset) {
+        mutableFloatStateOf(widePreset ?: 1f)
+    }
     fun selectPreset(preset: Float) {
         selectedPreset = preset
         onPresetSelected(preset.coerceIn(safeMin, safeMax))
@@ -4637,7 +4650,7 @@ private fun ZoomPresetSelector(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 extras.forEach { preset ->
-                    val active = abs(zoomRatio - preset) < 0.15f
+                    val active = selectedPreset == preset
                     Box(
                         modifier = Modifier
                             .size(28.dp)
