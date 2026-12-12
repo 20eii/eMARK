@@ -546,15 +546,19 @@ private fun CameraFoundationScreen() {
                         } else {
                             AspectRatio.RATIO_4_3
                         }
+                        val targetRotation = previewView.display?.rotation ?: Surface.ROTATION_0
+                        // ViewPort memakai rasio sesuai orientasi tampilan. Pada portrait,
+                        // 16:9 menjadi 9:16 agar crop tidak memaksa preview terlihat zoom.
                         val cropRatio = when (ratioKey) {
-                            "16:9" -> Rational(16, 9)
+                            "16:9" -> if (
+                                targetRotation == Surface.ROTATION_0 ||
+                                targetRotation == Surface.ROTATION_180
+                            ) Rational(9, 16) else Rational(16, 9)
                             "1:1" -> Rational(1, 1)
                             else -> Rational(4, 3)
                         }
-                        val targetRotation = previewView.display?.rotation ?: Surface.ROTATION_0
 
-                        // ViewPort menyamakan area crop preview dan hasil capture.
-                        // Rasio 4:3 tetap memakai perilaku default; 1:1 dan 16:9 memakai crop bersama.
+                        // Preview dan hasil capture memakai viewport crop yang sama.
                         val viewPort = when (ratioKey) {
                             "16:9", "1:1" -> ViewPort.Builder(cropRatio, targetRotation)
                                 .setScaleType(ViewPort.FILL_CENTER)
