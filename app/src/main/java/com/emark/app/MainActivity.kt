@@ -1,7 +1,7 @@
 package com.emark.app
 
 // FIXED BUILD — see LAPORAN_AUDIT_eMARK.md for full changelog.
-// P0 fixes: renderVideoWithWatermark defined, EXIF transpose, rotation, permission OR-bug,
+// P0 fixes: EXIF transpose, rotation, permission OR-bug,
 // double-bind night extension, recording-stop race, OOM sampled decode, unique photo code.
 
 import android.Manifest
@@ -34,7 +34,6 @@ import android.view.Surface
 import android.util.Size
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.media3.common.util.UnstableApi
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -160,12 +159,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import org.json.JSONObject
 import androidx.media3.common.Effect
-import androidx.media3.transformer.Effects
-import androidx.media3.common.MediaItem
-import androidx.media3.effect.BitmapOverlay
-import androidx.media3.effect.OverlayEffect
-import androidx.media3.transformer.EditedMediaItem
-import androidx.media3.transformer.Transformer
 import java.net.HttpURLConnection
 import java.net.URL
 import java.io.File
@@ -843,42 +836,9 @@ private fun CameraFoundationScreen() {
 
         coroutineScope.launch {
             try {
-                val needsFreshLocation = wmConfig.enabled && (
-                    wmConfig.addressEnabled || wmConfig.coordEnabled ||
-                    wmConfig.weatherEnabled || wmConfig.altitudeEnabled
-                )
-                val locationPermissionGranted =
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                if (needsFreshLocation && !locationPermissionGranted) {
-                    isCapturingPhoto = false
-                    locationPermissionLauncher.launch(
-                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                    )
-                    return@launch
-                }
-
-                val locationData = if (needsFreshLocation) {
-                    withContext(Dispatchers.IO) { fetchWatermarkLocation(context) }
-                } else null
-
-                if (needsFreshLocation && locationData == null) {
-                    isCapturingPhoto = false
-                    Toast.makeText(context, "Lokasi terbaru belum tersedia. Periksa GPS lalu coba lagi.", Toast.LENGTH_LONG).show()
-                    return@launch
-                }
-
-                val configSnapshot = if (locationData != null) {
-                    wmConfig.copy(
-                        addressText = locationData.address,
-                        coordText = locationData.coordinates,
-                        weatherText = locationData.weather,
-                        altitudeText = locationData.altitude
-                    ).also {
-                        wmConfig = it
-                        saveWatermarkConfig(cameraPreferences, it)
-                    }
-                } else wmConfig
+                // Lokasi memakai data terakhir yang tersimpan; shutter tidak menunggu GPS/geocoder/weather.
+                // Jika belum tersedia, foto tetap diproses dan baris lokasi kosong otomatis dilewati.
+                val configSnapshot = wmConfig
 
                 val now = Date()
                 val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(now)
@@ -1019,50 +979,12 @@ private fun CameraFoundationScreen() {
         isPreparingVideo = true
 
         coroutineScope.launch {
-            var rawVideo: File? = null
+            var outputFile: File? = null
             try {
-                val captureDate = Date()
-                val videoCode = generatePhotoCode()
-                val needsFreshLocation = wmConfig.enabled && (
-                    wmConfig.addressEnabled || wmConfig.coordEnabled ||
-                    wmConfig.weatherEnabled || wmConfig.altitudeEnabled
-                )
-                val hasLocationPermission =
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                if (needsFreshLocation && !hasLocationPermission) {
-                    isPreparingVideo = false
-                    locationPermissionLauncher.launch(
-                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                    )
-                    return@launch
-                }
-
-                val locationData = if (needsFreshLocation) {
-                    withContext(Dispatchers.IO) { fetchWatermarkLocation(context) }
-                } else null
-                if (needsFreshLocation && locationData == null) {
-                    isPreparingVideo = false
-                    Toast.makeText(context, "Lokasi terbaru belum tersedia. Video tidak dimulai.", Toast.LENGTH_LONG).show()
-                    return@launch
-                }
-
-                val videoConfig = if (locationData != null) {
-                    wmConfig.copy(
-                        addressText = locationData.address,
-                        coordText = locationData.coordinates,
-                        weatherText = locationData.weather,
-                        altitudeText = locationData.altitude
-                    ).also {
-                        wmConfig = it
-                        saveWatermarkConfig(cameraPreferences, it)
-                    }
-                } else wmConfig
-
-                val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(captureDate)
-                val outputFile = File(context.cacheDir, "emark_raw_$name.mp4")
-                rawVideo = outputFile
-                val fileOutput = FileOutputOptions.Builder(outputFile).build()
+                val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
+                val file = File(context.cacheDir, "emark_video_$name.mp4")
+                outputFile = file
+                val fileOutput = FileOutputOptions.Builder(file).build()
                 val pendingRecording = vidCap.output.prepareRecording(context, fileOutput).apply {
                     if (audioGranted && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                         withAudioEnabled()
@@ -1080,36 +1002,11 @@ private fun CameraFoundationScreen() {
                             isRecording = false
                             isPreparingVideo = false
                             activeRecording = null
-                            if (!event.hasError() && outputFile.exists() && outputFile.length() > 0L) {
+                            if (!event.hasError() && file.exists() && file.length() > 0L) {
                                 coroutineScope.launch {
-                                    var processedFile: File? = null
                                     try {
-                                        Toast.makeText(context, "Video selesai. Memproses watermark…", Toast.LENGTH_SHORT).show()
-                                        processedFile = if (videoConfig.enabled) {
-                                            val lines = buildList {
-                                                if (videoConfig.companyEnabled && videoConfig.companyText.isNotBlank()) add(videoConfig.companyText)
-                                                if (videoConfig.nameEnabled && videoConfig.nameText.isNotBlank()) add(videoConfig.nameText)
-                                                if (videoConfig.timeEnabled) add(
-                                                    SimpleDateFormat("EEEE, dd MMMM yyyy • HH:mm", Locale("id", "ID")).format(captureDate)
-                                                )
-                                                if (videoConfig.addressEnabled && videoConfig.addressText.isNotBlank()) add(videoConfig.addressText)
-                                                if (videoConfig.coordEnabled && videoConfig.coordText.isNotBlank()) add(videoConfig.coordText)
-                                                if (videoConfig.weatherEnabled && videoConfig.weatherText.isNotBlank()) add(videoConfig.weatherText)
-                                                if (videoConfig.altitudeEnabled && videoConfig.altitudeText.isNotBlank()) add(videoConfig.altitudeText)
-                                                if (videoConfig.photoCodeEnabled) add("Kode Foto: $videoCode")
-                                            }
-                                            withContext(Dispatchers.IO) {
-                                                renderVideoWithWatermark(context, outputFile, lines, processedLogoBitmap.takeIf { videoConfig.logoEnabled })
-                                            }
-                                        } else outputFile
-
-                                        val readyFile = processedFile
-                                            ?: throw java.io.IOException("Proses watermark video tidak menghasilkan file")
-                                        if (!readyFile.exists() || readyFile.length() <= 0L) {
-                                            throw java.io.IOException("File video hasil kosong atau tidak ditemukan")
-                                        }
                                         val savedUri = withContext(Dispatchers.IO) {
-                                            saveVideoToMediaStore(context, readyFile, "eMARK_VID_$name.mp4")
+                                            saveVideoToMediaStore(context, file, "eMARK_VID_$name.mp4")
                                         }
                                         latestMediaUri = savedUri
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
@@ -1121,12 +1018,11 @@ private fun CameraFoundationScreen() {
                                             Toast.LENGTH_LONG
                                         ).show()
                                     } finally {
-                                        if (processedFile != null && processedFile != outputFile) processedFile.delete()
-                                        outputFile.delete()
+                                        file.delete()
                                     }
                                 }
                             } else {
-                                outputFile.delete()
+                                file.delete()
                                 val reason = event.cause?.localizedMessage ?: "kode ${event.error}"
                                 Toast.makeText(context, "Perekaman gagal: $reason", Toast.LENGTH_LONG).show()
                             }
@@ -1134,7 +1030,7 @@ private fun CameraFoundationScreen() {
                     }
                 }
             } catch (exception: Exception) {
-                rawVideo?.delete()
+                outputFile?.delete()
                 activeRecording = null
                 isRecording = false
                 isPreparingVideo = false
@@ -3810,7 +3706,7 @@ private fun decodeSampledFile(path: String, maxSide: Int = MAX_PHOTO_DECODE_SIDE
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
         while (max(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888; inMutable = true }
         BitmapFactory.decodeFile(path, opts)
     } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }
 }
@@ -4001,10 +3897,11 @@ private fun savePhotoWithWatermarkTemplate(
     photoCode: String
 ): Uri? {
     val baseBitmap = decodeRotatedBitmap(sourceFile) ?: return null
-    val mutableBitmap = baseBitmap.copy(Bitmap.Config.ARGB_8888, true)
-    if (mutableBitmap !== baseBitmap) {
-        baseBitmap.recycle()
-    }
+    val mutableBitmap = if (baseBitmap.isMutable && baseBitmap.config == Bitmap.Config.ARGB_8888) {
+        baseBitmap
+    } else {
+        baseBitmap.copy(Bitmap.Config.ARGB_8888, true).also { baseBitmap.recycle() }
+    } ?: return null
 
     val canvas = android.graphics.Canvas(mutableBitmap)
     val w = mutableBitmap.width.toFloat()
@@ -5213,71 +5110,3 @@ private fun RoundControl(
 }
 
 
-// FIX P0 (v2): implementasi BENERAN pakai Media3 Transformer — gradle lu ternyata SUDAH punya
-// media3-transformer + media3-effect 1.5.1, jadi tidak ada alasan pakai passthrough lagi.
-// Strategi: gambar SEMUA baris watermark + logo ke SATU bitmap overlay (Canvas), lalu tempel
-// sebagai BitmapOverlay di pojok kiri bawah. Ini menghindari TextOverlay API yang rapuh antar versi.
-@UnstableApi
-private fun renderVideoWithWatermark(
-    context: Context,
-    sourceFile: File,
-    lines: List<String>,
-    logoBitmap: Bitmap?
-): File? {
-    if (!sourceFile.exists() || sourceFile.length() <= 0L) return null
-    if (lines.isEmpty() && logoBitmap == null) return sourceFile
-    return try {
-        // Overlay 1920x1080, watermark di kiri bawah (konsisten dengan foto).
-        val overlayBitmap = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(overlayBitmap)
-        val margin = 64f
-        var cursorY = 1080f - margin
-        val codePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE; textSize = 30f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setShadowLayer(4f, 0f, 2f, android.graphics.Color.BLACK)
-        }
-        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE; textSize = 36f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setShadowLayer(6f, 0f, 2f, android.graphics.Color.BLACK)
-        }
-        // Gambar dari bawah ke atas supaya urutannya sama seperti foto.
-        for (line in lines.asReversed()) {
-            if (line.isBlank()) continue
-            val paint = if (line.startsWith("Kode Foto")) codePaint else bodyPaint
-            val fm = paint.fontMetrics
-            canvas.drawText(line, margin, cursorY - fm.descent, paint)
-            cursorY -= (fm.descent - fm.ascent) * 1.15f
-        }
-        if (logoBitmap != null) {
-            val targetW = 320f
-            val ratio = targetW / logoBitmap.width.toFloat()
-            val scaled = Bitmap.createScaledBitmap(logoBitmap, targetW.toInt(), (logoBitmap.height * ratio).toInt(), true)
-            canvas.drawBitmap(scaled, margin, (cursorY - scaled.height - 24f).coerceAtLeast(margin), null)
-            if (scaled !== logoBitmap) scaled.recycle()
-        }
-        val out = File(context.cacheDir, "emark_wm_" + UUID.randomUUID().toString().take(8) + ".mp4")
-        // Transformer API adalah async (callback) — bungkus jadi suspend agar caller tidak race.
-        // Dipanggil dari Dispatchers.IO di caller (sudah begitu di toggleVideoRecording).
-        val latch = java.util.concurrent.CountDownLatch(1)
-        var exportError: Exception? = null
-        // Gunakan overload default yang tersedia di Media3 1.5.1.
-        val overlayEffect = OverlayEffect(
-            listOf(BitmapOverlay.createStaticBitmapOverlay(overlayBitmap))
-        )
-        val edited = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(sourceFile)))
-            .setEffects(Effects(emptyList(), listOf(overlayEffect)))
-            .build()
-        val transformer = Transformer.Builder(context)
-            .addListener(object : Transformer.Listener {
-                override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult) { latch.countDown() }
-                override fun onError(composition: androidx.media3.transformer.Composition, exportResult: androidx.media3.transformer.ExportResult, exception: androidx.media3.transformer.ExportException) { exportError = exception; latch.countDown() }
-            })
-            .build()
-        transformer.start(edited, out.absolutePath)
-        val ok = latch.await(120, java.util.concurrent.TimeUnit.SECONDS)
-        overlayBitmap.recycle()
-        if (!ok || exportError != null || !out.exists() || out.length() <= 0L) { out.delete(); null } else out
-    } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }
-}

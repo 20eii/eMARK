@@ -1,4 +1,3 @@
-// Media3 Transformer and Effect modules provide frame-level permanent video watermark export.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -35,11 +34,6 @@ dependencies {
     implementation("androidx.camera:camera-extensions:1.4.1")
     implementation("androidx.camera:camera-lifecycle:1.4.1")
     implementation("androidx.camera:camera-view:1.4.1")
-    implementation("androidx.media3:media3-common:1.5.1")
-    implementation("androidx.media3:media3-effect:1.5.1")
-    implementation("androidx.media3:media3-transformer:1.5.1")
-    // Transformer butuh ExoPlayer di runtime untuk decode video.
-    implementation("androidx.media3:media3-exoplayer:1.5.1")
     // Camera core dipakai langsung oleh implementasi kamera.
     implementation("androidx.camera:camera-core:1.4.1")
     // Samakan versi coroutine dengan version catalog.
