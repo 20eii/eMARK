@@ -1973,11 +1973,12 @@ private fun SafeTapFocus(
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitFirstDown(false)
+                        val gestureEvent = awaitPointerEvent()
                         var zoom = 1f
                         var pan = Offset.Zero
 
-                        // deteksi pinch atau tap
-                        val isPinch = event.changes.size > 1
+                        // deteksi pinch atau tap dari jumlah jari yang sedang menyentuh
+                        val isPinch = gestureEvent.changes.count { it.pressed } > 1
 
                         if (!isPinch) {
                             // TAP TO FOCUS
@@ -2001,11 +2002,13 @@ private fun SafeTapFocus(
                                 delay(2500)
                                 showUi = false
                             }
-                            waitForUpOrCancellation()
+                            if (gestureEvent.changes.any { it.pressed }) {
+                                waitForUpOrCancellation()
+                            }
                         } else {
                             // PINCH TO ZOOM
+                            var e = gestureEvent
                             do {
-                                val e = awaitPointerEvent()
                                 val zoomChange = e.calculateZoom()
                                 zoom *= zoomChange
 
@@ -2017,6 +2020,7 @@ private fun SafeTapFocus(
                                     newZoom.coerceIn(1f, maxZoom)
                                 )
                                 zoom = 1f
+                                e = awaitPointerEvent()
                             } while (e.changes.any { it.pressed })
                         }
                     }
