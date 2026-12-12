@@ -4559,8 +4559,8 @@ private fun ZoomPresetSelector(
                     ),
                     RoundedCornerShape(50)
                 )
+                .padding(start = 4.dp, top = 4.dp, bottom = 4.dp)
                 .height(28.dp)
-                .padding(0.dp)
                 .pointerInput(safeMin, safeMax) {
                     detectHorizontalDragGestures(
                         onDragStart = { onOpenDial() },
