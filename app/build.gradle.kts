@@ -38,13 +38,12 @@ dependencies {
     implementation("androidx.media3:media3-common:1.5.1")
     implementation("androidx.media3:media3-effect:1.5.1")
     implementation("androidx.media3:media3-transformer:1.5.1")
-    // FIX: Transformer butuh ExoPlayer di runtime untuk decode video. Tanpa ini export bisa
-    // NoClassDefFoundError / gagal di sebagian device, padahal di emulator terlihat jalan.
+    // Transformer butuh ExoPlayer di runtime untuk decode video.
     implementation("androidx.media3:media3-exoplayer:1.5.1")
-    // FIX: camera-camera2 saja tidak menjamin camera-core terekspos di semua varian build.
+    // Camera core dipakai langsung oleh implementasi kamera.
     implementation("androidx.camera:camera-core:1.4.1")
-    // FIX: coroutine + lifecycle-viewmodel dipakai implisit (launch/withContext). Deklarasikan eksplisit.
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // Samakan versi coroutine dengan version catalog.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
