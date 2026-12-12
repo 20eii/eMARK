@@ -4596,7 +4596,7 @@ private fun ZoomPresetSelector(
         ) {
             val activeMainIndex = mainPresets.indexOfFirst { abs(zoomRatio - it) <= 0.015f }
             val indicatorOffset by animateDpAsState(
-                targetValue = (if (activeMainIndex >= 0) activeMainIndex else 0) * 36.dp + 4.dp,
+                targetValue = 36.dp * (if (activeMainIndex >= 0) activeMainIndex else 0) + 4.dp,
                 animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
                 label = "zoom_preset_indicator_position"
             )
