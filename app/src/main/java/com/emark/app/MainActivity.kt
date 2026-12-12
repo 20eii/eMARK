@@ -628,12 +628,22 @@ private fun CameraFoundationScreen() {
                         minZoom = newMin
                         maxZoom = newMax
                         zoomRatio = zoomRatio.coerceIn(newMin, newMax)
-                        boundCamera.cameraControl.setZoomRatio(zoomRatio)
+                        try {
+                            boundCamera.cameraControl.setZoomRatio(zoomRatio)
+                        } catch (_: Exception) {
+                        }
 
-                        if (boundCamera.cameraInfo.hasFlashUnit() && !useFrontCamera && !nightModeEnabled) {
-                            boundCamera.cameraControl.enableTorch(selectedMode == "VIDEO" && flashMode == "ON")
-                        } else {
-                            boundCamera.cameraControl.enableTorch(false)
+                        val hasFlash = try {
+                            boundCamera.cameraInfo.hasFlashUnit()
+                        } catch (_: Exception) {
+                            false
+                        }
+                        try {
+                            boundCamera.cameraControl.enableTorch(
+                                hasFlash && selectedMode == "VIDEO" && flashMode == "ON" &&
+                                    !useFrontCamera && !nightModeEnabled
+                            )
+                        } catch (_: Exception) {
                         }
                     } catch (exception: Exception) {
                         cameraInstance = null
@@ -680,24 +690,37 @@ private fun CameraFoundationScreen() {
     }
 
     LaunchedEffect(zoomRatio, cameraInstance) {
-        try {
-            cameraInstance?.cameraControl?.setZoomRatio(zoomRatio)
-        } catch (_: Exception) {
+        cameraInstance?.let { cam ->
+            try {
+                cam.cameraControl.setZoomRatio(zoomRatio)
+            } catch (_: Exception) {
+            }
         }
     }
 
     LaunchedEffect(flashMode, imageCapture, cameraInstance, useFrontCamera, nightModeEnabled, selectedMode) {
+        val captureFlashMode = when (flashMode) {
+            "ON" -> ImageCapture.FLASH_MODE_ON
+            "OFF" -> ImageCapture.FLASH_MODE_OFF
+            else -> ImageCapture.FLASH_MODE_AUTO
+        }
         try {
-            imageCapture?.flashMode = when (flashMode) {
-                "ON" -> ImageCapture.FLASH_MODE_ON
-                "OFF" -> ImageCapture.FLASH_MODE_OFF
-                else -> ImageCapture.FLASH_MODE_AUTO
-            }
-            val cam = cameraInstance ?: return@LaunchedEffect
-            val torchEnabled = selectedMode == "VIDEO" && flashMode == "ON" &&
-                cam.cameraInfo.hasFlashUnit() && !useFrontCamera && !nightModeEnabled
-            cam.cameraControl.enableTorch(torchEnabled)
+            imageCapture?.flashMode = captureFlashMode
         } catch (_: Exception) {
+        }
+
+        cameraInstance?.let { cam ->
+            val hasFlash = try {
+                cam.cameraInfo.hasFlashUnit()
+            } catch (_: Exception) {
+                false
+            }
+            val torchEnabled = hasFlash && selectedMode == "VIDEO" && flashMode == "ON" &&
+                !useFrontCamera && !nightModeEnabled
+            try {
+                cam.cameraControl.enableTorch(torchEnabled)
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -1171,23 +1194,27 @@ private fun CameraFoundationScreen() {
                                 focusIndicatorPosition = tapOffset
                                 focusAnimationSequence += 1
 
-                                val currentCamera = cameraInstance
-                                if (currentCamera != null) {
-                                    try {
-                                        val meteringPoint = previewView.meteringPointFactory.createPoint(
-                                            tapOffset.x,
-                                            tapOffset.y
-                                        )
-                                        val focusAction = FocusMeteringAction.Builder(meteringPoint)
-                                            .setAutoCancelDuration(3, TimeUnit.SECONDS)
-                                            .build()
-                                        currentCamera.cameraControl.startFocusAndMetering(focusAction)
-                                    } catch (exception: Exception) {
-                                        Toast.makeText(
-                                            context,
-                                            "Fokus otomatis tidak tersedia pada titik ini",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
+                                previewView.post {
+                                    if (previewView.width <= 0 || previewView.height <= 0) return@post
+
+                                    cameraInstance?.let { cam ->
+                                        try {
+                                            val factory = previewView.meteringPointFactory
+                                            val point = factory.createPoint(
+                                                tapOffset.x,
+                                                tapOffset.y
+                                            )
+                                            val focusAction = FocusMeteringAction.Builder(point)
+                                                .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                                                .build()
+                                            cam.cameraControl.startFocusAndMetering(focusAction)
+                                        } catch (_: Exception) {
+                                            Toast.makeText(
+                                                context,
+                                                "Fokus otomatis tidak tersedia pada titik ini",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
                                     }
                                 }
                             }
