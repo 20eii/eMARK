@@ -79,6 +79,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -120,6 +121,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.ui.input.pointer.calculateZoom
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -1976,47 +1979,112 @@ private fun SafeTapFocus(
     var showUi by remember { mutableStateOf(false) }
     var tapPos by remember { mutableStateOf(Offset.Zero) }
     var tapSequence by remember { mutableIntStateOf(0) }
+    var scale by remember { mutableFloatStateOf(1.5f) }
+    val animatedScale by animateFloatAsState(
+        targetValue = scale,
+        animationSpec = tween(200),
+        label = "focus"
+    )
 
     LaunchedEffect(tapSequence) {
         if (tapSequence > 0) {
-            delay(3_000L)
+            scale = 1f
+            delay(200L)
+            scale = 0.9f
+            delay(2_500L)
             showUi = false
         }
     }
 
     Box(
-        modifier = modifier
-            .pointerInput(camera, previewView) {
-                detectTapGestures { offset ->
-                    onTap()
-                    val cam = camera ?: return@detectTapGestures
+        modifier = modifier.pointerInput(camera, previewView) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                var multiTouchGesture = false
+                var pinchStarted = false
+                var targetZoom = 1f
 
-                    // Offset berasal dari overlay yang ukurannya sama dengan PreviewView.
-                    tapPos = offset
+                do {
+                    val event = awaitPointerEvent()
+                    val pressedCount = event.changes.count { it.pressed }
+
+                    if (pressedCount >= 2) {
+                        multiTouchGesture = true
+                        val cam = camera
+                        if (cam != null) {
+                            val zoomState = cam.cameraInfo.zoomState.value
+                            if (!pinchStarted) {
+                                targetZoom = zoomState?.zoomRatio ?: 1f
+                                pinchStarted = true
+                            }
+
+                            val zoomChange = event.calculateZoom()
+                            if (zoomChange.isFinite() && zoomChange > 0f) {
+                                targetZoom *= zoomChange
+                                val minZoom = zoomState?.minZoomRatio ?: 1f
+                                val maxZoom = zoomState?.maxZoomRatio ?: 5f
+                                try {
+                                    cam.cameraControl.setZoomRatio(
+                                        targetZoom.coerceIn(minZoom, maxZoom)
+                                    )
+                                } catch (_: Exception) {
+                                    // Abaikan perubahan zoom yang tidak didukung perangkat.
+                                }
+                            }
+                        }
+                    }
+
+                    event.changes.forEach { change ->
+                        if (change.pressed) change.consume()
+                    }
+                } while (event.changes.any { it.pressed })
+
+                if (!multiTouchGesture) {
+                    // TAP TO FOCUS: posisi sentuhan relatif terhadap overlay yang sama
+                    // ukurannya dengan PreviewView.
+                    onTap()
+                    tapPos = down.position
                     showUi = true
+                    scale = 1.5f
                     tapSequence += 1
 
-                    previewView.post {
-                        if (previewView.width <= 0 || previewView.height <= 0) {
-                            return@post
-                        }
-
-                        try {
-                            val factory = previewView.meteringPointFactory
-                            val point = factory.createPoint(offset.x, offset.y)
-                            val action = FocusMeteringAction.Builder(point)
-                                .setAutoCancelDuration(3, TimeUnit.SECONDS)
-                                .build()
-                            cam.cameraControl.startFocusAndMetering(action)
-                        } catch (_: Exception) {
-                            // Perangkat/preview tertentu dapat menolak permintaan metering.
+                    camera?.let { cam ->
+                        previewView.post {
+                            if (previewView.width > 0 && previewView.height > 0) {
+                                try {
+                                    val point = previewView.meteringPointFactory
+                                        .createPoint(down.position.x, down.position.y)
+                                    val action = FocusMeteringAction.Builder(point)
+                                        .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                                        .build()
+                                    cam.cameraControl.startFocusAndMetering(action)
+                                } catch (_: Exception) {
+                                    // Beberapa kamera dapat menolak permintaan fokus.
+                                }
+                            }
                         }
                     }
                 }
             }
+        }
     ) {
         if (showUi) {
-            FocusBox(tapPos)
+            Box(
+                Modifier
+                    .offset {
+                        IntOffset(
+                            (tapPos.x - 40f).toInt(),
+                            (tapPos.y - 40f).toInt()
+                        )
+                    }
+                    .size(80.dp)
+                    .graphicsLayer {
+                        scaleX = animatedScale
+                        scaleY = animatedScale
+                    }
+            ) {
+                FocusBox(Offset(40f, 40f))
+            }
         }
     }
 }
