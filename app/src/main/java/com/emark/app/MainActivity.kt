@@ -5176,6 +5176,7 @@ private fun RoundControl(
 // media3-transformer + media3-effect 1.5.1, jadi tidak ada alasan pakai passthrough lagi.
 // Strategi: gambar SEMUA baris watermark + logo ke SATU bitmap overlay (Canvas), lalu tempel
 // sebagai BitmapOverlay di pojok kiri bawah. Ini menghindari TextOverlay API yang rapuh antar versi.
+@UnstableApi
 private fun renderVideoWithWatermark(
     context: Context,
     sourceFile: File,
