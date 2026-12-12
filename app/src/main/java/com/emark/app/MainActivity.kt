@@ -4555,12 +4555,12 @@ private fun ZoomPresetSelector(
     // kamera tanpa ultrawide: 1 / 2 / 3. Ekstra selalu 5x dan 10x.
     val widePreset = when {
         safeMin <= 0.55f -> 0.5f
-        safeMin < 1f -> 0.6f
+        safeMin < 0.75f -> 0.6f
         else -> null
     }
     val availablePresets = remember(widePreset) {
         (listOfNotNull(widePreset) + listOf(1f, 2f) +
-            if (widePreset == null) listOf(3f) else emptyList() +
+            (if (widePreset == null) listOf(3f) else emptyList()) +
             listOf(5f, 10f))
     }
     var mainPresets by remember(widePreset) {
