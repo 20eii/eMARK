@@ -1148,7 +1148,7 @@ private fun CameraFoundationScreen() {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.70f))
+                    .background(Color.Black.copy(alpha = 0.80f))
                     .onGloballyPositioned { cameraRootPosition = it.positionInRoot() }
                     .pointerInput(cameraControlsExpanded, headerBoundsInRoot, cameraRootPosition) {
                         if (cameraControlsExpanded) {
@@ -1186,7 +1186,8 @@ private fun CameraFoundationScreen() {
                     Box(
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
-                            .clipToBounds()
+                            .clip(RoundedCornerShape(28.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
                     ) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
@@ -1474,9 +1475,9 @@ private fun CameraFoundationScreen() {
                     AnimatedVisibility(
                         visible = isRecording,
                         modifier = Modifier
-                            .align(Alignment.TopEnd)
+                            .align(Alignment.TopCenter)
                             .offset(
-                                x = -(frameLeftForHeader + headerHorizontalInset),
+                                x = 0.dp,
                                 y = frameTopForHeader + 12.dp + animatedRecOffset
                             )
                             .zIndex(11f),
