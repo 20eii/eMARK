@@ -4546,10 +4546,18 @@ private fun ZoomPresetSelector(
     ) {
         Row(
             modifier = Modifier
-                .glassMorphSurface(
-                    shape = RoundedCornerShape(50),
-                    blurRadius = 24f,
-                    tint = Color.White.copy(alpha = 0.12f)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.07f))
+                    )
+                )
+                .border(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.12f))
+                    ),
+                    RoundedCornerShape(50)
                 )
                 .height(28.dp)
                 .padding(0.dp)
@@ -4609,12 +4617,22 @@ private fun ZoomPresetSelector(
                     Box(
                         modifier = Modifier
                             .size(28.dp)
-                            .glassMorphSurface(
-                                shape = CircleShape,
-                                blurRadius = 18f,
-                                tint = if (active) AccentYellow.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.12f)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        if (active) AccentYellow.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.20f),
+                                        if (active) AccentYellow.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.07f)
+                                    )
+                                )
                             )
-                            .border(1.dp, if (active) AccentYellow else Color.White.copy(alpha = 0.30f), CircleShape)
+                            .border(
+                                1.dp,
+                                Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.16f))
+                                ),
+                                CircleShape
+                            )
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                 val lowest = mainPresets.firstOrNull() ?: availablePresets.firstOrNull()
                                 mainPresets = when {
