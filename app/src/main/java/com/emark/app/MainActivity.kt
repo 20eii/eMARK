@@ -1382,6 +1382,7 @@ private fun CameraFoundationScreen() {
                                         showSettings = false; showRatioPopup = false; showTimerPopup = false
                                         cameraControlsExpanded = true
                                     } else {
+                                        showRatioPopup = false
                                         cameraControlsExpanded = false
                                     }
                                 }
@@ -1403,7 +1404,10 @@ private fun CameraFoundationScreen() {
                                     TopCameraIcon(
                                         kind = "close",
                                         active = false,
-                                        onClick = { cameraControlsExpanded = false }
+                                        onClick = {
+                                            showRatioPopup = false
+                                            cameraControlsExpanded = false
+                                        }
                                     )
                                     AnimatedVisibility(
                                         visible = cameraControlsExpanded,
@@ -1549,106 +1553,35 @@ private fun CameraFoundationScreen() {
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) {
+                                val ratioOnly = showRatioPopup && !showTimerPopup && !showSettings
                                 showRatioPopup = false
                                 showTimerPopup = false
                                 showSettings = false
-                                cameraControlsExpanded = false
+                                if (!ratioOnly) cameraControlsExpanded = false
                             }
                     )
                 }
 
-
-                // Popup pilihan rasio di layar atas agar perubahan preview langsung terlihat
+                // Kapsul rasio berada tepat di bawah pil eMARK; tetap terbuka setelah pilihan.
                 AnimatedVisibility(
-                    visible = showRatioPopup,
+                    visible = showRatioPopup && cameraControlsExpanded,
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .zIndex(10f)
+                        .align(Alignment.TopStart)
                         .statusBarsPadding()
-                        .padding(top = 96.dp, start = 20.dp, end = 20.dp),
-                    enter = fadeIn() + scaleIn(initialScale = 0.95f),
-                    exit = fadeOut() + scaleOut(targetScale = 0.95f)
+                        .padding(start = 16.dp, top = 90.dp)
+                        .zIndex(10f),
+                    enter = fadeIn() + scaleIn(initialScale = 0.94f),
+                    exit = fadeOut() + scaleOut(targetScale = 0.96f)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .liquidGlassSurface(
-                                shape = RoundedCornerShape(20.dp),
-                                topColor = Color(0xEB24272D),
-                                bottomColor = Color(0xEB15171B)
-                            )
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {}
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "RASIO  •  3:4 / 9:16 / 1:1 / FULL",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp
-                            )
-                            Text(
-                                text = "Selesai",
-                                color = AccentYellow,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { showRatioPopup = false }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                    RatioSelectorLiquidGlass(
+                        selectedRatio = photoAspectRatio,
+                        onRatioSelected = { ratio ->
+                            if (selectedMode != "PHOTO") selectedMode = "PHOTO"
+                            photoAspectRatio = ratio
+                            cameraPreferences.edit().putString("photo_aspect_ratio", ratio).apply()
                         }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf("3:4", "9:16", "1:1", "FULL").forEach { ratio ->
-                                val selected = photoAspectRatio == ratio
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            if (selected) AccentYellow.copy(alpha = 0.2f)
-                                            else Color.White.copy(alpha = 0.08f)
-                                        )
-                                        .border(
-                                            1.dp,
-                                            if (selected) AccentYellow else Color.White.copy(alpha = 0.14f),
-                                            RoundedCornerShape(12.dp)
-                                        )
-                                        .clickable {
-                                            if (selectedMode != "PHOTO") {
-                                                selectedMode = "PHOTO"
-                                            }
-                                            photoAspectRatio = ratio
-                                            cameraPreferences.edit().putString("photo_aspect_ratio", ratio).apply()
-                                        }
-                                        .padding(vertical = 12.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = ratio,
-                                        color = if (selected) AccentYellow else Color.White,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    )
                 }
-
 
                 AnimatedVisibility(
                     visible = showTimerPopup,
@@ -4962,6 +4895,86 @@ fun ModeSelectorLiquidGlass(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.5.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun RatioSelectorLiquidGlass(
+    selectedRatio: String,
+    onRatioSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val ratios = listOf("3:4", "9:16", "1:1", "FULL")
+    val selectedIndex = ratios.indexOf(selectedRatio).coerceAtLeast(0)
+    val density = LocalDensity.current
+    val pillWidth = 54.dp
+    val pillHeight = 32.dp
+    val gapWidth = 4.dp
+    val travelPx = with(density) { (pillWidth + gapWidth).toPx() }
+
+    val animatedIndex by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = spring(
+            dampingRatio = 0.68f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "ratio_capsule_slide"
+    )
+    val stretch by animateFloatAsState(
+        targetValue = (abs(animatedIndex - selectedIndex.toFloat()) * 1.8f).coerceIn(0f, 1f),
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
+        label = "ratio_capsule_elastic"
+    )
+
+    Box(
+        modifier = modifier
+            .wrapContentSize()
+            .liquidGlassSurface(shape = CircleShape)
+            .padding(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .offset { IntOffset((animatedIndex * travelPx).roundToInt(), 0) }
+                .size(pillWidth, pillHeight)
+                .graphicsLayer {
+                    scaleX = 1f + 0.07f * stretch
+                    scaleY = 1f - 0.045f * stretch
+                }
+                .clip(CircleShape)
+                .background(AccentYellow)
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(gapWidth),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ratios.forEach { ratio ->
+                val isSelected = ratio == selectedRatio
+                val textColor by animateColorAsState(
+                    targetValue = if (isSelected) ScreenBlack else Color.White.copy(alpha = 0.9f),
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "ratio_text_$ratio"
+                )
+                Box(
+                    modifier = Modifier
+                        .size(pillWidth, pillHeight)
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onRatioSelected(ratio) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = ratio,
+                        color = textColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.2.sp
                     )
                 }
             }
