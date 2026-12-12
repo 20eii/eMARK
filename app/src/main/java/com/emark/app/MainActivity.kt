@@ -4541,7 +4541,8 @@ private fun ZoomPresetSelector(
                     blurRadius = 24f,
                     tint = Color.White.copy(alpha = 0.12f)
                 )
-                .padding(horizontal = 5.dp, vertical = 5.dp)
+                .height(28.dp)
+                .padding(0.dp)
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragStart = { onOpenDial() },
@@ -4550,13 +4551,13 @@ private fun ZoomPresetSelector(
                         onDragCancel = { onCloseDial() }
                     )
                 },
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             mainPresets.forEach { preset ->
                 val active = abs(zoomRatio - preset) < 0.15f
                 Box(
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(28.dp)
                         .clip(CircleShape)
                         .background(if (active) AccentYellow else Color.White.copy(alpha = 0.12f))
                         .border(1.dp, if (active) AccentYellow else Color.White.copy(alpha = 0.25f), CircleShape)
@@ -4569,7 +4570,7 @@ private fun ZoomPresetSelector(
                     Text(
                         text = if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
                         color = if (active) Color.Black else Color.White,
-                        fontSize = 13.sp, fontWeight = FontWeight.Bold
+                        fontSize = 10.sp, fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -4584,7 +4585,7 @@ private fun ZoomPresetSelector(
                 extras.forEach { preset ->
                     val active = abs(zoomRatio - preset) < 0.15f
                     Box(
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(28.dp)
                             .clip(CircleShape)
                             .background(if (active) AccentYellow else Color.White.copy(alpha = 0.12f))
                             .border(1.dp, if (active) AccentYellow else Color.White.copy(alpha = 0.25f), CircleShape)
@@ -4598,7 +4599,7 @@ private fun ZoomPresetSelector(
                         Text(
                             text = if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
                             color = if (active) Color.Black else Color.White,
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold
+                            fontSize = 10.sp, fontWeight = FontWeight.Bold
                         )
                     }
                 }
