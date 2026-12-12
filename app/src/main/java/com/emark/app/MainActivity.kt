@@ -1946,8 +1946,10 @@ private fun FocusReticle(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    val left = with(density) { position.x.toDp() - 28.dp }
-    val top = with(density) { position.y.toDp() - 28.dp }
+    val focusBoxSize = 80.dp
+    val halfFocusBox = focusBoxSize / 2
+    val left = with(density) { position.x.toDp() - halfFocusBox }
+    val top = with(density) { position.y.toDp() - halfFocusBox }
 
     AnimatedVisibility(
         visible = visible,
@@ -1958,27 +1960,26 @@ private fun FocusReticle(
         Canvas(
             modifier = Modifier
                 .offset(x = left, y = top)
-                .size(56.dp)
+                .size(focusBoxSize)
         ) {
-            val arm = size.width * 0.27f
+            val w = size.width
+            val cornerLength = w * 0.3f
             val strokeWidth = 2.dp.toPx()
             val color = AccentYellow
-            val x2 = size.width
-            val y2 = size.height
+            val topLeft = Offset(0f, 0f)
+            val topRight = Offset(w, 0f)
+            val bottomLeft = Offset(0f, w)
+            val bottomRight = Offset(w, w)
 
-            drawLine(color, Offset(0f, arm), Offset(0f, 0f), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(0f, 0f), Offset(arm, 0f), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(x2 - arm, 0f), Offset(x2, 0f), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(x2, 0f), Offset(x2, arm), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(0f, y2 - arm), Offset(0f, y2), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(0f, y2), Offset(arm, y2), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(x2 - arm, y2), Offset(x2, y2), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(x2, y2), Offset(x2, y2 - arm), strokeWidth, cap = StrokeCap.Round)
-            drawCircle(
-                color = color.copy(alpha = 0.85f),
-                radius = 2.dp.toPx(),
-                center = Offset(size.width / 2f, size.height / 2f)
-            )
+            // Empat sudut fokus, masing-masing dua garis.
+            drawLine(color, topLeft, Offset(cornerLength, 0f), strokeWidth)
+            drawLine(color, topLeft, Offset(0f, cornerLength), strokeWidth)
+            drawLine(color, topRight, Offset(w - cornerLength, 0f), strokeWidth)
+            drawLine(color, topRight, Offset(w, cornerLength), strokeWidth)
+            drawLine(color, bottomLeft, Offset(cornerLength, w), strokeWidth)
+            drawLine(color, bottomLeft, Offset(0f, w - cornerLength), strokeWidth)
+            drawLine(color, bottomRight, Offset(w - cornerLength, w), strokeWidth)
+            drawLine(color, bottomRight, Offset(w, w - cornerLength), strokeWidth)
         }
     }
 }
