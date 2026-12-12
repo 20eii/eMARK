@@ -1350,9 +1350,9 @@ private fun CameraFoundationScreen() {
                             )
                             Row(
                                 modifier = Modifier
-                                    .fillMaxHeight()
+                                    .fillMaxSize()
                                     .padding(horizontal = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                horizontalArrangement = if (cameraControlsExpanded) Arrangement.SpaceEvenly else Arrangement.spacedBy(2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (cameraControlsExpanded) {
@@ -1475,7 +1475,7 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .offset(
-                                x = -(frameWidthForHeader - frameLeftForHeader - headerHorizontalInset),
+                                x = -(frameLeftForHeader + headerHorizontalInset),
                                 y = frameTopForHeader + 12.dp + animatedRecOffset
                             )
                             .zIndex(11f),
@@ -4947,7 +4947,7 @@ private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
     // Target sentuh sekarang 44dp (ikon gambar tetap 17dp), jadi jari tidak perlu presisi.
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(40.dp)
             .clip(CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
