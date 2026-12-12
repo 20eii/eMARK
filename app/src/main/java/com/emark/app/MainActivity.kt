@@ -1543,79 +1543,57 @@ private fun CameraFoundationScreen() {
                     enter = fadeIn() + scaleIn(initialScale = 0.95f),
                     exit = fadeOut() + scaleOut(targetScale = 0.95f)
                 ) {
-                    Column(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .liquidGlassSurface(
-                                shape = RoundedCornerShape(20.dp),
-                                topColor = Color(0xEB24272D),
-                                bottomColor = Color(0xEB15171B)
-                            )
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {}
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .wrapContentWidth()
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(50))
                     ) {
+                        // Samakan tinggi dan bentuk kapsul dengan kapsul eMARK utama.
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .glassMorphSurface(
+                                    shape = RoundedCornerShape(50),
+                                    blurRadius = 24f
+                                )
+                        )
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .height(44.dp)
+                                .padding(horizontal = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
                             verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "RASIO  •  3:4 / 9:16 / 1:1 / FULL",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp
-                            )
-                            Text(
-                                text = "Selesai",
-                                color = AccentYellow,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { showRatioPopup = false }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             listOf("3:4", "9:16", "1:1", "FULL").forEach { ratio ->
                                 val selected = photoAspectRatio == ratio
                                 Box(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(CircleShape)
                                         .background(
-                                            if (selected) AccentYellow.copy(alpha = 0.2f)
-                                            else Color.White.copy(alpha = 0.08f)
+                                            if (selected) AccentYellow
+                                            else Color.Transparent
                                         )
-                                        .border(
-                                            1.dp,
-                                            if (selected) AccentYellow else Color.White.copy(alpha = 0.14f),
-                                            RoundedCornerShape(12.dp)
-                                        )
-                                        .clickable {
-                                            if (selectedMode != "PHOTO") {
-                                                selectedMode = "PHOTO"
-                                            }
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = ripple(bounded = true)
+                                        ) {
+                                            if (selectedMode != "PHOTO") selectedMode = "PHOTO"
                                             photoAspectRatio = ratio
-                                            cameraPreferences.edit().putString("photo_aspect_ratio", ratio).apply()
+                                            cameraPreferences.edit()
+                                                .putString("photo_aspect_ratio", ratio)
+                                                .apply()
                                         }
-                                        .padding(vertical = 12.dp),
+                                        .padding(horizontal = 13.dp, vertical = 10.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = ratio,
-                                        color = if (selected) AccentYellow else Color.White,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
+                                        color = if (selected) ScreenBlack else Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
