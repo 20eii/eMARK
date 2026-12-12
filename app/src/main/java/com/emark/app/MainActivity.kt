@@ -1945,41 +1945,44 @@ private fun FocusReticle(
     position: Offset,
     modifier: Modifier = Modifier
 ) {
-    val density = LocalDensity.current
-    val focusBoxSize = 80.dp
-    val halfFocusBox = focusBoxSize / 2
-    val left = with(density) { position.x.toDp() - halfFocusBox }
-    val top = with(density) { position.y.toDp() - halfFocusBox }
-
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
         enter = fadeIn() + scaleIn(initialScale = 0.72f),
         exit = fadeOut() + scaleOut(targetScale = 1.16f)
     ) {
-        Canvas(
-            modifier = Modifier
-                .offset(x = left, y = top)
-                .size(focusBoxSize)
-        ) {
-            val w = size.width
-            val cornerLength = w * 0.3f
-            val strokeWidth = 2.dp.toPx()
-            val color = AccentYellow
-            val topLeft = Offset(0f, 0f)
-            val topRight = Offset(w, 0f)
-            val bottomLeft = Offset(0f, w)
-            val bottomRight = Offset(w, w)
+        val boxSize = 80.dp
+        val stroke = 2.dp
+        val corner = 0.3f
+        val density = LocalDensity.current
+        val sizePx = with(density) { boxSize.toPx() }
+        val half = sizePx / 2f
 
-            // Empat sudut fokus, masing-masing dua garis.
-            drawLine(color, topLeft, Offset(cornerLength, 0f), strokeWidth)
-            drawLine(color, topLeft, Offset(0f, cornerLength), strokeWidth)
-            drawLine(color, topRight, Offset(w - cornerLength, 0f), strokeWidth)
-            drawLine(color, topRight, Offset(w, cornerLength), strokeWidth)
-            drawLine(color, bottomLeft, Offset(cornerLength, w), strokeWidth)
-            drawLine(color, bottomLeft, Offset(0f, w - cornerLength), strokeWidth)
-            drawLine(color, bottomRight, Offset(w - cornerLength, w), strokeWidth)
-            drawLine(color, bottomRight, Offset(w, w - cornerLength), strokeWidth)
+        Box(
+            modifier = Modifier
+                .offset { IntOffset((position.x - half).toInt(), (position.y - half).toInt()) }
+                .requiredSize(boxSize)
+                .clipToBounds()
+        ) {
+            Canvas(Modifier.matchParentSize()) {
+                val w = sizePx
+                val c = w * corner
+                val s = stroke.toPx()
+                val yellow = Color(0xFFFFEB3B)
+
+                // kiri atas
+                drawLine(yellow, Offset(0f, 0f), Offset(c, 0f), s, StrokeCap.Round)
+                drawLine(yellow, Offset(0f, 0f), Offset(0f, c), s, StrokeCap.Round)
+                // kanan atas
+                drawLine(yellow, Offset(w, 0f), Offset(w - c, 0f), s, StrokeCap.Round)
+                drawLine(yellow, Offset(w, 0f), Offset(w, c), s, StrokeCap.Round)
+                // kiri bawah
+                drawLine(yellow, Offset(0f, w), Offset(c, w), s, StrokeCap.Round)
+                drawLine(yellow, Offset(0f, w), Offset(0f, w - c), s, StrokeCap.Round)
+                // kanan bawah
+                drawLine(yellow, Offset(w, w), Offset(w - c, w), s, StrokeCap.Round)
+                drawLine(yellow, Offset(w, w), Offset(w, w - c), s, StrokeCap.Round)
+            }
         }
     }
 }
