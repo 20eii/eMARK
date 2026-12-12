@@ -1530,37 +1530,55 @@ private fun CameraFoundationScreen() {
                     enter = fadeIn() + scaleIn(initialScale = 0.95f),
                     exit = fadeOut() + scaleOut(targetScale = 0.95f)
                 ) {
+                    val ratioOptions = listOf("3:4", "9:16", "1:1", "FULL")
+                    val ratioItemWidth = 60.dp
+                    val ratioGap = 2.dp
+                    val selectedRatioIndex = ratioOptions.indexOf(photoAspectRatio).coerceAtLeast(0)
+                    val animatedRatioIndex by animateFloatAsState(
+                        targetValue = selectedRatioIndex.toFloat(),
+                        animationSpec = spring(
+                            dampingRatio = 0.72f,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        label = "ratio_liquid_pill_slide"
+                    )
+                    val ratioTextColors = ratioOptions.map { ratio ->
+                        animateColorAsState(
+                            targetValue = if (photoAspectRatio == ratio) ScreenBlack else Color.White.copy(alpha = 0.88f),
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "ratio_text_color_$ratio"
+                        ).value
+                    }
+
                     Box(
                         modifier = Modifier
-                            .wrapContentWidth()
+                            .width(ratioItemWidth * 4 + ratioGap * 3 + 8.dp)
                             .height(44.dp)
-                            .clip(RoundedCornerShape(50))
+                            .liquidGlassSurface(shape = CircleShape)
+                            .padding(4.dp)
                     ) {
-                        // Samakan tinggi dan bentuk kapsul dengan kapsul eMARK utama.
+                        // Indikator kuning bergerak halus seperti kapsul PHOTO/VIDEO.
                         Box(
                             modifier = Modifier
-                                .matchParentSize()
-                                .glassMorphSurface(
-                                    shape = RoundedCornerShape(50),
-                                    blurRadius = 24f
-                                )
+                                .offset(x = (ratioItemWidth + ratioGap) * animatedRatioIndex)
+                                .size(width = ratioItemWidth, height = 36.dp)
+                                .graphicsLayer {
+                                    val movement = kotlin.math.abs(animatedRatioIndex - selectedRatioIndex.toFloat())
+                                    scaleX = 1f + (0.07f * movement.coerceIn(0f, 1f))
+                                    scaleY = 1f - (0.04f * movement.coerceIn(0f, 1f))
+                                }
+                                .clip(CircleShape)
+                                .background(AccentYellow)
                         )
                         Row(
-                            modifier = Modifier
-                                .height(44.dp)
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(ratioGap),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            listOf("3:4", "9:16", "1:1", "FULL").forEach { ratio ->
-                                val selected = photoAspectRatio == ratio
+                            ratioOptions.forEachIndexed { index, ratio ->
                                 Box(
                                     modifier = Modifier
+                                        .size(width = ratioItemWidth, height = 36.dp)
                                         .clip(CircleShape)
-                                        .background(
-                                            if (selected) AccentYellow
-                                            else Color.Transparent
-                                        )
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = ripple(bounded = true)
@@ -1570,13 +1588,12 @@ private fun CameraFoundationScreen() {
                                             cameraPreferences.edit()
                                                 .putString("photo_aspect_ratio", ratio)
                                                 .apply()
-                                        }
-                                        .padding(horizontal = 13.dp, vertical = 10.dp),
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = ratio,
-                                        color = if (selected) ScreenBlack else Color.White,
+                                        color = ratioTextColors[index],
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
