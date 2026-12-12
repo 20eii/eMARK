@@ -1146,11 +1146,28 @@ private fun CameraFoundationScreen() {
         granted -> {
             var headerBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             var cameraRootPosition by remember { mutableStateOf(Offset.Zero) }
+            var zoomPresetBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.80f))
                     .onGloballyPositioned { cameraRootPosition = it.positionInRoot() }
+                    .pointerInput(zoomPresetsExpanded, zoomPresetBoundsInRoot, cameraRootPosition) {
+                        if (zoomPresetsExpanded) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val start = down.position + cameraRootPosition
+                                var moved = false
+                                do {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (event.changes.any { (it.position - down.position).getDistance() > 12f }) moved = true
+                                } while (event.changes.any { it.pressed })
+                                if (!moved && zoomPresetBoundsInRoot?.contains(start) != true) {
+                                    zoomPresetsExpanded = false
+                                }
+                            }
+                        }
+                    }
                     .pointerInput(cameraControlsExpanded, headerBoundsInRoot, cameraRootPosition) {
                         if (cameraControlsExpanded) {
                             awaitEachGesture {
@@ -1734,7 +1751,9 @@ private fun CameraFoundationScreen() {
                                 },
                                 onOpenDial = { showZoomDial = true },
                                 onCloseDial = { showZoomDial = false },
-                                modifier = Modifier.padding(bottom = 2.dp)
+                                modifier = Modifier
+                                    .padding(bottom = 2.dp)
+                                    .onGloballyPositioned { zoomPresetBoundsInRoot = it.boundsInRoot() }
                             )
                         }
 
@@ -4534,7 +4553,19 @@ private fun ZoomPresetSelector(
     val availablePresets = remember(safeMin, safeMax) {
         val stops = if (safeMin < 0.75f) listOf(0.5f, 1f, 2f, 4f, 10f, 15f, 25f)
         else listOf(1f, 2f, 5f, 10f, 15f, 25f)
-        stops.filter { it >= safeMin - 0.01f && it <= safeMax + 0.01f }.distinct()
+        val values = stops.filter { it >= safeMin - 0.01f && it <= safeMax + 0.01f }
+            .map { it.coerceIn(safeMin, safeMax) }.distinct().toMutableList()
+        // Pastikan tersedia tiga preset utama + dua preset tambahan pada rentang zoom perangkat.
+        while (values.size < 5 && safeMax - safeMin > 0.01f) {
+            val sorted = values.sorted()
+            val gap = sorted.zipWithNext().maxByOrNull { (a, b) ->
+                kotlin.math.ln((b / a).coerceAtLeast(1.0001f))
+            } ?: break
+            val midpoint = kotlin.math.sqrt(gap.first * gap.second)
+            if (values.any { abs(it - midpoint) < 0.01f }) break
+            values.add(midpoint)
+        }
+        values.sorted()
     }
     var mainPresets by remember(safeMin, safeMax) { mutableStateOf(availablePresets.take(3)) }
     val extras = availablePresets.filterNot { it in mainPresets }.take(2)
