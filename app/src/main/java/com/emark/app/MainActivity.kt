@@ -1719,19 +1719,12 @@ private fun CameraFoundationScreen() {
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
-                            ZoomTriggerBadge(
+                            ZoomPresetSelector(
                                 zoomRatio = zoomRatio,
-                                isExpanded = showZoomDial,
-                                onLongPressStart = { showZoomDial = true },
-                                onDragZoomDelta = { deltaX ->
-                                    val range = (maxZoom - minZoom).coerceAtLeast(0.1f)
-                                    zoomRatio = (zoomRatio + (deltaX / 260f) * range).coerceIn(minZoom, maxZoom)
-                                },
-                                onDragRelease = { showZoomDial = false },
-                                onQuickTap = {
-                                    zoomRatio = 1f.coerceIn(minZoom, maxZoom)
-                                    showZoomDial = false
-                                },
+                                minZoom = minZoom,
+                                maxZoom = maxZoom,
+                                onPresetSelected = { zoomRatio = it.coerceIn(minZoom, maxZoom) },
+                                onOpenDial = { showZoomDial = true },
                                 modifier = Modifier.padding(bottom = 2.dp)
                             )
                         }
@@ -4515,6 +4508,95 @@ private fun loadLatestMedia(context: Context): Pair<Uri, Bitmap?>? {
 }
 
 @Composable
+private fun ZoomPresetSelector(
+    zoomRatio: Float,
+    minZoom: Float,
+    maxZoom: Float,
+    onPresetSelected: (Float) -> Unit,
+    onOpenDial: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val safeMin = minZoom.coerceAtLeast(0.1f)
+    val safeMax = maxZoom.coerceAtLeast(safeMin).coerceAtMost(25f)
+    val availablePresets = remember(safeMin, safeMax) {
+        val stops = if (safeMin < 0.75f) listOf(0.5f, 1f, 2f, 4f, 10f, 15f, 25f)
+        else listOf(1f, 2f, 5f, 10f, 15f, 25f)
+        stops.filter { it >= safeMin - 0.01f && it <= safeMax + 0.01f }.distinct()
+    }
+    var mainPresets by remember(safeMin, safeMax) { mutableStateOf(availablePresets.take(3)) }
+    var expanded by remember(safeMin, safeMax) { mutableStateOf(false) }
+    val extras = availablePresets.filterNot { it in mainPresets }.take(2)
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.08f))
+                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
+                .padding(horizontal = 5.dp, vertical = 5.dp)
+                .pointerInput(Unit) { detectTapGestures(onLongPress = { onOpenDial() }) },
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            mainPresets.forEach { preset ->
+                val active = abs(zoomRatio - preset) < 0.15f
+                Box(
+                    modifier = Modifier.size(40.dp)
+                        .clip(CircleShape)
+                        .background(if (active) AccentYellow else Color.White.copy(alpha = 0.12f))
+                        .border(1.dp, if (active) AccentYellow else Color.White.copy(alpha = 0.25f), CircleShape)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                            expanded = true
+                            onPresetSelected(preset)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
+                        color = if (active) Color.Black else Color.White,
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = expanded && extras.isNotEmpty(),
+            enter = expandHorizontally(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Start) + fadeIn(tween(180)),
+            exit = shrinkHorizontally(tween(220, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Start) + fadeOut(tween(140))
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                extras.forEach { preset ->
+                    val active = abs(zoomRatio - preset) < 0.15f
+                    Box(
+                        modifier = Modifier.size(40.dp)
+                            .clip(CircleShape)
+                            .background(if (active) AccentYellow else Color.White.copy(alpha = 0.12f))
+                            .border(1.dp, if (active) AccentYellow else Color.White.copy(alpha = 0.25f), CircleShape)
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                mainPresets = (mainPresets.dropLast(1) + preset).take(3)
+                                expanded = true
+                                onPresetSelected(preset)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
+                            color = if (active) Color.Black else Color.White,
+                            fontSize = 13.sp, fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ZoomTriggerBadge(
     zoomRatio: Float,
     isExpanded: Boolean,
@@ -4786,85 +4868,6 @@ fun IphoneArcZoomDial(
             )
         }
 
-        // Tiga preset utama berada di dalam kapsul. Dua preset lanjutan berada di luar kapsul.
-        // Background, border, ukuran, dan warna aktif mempertahankan gaya preset sebelumnya.
-        Row(
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
-                    .padding(horizontal = 5.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                mainPresets.forEach { preset ->
-                    val isActive = abs(zoomRatio - preset) < 0.15f
-                    Box(
-                        modifier = Modifier.size(40.dp)
-                            .clip(CircleShape)
-                            .background(if (isActive) AccentYellow else Color.White.copy(alpha = 0.12f))
-                            .border(1.dp, if (isActive) AccentYellow else Color.White.copy(alpha = 0.25f), CircleShape)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() }, indication = null
-                            ) {
-                                presetsExpanded = true
-                                onPresetSelected(preset.coerceIn(safeMin, safeMax))
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
-                            color = if (isActive) Color.Black else Color.White,
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-
-            androidx.compose.animation.AnimatedVisibility(
-                visible = presetsExpanded && extraPresets.isNotEmpty(),
-                enter = expandHorizontally(
-                    animationSpec = tween(260, easing = FastOutSlowInEasing),
-                    expandFrom = Alignment.Start
-                ) + fadeIn(animationSpec = tween(180)),
-                exit = shrinkHorizontally(
-                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                    shrinkTowards = Alignment.Start
-                ) + fadeOut(animationSpec = tween(140))
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    extraPresets.forEach { preset ->
-                        val isActive = abs(zoomRatio - preset) < 0.15f
-                        Box(
-                            modifier = Modifier.size(40.dp)
-                                .clip(CircleShape)
-                                .background(if (isActive) AccentYellow else Color.White.copy(alpha = 0.12f))
-                                .border(1.dp, if (isActive) AccentYellow else Color.White.copy(alpha = 0.25f), CircleShape)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() }, indication = null
-                                ) {
-                                    val updated = (mainPresets.dropLast(1) + preset).take(3)
-                                    mainPresets = updated
-                                    presetsExpanded = true
-                                    onPresetSelected(preset.coerceIn(safeMin, safeMax))
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
-                                color = if (isActive) Color.Black else Color.White,
-                                fontSize = 13.sp, fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-        }
         Text(
             text = activeZoomLabel,
             color = AccentYellow,
