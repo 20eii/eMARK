@@ -1473,17 +1473,24 @@ private fun CameraFoundationScreen() {
                                     }
                                 } else {
                                     // Pil tertutup: seluruh area ini 1 tombol (teks eMARK ikut ke-tap).
-                                    Row(
-                                        modifier = Modifier.fillMaxHeight().padding(horizontal = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    Box(
+                                        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "eMARK",
-                                            color = Color.White,
+                                            color = Color(0xFFFFD76A),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.5.sp
+                                            letterSpacing = 0.5.sp,
+                                            textAlign = TextAlign.Center,
+                                            style = TextStyle(
+                                                shadow = Shadow(
+                                                    color = Color(0xFFFFB300).copy(alpha = 0.78f),
+                                                    offset = Offset(0f, 1.5f),
+                                                    blurRadius = 8f
+                                                )
+                                            )
                                         )
                                     }
                                 }
@@ -1512,34 +1519,14 @@ private fun CameraFoundationScreen() {
                     }
                 }
 
-                // Ketukan di luar kartu menutup popup rasio, timer, atau Settings.
-                if (showRatioPopup || showTimerPopup || showSettings) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .zIndex(9f)
-                            .background(if (showSettings) Color.Black.copy(alpha = 0.42f) else Color.Transparent)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                showRatioPopup = false
-                                showTimerPopup = false
-                                showSettings = false
-                                cameraControlsExpanded = false
-                            }
-                    )
-                }
-
-
-                // Popup pilihan rasio di layar atas agar perubahan preview langsung terlihat
+                    // Kapsul rasio selalu tepat di bawah kapsul eMARK, tidak bergantung rasio preview.
                 AnimatedVisibility(
                     visible = showRatioPopup,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
+                        .offset(y = frameTopForHeader + 64.dp)
                         .zIndex(10f)
-                        .statusBarsPadding()
-                        .padding(top = 96.dp, start = 20.dp, end = 20.dp),
+                        .padding(horizontal = 20.dp),
                     enter = fadeIn() + scaleIn(initialScale = 0.95f),
                     exit = fadeOut() + scaleOut(targetScale = 0.95f)
                 ) {
@@ -1561,7 +1548,7 @@ private fun CameraFoundationScreen() {
                         Row(
                             modifier = Modifier
                                 .height(44.dp)
-                                .padding(horizontal = 6.dp),
+                                .padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1600,6 +1587,28 @@ private fun CameraFoundationScreen() {
                         }
                     }
                 }
+
+                // Ketukan di luar kartu menutup popup rasio, timer, atau Settings.
+                if (showRatioPopup || showTimerPopup || showSettings) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .zIndex(9f)
+                            .background(if (showSettings) Color.Black.copy(alpha = 0.42f) else Color.Transparent)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                showRatioPopup = false
+                                showTimerPopup = false
+                                showSettings = false
+                                cameraControlsExpanded = false
+                            }
+                    )
+                }
+
+
+
 
 
                 AnimatedVisibility(
