@@ -4550,16 +4550,17 @@ private fun ZoomPresetSelector(
 ) {
     val safeMin = minZoom.coerceAtLeast(0.1f)
     val safeMax = maxZoom.coerceAtLeast(safeMin).coerceAtMost(25f)
-    val availablePresets = remember(safeMin, safeMax) {
-        val stops = if (safeMin < 0.75f) listOf(0.5f, 1f, 2f, 4f, 10f, 15f, 25f)
-        else listOf(1f, 2f, 5f, 10f, 15f, 25f)
-        // Hanya tampilkan preset standar yang benar-benar berada dalam rentang kamera.
-        // Jangan membuat nilai interpolasi seperti 3.162x sebagai preset baru.
-        stops.filter { it >= safeMin - 0.01f && it <= safeMax + 0.01f }
-            .map { it.coerceIn(safeMin, safeMax) }.distinct()
-    }
-    var mainPresets by remember(safeMin, safeMax) { mutableStateOf(availablePresets.take(3)) }
+    // Susunan preset UI tetap: (1x)(2x)(3x) lalu dua preset tambahan 5x dan 10x.
+    // Perangkat dengan batas zoom lebih rendah tetap menampilkan seluruh pilihan;
+    // nilai yang diminta ke CameraX dibatasi ke kemampuan aktual perangkat.
+    val availablePresets = remember { listOf(1f, 2f, 3f, 5f, 10f) }
+    var mainPresets by remember { mutableStateOf(availablePresets.take(3)) }
     val extras = availablePresets.filterNot { it in mainPresets }.take(2)
+    var selectedPreset by remember { mutableFloatStateOf(1f) }
+    fun selectPreset(preset: Float) {
+        selectedPreset = preset
+        onPresetSelected(preset.coerceIn(safeMin, safeMax))
+    }
 
     Row(
         modifier = modifier,
@@ -4598,7 +4599,7 @@ private fun ZoomPresetSelector(
             verticalAlignment = Alignment.CenterVertically
         ) {
             mainPresets.forEachIndexed { index, preset ->
-                val active = abs(zoomRatio - preset) < 0.15f
+                val active = selectedPreset == preset
                 Box(
                     modifier = Modifier
                         .padding(horizontal = 4.dp)
@@ -4612,7 +4613,7 @@ private fun ZoomPresetSelector(
                         )
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             onExpandedChange(true)
-                            onPresetSelected(preset)
+                            selectPreset(preset)
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -4664,7 +4665,7 @@ private fun ZoomPresetSelector(
                                     else -> (listOf(lowest) + mainPresets.drop(1).dropLast(1) + preset).distinct().take(3)
                                 }
                                 onExpandedChange(true)
-                                onPresetSelected(preset)
+                                selectPreset(preset)
                             },
                         contentAlignment = Alignment.Center
                     ) {
