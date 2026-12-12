@@ -1149,6 +1149,7 @@ private fun CameraFoundationScreen() {
 
         granted -> {
             var headerBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+            var ratioCapsuleBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             var cameraRootPosition by remember { mutableStateOf(Offset.Zero) }
             var zoomPresetBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             Box(
@@ -1156,6 +1157,25 @@ private fun CameraFoundationScreen() {
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.80f))
                     .onGloballyPositioned { cameraRootPosition = it.positionInRoot() }
+                    .pointerInput(cameraControlsExpanded, headerBoundsInRoot, ratioCapsuleBoundsInRoot, cameraRootPosition) {
+                        if (cameraControlsExpanded) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val start = down.position + cameraRootPosition
+                                var moved = false
+                                do {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (event.changes.any { (it.position - down.position).getDistance() > 12f }) moved = true
+                                } while (event.changes.any { it.pressed })
+                                if (!moved &&
+                                    headerBoundsInRoot?.contains(start) != true &&
+                                    ratioCapsuleBoundsInRoot?.contains(start) != true
+                                ) {
+                                    cameraControlsExpanded = false
+                                }
+                            }
+                        }
+                    }
                     .pointerInput(zoomPresetsExpanded, zoomPresetBoundsInRoot, cameraRootPosition) {
                         if (zoomPresetsExpanded) {
                             awaitEachGesture {
@@ -1545,6 +1565,7 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .width(ratioItemWidth * 4 + ratioGap * 3 + 8.dp)
                             .height(44.dp)
+                            .onGloballyPositioned { ratioCapsuleBoundsInRoot = it.boundsInRoot() }
                             .liquidGlassSurface(shape = CircleShape)
                             .padding(4.dp)
                     ) {
