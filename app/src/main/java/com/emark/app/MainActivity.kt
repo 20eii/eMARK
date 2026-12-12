@@ -1649,14 +1649,13 @@ private fun CameraFoundationScreen() {
                             .fillMaxWidth(),
                         contentAlignment = Alignment.BottomCenter
                     ) {
+                        // Area kontrol bawah tetap menyediakan ruang dan inset navigasi,
+                        // tetapi tanpa background, tint, blur, atau border agar preview terlihat penuh.
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .windowInsetsPadding(WindowInsets.navigationBars)
                                 .height(200.dp)
-                                // FIX V3: bottom glass morphism blur — rasio preview tetap terjaga karena
-                                // panel ini hanya overlay di atas preview, BUKAN mengubah ViewPort/crop.
-                                .glassMorphSurface(shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), blurRadius = 30f, tint = Color.Black.copy(alpha = 0.18f))
                         )
                         // Zoom badge + dial melayang di atas panel, di luar Column kontrol bawah.
                         Column(
