@@ -136,6 +136,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -463,6 +464,13 @@ private fun CameraFoundationScreen() {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
+    // FULL mengikuti rasio aktual area preview, bukan rasio 3:4 yang dipakai sebagai fallback.
+    var fullPreviewSize by remember { mutableStateOf(Size(0, 0)) }
+    val fullPreviewAspectRatio = if (fullPreviewSize.width > 0 && fullPreviewSize.height > 0) {
+        fullPreviewSize.width.toFloat() / fullPreviewSize.height.toFloat()
+    } else {
+        3f / 4f
+    }
 
     val permissionsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -566,7 +574,7 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, photoResolution, isRecording) {
+    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, photoResolution, fullPreviewSize, isRecording) {
         // FIX P1-10/11: jangan rebind (dan jangan stop recording) di tengah rekaman.
         // Mode/kamera sudah diblokir di UI saat recording, jadi ini jaring pengaman terakhir.
         if (isRecording) return@LaunchedEffect
@@ -610,11 +618,14 @@ private fun CameraFoundationScreen() {
                         // FIX P0: 4:3 was always landscape Rational(4,3) even in portrait, so
                         // preview/capture crop mismatched. All ratios are now orientation-aware.
                         val isPortrait = targetRotation == Surface.ROTATION_0 || targetRotation == Surface.ROTATION_180
-                        // FIX V3: rasio baru. FULL -> cropRatio null (tanpa ViewPort, tanpa crop).
+                        // FULL mengikuti rasio area preview yang benar-benar terukur.
+                        // ViewPort yang sama diterapkan ke Preview dan ImageCapture agar framing hasil foto cocok.
                         val cropRatio: Rational? = when (ratioKey) {
                             "9:16" -> if (isPortrait) Rational(9, 16) else Rational(16, 9)
                             "1:1" -> Rational(1, 1)
-                            "FULL" -> null
+                            "FULL" -> if (fullPreviewSize.width > 0 && fullPreviewSize.height > 0) {
+                                Rational(fullPreviewSize.width, fullPreviewSize.height)
+                            } else null
                             else -> if (isPortrait) Rational(3, 4) else Rational(4, 3) // 3:4
                         }
 
@@ -1199,7 +1210,8 @@ private fun CameraFoundationScreen() {
                     when (photoAspectRatio) {
                         "9:16" -> 9f / 16f
                         "1:1" -> 1f
-                        "FULL", "3:4" -> 3f / 4f
+                        "FULL" -> fullPreviewAspectRatio
+                        "3:4" -> 3f / 4f
                         else -> 3f / 4f
                     }
                 }
@@ -1209,7 +1221,14 @@ private fun CameraFoundationScreen() {
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 4.dp),
+                        .padding(horizontal = 4.dp)
+                        .onSizeChanged { size ->
+                            if (size.width > 0 && size.height > 0 &&
+                                (fullPreviewSize.width != size.width || fullPreviewSize.height != size.height)
+                            ) {
+                                fullPreviewSize = Size(size.width, size.height)
+                            }
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     val frameWidth = minOf(maxWidth, maxHeight * previewAspectRatio)
