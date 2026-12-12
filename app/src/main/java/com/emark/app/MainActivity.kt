@@ -1725,6 +1725,7 @@ private fun CameraFoundationScreen() {
                                 maxZoom = maxZoom,
                                 onPresetSelected = { zoomRatio = it.coerceIn(minZoom, maxZoom) },
                                 onOpenDial = { showZoomDial = true },
+                                onCloseDial = { showZoomDial = false },
                                 modifier = Modifier.padding(bottom = 2.dp)
                             )
                         }
@@ -4514,6 +4515,7 @@ private fun ZoomPresetSelector(
     maxZoom: Float,
     onPresetSelected: (Float) -> Unit,
     onOpenDial: () -> Unit,
+    onCloseDial: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val safeMin = minZoom.coerceAtLeast(0.1f)
@@ -4534,11 +4536,20 @@ private fun ZoomPresetSelector(
     ) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = 0.08f))
-                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
+                .glassMorphSurface(
+                    shape = RoundedCornerShape(50),
+                    blurRadius = 24f,
+                    tint = Color.White.copy(alpha = 0.12f)
+                )
                 .padding(horizontal = 5.dp, vertical = 5.dp)
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { onOpenDial() }) },
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { onOpenDial() },
+                        onHorizontalDrag = { change, _ -> change.consume() },
+                        onDragEnd = { onCloseDial() },
+                        onDragCancel = { onCloseDial() }
+                    )
+                },
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
