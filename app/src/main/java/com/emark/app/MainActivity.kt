@@ -105,7 +105,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
@@ -1224,18 +1223,22 @@ private fun CameraFoundationScreen() {
                     )
                 }
 
-                // Gradasi atas transparan untuk kontrol glass; preview tetap memenuhi layar.
+                // TOP BAR glass tanpa blur; inset menjaga konten dari notch/status bar.
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .height(140.dp)
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .height(120.dp)
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent)
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.55f),
+                                    Color.Black.copy(alpha = 0.25f),
+                                    Color.Transparent
+                                )
                             )
                         )
-                        .blur(30.dp)
+                        .align(Alignment.TopCenter)
                 )
 
                 if (countdownIsActive && countdownRemaining > 0) {
@@ -1659,13 +1662,17 @@ private fun CameraFoundationScreen() {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(220.dp)
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .height(200.dp)
                                 .background(
                                     Brush.verticalGradient(
-                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = 0.4f),
+                                            Color.Black.copy(alpha = 0.75f)
+                                        )
                                     )
                                 )
-                                .blur(30.dp)
                         )
                         Column(
                             modifier = Modifier
