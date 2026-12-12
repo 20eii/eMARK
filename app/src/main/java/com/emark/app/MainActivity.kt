@@ -1157,7 +1157,7 @@ private fun CameraFoundationScreen() {
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.80f))
                     .onGloballyPositioned { cameraRootPosition = it.positionInRoot() }
-                    .pointerInput(cameraControlsExpanded, headerBoundsInRoot, ratioCapsuleBoundsInRoot, cameraRootPosition) {
+                    .pointerInput(cameraControlsExpanded, showRatioPopup, headerBoundsInRoot, ratioCapsuleBoundsInRoot, cameraRootPosition) {
                         if (cameraControlsExpanded) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -1167,11 +1167,13 @@ private fun CameraFoundationScreen() {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                     if (event.changes.any { (it.position - down.position).getDistance() > 12f }) moved = true
                                 } while (event.changes.any { it.pressed })
-                                if (!moved &&
-                                    headerBoundsInRoot?.contains(start) != true &&
-                                    ratioCapsuleBoundsInRoot?.contains(start) != true
-                                ) {
-                                    cameraControlsExpanded = false
+                                if (!moved && ratioCapsuleBoundsInRoot?.contains(start) != true) {
+                                    // Popup rasio ditutup oleh detektor luar ini; jangan pasang
+                                    // full-screen scrim di atas tombol rasio karena akan mencuri tap.
+                                    if (showRatioPopup) showRatioPopup = false
+                                    if (headerBoundsInRoot?.contains(start) != true) {
+                                        cameraControlsExpanded = false
+                                    }
                                 }
                             }
                         }
@@ -1640,7 +1642,7 @@ private fun CameraFoundationScreen() {
                 }
 
                 // Ketukan di luar kartu menutup popup rasio, timer, atau Settings.
-                if (showRatioPopup || showSettings) {
+                if (showSettings) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
