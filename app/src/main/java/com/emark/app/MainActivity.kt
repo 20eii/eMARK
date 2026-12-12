@@ -1503,35 +1503,15 @@ private fun CameraFoundationScreen() {
                         }
                     }
 
-                    // Pil REC mengikuti sudut kanan atas bingkai preview; bergeser saat menu eMARK dibuka.
-                    AnimatedVisibility(
-                        visible = isRecording,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .offset(
-                                x = 0.dp,
-                                y = frameTopForHeader + 12.dp + animatedRecOffset
-                            )
-                            .zIndex(11f),
-                        enter = fadeIn() + scaleIn(initialScale = 0.88f),
-                        exit = fadeOut() + scaleOut(targetScale = 0.9f)
-                    ) {
-                        RecordingStatusPill(
-                            elapsedSeconds = recordingElapsedSeconds,
-                            dotAlpha = if (recordingDotVisible) 1f else 0.22f
-                        )
-                    }
-                    }
-                }
-
-                    // Kapsul rasio selalu tepat di bawah kapsul eMARK, tidak bergantung rasio preview.
+                    // Kapsul rasio menjadi bagian kontrol kamera, tepat di bawah kapsul eMARK.
                 AnimatedVisibility(
                     visible = showRatioPopup,
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .offset(y = 64.dp)
-                        .zIndex(10f)
-                        .padding(horizontal = 20.dp),
+                        .offset(
+                            x = frameLeftForHeader + (frameWidthForHeader - (60.dp * 4 + 2.dp * 3 + 8.dp)) / 2,
+                            y = frameTopForHeader + 64.dp
+                        )
+                        .zIndex(10f),
                     enter = fadeIn() + scaleIn(initialScale = 0.95f),
                     exit = fadeOut() + scaleOut(targetScale = 0.95f)
                 ) {
@@ -1607,6 +1587,28 @@ private fun CameraFoundationScreen() {
                                 }
                             }
                         }
+                    }
+                }
+
+
+                    // Pil REC mengikuti sudut kanan atas bingkai preview; bergeser saat menu eMARK dibuka.
+                    AnimatedVisibility(
+                        visible = isRecording,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .offset(
+                                x = 0.dp,
+                                y = frameTopForHeader + 12.dp + animatedRecOffset
+                            )
+                            .zIndex(11f),
+                        enter = fadeIn() + scaleIn(initialScale = 0.88f),
+                        exit = fadeOut() + scaleOut(targetScale = 0.9f)
+                    ) {
+                        RecordingStatusPill(
+                            elapsedSeconds = recordingElapsedSeconds,
+                            dotAlpha = if (recordingDotVisible) 1f else 0.22f
+                        )
+                    }
                     }
                 }
 
