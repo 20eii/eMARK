@@ -426,6 +426,7 @@ private fun CameraFoundationScreen() {
     var minZoom by remember { mutableFloatStateOf(1.0f) }
     var maxZoom by remember { mutableFloatStateOf(1.0f) }
     var showZoomDial by remember { mutableStateOf(false) }
+    var zoomPresetsExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(isRecording) {
         if (isRecording) {
@@ -1716,6 +1717,7 @@ private fun CameraFoundationScreen() {
                                     onPresetSelected = {
                                         zoomRatio = it.coerceIn(minZoom, maxZoom)
                                     },
+                                    onOutsidePresetTap = { zoomPresetsExpanded = false },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -1723,7 +1725,13 @@ private fun CameraFoundationScreen() {
                                 zoomRatio = zoomRatio,
                                 minZoom = minZoom,
                                 maxZoom = maxZoom,
+                                expanded = zoomPresetsExpanded,
+                                onExpandedChange = { zoomPresetsExpanded = it },
                                 onPresetSelected = { zoomRatio = it.coerceIn(minZoom, maxZoom) },
+                                onZoomDrag = { dragAmount ->
+                                    val range = (maxZoom - minZoom).coerceAtLeast(0.1f)
+                                    zoomRatio = (zoomRatio + (dragAmount / 220f) * range).coerceIn(minZoom, maxZoom)
+                                },
                                 onOpenDial = { showZoomDial = true },
                                 onCloseDial = { showZoomDial = false },
                                 modifier = Modifier.padding(bottom = 2.dp)
@@ -4513,7 +4521,10 @@ private fun ZoomPresetSelector(
     zoomRatio: Float,
     minZoom: Float,
     maxZoom: Float,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
     onPresetSelected: (Float) -> Unit,
+    onZoomDrag: (Float) -> Unit,
     onOpenDial: () -> Unit,
     onCloseDial: () -> Unit,
     modifier: Modifier = Modifier
@@ -4526,7 +4537,6 @@ private fun ZoomPresetSelector(
         stops.filter { it >= safeMin - 0.01f && it <= safeMax + 0.01f }.distinct()
     }
     var mainPresets by remember(safeMin, safeMax) { mutableStateOf(availablePresets.take(3)) }
-    var expanded by remember(safeMin, safeMax) { mutableStateOf(false) }
     val extras = availablePresets.filterNot { it in mainPresets }.take(2)
 
     Row(
@@ -4543,10 +4553,13 @@ private fun ZoomPresetSelector(
                 )
                 .height(28.dp)
                 .padding(0.dp)
-                .pointerInput(Unit) {
+                .pointerInput(safeMin, safeMax) {
                     detectHorizontalDragGestures(
                         onDragStart = { onOpenDial() },
-                        onHorizontalDrag = { change, _ -> change.consume() },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            onZoomDrag(dragAmount)
+                        },
                         onDragEnd = { onCloseDial() },
                         onDragCancel = { onCloseDial() }
                     )
@@ -4554,15 +4567,20 @@ private fun ZoomPresetSelector(
             horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            mainPresets.forEach { preset ->
+            mainPresets.forEachIndexed { index, preset ->
                 val active = abs(zoomRatio - preset) < 0.15f
                 Box(
-                    modifier = Modifier.size(28.dp)
-                        .clip(CircleShape)
-                        .background(if (active) AccentYellow else Color.White.copy(alpha = 0.12f))
-                        .border(1.dp, if (active) AccentYellow else Color.White.copy(alpha = 0.25f), CircleShape)
+                    modifier = Modifier
+                        .size(28.dp)
+                        .then(
+                            if (active) Modifier
+                                .clip(CircleShape)
+                                .background(AccentYellow)
+                                .border(1.dp, AccentYellow, CircleShape)
+                            else Modifier
+                        )
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                            expanded = true
+                            onExpandedChange(true)
                             onPresetSelected(preset)
                         },
                     contentAlignment = Alignment.Center
@@ -4570,7 +4588,11 @@ private fun ZoomPresetSelector(
                     Text(
                         text = if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
                         color = if (active) Color.Black else Color.White,
-                        fontSize = 10.sp, fontWeight = FontWeight.Bold
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
@@ -4585,13 +4607,22 @@ private fun ZoomPresetSelector(
                 extras.forEach { preset ->
                     val active = abs(zoomRatio - preset) < 0.15f
                     Box(
-                        modifier = Modifier.size(28.dp)
-                            .clip(CircleShape)
-                            .background(if (active) AccentYellow else Color.White.copy(alpha = 0.12f))
-                            .border(1.dp, if (active) AccentYellow else Color.White.copy(alpha = 0.25f), CircleShape)
+                        modifier = Modifier
+                            .size(28.dp)
+                            .glassMorphSurface(
+                                shape = CircleShape,
+                                blurRadius = 18f,
+                                tint = if (active) AccentYellow.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.12f)
+                            )
+                            .border(1.dp, if (active) AccentYellow else Color.White.copy(alpha = 0.30f), CircleShape)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                mainPresets = (mainPresets.dropLast(1) + preset).take(3)
-                                expanded = true
+                                val lowest = mainPresets.firstOrNull() ?: availablePresets.firstOrNull()
+                                mainPresets = when {
+                                    lowest == null -> listOf(preset)
+                                    mainPresets.size < 2 -> (listOf(lowest) + preset).distinct().take(3)
+                                    else -> (listOf(lowest) + mainPresets.drop(1).dropLast(1) + preset).distinct().take(3)
+                                }
+                                onExpandedChange(true)
                                 onPresetSelected(preset)
                             },
                         contentAlignment = Alignment.Center
@@ -4599,7 +4630,11 @@ private fun ZoomPresetSelector(
                         Text(
                             text = if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
                             color = if (active) Color.Black else Color.White,
-                            fontSize = 10.sp, fontWeight = FontWeight.Bold
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -4680,6 +4715,7 @@ fun IphoneArcZoomDial(
     maxZoom: Float,
     onZoomChange: (Float) -> Unit,
     onPresetSelected: (Float) -> Unit,
+    onOutsidePresetTap: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val safeMin = minZoom.coerceAtLeast(0.1f)
@@ -4713,6 +4749,9 @@ fun IphoneArcZoomDial(
         modifier = modifier
             .fillMaxWidth()
             .height(174.dp)
+            .pointerInput(onOutsidePresetTap) {
+                detectTapGestures(onTap = { onOutsidePresetTap() })
+            }
             .pointerInput(safeMin, safeMax) {
                 detectHorizontalDragGestures { change, dragAmount ->
                     change.consume()
