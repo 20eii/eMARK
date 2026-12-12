@@ -5225,7 +5225,7 @@ private fun renderVideoWithWatermark(
             listOf(BitmapOverlay.createStaticBitmapOverlay(overlayBitmap))
         )
         val edited = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(sourceFile)))
-            .setEffects(Effects(listOf(overlayEffect)))
+            .setEffects(Effects(emptyList(), listOf(overlayEffect)))
             .build()
         val transformer = Transformer.Builder(context)
             .addListener(object : Transformer.Listener {
