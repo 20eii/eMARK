@@ -26,6 +26,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Rational
+import android.view.Surface
 import android.util.Size
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -41,6 +42,9 @@ import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
+import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.ViewPort
 import androidx.camera.extensions.ExtensionMode
 import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -75,9 +79,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -222,13 +228,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         setContent {
             MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = ScreenBlack) {
+                Surface(modifier = Modifier.fillMaxSize(), color = Color.Transparent) {
                     CameraFoundationScreen()
                 }
             }
@@ -335,13 +343,6 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(cameraControlsExpanded, granted) {
-        if (cameraControlsExpanded && granted) {
-            delay(1_000L)
-            cameraControlsExpanded = false
-        }
-    }
-
     BackHandler(enabled = showLogoStudio) {
         showLogoStudio = false
     }
@@ -374,10 +375,6 @@ private fun CameraFoundationScreen() {
     var latestMediaUri by remember { mutableStateOf<Uri?>(null) }
     var latestThumbBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
-    var focusIndicatorPosition by remember { mutableStateOf(Offset.Zero) }
-    var showFocusIndicator by remember { mutableStateOf(false) }
-    var focusAnimationSequence by remember { mutableIntStateOf(0) }
-
     var zoomRatio by remember { mutableFloatStateOf(1.0f) }
     var minZoom by remember { mutableFloatStateOf(1.0f) }
     var maxZoom by remember { mutableFloatStateOf(1.0f) }
@@ -405,14 +402,6 @@ private fun CameraFoundationScreen() {
             }
         } else {
             recordingDotVisible = true
-        }
-    }
-
-    LaunchedEffect(focusAnimationSequence) {
-        if (focusAnimationSequence > 0) {
-            showFocusIndicator = true
-            delay(850L)
-            showFocusIndicator = false
         }
     }
 
@@ -549,24 +538,48 @@ private fun CameraFoundationScreen() {
                 @Suppress("DEPRECATION")
                 fun bindCamera(selector: CameraSelector) {
                     try {
-                        val targetAspect = if (photoAspectRatio == "16:9" || selectedMode == "VIDEO") {
+                        // Video selalu 16:9; foto mengikuti rasio yang dipilih pengguna.
+                        val ratioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
+                        val targetAspect = if (ratioKey == "16:9") {
                             AspectRatio.RATIO_16_9
                         } else {
                             AspectRatio.RATIO_4_3
                         }
-
-                        val preview = Preview.Builder()
-                            .setTargetAspectRatio(targetAspect)
-                            .build()
-                            .also {
-                                it.surfaceProvider = previewView.surfaceProvider
-                            }
-
-                        val ratio = when (photoAspectRatio) {
-                            "16:9" -> Rational(16, 9)
+                        val targetRotation = previewView.display?.rotation ?: Surface.ROTATION_0
+                        // ViewPort memakai rasio sesuai orientasi tampilan. Pada portrait,
+                        // 16:9 menjadi 9:16 agar crop tidak memaksa preview terlihat zoom.
+                        val cropRatio = when (ratioKey) {
+                            "16:9" -> if (
+                                targetRotation == Surface.ROTATION_0 ||
+                                targetRotation == Surface.ROTATION_180
+                            ) Rational(9, 16) else Rational(16, 9)
                             "1:1" -> Rational(1, 1)
                             else -> Rational(4, 3)
                         }
+
+                        // Preview dan hasil capture memakai viewport crop yang sama.
+                        val viewPort = when (ratioKey) {
+                            "16:9", "1:1" -> ViewPort.Builder(cropRatio, targetRotation)
+                                .setScaleType(ViewPort.FILL_CENTER)
+                                .build()
+                            else -> null
+                        }
+
+                        fun createPreviewUseCase(): Preview {
+                            return Preview.Builder()
+                                .setTargetAspectRatio(targetAspect)
+                                .build()
+                                .also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                        }
+
+                        fun createUseCaseGroup(previewUseCase: Preview, captureUseCase: UseCase): UseCaseGroup {
+                            return UseCaseGroup.Builder()
+                                .addUseCase(previewUseCase)
+                                .addUseCase(captureUseCase)
+                                .apply { viewPort?.let { setViewPort(it) } }
+                                .build()
+                        }
+
                         // Coba resolusi pilihan pengguna terlebih dahulu. Jika HAL perangkat menolak
                         // ukuran tersebut saat binding, CameraX diulang dengan resolusi kompatibel.
                         val targetPhotoSize = if (photoResolution == "12MP") {
@@ -585,7 +598,9 @@ private fun CameraFoundationScreen() {
                                 }
                             )
                             .build()
-                            .apply { setCropAspectRatio(ratio) }
+                            .apply {
+                                if (viewPort == null) setCropAspectRatio(cropRatio)
+                            }
 
                         val recorder = Recorder.Builder()
                             .setQualitySelector(QualitySelector.from(Quality.FHD, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
@@ -594,14 +609,16 @@ private fun CameraFoundationScreen() {
 
                         cameraProvider.unbindAll()
                         val binding = if (selectedMode == "VIDEO") {
+                            val videoGroup = createUseCaseGroup(createPreviewUseCase(), builtVideoCapture)
                             Pair(
-                                cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, builtVideoCapture),
+                                cameraProvider.bindToLifecycle(lifecycleOwner, selector, videoGroup),
                                 null
                             )
                         } else {
                             try {
+                                val photoGroup = createUseCaseGroup(createPreviewUseCase(), preferredImageCapture)
                                 Pair(
-                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, preferredImageCapture),
+                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, photoGroup),
                                     preferredImageCapture
                                 )
                             } catch (_: Exception) {
@@ -617,9 +634,12 @@ private fun CameraFoundationScreen() {
                                         }
                                     )
                                     .build()
-                                    .apply { setCropAspectRatio(ratio) }
+                                    .apply {
+                                        if (viewPort == null) setCropAspectRatio(cropRatio)
+                                    }
+                                val fallbackGroup = createUseCaseGroup(createPreviewUseCase(), fallbackImageCapture)
                                 Pair(
-                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, fallbackImageCapture),
+                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, fallbackGroup),
                                     fallbackImageCapture
                                 )
                             }
@@ -635,12 +655,22 @@ private fun CameraFoundationScreen() {
                         minZoom = newMin
                         maxZoom = newMax
                         zoomRatio = zoomRatio.coerceIn(newMin, newMax)
-                        boundCamera.cameraControl.setZoomRatio(zoomRatio)
+                        try {
+                            boundCamera.cameraControl.setZoomRatio(zoomRatio)
+                        } catch (_: Exception) {
+                        }
 
-                        if (boundCamera.cameraInfo.hasFlashUnit() && !useFrontCamera && !nightModeEnabled) {
-                            boundCamera.cameraControl.enableTorch(selectedMode == "VIDEO" && flashMode == "ON")
-                        } else {
-                            boundCamera.cameraControl.enableTorch(false)
+                        val hasFlash = try {
+                            boundCamera.cameraInfo.hasFlashUnit()
+                        } catch (_: Exception) {
+                            false
+                        }
+                        try {
+                            boundCamera.cameraControl.enableTorch(
+                                hasFlash && selectedMode == "VIDEO" && flashMode == "ON" &&
+                                    !useFrontCamera && !nightModeEnabled
+                            )
+                        } catch (_: Exception) {
                         }
                     } catch (exception: Exception) {
                         cameraInstance = null
@@ -687,24 +717,37 @@ private fun CameraFoundationScreen() {
     }
 
     LaunchedEffect(zoomRatio, cameraInstance) {
-        try {
-            cameraInstance?.cameraControl?.setZoomRatio(zoomRatio)
-        } catch (_: Exception) {
+        cameraInstance?.let { cam ->
+            try {
+                cam.cameraControl.setZoomRatio(zoomRatio)
+            } catch (_: Exception) {
+            }
         }
     }
 
     LaunchedEffect(flashMode, imageCapture, cameraInstance, useFrontCamera, nightModeEnabled, selectedMode) {
+        val captureFlashMode = when (flashMode) {
+            "ON" -> ImageCapture.FLASH_MODE_ON
+            "OFF" -> ImageCapture.FLASH_MODE_OFF
+            else -> ImageCapture.FLASH_MODE_AUTO
+        }
         try {
-            imageCapture?.flashMode = when (flashMode) {
-                "ON" -> ImageCapture.FLASH_MODE_ON
-                "OFF" -> ImageCapture.FLASH_MODE_OFF
-                else -> ImageCapture.FLASH_MODE_AUTO
-            }
-            val cam = cameraInstance ?: return@LaunchedEffect
-            val torchEnabled = selectedMode == "VIDEO" && flashMode == "ON" &&
-                cam.cameraInfo.hasFlashUnit() && !useFrontCamera && !nightModeEnabled
-            cam.cameraControl.enableTorch(torchEnabled)
+            imageCapture?.flashMode = captureFlashMode
         } catch (_: Exception) {
+        }
+
+        cameraInstance?.let { cam ->
+            val hasFlash = try {
+                cam.cameraInfo.hasFlashUnit()
+            } catch (_: Exception) {
+                false
+            }
+            val torchEnabled = hasFlash && selectedMode == "VIDEO" && flashMode == "ON" &&
+                !useFrontCamera && !nightModeEnabled
+            try {
+                cam.cameraControl.enableTorch(torchEnabled)
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -1130,75 +1173,11 @@ private fun CameraFoundationScreen() {
 
 
         granted -> {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
-                val activeRatioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
-                val portraitAspectRatio = when (activeRatioKey) {
-                    "16:9" -> 9f / 16f
-                    "1:1" -> 1f
-                    else -> 3f / 4f
-                }
-                val previewAspectRatio = if (maxWidth > maxHeight) {
-                    1f / portraitAspectRatio
-                } else {
-                    portraitAspectRatio
-                }
-                val screenAspectRatio = maxWidth / maxHeight
-                val targetWidth: androidx.compose.ui.unit.Dp
-                val targetHeight: androidx.compose.ui.unit.Dp
-                if (screenAspectRatio > previewAspectRatio) {
-                    targetHeight = maxHeight
-                    targetWidth = maxHeight * previewAspectRatio
-                } else {
-                    targetWidth = maxWidth
-                    targetHeight = maxWidth / previewAspectRatio
-                }
-
-                val previewWidth by animateDpAsState(
-                    targetValue = targetWidth,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                    label = "preview_width"
-                )
-                val previewHeight by animateDpAsState(
-                    targetValue = targetHeight,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                    label = "preview_height"
-                )
-
+            Box(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
-                        .size(previewWidth, previewHeight)
-                        .align(Alignment.Center)
+                        .fillMaxSize()
                         .clipToBounds()
-                        .pointerInput(cameraInstance) {
-                            detectTapGestures { tapOffset ->
-                                cameraControlsExpanded = false
-                                showRatioPopup = false
-                                showTimerPopup = false
-
-                                focusIndicatorPosition = tapOffset
-                                focusAnimationSequence += 1
-
-                                val currentCamera = cameraInstance
-                                if (currentCamera != null) {
-                                    try {
-                                        val meteringPoint = previewView.meteringPointFactory.createPoint(
-                                            tapOffset.x,
-                                            tapOffset.y
-                                        )
-                                        val focusAction = FocusMeteringAction.Builder(meteringPoint)
-                                            .setAutoCancelDuration(3, TimeUnit.SECONDS)
-                                            .build()
-                                        currentCamera.cameraControl.startFocusAndMetering(focusAction)
-                                    } catch (exception: Exception) {
-                                        Toast.makeText(
-                                            context,
-                                            "Fokus otomatis tidak tersedia pada titik ini",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                }
-                            }
-                        }
                 ) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
@@ -1237,12 +1216,30 @@ private fun CameraFoundationScreen() {
                         )
                     }
 
-                    FocusReticle(
-                        visible = showFocusIndicator,
-                        position = focusIndicatorPosition,
-                        modifier = Modifier.fillMaxSize()
+                    SafeTapFocus(
+                        previewView = previewView,
+                        camera = cameraInstance,
+                        modifier = Modifier.matchParentSize()
                     )
                 }
+
+                // TOP BAR glass tanpa blur; inset menjaga konten dari notch/status bar.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .height(120.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.55f),
+                                    Color.Black.copy(alpha = 0.25f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                        .align(Alignment.TopCenter)
+                )
 
                 if (countdownIsActive && countdownRemaining > 0) {
                     Box(
@@ -1291,9 +1288,13 @@ private fun CameraFoundationScreen() {
                             modifier = Modifier
                                 .offset(x = animatedHeaderOffset)
                                 .animateContentSize(
-                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+                                    animationSpec = spring(
+                                        dampingRatio = 0.92f,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
                                 )
                                 .liquidGlassSurface(shape = RoundedCornerShape(50))
+                                .height(28.dp)
                                 .padding(horizontal = 10.dp, vertical = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -1313,8 +1314,16 @@ private fun CameraFoundationScreen() {
                                     ) + fadeIn(animationSpec = tween(180, delayMillis = 50)),
                                     exit = shrinkHorizontally(
                                         shrinkTowards = Alignment.Start,
-                                        animationSpec = tween(280, easing = FastOutSlowInEasing)
-                                    ) + fadeOut(animationSpec = tween(120))
+                                        animationSpec = tween(
+                                            durationMillis = 360,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    ) + fadeOut(
+                                        animationSpec = tween(
+                                            durationMillis = 240,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    )
                                 ) {
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1420,7 +1429,8 @@ private fun CameraFoundationScreen() {
                                             showTimerPopup = false
                                             cameraControlsExpanded = true
                                         }
-                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                        .height(28.dp)
+                                        .padding(horizontal = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
@@ -1641,21 +1651,36 @@ private fun CameraFoundationScreen() {
                     }
                 }
 
-                // Panel bawah mengikuti layout revisi: Galeri, PHOTO/VIDEO, shutter, dan switch kamera.
+                // Layer scrim berdiri sendiri di belakang kontrol bawah; dial tetap di layer preview transparan.
                 if (!showTemplateEditor) {
-                    Column(
+                    Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(BottomPanelTop, BottomPanelBottom)
-                                )
-                            )
-                            .navigationBarsPadding()
-                            .padding(horizontal = 22.dp, vertical = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.BottomCenter
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .height(200.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = 0.4f),
+                                            Color.Black.copy(alpha = 0.75f)
+                                        )
+                                    )
+                                )
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 22.dp, vertical = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                         AnimatedVisibility(
                             visible = showZoomDial,
                             enter = fadeIn() + scaleIn(initialScale = 0.92f),
@@ -1760,6 +1785,7 @@ private fun CameraFoundationScreen() {
                                     }
                                 }
                         )
+                        }
                     }
                 }
 
@@ -1863,12 +1889,13 @@ private fun RecordingStatusPill(
 
     Row(
         modifier = Modifier
+            .height(28.dp)
             .liquidGlassSurface(
                 shape = RoundedCornerShape(50),
                 topColor = Color(0xCC26282D),
                 bottomColor = Color(0xB816181C)
             )
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1895,45 +1922,111 @@ private fun RecordingStatusPill(
 }
 
 @Composable
-private fun FocusReticle(
-    visible: Boolean,
-    position: Offset,
+private fun FocusBox(pos: Offset) {
+    val boxSize = 80.dp
+    val stroke = 2.dp
+    val corner = 0.3f
+    val density = LocalDensity.current
+    val sizePx = with(density) { boxSize.toPx() }
+    val half = sizePx / 2f
+
+    Box(
+        modifier = Modifier
+            .offset { IntOffset((pos.x - half).toInt(), (pos.y - half).toInt()) }
+            .requiredSize(boxSize)
+            .clipToBounds()
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val w = sizePx
+            val c = w * corner
+            val s = stroke.toPx()
+            val yellow = Color(0xFFFFEB3B)
+
+            // kiri atas
+            drawLine(yellow, Offset(0f, 0f), Offset(c, 0f), s, StrokeCap.Round)
+            drawLine(yellow, Offset(0f, 0f), Offset(0f, c), s, StrokeCap.Round)
+            // kanan atas
+            drawLine(yellow, Offset(w, 0f), Offset(w - c, 0f), s, StrokeCap.Round)
+            drawLine(yellow, Offset(w, 0f), Offset(w, c), s, StrokeCap.Round)
+            // kiri bawah
+            drawLine(yellow, Offset(0f, w), Offset(c, w), s, StrokeCap.Round)
+            drawLine(yellow, Offset(0f, w), Offset(0f, w - c), s, StrokeCap.Round)
+            // kanan bawah
+            drawLine(yellow, Offset(w, w), Offset(w - c, w), s, StrokeCap.Round)
+            drawLine(yellow, Offset(w, w), Offset(w, w - c), s, StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun SafeTapFocus(
+    previewView: PreviewView,
+    camera: Camera?,
     modifier: Modifier = Modifier
 ) {
-    val density = LocalDensity.current
-    val left = with(density) { position.x.toDp() - 28.dp }
-    val top = with(density) { position.y.toDp() - 28.dp }
+    var showUi by remember { mutableStateOf(false) }
+    var tapPos by remember { mutableStateOf(Offset.Zero) }
+    val scope = rememberCoroutineScope()
 
-    AnimatedVisibility(
-        visible = visible,
-        modifier = modifier,
-        enter = fadeIn() + scaleIn(initialScale = 0.72f),
-        exit = fadeOut() + scaleOut(targetScale = 1.16f)
+    var scale by remember { mutableStateOf(1.5f) }
+    val animatedScale by animateFloatAsState(
+        targetValue = scale,
+        animationSpec = tween(200),
+        label = "focus"
+    )
+
+    Box(
+        modifier
+            // 1. TAP TO FOCUS
+            .pointerInput(camera, previewView) {
+                detectTapGestures { offset ->
+                    tapPos = offset
+                    showUi = true
+                    scale = 1.5f
+
+                    try {
+                        val factory = previewView.meteringPointFactory
+                        val point = factory.createPoint(offset.x, offset.y)
+                        val action = FocusMeteringAction.Builder(point)
+                            .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                            .build()
+                        camera?.cameraControl?.startFocusAndMetering(action)
+                    } catch (_: Exception) {}
+
+                    scope.launch {
+                        scale = 1f
+                        delay(200)
+                        scale = 0.9f
+                        delay(2500)
+                        showUi = false
+                    }
+                }
+            }
+            // 2. PINCH TO ZOOM (pisah, jadi nggak bentrok)
+            .pointerInput(camera) {
+                detectTransformGestures { _, _, zoom, _ ->
+                    val cam = camera ?: return@detectTransformGestures
+                    val state = cam.cameraInfo.zoomState.value ?: return@detectTransformGestures
+                    val newZoom = (state.zoomRatio * zoom).coerceIn(
+                        1f,
+                        state.maxZoomRatio
+                    )
+                    cam.cameraControl.setZoomRatio(newZoom)
+                }
+            }
     ) {
-        Canvas(
-            modifier = Modifier
-                .offset(x = left, y = top)
-                .size(56.dp)
-        ) {
-            val arm = size.width * 0.27f
-            val strokeWidth = 2.dp.toPx()
-            val color = AccentYellow
-            val x2 = size.width
-            val y2 = size.height
-
-            drawLine(color, Offset(0f, arm), Offset(0f, 0f), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(0f, 0f), Offset(arm, 0f), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(x2 - arm, 0f), Offset(x2, 0f), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(x2, 0f), Offset(x2, arm), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(0f, y2 - arm), Offset(0f, y2), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(0f, y2), Offset(arm, y2), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(x2 - arm, y2), Offset(x2, y2), strokeWidth, cap = StrokeCap.Round)
-            drawLine(color, Offset(x2, y2), Offset(x2, y2 - arm), strokeWidth, cap = StrokeCap.Round)
-            drawCircle(
-                color = color.copy(alpha = 0.85f),
-                radius = 2.dp.toPx(),
-                center = Offset(size.width / 2f, size.height / 2f)
-            )
+        if (showUi) {
+            Box(
+                Modifier
+                    .offset { IntOffset((tapPos.x - 40).toInt(), (tapPos.y - 40).toInt()) }
+                    .size(80.dp)
+                    .graphicsLayer {
+                        scaleX = animatedScale
+                        scaleY = animatedScale
+                    }
+            ) {
+                FocusBox(Offset(40f, 40f))
+            }
         }
     }
 }

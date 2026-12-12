@@ -2,9 +2,9 @@ name: eMARK Rebuild Android CI
 
 on:
   push:
-    branches: [rebuild]
+    branches: [rebuild, fix/zoom-scrim-safe]
   pull_request:
-    branches: [rebuild]
+    branches: [rebuild, fix/recovery-build-324]
   workflow_dispatch:
 
 permissions:
