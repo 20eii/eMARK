@@ -160,11 +160,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import org.json.JSONObject
 import androidx.media3.common.Effect
-import androidx.media3.common.Effects
+import androidx.media3.transformer.Effects
 import androidx.media3.common.MediaItem
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
-import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Transformer
 import java.net.HttpURLConnection
@@ -5221,13 +5220,9 @@ private fun renderVideoWithWatermark(
         // Dipanggil dari Dispatchers.IO di caller (sudah begitu di toggleVideoRecording).
         val latch = java.util.concurrent.CountDownLatch(1)
         var exportError: Exception? = null
-        // Overlay bitmap sudah dibuat seukuran frame 1080p; gunakan settings default
-        // agar bitmap dipetakan penuh ke frame tanpa transform tambahan.
-        val overlaySettings = StaticOverlaySettings.Builder()
-            .setAlphaScale(1f)
-            .build()
+        // Gunakan overload default yang tersedia di Media3 1.5.1.
         val overlayEffect = OverlayEffect(
-            listOf(BitmapOverlay.createStaticBitmapOverlay(overlayBitmap, overlaySettings))
+            listOf(BitmapOverlay.createStaticBitmapOverlay(overlayBitmap))
         )
         val edited = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(sourceFile)))
             .setEffects(Effects(listOf(overlayEffect)))
@@ -5241,7 +5236,6 @@ private fun renderVideoWithWatermark(
         transformer.start(edited, out.absolutePath)
         val ok = latch.await(120, java.util.concurrent.TimeUnit.SECONDS)
         overlayBitmap.recycle()
-        transformer.release()
         if (!ok || exportError != null || !out.exists() || out.length() <= 0L) { out.delete(); null } else out
     } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }
 }
