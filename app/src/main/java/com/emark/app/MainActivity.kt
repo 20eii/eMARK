@@ -1375,15 +1375,16 @@ private fun CameraFoundationScreen() {
                                 // Klik SELURUH pil: tutup = buka menu, buka = tutup menu.
                                 // Ikon di dalam tetap menang (nested clickable inner mengalahkan outer).
                                 .clickable(
+                                    enabled = !cameraControlsExpanded,
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = ripple(bounded = true)
                                 ) {
-                                    if (!cameraControlsExpanded) {
-                                        showSettings = false; showRatioPopup = false; showTimerPopup = false
-                                        cameraControlsExpanded = true
-                                    } else {
-                                        cameraControlsExpanded = false
-                                    }
+                                    // Pil tertutup dapat dibuka dengan tap. Saat terbuka,
+                                    // hanya tombol X yang boleh menutupnya.
+                                    showSettings = false
+                                    showRatioPopup = false
+                                    showTimerPopup = false
+                                    cameraControlsExpanded = true
                                 }
                         ) {
                             // Layer kaca di belakang: blur saja, TIDAK ikut hit-test konten.
