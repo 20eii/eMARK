@@ -124,6 +124,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -1217,12 +1218,7 @@ private fun CameraFoundationScreen() {
                     SafeTapFocus(
                         previewView = previewView,
                         camera = cameraInstance,
-                        modifier = Modifier.matchParentSize(),
-                        onTap = {
-                            cameraControlsExpanded = false
-                            showRatioPopup = false
-                            showTimerPopup = false
-                        }
+                        modifier = Modifier.matchParentSize()
                     )
                 }
 
@@ -1957,117 +1953,88 @@ private fun FocusBox(pos: Offset) {
 private fun SafeTapFocus(
     previewView: PreviewView,
     camera: Camera?,
-    modifier: Modifier = Modifier,
-    onTap: () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
     var showUi by remember { mutableStateOf(false) }
     var tapPos by remember { mutableStateOf(Offset.Zero) }
-    var tapSequence by remember { mutableIntStateOf(0) }
-    var scale by remember { mutableFloatStateOf(1.5f) }
+    val scope = rememberCoroutineScope()
+
+    // untuk animasi
+    var scale by remember { mutableStateOf(1.5f) }
     val animatedScale by animateFloatAsState(
         targetValue = scale,
         animationSpec = tween(200),
         label = "focus"
     )
 
-    LaunchedEffect(tapSequence) {
-        if (tapSequence > 0) {
-            scale = 1f
-            delay(200L)
-            scale = 0.9f
-            delay(2_500L)
-            showUi = false
-        }
-    }
-
     Box(
-        modifier = modifier.pointerInput(camera, previewView) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                var multiTouchGesture = false
-                var pinchStarted = false
-                var targetZoom = 1f
+        modifier
+            .pointerInput(camera, previewView) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitFirstDown(false)
+                        var zoom = 1f
+                        var pan = Offset.Zero
 
-                do {
-                    val event = awaitPointerEvent()
-                    val pressedCount = event.changes.count { it.pressed }
+                        // deteksi pinch atau tap
+                        val isPinch = event.changes.size > 1
 
-                    if (pressedCount >= 2) {
-                        multiTouchGesture = true
-                        val cam = camera
-                        if (cam != null) {
-                            val zoomState = cam.cameraInfo.zoomState.value
-                            if (!pinchStarted) {
-                                targetZoom = zoomState?.zoomRatio ?: 1f
-                                pinchStarted = true
+                        if (!isPinch) {
+                            // TAP TO FOCUS
+                            val offset = event.position
+                            tapPos = offset
+                            showUi = true
+                            scale = 1.5f
+
+                            try {
+                                val factory = previewView.meteringPointFactory
+                                val point = factory.createPoint(offset.x, offset.y)
+                                camera?.cameraControl?.startFocusAndMetering(
+                                    FocusMeteringAction.Builder(point).build()
+                                )
+                            } catch (e: Exception) {}
+
+                            scope.launch {
+                                scale = 1f
+                                delay(200)
+                                scale = 0.9f
+                                delay(2500)
+                                showUi = false
                             }
+                            waitForUpOrCancellation()
+                        } else {
+                            // PINCH TO ZOOM
+                            do {
+                                val e = awaitPointerEvent()
+                                val zoomChange = e.calculateZoom()
+                                zoom *= zoomChange
 
-                            val zoomChange = event.calculateZoom()
-                            if (zoomChange.isFinite() && zoomChange > 0f) {
-                                targetZoom *= zoomChange
-                                val minZoom = zoomState?.minZoomRatio ?: 1f
-                                val maxZoom = zoomState?.maxZoomRatio ?: 5f
-                                try {
-                                    cam.cameraControl.setZoomRatio(
-                                        targetZoom.coerceIn(minZoom, maxZoom)
-                                    )
-                                } catch (_: Exception) {
-                                    // Abaikan perubahan zoom yang tidak didukung perangkat.
-                                }
-                            }
-                        }
-                    }
+                                val current = camera?.cameraInfo?.zoomState?.value
+                                val newZoom = (current?.zoomRatio ?: 1f) * zoom
+                                val maxZoom = current?.maxZoomRatio ?: 5f
 
-                    event.changes.forEach { change ->
-                        if (change.pressed) change.consume()
-                    }
-                } while (event.changes.any { it.pressed })
-
-                if (!multiTouchGesture) {
-                    // TAP TO FOCUS: posisi sentuhan relatif terhadap overlay yang sama
-                    // ukurannya dengan PreviewView.
-                    onTap()
-                    tapPos = down.position
-                    showUi = true
-                    scale = 1.5f
-                    tapSequence += 1
-
-                    camera?.let { cam ->
-                        previewView.post {
-                            if (previewView.width > 0 && previewView.height > 0) {
-                                try {
-                                    val point = previewView.meteringPointFactory
-                                        .createPoint(down.position.x, down.position.y)
-                                    val action = FocusMeteringAction.Builder(point)
-                                        .setAutoCancelDuration(3, TimeUnit.SECONDS)
-                                        .build()
-                                    cam.cameraControl.startFocusAndMetering(action)
-                                } catch (_: Exception) {
-                                    // Beberapa kamera dapat menolak permintaan fokus.
-                                }
-                            }
+                                camera?.cameraControl?.setZoomRatio(
+                                    newZoom.coerceIn(1f, maxZoom)
+                                )
+                                zoom = 1f
+                            } while (e.changes.any { it.pressed })
                         }
                     }
                 }
             }
-        }
     ) {
         if (showUi) {
+            // pakai animatedScale biar ada efek ngecil
             Box(
                 Modifier
-                    .offset {
-                        IntOffset(
-                            (tapPos.x - 40f).toInt(),
-                            (tapPos.y - 40f).toInt()
-                        )
-                    }
+                    .offset { IntOffset((tapPos.x - 40).toInt(), (tapPos.y - 40).toInt()) }
                     .size(80.dp)
                     .graphicsLayer {
                         scaleX = animatedScale
                         scaleY = animatedScale
                     }
             ) {
-                FocusBox(Offset(40f, 40f))
+                FocusBox(Offset(40f, 40f)) // gambar di tengah
             }
         }
     }
