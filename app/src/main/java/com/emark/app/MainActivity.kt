@@ -87,6 +87,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.positionChange
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -133,6 +134,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -1139,10 +1143,26 @@ private fun CameraFoundationScreen() {
 
 
         granted -> {
+            var headerBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+            var cameraRootPosition by remember { mutableStateOf(Offset.Zero) }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.70f))
+                    .onGloballyPositioned { cameraRootPosition = it.positionInRoot() }
+                    .pointerInput(cameraControlsExpanded, headerBoundsInRoot, cameraRootPosition) {
+                        if (cameraControlsExpanded) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val rootPoint = down.position + cameraRootPosition
+                                val startedInsidePill = headerBoundsInRoot?.contains(rootPoint) == true
+                                do {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                } while (event.changes.any { it.pressed })
+                                if (!startedInsidePill) cameraControlsExpanded = false
+                            }
+                        }
+                    }
             ) {
                 val previewAspectRatio = if (selectedMode == "VIDEO") {
                     9f / 16f
@@ -1267,12 +1287,24 @@ private fun CameraFoundationScreen() {
                 )
 
                 if (!showTemplateEditor) {
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val frameWidthForHeader = minOf(maxWidth, maxHeight * previewAspectRatio)
+                    val frameHeightForHeader = frameWidthForHeader / previewAspectRatio
+                    val frameLeftForHeader = (maxWidth - frameWidthForHeader) / 2f
+                    val frameTopForHeader = (maxHeight - frameHeightForHeader) / 2f
+                    val headerHorizontalInset = 12.dp
+                    val expandedHeaderWidth = (frameWidthForHeader - headerHorizontalInset * 2).coerceAtLeast(0.dp)
+                    val animatedHeaderWidth by animateDpAsState(
+                        targetValue = if (cameraControlsExpanded) expandedHeaderWidth else 104.dp,
+                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
+                        label = "header_width"
+                    )
                     Box(
                         modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .statusBarsPadding()
-                            .padding(start = 16.dp, top = 40.dp)
+                            .offset(x = frameLeftForHeader + headerHorizontalInset, y = frameTopForHeader + 12.dp)
+                            .width(animatedHeaderWidth)
                             .zIndex(10f)
+                            .onGloballyPositioned { headerBoundsInRoot = it.boundsInRoot() }
                     ) {
                         // FIX V4 — PIL eMARK, 4 bug sentuhan diperbaiki sekaligus:
                         // (1) DULU: clickable cuma nempel di Row dalam (tinggi 28dp, lebar ngepas teks) -> area
@@ -1288,6 +1320,7 @@ private fun CameraFoundationScreen() {
                             modifier = Modifier
                                 .offset(x = animatedHeaderOffset)
                                 .height(44.dp)
+                                .fillMaxWidth()
                                 .animateContentSize(
                                     animationSpec = spring(
                                         dampingRatio = 0.88f,
@@ -1436,14 +1469,15 @@ private fun CameraFoundationScreen() {
                         }
                     }
 
-                    // Pil REC terpisah di tengah; saat header terbuka ia naik agar tidak bertumpuk.
+                    // Pil REC mengikuti sudut kanan atas bingkai preview; bergeser saat menu eMARK dibuka.
                     AnimatedVisibility(
                         visible = isRecording,
                         modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .statusBarsPadding()
-                            .padding(top = 40.dp)
-                            .offset(y = animatedRecOffset)
+                            .align(Alignment.TopEnd)
+                            .offset(
+                                x = -(frameWidthForHeader - frameLeftForHeader - headerHorizontalInset),
+                                y = frameTopForHeader + 12.dp + animatedRecOffset
+                            )
                             .zIndex(11f),
                         enter = fadeIn() + scaleIn(initialScale = 0.88f),
                         exit = fadeOut() + scaleOut(targetScale = 0.9f)
@@ -1452,6 +1486,7 @@ private fun CameraFoundationScreen() {
                             elapsedSeconds = recordingElapsedSeconds,
                             dotAlpha = if (recordingDotVisible) 1f else 0.22f
                         )
+                    }
                     }
                 }
 
