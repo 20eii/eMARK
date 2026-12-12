@@ -1395,6 +1395,12 @@ private fun CameraFoundationScreen() {
                             modifier = Modifier
                                 .offset(x = animatedHeaderOffset)
                                 .height(44.dp)
+                                .animateContentSize(
+                                    animationSpec = spring(
+                                        dampingRatio = 0.88f,
+                                        stiffness = 420f
+                                    )
+                                )
                                 .clip(RoundedCornerShape(50))
                                 // Klik SELURUH pil: tutup = buka menu, buka = tutup menu.
                                 // Ikon di dalam tetap menang (nested clickable inner mengalahkan outer).
@@ -1431,14 +1437,8 @@ private fun CameraFoundationScreen() {
                                     )
                                     AnimatedVisibility(
                                         visible = cameraControlsExpanded,
-                                        enter = expandHorizontally(
-                                            expandFrom = Alignment.Start,
-                                            animationSpec = tween(380, easing = FastOutSlowInEasing)
-                                        ) + fadeIn(animationSpec = tween(180, delayMillis = 50)),
-                                        exit = shrinkHorizontally(
-                                            shrinkTowards = Alignment.Start,
-                                            animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
-                                        ) + fadeOut(animationSpec = tween(240))
+                                        enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)),
+                                        exit = fadeOut(animationSpec = tween(160, easing = FastOutSlowInEasing))
                                     ) {
                                         Row(
                                             horizontalArrangement = Arrangement.spacedBy(2.dp),
