@@ -367,10 +367,6 @@ private fun CameraFoundationScreen() {
     var latestMediaUri by remember { mutableStateOf<Uri?>(null) }
     var latestThumbBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
-    var focusIndicatorPosition by remember { mutableStateOf(Offset.Zero) }
-    var showFocusIndicator by remember { mutableStateOf(false) }
-    var focusAnimationSequence by remember { mutableIntStateOf(0) }
-
     var zoomRatio by remember { mutableFloatStateOf(1.0f) }
     var minZoom by remember { mutableFloatStateOf(1.0f) }
     var maxZoom by remember { mutableFloatStateOf(1.0f) }
@@ -398,14 +394,6 @@ private fun CameraFoundationScreen() {
             }
         } else {
             recordingDotVisible = true
-        }
-    }
-
-    LaunchedEffect(focusAnimationSequence) {
-        if (focusAnimationSequence > 0) {
-            showFocusIndicator = true
-            delay(850L)
-            showFocusIndicator = false
         }
     }
 
@@ -1185,40 +1173,6 @@ private fun CameraFoundationScreen() {
                         .size(previewWidth, previewHeight)
                         .align(Alignment.Center)
                         .clipToBounds()
-                        .pointerInput(cameraInstance) {
-                            detectTapGestures { tapOffset ->
-                                cameraControlsExpanded = false
-                                showRatioPopup = false
-                                showTimerPopup = false
-
-                                focusIndicatorPosition = tapOffset
-                                focusAnimationSequence += 1
-
-                                previewView.post {
-                                    if (previewView.width <= 0 || previewView.height <= 0) return@post
-
-                                    cameraInstance?.let { cam ->
-                                        try {
-                                            val factory = previewView.meteringPointFactory
-                                            val point = factory.createPoint(
-                                                tapOffset.x,
-                                                tapOffset.y
-                                            )
-                                            val focusAction = FocusMeteringAction.Builder(point)
-                                                .setAutoCancelDuration(3, TimeUnit.SECONDS)
-                                                .build()
-                                            cam.cameraControl.startFocusAndMetering(focusAction)
-                                        } catch (_: Exception) {
-                                            Toast.makeText(
-                                                context,
-                                                "Fokus otomatis tidak tersedia pada titik ini",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    }
-                                }
-                            }
-                        }
                 ) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
@@ -1257,10 +1211,15 @@ private fun CameraFoundationScreen() {
                         )
                     }
 
-                    FocusReticle(
-                        visible = showFocusIndicator,
-                        position = focusIndicatorPosition,
-                        modifier = Modifier.fillMaxSize()
+                    SafeTapFocus(
+                        previewView = previewView,
+                        camera = cameraInstance,
+                        modifier = Modifier.matchParentSize(),
+                        onTap = {
+                            cameraControlsExpanded = false
+                            showRatioPopup = false
+                            showTimerPopup = false
+                        }
                     )
                 }
 
@@ -1940,49 +1899,93 @@ private fun RecordingStatusPill(
 }
 
 @Composable
-private fun FocusReticle(
-    visible: Boolean,
-    position: Offset,
-    modifier: Modifier = Modifier
-) {
-    AnimatedVisibility(
-        visible = visible,
-        modifier = modifier,
-        enter = fadeIn() + scaleIn(initialScale = 0.72f),
-        exit = fadeOut() + scaleOut(targetScale = 1.16f)
+private fun FocusBox(pos: Offset) {
+    val boxSize = 80.dp
+    val stroke = 2.dp
+    val corner = 0.3f
+    val density = LocalDensity.current
+    val sizePx = with(density) { boxSize.toPx() }
+    val half = sizePx / 2f
+
+    Box(
+        modifier = Modifier
+            .offset { IntOffset((pos.x - half).toInt(), (pos.y - half).toInt()) }
+            .requiredSize(boxSize)
+            .clipToBounds()
     ) {
-        val boxSize = 80.dp
-        val stroke = 2.dp
-        val corner = 0.3f
-        val density = LocalDensity.current
-        val sizePx = with(density) { boxSize.toPx() }
-        val half = sizePx / 2f
+        Canvas(Modifier.matchParentSize()) {
+            val w = sizePx
+            val c = w * corner
+            val s = stroke.toPx()
+            val yellow = Color(0xFFFFEB3B)
 
-        Box(
-            modifier = Modifier
-                .offset { IntOffset((position.x - half).toInt(), (position.y - half).toInt()) }
-                .requiredSize(boxSize)
-                .clipToBounds()
-        ) {
-            Canvas(Modifier.matchParentSize()) {
-                val w = sizePx
-                val c = w * corner
-                val s = stroke.toPx()
-                val yellow = Color(0xFFFFEB3B)
+            // kiri atas
+            drawLine(yellow, Offset(0f, 0f), Offset(c, 0f), s, StrokeCap.Round)
+            drawLine(yellow, Offset(0f, 0f), Offset(0f, c), s, StrokeCap.Round)
+            // kanan atas
+            drawLine(yellow, Offset(w, 0f), Offset(w - c, 0f), s, StrokeCap.Round)
+            drawLine(yellow, Offset(w, 0f), Offset(w, c), s, StrokeCap.Round)
+            // kiri bawah
+            drawLine(yellow, Offset(0f, w), Offset(c, w), s, StrokeCap.Round)
+            drawLine(yellow, Offset(0f, w), Offset(0f, w - c), s, StrokeCap.Round)
+            // kanan bawah
+            drawLine(yellow, Offset(w, w), Offset(w - c, w), s, StrokeCap.Round)
+            drawLine(yellow, Offset(w, w), Offset(w, w - c), s, StrokeCap.Round)
+        }
+    }
+}
 
-                // kiri atas
-                drawLine(yellow, Offset(0f, 0f), Offset(c, 0f), s, StrokeCap.Round)
-                drawLine(yellow, Offset(0f, 0f), Offset(0f, c), s, StrokeCap.Round)
-                // kanan atas
-                drawLine(yellow, Offset(w, 0f), Offset(w - c, 0f), s, StrokeCap.Round)
-                drawLine(yellow, Offset(w, 0f), Offset(w, c), s, StrokeCap.Round)
-                // kiri bawah
-                drawLine(yellow, Offset(0f, w), Offset(c, w), s, StrokeCap.Round)
-                drawLine(yellow, Offset(0f, w), Offset(0f, w - c), s, StrokeCap.Round)
-                // kanan bawah
-                drawLine(yellow, Offset(w, w), Offset(w - c, w), s, StrokeCap.Round)
-                drawLine(yellow, Offset(w, w), Offset(w, w - c), s, StrokeCap.Round)
+@Composable
+private fun SafeTapFocus(
+    previewView: PreviewView,
+    camera: Camera?,
+    modifier: Modifier = Modifier,
+    onTap: () -> Unit = {}
+) {
+    var showUi by remember { mutableStateOf(false) }
+    var tapPos by remember { mutableStateOf(Offset.Zero) }
+    var tapSequence by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(tapSequence) {
+        if (tapSequence > 0) {
+            delay(3_000L)
+            showUi = false
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .pointerInput(camera, previewView) {
+                detectTapGestures { offset ->
+                    onTap()
+                    val cam = camera ?: return@detectTapGestures
+
+                    // Offset berasal dari overlay yang ukurannya sama dengan PreviewView.
+                    tapPos = offset
+                    showUi = true
+                    tapSequence += 1
+
+                    previewView.post {
+                        if (previewView.width <= 0 || previewView.height <= 0) {
+                            return@post
+                        }
+
+                        try {
+                            val factory = previewView.meteringPointFactory
+                            val point = factory.createPoint(offset.x, offset.y)
+                            val action = FocusMeteringAction.Builder(point)
+                                .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                                .build()
+                            cam.cameraControl.startFocusAndMetering(action)
+                        } catch (_: Exception) {
+                            // Perangkat/preview tertentu dapat menolak permintaan metering.
+                        }
+                    }
+                }
             }
+    ) {
+        if (showUi) {
+            FocusBox(tapPos)
         }
     }
 }
