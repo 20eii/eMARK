@@ -1715,7 +1715,6 @@ private fun CameraFoundationScreen() {
                                     onZoomChange = { zoomRatio = it.coerceIn(minZoom, maxZoom) },
                                     onPresetSelected = {
                                         zoomRatio = it.coerceIn(minZoom, maxZoom)
-                                        showZoomDial = false
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -4619,9 +4618,12 @@ fun IphoneArcZoomDial(
     // Preset tetap memakai rentang zoom perangkat; daftar ini adalah titik pilihan UI,
     // bukan klaim jumlah lensa optik. Maksimal lima titik ditampilkan.
     val availablePresets = remember(safeMin, safeMax) {
-        listOf(0.5f, 1f, 2f, 4f, 5f, 10f, 15f, 25f)
-            .filter { it >= safeMin - 0.01f && it <= safeMax + 0.01f }
-            .distinct()
+        val stops = if (safeMin < 0.75f) {
+            listOf(0.5f, 1f, 2f, 4f, 10f, 15f, 25f)
+        } else {
+            listOf(1f, 2f, 5f, 10f, 15f, 25f)
+        }
+        stops.filter { it >= safeMin - 0.01f && it <= safeMax + 0.01f }.distinct()
     }
     var mainPresets by remember(safeMin, safeMax) {
         mutableStateOf(availablePresets.take(3))
