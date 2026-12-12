@@ -104,6 +104,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
@@ -229,13 +230,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         setContent {
             MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = ScreenBlack) {
+                Surface(modifier = Modifier.fillMaxSize(), color = Color.Transparent) {
                     CameraFoundationScreen()
                 }
             }
@@ -1168,44 +1171,10 @@ private fun CameraFoundationScreen() {
 
 
         granted -> {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
-                val activeRatioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
-                val portraitAspectRatio = when (activeRatioKey) {
-                    "16:9" -> 9f / 16f
-                    "1:1" -> 1f
-                    else -> 3f / 4f
-                }
-                val previewAspectRatio = if (maxWidth > maxHeight) {
-                    1f / portraitAspectRatio
-                } else {
-                    portraitAspectRatio
-                }
-                val screenAspectRatio = maxWidth / maxHeight
-                val targetWidth: androidx.compose.ui.unit.Dp
-                val targetHeight: androidx.compose.ui.unit.Dp
-                if (screenAspectRatio > previewAspectRatio) {
-                    targetHeight = maxHeight
-                    targetWidth = maxHeight * previewAspectRatio
-                } else {
-                    targetWidth = maxWidth
-                    targetHeight = maxWidth / previewAspectRatio
-                }
-
-                val previewWidth by animateDpAsState(
-                    targetValue = targetWidth,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                    label = "preview_width"
-                )
-                val previewHeight by animateDpAsState(
-                    targetValue = targetHeight,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                    label = "preview_height"
-                )
-
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
-                        .size(previewWidth, previewHeight)
-                        .align(Alignment.Center)
+                        .fillMaxSize()
                         .clipToBounds()
                 ) {
                     AndroidView(
@@ -1256,6 +1225,20 @@ private fun CameraFoundationScreen() {
                         }
                     )
                 }
+
+                // Gradasi atas transparan untuk kontrol glass; preview tetap memenuhi layar.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(140.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent)
+                            )
+                        )
+                        .blur(30.dp)
+                )
 
                 if (countdownIsActive && countdownRemaining > 0) {
                     Box(
@@ -1678,12 +1661,13 @@ private fun CameraFoundationScreen() {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(100.dp)
+                                .height(220.dp)
                                 .background(
                                     Brush.verticalGradient(
-                                        colors = listOf(Color.Transparent, BottomPanelTop, BottomPanelBottom)
+                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))
                                     )
                                 )
+                                .blur(30.dp)
                         )
                         Column(
                             modifier = Modifier
