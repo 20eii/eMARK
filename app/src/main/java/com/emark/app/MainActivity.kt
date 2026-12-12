@@ -1874,12 +1874,13 @@ private fun RecordingStatusPill(
 
     Row(
         modifier = Modifier
+            .height(28.dp)
             .liquidGlassSurface(
                 shape = RoundedCornerShape(50),
                 topColor = Color(0xCC26282D),
                 bottomColor = Color(0xB816181C)
             )
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
