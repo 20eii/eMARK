@@ -1,11 +1,15 @@
-// FIX: root settings — sebelumnya tidak dikirim, jadi versi plugin tidak terpusat & rawan mismatch.
+// FIX: root settings — pin plugin versions and centralize dependency versions.
 pluginManagement {
+    plugins {
+        id("com.android.application") version "8.7.3"
+        id("org.jetbrains.kotlin.android") version "2.0.21"
+        id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
+    }
     repositories { google(); mavenCentral(); gradlePluginPortal() }
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories { google(); mavenCentral() }
-    // FIX: Version Catalog terpusat. Semua versi di 1 tempat -> CameraX/Media3/Compose tidak bentrok.
     versionCatalogs { create("libs") { from(files("gradle/libs.versions.toml")) } }
 }
 rootProject.name = "eMARK"
