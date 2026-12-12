@@ -128,6 +128,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -163,6 +164,7 @@ import androidx.media3.common.Effects
 import androidx.media3.common.MediaItem
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Transformer
 import java.net.HttpURLConnection
@@ -225,7 +227,7 @@ private fun Modifier.glassMorphSurface(
     .background(tint)
     .graphicsLayer {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            renderEffect = android.graphics.RenderEffect.createBlurEffect(blurRadius, blurRadius, android.graphics.Shader.TileMode.CLAMP)
+            renderEffect = android.graphics.RenderEffect.createBlurEffect(blurRadius, blurRadius, android.graphics.Shader.TileMode.CLAMP).asComposeRenderEffect()
         }
         compositingStrategy = CompositingStrategy.Offscreen
     }
@@ -5219,9 +5221,13 @@ private fun renderVideoWithWatermark(
         // Dipanggil dari Dispatchers.IO di caller (sudah begitu di toggleVideoRecording).
         val latch = java.util.concurrent.CountDownLatch(1)
         var exportError: Exception? = null
-        val matrix = android.graphics.Matrix() // identity: overlay sudah seukuran frame 1080p
+        // Overlay bitmap sudah dibuat seukuran frame 1080p; gunakan settings default
+        // agar bitmap dipetakan penuh ke frame tanpa transform tambahan.
+        val overlaySettings = StaticOverlaySettings.Builder()
+            .setAlphaScale(1f)
+            .build()
         val overlayEffect = OverlayEffect(
-            listOf(BitmapOverlay.createStaticBitmapOverlay(overlayBitmap, matrix, 1f))
+            listOf(BitmapOverlay.createStaticBitmapOverlay(overlayBitmap, overlaySettings))
         )
         val edited = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(sourceFile)))
             .setEffects(Effects(listOf(overlayEffect)))
