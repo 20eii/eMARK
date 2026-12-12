@@ -27,7 +27,6 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Rational
 import android.util.Size
-import android.view.Surface
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.media3.common.util.UnstableApi
