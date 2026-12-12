@@ -1172,7 +1172,7 @@ private fun CameraFoundationScreen() {
 
 
         granted -> {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
