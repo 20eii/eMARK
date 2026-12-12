@@ -314,7 +314,6 @@ private fun CameraFoundationScreen() {
     var cameraControlsExpanded by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
     var showRatioPopup by remember { mutableStateOf(false) }
-    var showTimerPopup by remember { mutableStateOf(false) }
     var showTemplateEditor by remember { mutableStateOf(false) }
     var showAddLogoScreen by remember { mutableStateOf(false) }
     var showLogoStudio by remember { mutableStateOf(false) }
@@ -329,7 +328,7 @@ private fun CameraFoundationScreen() {
         mutableStateOf(cameraPreferences.getBoolean("grid_enabled", false))
     }
     var timerSeconds by remember {
-        mutableIntStateOf(cameraPreferences.getInt("timer_seconds", 0).takeIf { it in listOf(0, 3, 10) } ?: 0)
+        mutableIntStateOf(cameraPreferences.getInt("timer_seconds", 0).takeIf { it in listOf(0, 3, 5, 10) } ?: 0)
     }
     var shutterSoundEnabled by remember {
         mutableStateOf(cameraPreferences.getBoolean("shutter_sound_enabled", false))
@@ -1361,8 +1360,7 @@ private fun CameraFoundationScreen() {
                                     indication = ripple(bounded = true)
                                 ) {
                                     if (!cameraControlsExpanded) {
-                                        showSettings = false; showRatioPopup = false; showTimerPopup = false
-                                        cameraControlsExpanded = true
+                                        showSettings = false; showRatioPopup = false; cameraControlsExpanded = true
                                     } else {
                                         cameraControlsExpanded = false
                                     }
@@ -1402,22 +1400,45 @@ private fun CameraFoundationScreen() {
                                                 active = showTemplateEditor,
                                                 onClick = {
                                                     cancelPhotoCountdown()
-                                                    showTimerPopup = false
                                                     showRatioPopup = false
                                                     showSettings = false
                                                     cameraControlsExpanded = false
                                                     showTemplateEditor = true
                                                 }
                                             )
-                                            TopCameraIcon(
-                                                kind = "timer",
-                                                active = timerSeconds > 0 || showTimerPopup,
-                                                onClick = {
-                                                    showRatioPopup = false
-                                                    showSettings = false
-                                                    showTimerPopup = !showTimerPopup
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                TopCameraIcon(
+                                                    kind = "timer",
+                                                    active = timerSeconds > 0,
+                                                    onClick = {
+                                                        timerSeconds = when (timerSeconds) {
+                                                            0 -> 3
+                                                            3 -> 5
+                                                            5 -> 10
+                                                            else -> 0
+                                                        }
+                                                        cameraPreferences.edit()
+                                                            .putInt("timer_seconds", timerSeconds)
+                                                            .apply()
+                                                    }
+                                                )
+                                                AnimatedVisibility(
+                                                    visible = timerSeconds > 0,
+                                                    enter = fadeIn() + expandHorizontally(),
+                                                    exit = fadeOut() + shrinkHorizontally()
+                                                ) {
+                                                    Text(
+                                                        text = "${timerSeconds}s",
+                                                        color = AccentYellow,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(end = 4.dp)
+                                                    )
                                                 }
-                                            )
+                                            }
                                             TopCameraIcon(
                                                 kind = "flash",
                                                 active = flashMode != "OFF",
@@ -1459,7 +1480,6 @@ private fun CameraFoundationScreen() {
                                                 active = showRatioPopup,
                                                 onClick = {
                                                     showSettings = false
-                                                    showTimerPopup = false
                                                     showRatioPopup = !showRatioPopup
                                                 }
                                             )
@@ -1468,7 +1488,6 @@ private fun CameraFoundationScreen() {
                                                 active = showSettings,
                                                 onClick = {
                                                     cancelPhotoCountdown()
-                                                    showTimerPopup = false
                                                     showRatioPopup = false
                                                     cameraControlsExpanded = false
                                                     showSettings = !showSettings
@@ -1613,7 +1632,7 @@ private fun CameraFoundationScreen() {
                 }
 
                 // Ketukan di luar kartu menutup popup rasio, timer, atau Settings.
-                if (showRatioPopup || showTimerPopup || showSettings) {
+                if (showRatioPopup || showSettings) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1624,7 +1643,6 @@ private fun CameraFoundationScreen() {
                                 indication = null
                             ) {
                                 showRatioPopup = false
-                                showTimerPopup = false
                                 showSettings = false
                                 cameraControlsExpanded = false
                             }
@@ -1635,79 +1653,6 @@ private fun CameraFoundationScreen() {
 
 
 
-                AnimatedVisibility(
-                    visible = showTimerPopup,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .zIndex(10f)
-                        .statusBarsPadding()
-                        .padding(top = 96.dp, start = 20.dp, end = 20.dp),
-                    enter = fadeIn() + scaleIn(initialScale = 0.95f),
-                    exit = fadeOut() + scaleOut(targetScale = 0.95f)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .liquidGlassSurface(
-                                shape = RoundedCornerShape(20.dp),
-                                topColor = Color(0xEB24272D),
-                                bottomColor = Color(0xEB15171B)
-                            )
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {}
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("TIMER FOTO", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                "Selesai",
-                                color = AccentYellow,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { showTimerPopup = false }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf(0, 3, 10).forEach { seconds ->
-                                val selected = timerSeconds == seconds
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (selected) AccentYellow.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.08f))
-                                        .border(1.dp, if (selected) AccentYellow else Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
-                                        .clickable {
-                                            timerSeconds = seconds
-                                            cameraPreferences.edit().putInt("timer_seconds", seconds).apply()
-                                            showTimerPopup = false
-                                        }
-                                        .padding(vertical = 12.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (seconds == 0) "Off" else "$seconds dtk",
-                                        color = if (selected) AccentYellow else Color.White,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
 
                 // Layer scrim berdiri sendiri di belakang kontrol bawah; dial tetap di layer preview transparan.
                 if (!showTemplateEditor) {
