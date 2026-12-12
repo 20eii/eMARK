@@ -1249,7 +1249,7 @@ private fun CameraFoundationScreen() {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black)
+                    .background(Color.Black.copy(alpha = 0.70f))
             ) {
                 val previewAspectRatio = if (selectedMode == "VIDEO") {
                     9f / 16f
