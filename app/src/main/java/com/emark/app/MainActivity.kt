@@ -79,6 +79,9 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -118,6 +121,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -386,6 +392,7 @@ private fun CameraFoundationScreen() {
     var minZoom by remember { mutableFloatStateOf(1.0f) }
     var maxZoom by remember { mutableFloatStateOf(1.0f) }
     var showZoomDial by remember { mutableStateOf(false) }
+    var zoomDialBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
 
     LaunchedEffect(isRecording) {
         if (isRecording) {
@@ -1158,7 +1165,24 @@ private fun CameraFoundationScreen() {
 
 
         granted -> {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ScreenBlack)) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ScreenBlack)
+                    .pointerInput(showZoomDial, zoomDialBounds) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(
+                                pass = PointerEventPass.Initial,
+                                requireUnconsumed = false
+                            )
+                            val dialBounds = zoomDialBounds
+                            if (showZoomDial && (dialBounds == null || !dialBounds.contains(down.position))) {
+                                showZoomDial = false
+                            }
+                            waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                        }
+                    }
+            ) {
                 val cameraHazeState = remember { HazeState() }
                 val activeRatioKey = if (selectedMode == "VIDEO") "16:9" else photoAspectRatio
                 val portraitAspectRatio = when (activeRatioKey) {
@@ -1785,7 +1809,9 @@ private fun CameraFoundationScreen() {
                                 minZoom = minZoom,
                                 maxZoom = maxZoom,
                                 onZoomChange = { zoomRatio = it.coerceIn(minZoom, maxZoom) },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onGloballyPositioned { zoomDialBounds = it.boundsInRoot() }
                             )
                         }
                     }
