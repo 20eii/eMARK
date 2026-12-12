@@ -1293,7 +1293,7 @@ private fun CameraFoundationScreen() {
                     val frameLeftForHeader = (maxWidth - frameWidthForHeader) / 2f
                     val frameTopForHeader = (maxHeight - frameHeightForHeader) / 2f
                     val headerHorizontalInset = 12.dp
-                    val expandedHeaderWidth = (frameWidthForHeader - headerHorizontalInset * 2).coerceAtLeast(0.dp)
+                    val expandedHeaderWidth = (frameWidthForHeader - headerHorizontalInset * 2 - if (isRecording) 14.dp else 0.dp).coerceAtLeast(0.dp)
                     val animatedHeaderWidth by animateDpAsState(
                         targetValue = if (cameraControlsExpanded) expandedHeaderWidth else 104.dp,
                         animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
@@ -1367,7 +1367,8 @@ private fun CameraFoundationScreen() {
                                         exit = fadeOut(animationSpec = tween(160, easing = FastOutSlowInEasing))
                                     ) {
                                         Row(
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            modifier = Modifier.weight(1f),
+                                            horizontalArrangement = Arrangement.SpaceEvenly,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             TopCameraIcon(
