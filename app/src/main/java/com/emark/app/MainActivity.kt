@@ -1284,9 +1284,13 @@ private fun CameraFoundationScreen() {
                             modifier = Modifier
                                 .offset(x = animatedHeaderOffset)
                                 .animateContentSize(
-                                    animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+                                    animationSpec = spring(
+                                        dampingRatio = 0.92f,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
                                 )
                                 .liquidGlassSurface(shape = RoundedCornerShape(50))
+                                .height(28.dp)
                                 .padding(horizontal = 10.dp, vertical = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -1306,8 +1310,16 @@ private fun CameraFoundationScreen() {
                                     ) + fadeIn(animationSpec = tween(180, delayMillis = 50)),
                                     exit = shrinkHorizontally(
                                         shrinkTowards = Alignment.Start,
-                                        animationSpec = tween(280, easing = FastOutSlowInEasing)
-                                    ) + fadeOut(animationSpec = tween(120))
+                                        animationSpec = tween(
+                                            durationMillis = 360,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    ) + fadeOut(
+                                        animationSpec = tween(
+                                            durationMillis = 240,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    )
                                 ) {
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(5.dp),
