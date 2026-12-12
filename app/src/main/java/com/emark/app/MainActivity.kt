@@ -1362,12 +1362,12 @@ private fun CameraFoundationScreen() {
                                         onClick = { cameraControlsExpanded = false }
                                     )
                                     AnimatedVisibility(
+                                        modifier = Modifier.weight(1f),
                                         visible = cameraControlsExpanded,
                                         enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)),
                                         exit = fadeOut(animationSpec = tween(160, easing = FastOutSlowInEasing))
                                     ) {
                                         Row(
-                                            modifier = Modifier.weight(1f),
                                             horizontalArrangement = Arrangement.SpaceEvenly,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
