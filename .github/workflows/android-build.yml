@@ -2,7 +2,7 @@ name: eMARK Rebuild Android CI
 
 on:
   push:
-    branches: [rebuild]
+    branches: [rebuild, fix/backup-c579a60-functional-stability]
   pull_request:
     branches: [rebuild]
   workflow_dispatch:

@@ -1,3 +1,4 @@
+// Media3 Transformer and Effect modules provide frame-level permanent video watermark export.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -34,5 +35,9 @@ dependencies {
     implementation("androidx.camera:camera-extensions:1.4.1")
     implementation("androidx.camera:camera-lifecycle:1.4.1")
     implementation("androidx.camera:camera-view:1.4.1")
+    implementation("androidx.media3:media3-common:1.5.1")
+    implementation("androidx.media3:media3-effect:1.5.1")
+    implementation("androidx.media3:media3-transformer:1.5.1")
+    implementation("dev.chrisbanes.haze:haze:1.2.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
