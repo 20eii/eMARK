@@ -1168,7 +1168,7 @@ private fun CameraFoundationScreen() {
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.80f))
                     .onGloballyPositioned { cameraRootPosition = it.positionInRoot() }
-                    .pointerInput(cameraControlsExpanded, headerBoundsInRoot, ratioCapsuleBoundsInRoot, cameraRootPosition) {
+                    .pointerInput(cameraControlsExpanded, showRatioPopup, headerBoundsInRoot, ratioCapsuleBoundsInRoot, cameraRootPosition) {
                         if (cameraControlsExpanded) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -1182,7 +1182,12 @@ private fun CameraFoundationScreen() {
                                     headerBoundsInRoot?.contains(start) != true &&
                                     ratioCapsuleBoundsInRoot?.contains(start) != true
                                 ) {
-                                    cameraControlsExpanded = false
+                                    if (showRatioPopup) {
+                                        // Tap di luar popup hanya menutup popup, bukan meruntuhkan header.
+                                        showRatioPopup = false
+                                    } else {
+                                        cameraControlsExpanded = false
+                                    }
                                 }
                             }
                         }
@@ -1338,7 +1343,12 @@ private fun CameraFoundationScreen() {
                 )
 
                 if (!showTemplateEditor) {
-                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            // Parent kontrol harus berada di atas scrim luar agar opsi rasio menerima tap.
+                            .zIndex(if (showRatioPopup) 10f else 0f)
+                    ) {
                     val frameWidthForHeader = minOf(maxWidth, maxHeight * previewAspectRatio)
                     val frameHeightForHeader = frameWidthForHeader / previewAspectRatio
                     val frameLeftForHeader = (maxWidth - frameWidthForHeader) / 2f
@@ -1524,23 +1534,19 @@ private fun CameraFoundationScreen() {
                                 } else {
                                     // Pil tertutup: seluruh area ini 1 tombol (teks eMARK ikut ke-tap).
                                     Box(
-                                        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                                        modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "eMARK",
-                                            color = Color(0xFFFFD76A),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.5.sp,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            color = Color.White,
+                                            fontSize = 23.sp,
+                                            fontWeight = FontWeight.Black,
+                                            letterSpacing = 0.2.sp,
                                             textAlign = TextAlign.Center,
-                                            style = TextStyle(
-                                                shadow = Shadow(
-                                                    color = Color(0xFFFFB300).copy(alpha = 0.78f),
-                                                    offset = Offset(0f, 1.5f),
-                                                    blurRadius = 8f
-                                                )
-                                            )
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
