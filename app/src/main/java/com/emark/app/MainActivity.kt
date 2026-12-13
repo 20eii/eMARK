@@ -2952,17 +2952,6 @@ private fun WatermarkTemplateEditorOverlay(
                         Text("Atur elemen watermark sesuai kebutuhan", color = Color(0xFF64748B), fontSize = 11.sp)
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.72f))
-                        .border(1.dp, Color(0xFFD7E2F0), CircleShape)
-                        .clickable(onClick = onClose),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("✕", color = Color(0xFF40536D), fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                }
             }
 
             Column(
@@ -2996,7 +2985,6 @@ private fun WatermarkTemplateEditorOverlay(
                         Text("Tambah Template", color = Color(0xFF1D3555), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         Text("Tambahkan logo atau identitas watermark", color = Color(0xFF718198), fontSize = 11.sp)
                     }
-                    Text("›", color = Color(0xFF5279B4), fontSize = 25.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.height(12.dp))
                 // Baris Logo (dengan tombol + Tambah atau Edit)
@@ -3422,7 +3410,6 @@ private fun TemplateToggleRow(
         if (trailingContent != null) {
             trailingContent()
         } else {
-            Text("›", color = Color(0xFF7D94B4), fontSize = 20.sp)
         }
         Spacer(modifier = Modifier.width(4.dp))
         Switch(
