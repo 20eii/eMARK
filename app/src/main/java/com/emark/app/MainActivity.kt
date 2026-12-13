@@ -4623,7 +4623,7 @@ private fun ZoomPresetSelector(
             val displayedPresets = mainPresets.take(2) + thirdSlotValue
             val activeMainIndex = if (abs(zoomRatio - mainPresets.getOrNull(0)!!) <= 0.015f) 0
                 else if (abs(zoomRatio - mainPresets.getOrNull(1)!!) <= 0.015f) 1 else 2
-            val indicatorOffset = 36.dp * activeMainIndex
+            val indicatorOffset = 35.dp * activeMainIndex + 3.5.dp
             val indicatorAlpha by animateFloatAsState(
                 targetValue = if (activeMainIndex >= 0) 1f else 0f,
                 animationSpec = tween(durationMillis = 120),
@@ -4652,7 +4652,7 @@ private fun ZoomPresetSelector(
                         )
                         Box(
                             modifier = Modifier
-                                .size(width = 36.dp, height = 28.dp)
+                                .size(width = 35.dp, height = 28.dp)
                                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                     onExpandedChange(true)
                                     if (index < 2) {
