@@ -101,7 +101,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -2864,14 +2881,20 @@ private fun WatermarkTemplateEditorOverlay(
     var photoCodeTokenError by remember { mutableStateOf("") }
 
     Column(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0B1220))
     ) {
-        // Bagian atas: preview kamera live dengan stamp watermark di bagian bawahnya
+        // Preview tetap live; lapisan gradasi memberi transisi halus ke glass sheet.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.32f)
-                .background(Color.Black.copy(alpha = 0.25f))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0xFF101827).copy(alpha = 0.18f), Color(0xFF0B1220).copy(alpha = 0.68f))
+                    )
+                )
                 .statusBarsPadding()
         ) {
             WatermarkStampOverlay(
@@ -2888,41 +2911,58 @@ private fun WatermarkTemplateEditorOverlay(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.68f)
-                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .background(Color(0xFFFAFAFC))
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0xEAF7FAFF), Color(0xF2EAF1F8), Color(0xF5E5EDF5))
+                    )
+                )
+                .border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.78f),
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                )
                 .navigationBarsPadding()
         ) {
             // Header Sheet
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Edit template",
-                    color = Color(0xFF1A1C1E),
-                    fontSize = 18.sp,
+                    color = Color(0xFF142033),
+                    fontSize = 19.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(38.dp)
                         .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.62f))
+                        .border(1.dp, Color.White.copy(alpha = 0.95f), CircleShape)
                         .clickable(onClick = onClose),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("✕", color = Color(0xFF222428), fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Tutup editor template",
+                        tint = Color(0xFF334155),
+                        modifier = Modifier.size(19.dp)
+                    )
                 }
             }
-            HorizontalDivider(color = Color(0xFFE5E7EB))
+            HorizontalDivider(color = Color(0xFFB8C7D8).copy(alpha = 0.42f))
 
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp)
             ) {
                 // Baris Logo (dengan tombol + Tambah atau Edit)
                 TemplateToggleRow(
@@ -3023,18 +3063,32 @@ private fun WatermarkTemplateEditorOverlay(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isFetchingLocation) Color(0xFFE5E7EB) else Color(0xFFEAF2FF))
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = if (isFetchingLocation)
+                                    listOf(Color(0xFFE2E8F0), Color(0xFFF1F5F9))
+                                else listOf(Color(0xFFDCEBFF).copy(alpha = 0.92f), Color(0xFFEAF4FF).copy(alpha = 0.78f))
+                            )
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(16.dp))
                         .clickable(enabled = !isFetchingLocation) { onRefreshLocation() }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
+                    Icon(
+                        imageVector = if (isFetchingLocation) Icons.Outlined.Sync else Icons.Outlined.MyLocation,
+                        contentDescription = null,
+                        tint = if (isFetchingLocation) Color(0xFF64748B) else Color(0xFF2563EB),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(9.dp))
                     Text(
-                        text = if (isFetchingLocation) "⏳  Mengambil lokasi GPS & cuaca..." else "⌖  Ambil data GPS, alamat, cuaca & ketinggian",
-                        color = if (isFetchingLocation) Color(0xFF4B5563) else BrandBlue,
+                        text = if (isFetchingLocation) "Mengambil lokasi GPS & cuaca..." else "Ambil data GPS, alamat, cuaca & ketinggian",
+                        color = if (isFetchingLocation) Color(0xFF475569) else Color(0xFF1D4ED8),
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
 
@@ -3111,7 +3165,7 @@ private fun WatermarkTemplateEditorOverlay(
                 )
             }
 
-            HorizontalDivider(color = Color(0xFFE5E7EB))
+            HorizontalDivider(color = Color(0xFFB8C7D8).copy(alpha = 0.42f))
             // Baris Bawah: Tombol Warna + Tombol Selesai biru
             Row(
                 modifier = Modifier
@@ -3123,9 +3177,10 @@ private fun WatermarkTemplateEditorOverlay(
                 Box(
                     modifier = Modifier
                         .weight(0.32f)
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(1.dp, Color(0xFFD1D5DB), RoundedCornerShape(10.dp))
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(Color.White.copy(alpha = 0.62f))
+                        .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(15.dp))
                         .clickable {
                             val nextColor = when (config.brandColorHex) {
                                 0xFFF7B500L -> 0xFFF42A41L
@@ -3142,10 +3197,12 @@ private fun WatermarkTemplateEditorOverlay(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(12.dp)
+                                .size(17.dp)
                                 .clip(CircleShape)
                                 .background(Color(config.brandColorHex))
+                                .border(2.dp, Color.White, CircleShape)
                         )
+                        Icon(Icons.Outlined.Palette, contentDescription = null, tint = Color(0xFF334155), modifier = Modifier.size(17.dp))
                         Text(
                             text = "Warna",
                             color = Color(0xFF1F2937),
@@ -3158,21 +3215,24 @@ private fun WatermarkTemplateEditorOverlay(
                 Box(
                     modifier = Modifier
                         .weight(0.68f)
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(BrandBlue)
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(Color(0xFF2563EB), Color(0xFF3B82F6))
+                            )
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(15.dp))
                         .clickable {
                             onUpdateConfig { it.copy(enabled = true) }
                             onClose()
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Selesai",
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Text("Selesai", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -3278,40 +3338,81 @@ private fun TemplateToggleRow(
     onRowClick: () -> Unit,
     trailingContent: (@Composable () -> Unit)? = null
 ) {
+    val icon = when {
+        label.startsWith("Logo") -> Icons.Outlined.Image
+        label.startsWith("Perusahaan") -> Icons.Outlined.Business
+        label.startsWith("Nama") -> Icons.Outlined.Person
+        label.startsWith("Waktu") -> Icons.Outlined.Schedule
+        label.startsWith("Alamat") -> Icons.Outlined.LocationOn
+        label.startsWith("Koordinat") -> Icons.Outlined.Place
+        label.startsWith("Cuaca") -> Icons.Outlined.Cloud
+        label.startsWith("Ketinggian") -> Icons.Outlined.Terrain
+        else -> Icons.Outlined.Tag
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(vertical = 5.dp)
+            .clip(RoundedCornerShape(17.dp))
+            .background(
+                Brush.horizontalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.78f), Color(0xFFF7FAFF).copy(alpha = 0.56f))
+                )
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.92f), RoundedCornerShape(17.dp))
             .clickable(onClick = onRowClick)
-            .padding(vertical = 10.dp),
+            .padding(horizontal = 11.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = Color(0xFF22C55E),
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFE5E7EB),
-                uncheckedBorderColor = Color.Transparent
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (checked) Color(0xFFDBEAFE) else Color(0xFFE9EEF5)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (checked) Color(0xFF2563EB) else Color(0xFF64748B),
+                modifier = Modifier.size(19.dp)
             )
-        )
-        Spacer(modifier = Modifier.width(12.dp))
+        }
+        Spacer(modifier = Modifier.width(11.dp))
         Text(
             text = label,
-            color = if (hasValue) Color(0xFF111827) else Color(0xFF9CA3AF),
-            fontSize = 14.sp,
+            color = if (hasValue) Color(0xFF172033) else Color(0xFF7B8798),
+            fontSize = 13.sp,
             fontWeight = if (hasValue) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(6.dp))
         if (trailingContent != null) {
             trailingContent()
         } else {
-            Text("›", color = Color(0xFF9CA3AF), fontSize = 20.sp)
+            Icon(
+                imageVector = Icons.Outlined.ChevronRight,
+                contentDescription = "Edit $label",
+                tint = Color(0xFF94A3B8),
+                modifier = Modifier.size(19.dp)
+            )
         }
+        Spacer(modifier = Modifier.width(7.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.graphicsLayer { scaleX = 0.88f; scaleY = 0.88f },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color(0xFF3B82F6),
+                checkedBorderColor = Color(0xFF3B82F6),
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color(0xFFCBD5E1),
+                uncheckedBorderColor = Color(0xFFCBD5E1)
+            )
+        )
     }
 }
 
