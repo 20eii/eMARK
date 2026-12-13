@@ -316,6 +316,7 @@ private fun CameraFoundationScreen() {
     var showSettings by remember { mutableStateOf(false) }
     var showRatioPopup by remember { mutableStateOf(false) }
     var showTemplateEditor by remember { mutableStateOf(false) }
+    var templateReturnAspectRatio by remember { mutableStateOf<String?>(null) }
     var showAddLogoScreen by remember { mutableStateOf(false) }
     var showLogoStudio by remember { mutableStateOf(false) }
     var nightModeEnabled by remember { mutableStateOf(false) }
@@ -396,8 +397,16 @@ private fun CameraFoundationScreen() {
     BackHandler(enabled = showAddLogoScreen && !showLogoStudio) {
         showAddLogoScreen = false
     }
-    BackHandler(enabled = showTemplateEditor && !showAddLogoScreen && !showLogoStudio) {
+    fun closeTemplateEditor() {
+        templateReturnAspectRatio?.let { savedRatio ->
+            photoAspectRatio = savedRatio
+            templateReturnAspectRatio = null
+        }
         showTemplateEditor = false
+    }
+
+    BackHandler(enabled = showTemplateEditor && !showAddLogoScreen && !showLogoStudio) {
+        closeTemplateEditor()
     }
     BackHandler(enabled = showSettings && !showTemplateEditor && !showAddLogoScreen && !showLogoStudio) {
         showSettings = false
@@ -1439,10 +1448,8 @@ private fun CameraFoundationScreen() {
                                                     showRatioPopup = false
                                                     showSettings = false
 
+                                                    templateReturnAspectRatio = photoAspectRatio
                                                     photoAspectRatio = "FULL"
-                                                    cameraPreferences.edit()
-                                                        .putString("photo_aspect_ratio", "FULL")
-                                                        .apply()
                                                     showTemplateEditor = true
                                                 }
                                             )
@@ -1917,7 +1924,7 @@ private fun CameraFoundationScreen() {
                             showAddLogoScreen = true
                         },
                         onOpenLogoStudio = { showLogoStudio = true },
-                        onClose = { showTemplateEditor = false }
+                        onClose = { closeTemplateEditor() }
                     )
                 }
             }
