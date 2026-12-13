@@ -2068,6 +2068,8 @@ private fun SafeTapFocus(
             delay(3_000L)
             showUi = false
             focusSuccess = null
+        } else {
+            exposureBounds = null
         }
     }
 
