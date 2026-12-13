@@ -2035,6 +2035,7 @@ private fun SafeTapFocus(
     var showUi by remember { mutableStateOf(false) }
     var tapPos by remember { mutableStateOf(Offset.Zero) }
     var focusSuccess by remember { mutableStateOf<Boolean?>(null) }
+    var focusLocked by remember { mutableStateOf(false) }
     var focusUiRequest by remember { mutableIntStateOf(0) }
     var exposureIndex by remember(camera) {
         mutableIntStateOf(camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0)
@@ -2056,25 +2057,24 @@ private fun SafeTapFocus(
         label = "tap_focus_scale"
     )
 
-    // Sinkronkan nilai awal ketika CameraX selesai bind atau kamera berganti.
     LaunchedEffect(camera) {
         showUi = false
+        focusLocked = false
         focusSuccess = null
         exposureIndex = camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0
     }
 
-    // Satu timer untuk seluruh overlay; perubahan EV tidak membuat timer bertumpuk.
-    LaunchedEffect(showUi, focusUiRequest) {
-        if (showUi) {
+    // Long-press lock tidak memakai timer; tap biasa tetap menyembunyikan overlay setelah 3 detik.
+    LaunchedEffect(showUi, focusUiRequest, focusLocked) {
+        if (showUi && !focusLocked) {
             delay(3_000L)
             showUi = false
             focusSuccess = null
-        } else {
+        } else if (!showUi) {
             exposureBounds = null
         }
     }
 
-    // Future CameraX selalu diselesaikan pada main executor dan error asynchronous ditangani.
     fun applyExposure(value: Int, activeCamera: Camera) {
         try {
             val future = activeCamera.cameraControl.setExposureCompensationIndex(value)
@@ -2087,6 +2087,33 @@ private fun SafeTapFocus(
             }, ContextCompat.getMainExecutor(previewView.context))
         } catch (e: Exception) {
             android.util.Log.e("SafeTapFocus", "Gagal mengirim exposure", e)
+        }
+    }
+
+    fun startFocus(activeCamera: Camera, point: Offset, lock: Boolean) {
+        try {
+            val meteringPoint = previewView.meteringPointFactory.createPoint(point.x, point.y)
+            val builder = FocusMeteringAction.Builder(
+                meteringPoint,
+                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
+            )
+            if (lock) {
+                builder.disableAutoCancel()
+            } else {
+                builder.setAutoCancelDuration(3, TimeUnit.SECONDS)
+            }
+            val future = activeCamera.cameraControl.startFocusAndMetering(builder.build())
+            future.addListener({
+                try {
+                    focusSuccess = future.get().isFocusSuccessful
+                } catch (e: Exception) {
+                    focusSuccess = false
+                    android.util.Log.e("SafeTapFocus", "Autofocus gagal", e)
+                }
+            }, ContextCompat.getMainExecutor(previewView.context))
+        } catch (e: Exception) {
+            focusSuccess = false
+            android.util.Log.e("SafeTapFocus", "Gagal memulai autofocus", e)
         }
     }
 
@@ -2104,7 +2131,6 @@ private fun SafeTapFocus(
                     val currentCamera = camera
 
                     if (sliderHit && currentCamera != null && exposureRange != null) {
-                        // Drag exposure dipisahkan dari tap fokus dan pinch zoom.
                         var accumulated = 0f
                         var currentValue = latestExposureIndex
                         val stepPx = with(density) { 18.dp.toPx() }
@@ -2130,12 +2156,14 @@ private fun SafeTapFocus(
                         var isPinch = false
                         var lastSpan = 0f
                         var moved = false
+                        var longPressed = false
                         tapPos = down.position
                         focusSuccess = null
+                        focusLocked = false
                         focusUiRequest++
                         showUi = true
 
-                        // Tunggu pointer kedua sebentar agar pinch tidak dianggap tap.
+                        // Beri kesempatan pointer kedua masuk agar pinch tetap berfungsi.
                         var releasedDuringDetection = false
                         var releaseEvent: PointerEvent? = null
                         val second = withTimeoutOrNull(120L) {
@@ -2177,49 +2205,42 @@ private fun SafeTapFocus(
                         }
 
                         if (!isPinch) {
-                            // Tap fokus langsung ditampilkan saat DOWN; gerakan > 12px membatalkan tap.
-                            var finished = releasedDuringDetection
                             if (releasedDuringDetection) {
                                 moved = releaseEvent?.changes?.firstOrNull { it.id == down.id }
                                     ?.let { (it.position - down.position).getDistance() > 12.dp.toPx() } ?: false
-                            }
-                            while (!finished) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val change = event.changes.firstOrNull { it.id == down.id }
-                                if (change == null) {
-                                    finished = true
-                                } else {
-                                    if ((change.position - down.position).getDistance() > 12.dp.toPx()) {
-                                        moved = true
-                                    }
-                                    finished = !change.pressed
-                                }
-                            }
-
-                            if (!moved && currentCamera != null) {
-                                try {
-                                    val point = previewView.meteringPointFactory.createPoint(
-                                        down.position.x,
-                                        down.position.y
-                                    )
-                                    val action = FocusMeteringAction.Builder(
-                                        point,
-                                        FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
-                                    ).setAutoCancelDuration(3, TimeUnit.SECONDS).build()
-
-                                    val future = currentCamera.cameraControl.startFocusAndMetering(action)
-                                    future.addListener({
-                                        try {
-                                            focusSuccess = future.get().isFocusSuccessful
-                                        } catch (e: Exception) {
-                                            focusSuccess = false
-                                            android.util.Log.e("SafeTapFocus", "Autofocus gagal", e)
+                            } else {
+                                // Tahan 500ms untuk mengunci fokus; gerakan jari membatalkan long-press.
+                                val completed = withTimeoutOrNull(500L) {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        val change = event.changes.firstOrNull { it.id == down.id }
+                                        if (change == null || !change.pressed) {
+                                            return@withTimeoutOrNull true
                                         }
-                                    }, ContextCompat.getMainExecutor(previewView.context))
-                                } catch (e: Exception) {
-                                    focusSuccess = false
-                                    android.util.Log.e("SafeTapFocus", "Gagal memulai autofocus", e)
+                                        if ((change.position - down.position).getDistance() > 12.dp.toPx()) {
+                                            moved = true
+                                            return@withTimeoutOrNull true
+                                        }
+                                    }
+                                    @Suppress("UNREACHABLE_CODE")
+                                    false
                                 }
+                                longPressed = completed == null
+                            }
+
+                            if (longPressed && currentCamera != null) {
+                                focusLocked = true
+                                showUi = true
+                                startFocus(currentCamera, down.position, lock = true)
+                                // Pertahankan gesture sampai jari dilepas agar tidak menjadi tap kedua.
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                    if (change == null || !change.pressed) break
+                                    change.consume()
+                                }
+                            } else if (!moved && currentCamera != null) {
+                                startFocus(currentCamera, down.position, lock = false)
                             } else if (moved) {
                                 showUi = false
                             }
@@ -2229,13 +2250,21 @@ private fun SafeTapFocus(
             }
     ) {
         val boxSizePx = with(density) { 80.dp.toPx() }
-        val sliderOffsetPx = with(density) { 88.dp.toPx() }
+        val sliderGapPx = with(density) { 8.dp.toPx() }
         val sliderWidthPx = with(density) { 28.dp.toPx() }
-        val maxLeft = (constraints.maxWidth.toFloat() - boxSizePx -
-            if (exposureRange != null) sliderOffsetPx + sliderWidthPx else 0f).coerceAtLeast(0f)
+        val maxLeft = (constraints.maxWidth.toFloat() - boxSizePx).coerceAtLeast(0f)
         val maxTop = (constraints.maxHeight.toFloat() - boxSizePx).coerceAtLeast(0f)
         val focusLeft = (tapPos.x - boxSizePx / 2f).coerceIn(0f, maxLeft)
         val focusTop = (tapPos.y - boxSizePx / 2f).coerceIn(0f, maxTop)
+
+        // EV selalu di sisi luar kotak fokus: kiri jika tersedia, selain itu otomatis ke kanan.
+        val canPlaceSliderLeft = focusLeft >= sliderWidthPx + sliderGapPx
+        val sliderLeft = if (canPlaceSliderLeft) {
+            focusLeft - sliderWidthPx - sliderGapPx
+        } else {
+            (focusLeft + boxSizePx + sliderGapPx)
+                .coerceAtMost((constraints.maxWidth.toFloat() - sliderWidthPx).coerceAtLeast(0f))
+        }
 
         if (showUi) {
             Box(
@@ -2243,23 +2272,31 @@ private fun SafeTapFocus(
                     .offset { IntOffset(focusLeft.toInt(), focusTop.toInt()) }
                     .size(80.dp)
             ) {
-                Box(
+                Canvas(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
                             scaleX = animatedScale
                             scaleY = animatedScale
                         }
-                        .border(
-                            width = 1.5.dp,
-                            color = when (focusSuccess) {
-                                true -> Color.Yellow
-                                false -> Color.Red
-                                null -> Color.White
-                            },
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                )
+                ) {
+                    val arm = 17.dp.toPx()
+                    val stroke = 2.dp.toPx()
+                    val c = when (focusSuccess) {
+                        true -> Color.Yellow
+                        false -> Color.Red
+                        null -> Color.White
+                    }
+                    // Empat bracket sudut berbentuk L, tanpa garis penghubung.
+                    drawLine(c, Offset(0f, 0f), Offset(arm, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
+                    drawLine(c, Offset(0f, 0f), Offset(0f, arm), strokeWidth = stroke, cap = StrokeCap.Round)
+                    drawLine(c, Offset(size.width, 0f), Offset(size.width - arm, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
+                    drawLine(c, Offset(size.width, 0f), Offset(size.width, arm), strokeWidth = stroke, cap = StrokeCap.Round)
+                    drawLine(c, Offset(0f, size.height), Offset(arm, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
+                    drawLine(c, Offset(0f, size.height), Offset(0f, size.height - arm), strokeWidth = stroke, cap = StrokeCap.Round)
+                    drawLine(c, Offset(size.width, size.height), Offset(size.width - arm, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
+                    drawLine(c, Offset(size.width, size.height), Offset(size.width, size.height - arm), strokeWidth = stroke, cap = StrokeCap.Round)
+                }
             }
 
             if (camera != null && exposureRange != null &&
@@ -2272,12 +2309,7 @@ private fun SafeTapFocus(
 
                 Box(
                     modifier = Modifier
-                        .offset {
-                            IntOffset(
-                                (focusLeft + sliderOffsetPx).toInt(),
-                                focusTop.toInt()
-                            )
-                        }
+                        .offset { IntOffset(sliderLeft.toInt(), focusTop.toInt()) }
                         .size(width = 28.dp, height = 80.dp)
                         .onGloballyPositioned { exposureBounds = it.boundsInRoot() }
                         .background(Color.Black.copy(alpha = 0.48f), CircleShape),
@@ -2288,12 +2320,7 @@ private fun SafeTapFocus(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "☀",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            lineHeight = 12.sp
-                        )
+                        Text("☀", color = Color.White, fontSize = 12.sp, lineHeight = 12.sp)
                         Box(
                             modifier = Modifier
                                 .width(2.dp)
@@ -2311,12 +2338,7 @@ private fun SafeTapFocus(
                                     .background(Color.White, CircleShape)
                             )
                         }
-                        Text(
-                            text = "◒",
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            lineHeight = 12.sp
-                        )
+                        Text("◒", color = Color.White, fontSize = 11.sp, lineHeight = 12.sp)
                     }
                 }
             }
