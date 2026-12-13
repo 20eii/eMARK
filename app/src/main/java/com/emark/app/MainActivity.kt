@@ -2174,15 +2174,37 @@ private fun SafeTapFocus(
     val latestExposureIndex by rememberUpdatedState(exposureIndex)
     val density = LocalDensity.current
 
+    // Spring elastis saat reticle muncul; saat hilang, mengecil tipis bersama fade.
     val animatedScale by animateFloatAsState(
-        targetValue = if (showUi) 1f else 0.86f,
-        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        targetValue = if (showUi) 1f else 0.92f,
+        animationSpec = spring(
+            dampingRatio = 0.78f,
+            stiffness = Spring.StiffnessMedium
+        ),
         label = "tap_focus_scale"
     )
     val animatedAlpha by animateFloatAsState(
         targetValue = if (showUi) 1f else 0f,
-        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
         label = "tap_focus_alpha"
+    )
+    // Blur hanya pada reticle: naik singkat ketika AF berjalan, lalu mereda setelah hasil fokus.
+    val focusBlurRadius by animateFloatAsState(
+        targetValue = if (showUi && focusSuccess == null) 2.4f else 0f,
+        animationSpec = tween(
+            durationMillis = if (showUi && focusSuccess == null) 150 else 520,
+            easing = FastOutSlowInEasing
+        ),
+        label = "tap_focus_local_blur"
+    )
+    val focusColor by animateColorAsState(
+        targetValue = when (focusSuccess) {
+            true -> Color.Yellow
+            false -> Color.Red
+            null -> Color.White
+        },
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "tap_focus_color"
     )
 
     LaunchedEffect(camera) {
@@ -2421,20 +2443,23 @@ private fun SafeTapFocus(
                             alpha = animatedAlpha
                             scaleX = animatedScale
                             scaleY = animatedScale
-                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                            if (
+                                focusBlurRadius > 0.05f &&
+                                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                            ) {
                                 renderEffect = android.graphics.RenderEffect
-                                    .createBlurEffect(1.2f, 1.2f, android.graphics.Shader.TileMode.CLAMP)
+                                    .createBlurEffect(
+                                        focusBlurRadius,
+                                        focusBlurRadius,
+                                        android.graphics.Shader.TileMode.CLAMP
+                                    )
                                     .asComposeRenderEffect()
                             }
                         }
                 ) {
                     val arm = 17.dp.toPx()
                     val stroke = 2.dp.toPx()
-                    val c = when (focusSuccess) {
-                        true -> Color.Yellow
-                        false -> Color.Red
-                        null -> Color.White
-                    }
+                    val c = focusColor
                     drawLine(c, Offset(0f, 0f), Offset(arm, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
                     drawLine(c, Offset(0f, 0f), Offset(0f, arm), strokeWidth = stroke, cap = StrokeCap.Round)
                     drawLine(c, Offset(size.width, 0f), Offset(size.width - arm, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
