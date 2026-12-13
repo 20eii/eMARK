@@ -2871,11 +2871,8 @@ private fun WatermarkTemplateEditorOverlay(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.32f)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF26384D), Color(0xFF101B2B))
-                    )
-                )
+                // Transparan agar live camera preview di belakang overlay tetap terlihat.
+                .background(Color.Black.copy(alpha = 0.25f))
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
