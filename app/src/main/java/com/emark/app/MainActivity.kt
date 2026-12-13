@@ -305,7 +305,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@androidx.annotation.OptIn(markerClass = [androidx.camera.view.TransformExperimental::class])
+@androidx.annotation.OptIn(markerClass = [androidx.camera.view.TransformExperimental::class, androidx.camera.core.ExperimentalGetImage::class])
 @Composable
 private fun CameraFoundationScreen() {
     val context = LocalContext.current
