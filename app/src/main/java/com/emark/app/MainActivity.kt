@@ -2034,96 +2034,278 @@ private fun SafeTapFocus(
 ) {
     var showUi by remember { mutableStateOf(false) }
     var tapPos by remember { mutableStateOf(Offset.Zero) }
+    var focusSuccess by remember { mutableStateOf<Boolean?>(null) }
+    var exposureIndex by remember(camera) {
+        mutableIntStateOf(camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0)
+    }
+    var rootPosition by remember { mutableStateOf(Offset.Zero) }
+    var exposureBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val exposureRange = camera?.cameraInfo?.exposureState?.exposureCompensationRange
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
 
-    var scale by remember { mutableStateOf(1.5f) }
     val animatedScale by animateFloatAsState(
-        targetValue = scale,
-        animationSpec = tween(200),
-        label = "focus"
+        targetValue = if (showUi) 1f else 1.45f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "tap_focus_scale"
     )
 
-    // FIX V3 — SENTUHAN PREVIEW (dulu: 2 pointerInput terpisah di Box yang sama).
-    // Bug lama: (1) tap & pinch rebutan pointer -> tap kadang ke-swalip jadi pinch / sebaliknya,
-    // (2) pinch manggil cameraControl langsung TANPA update state zoomRatio -> badge & dial zoom
-    // nunjukin angka lama, preset zoom jadi ngaco, (3) pinch min pakai 1f hardcode -> 0.5x ke-blok.
-    // Fix: 1 pointerInput + awaitEachGesture, tap vs pinch dibedakan dari jumlah pointer & gerakan,
-    // pinch selalu lewat onZoomChange agar state & kamera sinkron.
-    var onZoomChangeState by remember { mutableStateOf<(Float) -> Unit>({}) }
-    // Dipasang dari luar lewat parameter? Untuk V3 ini, pinch update via callback lokal di bawah.
-    Box(
-        modifier
-            .pointerInput(camera, previewView) {
+    // Sinkronkan nilai awal ketika CameraX selesai bind atau kamera berganti.
+    LaunchedEffect(camera) {
+        showUi = false
+        focusSuccess = null
+        exposureIndex = camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0
+    }
+
+    // Satu timer untuk seluruh overlay; perubahan EV tidak membuat timer bertumpuk.
+    LaunchedEffect(showUi) {
+        if (showUi) {
+            delay(3_000L)
+            showUi = false
+            focusSuccess = null
+        }
+    }
+
+    // Future CameraX selalu diselesaikan pada main executor dan error asynchronous ditangani.
+    fun applyExposure(value: Int, activeCamera: Camera) {
+        try {
+            val future = activeCamera.cameraControl.setExposureCompensationIndex(value)
+            future.addListener({
+                try {
+                    future.get()
+                } catch (e: Exception) {
+                    android.util.Log.e("SafeTapFocus", "Gagal menerapkan exposure", e)
+                }
+            }, ContextCompat.getMainExecutor(previewView.context))
+        } catch (e: Exception) {
+            android.util.Log.e("SafeTapFocus", "Gagal mengirim exposure", e)
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .onGloballyPositioned { rootPosition = it.positionInRoot() }
+            .pointerInput(camera, previewView, exposureRange) {
                 awaitEachGesture {
-                    val down = awaitFirstDown()
-                    var isPinch = false
-                    var lastSpan = 0f
-                    var tapOffset = down.position
-                    // Tunggu pointer kedua sebentar; kalau muncul -> ini pinch, bukan tap.
-                    val second = withTimeoutOrNull(120L) {
-                        var ev: PointerEvent? = null
-                        while (ev == null) { val e = awaitPointerEvent(); if (e.changes.size > 1) ev = e }
-                        ev
-                    }
-                    if (second != null) {
-                        isPinch = true
-                        // Jalankan pinch sampai semua jari lepas.
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial
+                    )
+                    val startRoot = down.position + rootPosition
+                    val sliderHit = exposureBounds?.contains(startRoot) == true
+                    val currentCamera = camera
+
+                    if (sliderHit && currentCamera != null && exposureRange != null) {
+                        // Drag exposure dipisahkan dari tap fokus dan pinch zoom.
+                        var accumulated = 0f
+                        var currentValue = exposureIndex
+                        val stepPx = with(density) { 18.dp.toPx() }
                         while (true) {
-                            val e = awaitPointerEvent()
-                            if (e.changes.all { !it.pressed }) break
-                            if (e.changes.size >= 2) {
-                                val span = (e.changes[0].position - e.changes[1].position).getDistance()
-                                if (lastSpan > 0f && span > 0f) {
-                                    val cam = camera
-                                    val state = cam?.cameraInfo?.zoomState?.value
-                                    if (cam != null && state != null) {
-                                        val factor = span / lastSpan
-                                        val nz = (state.zoomRatio * factor).coerceIn(state.minZoomRatio, state.maxZoomRatio)
-                                        cam.cameraControl.setZoomRatio(nz)
-                                        // Sinkron ke state luar via zoomStateSnapshot (dibaca LaunchedEffect zoom di parent)
-                                        zoomRatioStateHolder.value = nz
-                                    }
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) break
+                            accumulated += change.positionChange().y
+                            val steps = (accumulated / stepPx).toInt()
+                            if (steps != 0) {
+                                val next = (currentValue - steps)
+                                    .coerceIn(exposureRange.lower, exposureRange.upper)
+                                if (next != currentValue) {
+                                    currentValue = next
+                                    exposureIndex = next
+                                    applyExposure(next, currentCamera)
                                 }
-                                lastSpan = span
+                                accumulated -= steps * stepPx
                             }
-                            e.changes.forEach { it.consume() }
+                            change.consume()
                         }
-                    }
-                    if (!isPinch) {
-                        // TAP murni -> fokus. Tunggu up, batal kalau jari geser > 12px (itu swipe, bukan tap).
-                        var up: PointerEvent? = null
+                    } else {
+                        var isPinch = false
+                        var lastSpan = 0f
                         var moved = false
-                        while (up == null) {
-                            val e = awaitPointerEvent()
-                            if (e.changes.any { (it.position - tapOffset).getDistance() > 12f }) moved = true
-                            if (e.changes.all { !it.pressed }) up = e
+
+                        // Tunggu pointer kedua sebentar agar pinch tidak dianggap tap.
+                        val second = withTimeoutOrNull(120L) {
+                            var found: PointerEvent? = null
+                            while (found == null) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.changes.count { it.pressed } > 1) found = event
+                                if (event.changes.all { !it.pressed }) break
+                            }
+                            found
                         }
-                        if (!moved) {
-                            tapPos = tapOffset; showUi = true; scale = 1.5f
-                            try {
-                                val factory = previewView.meteringPointFactory
-                                val point = factory.createPoint(tapOffset.x, tapOffset.y)
-                                val action = FocusMeteringAction.Builder(point).setAutoCancelDuration(3, TimeUnit.SECONDS).build()
-                                camera?.cameraControl?.startFocusAndMetering(action)
-                            } catch (_: Exception) {}
-                            scope.launch { scale = 1f; delay(200); scale = 0.9f; delay(2500); showUi = false }
+
+                        if (second != null) {
+                            isPinch = true
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.changes.all { !it.pressed }) break
+                                if (event.changes.count { it.pressed } >= 2) {
+                                    val active = event.changes.filter { it.pressed }
+                                    val span = (active[0].position - active[1].position).getDistance()
+                                    if (lastSpan > 0f && span > 0f) {
+                                        val state = currentCamera?.cameraInfo?.zoomState?.value
+                                        if (currentCamera != null && state != null) {
+                                            val factor = span / lastSpan
+                                            val nextZoom = (state.zoomRatio * factor)
+                                                .coerceIn(state.minZoomRatio, state.maxZoomRatio)
+                                            currentCamera.cameraControl.setZoomRatio(nextZoom)
+                                            zoomRatioStateHolder.value = nextZoom
+                                        }
+                                    }
+                                    lastSpan = span
+                                }
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+
+                        if (!isPinch) {
+                            // Tap fokus langsung ditampilkan saat DOWN; gerakan > 12px membatalkan tap.
+                            tapPos = down.position
+                            focusSuccess = null
+                            showUi = true
+                            var finished = false
+                            while (!finished) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change == null) {
+                                    finished = true
+                                } else {
+                                    if ((change.position - down.position).getDistance() > 12.dp.toPx()) {
+                                        moved = true
+                                    }
+                                    finished = !change.pressed
+                                }
+                            }
+
+                            if (!moved && currentCamera != null) {
+                                try {
+                                    val point = previewView.meteringPointFactory.createPoint(
+                                        down.position.x,
+                                        down.position.y
+                                    )
+                                    val action = FocusMeteringAction.Builder(
+                                        point,
+                                        FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
+                                    ).setAutoCancelDuration(3, TimeUnit.SECONDS).build()
+
+                                    val future = currentCamera.cameraControl.startFocusAndMetering(action)
+                                    future.addListener({
+                                        try {
+                                            focusSuccess = future.get().isFocusSuccessful
+                                        } catch (e: Exception) {
+                                            focusSuccess = false
+                                            android.util.Log.e("SafeTapFocus", "Autofocus gagal", e)
+                                        }
+                                    }, ContextCompat.getMainExecutor(previewView.context))
+                                } catch (e: Exception) {
+                                    focusSuccess = false
+                                    android.util.Log.e("SafeTapFocus", "Gagal memulai autofocus", e)
+                                }
+                            } else if (moved) {
+                                showUi = false
+                            }
                         }
                     }
                 }
             }
     ) {
+        val boxSizePx = with(density) { 80.dp.toPx() }
+        val sliderOffsetPx = with(density) { 88.dp.toPx() }
+        val sliderWidthPx = with(density) { 28.dp.toPx() }
+        val maxLeft = (constraints.maxWidth.toFloat() - boxSizePx -
+            if (exposureRange != null) sliderOffsetPx + sliderWidthPx else 0f).coerceAtLeast(0f)
+        val maxTop = (constraints.maxHeight.toFloat() - boxSizePx).coerceAtLeast(0f)
+        val focusLeft = (tapPos.x - boxSizePx / 2f).coerceIn(0f, maxLeft)
+        val focusTop = (tapPos.y - boxSizePx / 2f).coerceIn(0f, maxTop)
+
         if (showUi) {
             Box(
-                Modifier
-                    .offset { IntOffset((tapPos.x - 40).toInt(), (tapPos.y - 40).toInt()) }
+                modifier = Modifier
+                    .offset { IntOffset(focusLeft.toInt(), focusTop.toInt()) }
                     .size(80.dp)
-                    .graphicsLayer {
-                        scaleX = animatedScale
-                        scaleY = animatedScale
-                    }
             ) {
-                FocusBox(Offset(40f, 40f))
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = animatedScale
+                            scaleY = animatedScale
+                        }
+                        .border(
+                            width = 1.5.dp,
+                            color = when (focusSuccess) {
+                                true -> Color.Yellow
+                                false -> Color.Red
+                                null -> Color.White
+                            },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                )
             }
+
+            if (camera != null && exposureRange != null &&
+                exposureRange.upper > exposureRange.lower
+            ) {
+                val progress = (
+                    (exposureIndex - exposureRange.lower).toFloat() /
+                        (exposureRange.upper - exposureRange.lower).toFloat()
+                    ).coerceIn(0f, 1f)
+
+                Box(
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(
+                                (focusLeft + sliderOffsetPx).toInt(),
+                                focusTop.toInt()
+                            )
+                        }
+                        .size(width = 28.dp, height = 80.dp)
+                        .onGloballyPositioned { exposureBounds = it.boundsInRoot() }
+                        .background(Color.Black.copy(alpha = 0.48f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxHeight().padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Icon(
+                            Icons.Default.WbSunny,
+                            contentDescription = "Exposure lebih terang",
+                            tint = Color.White,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(2.dp)
+                                .weight(1f)
+                                .background(Color.White.copy(alpha = 0.35f), CircleShape)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .offset {
+                                        val trackHeight = with(density) { 44.dp.toPx() }
+                                        IntOffset(0, ((1f - progress) * trackHeight).toInt())
+                                    }
+                                    .size(14.dp)
+                                    .background(Color.White, CircleShape)
+                            )
+                        }
+                        Icon(
+                            Icons.Default.BrightnessLow,
+                            contentDescription = "Exposure lebih gelap",
+                            tint = Color.White,
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
+                }
+            }
+        } else {
+            exposureBounds = null
         }
     }
 }
