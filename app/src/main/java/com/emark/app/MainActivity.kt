@@ -4558,11 +4558,11 @@ private fun ZoomPresetSelector(
     modifier: Modifier = Modifier
 ) {
     fun formatZoom(value: Float): String {
-        val rounded = kotlin.math.round(value)
-        return if (kotlin.math.abs(value - rounded) < 0.05f) {
-            "${rounded}x"
+        val formatted = String.format(Locale.US, "%.1f", value)
+        return if (formatted.endsWith(".0")) {
+            formatted.dropLast(2) + "x"
         } else {
-            String.format(Locale.US, "%.1f", value) + "x"
+            formatted + "x"
         }
     }
 
@@ -4590,7 +4590,6 @@ private fun ZoomPresetSelector(
     var activeExtraPreset by remember { mutableStateOf<Float?>(null) }
     var dismissedForZoom by remember { mutableStateOf<Float?>(null) }
 
-    // Baca state terkini tanpa menjadikannya key efek.
     val isExtraExpandedLatest by rememberUpdatedState(expanded)
     val activeExtraPresetLatest by rememberUpdatedState(activeExtraPreset)
 
@@ -4600,19 +4599,14 @@ private fun ZoomPresetSelector(
     }
 
     val showActualPill = remember(zoomRatio, mainPresets, extraPresets) {
-        (mainPresets + extraPresets).none {
-            kotlin.math.abs(it - zoomRatio) < 0.01f
-        }
+        val allPresets = mainPresets + extraPresets
+        allPresets.none { kotlin.math.abs(it - zoomRatio) < 0.01f }
     }
 
     val activeMainIndex = remember(zoomRatio, mainPresets) {
-        mainPresets.indexOfFirst {
-            kotlin.math.abs(it - zoomRatio) < 0.01f
-        }
+        mainPresets.indexOfFirst { kotlin.math.abs(it - zoomRatio) < 0.01f }
     }
 
-    // Satu efek untuk sinkronisasi preset ekstra, reset dismissal,
-    // dan auto-buka saat zoom masuk ke preset 5x/10x.
     LaunchedEffect(zoomRatio, extraPresets, dismissedForZoom) {
         val matchedExtra = extraPresets.firstOrNull {
             kotlin.math.abs(it - zoomRatio) < 0.01f
@@ -4638,7 +4632,7 @@ private fun ZoomPresetSelector(
     }
 
     Row(
-        modifier = modifier,
+        modifier = modifier.animateContentSize(animationSpec = tween(200)),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Kapsul utama: 84dp x 28dp, tiga slot masing-masing 28dp.
@@ -4674,7 +4668,7 @@ private fun ZoomPresetSelector(
                     val textColor by animateColorAsState(
                         targetValue = if (isActive) Color.Black else Color.White,
                         animationSpec = tween(150),
-                        label = ""
+                        label = "zoom_main_text"
                     )
                     Box(
                         modifier = Modifier
@@ -4703,29 +4697,28 @@ private fun ZoomPresetSelector(
             }
         }
 
-        // Preset tambahan: jarak 7dp dari kapsul dan 6dp antar-pill.
+        // Preset tambahan: 7dp dari kapsul utama, 6dp antar-pill.
         AnimatedVisibility(
             visible = expanded && extraPresets.isNotEmpty(),
-            enter = expandHorizontally(
-                tween(260, easing = FastOutSlowInEasing),
+            enter = fadeIn(tween(200)) + expandHorizontally(
+                animationSpec = tween(200),
                 expandFrom = Alignment.Start
-            ) + fadeIn(tween(180)),
-            exit = shrinkHorizontally(
-                tween(220, easing = FastOutSlowInEasing),
+            ),
+            exit = fadeOut(tween(200)) + shrinkHorizontally(
+                animationSpec = tween(200),
                 shrinkTowards = Alignment.Start
-            ) + fadeOut(tween(140))
+            )
         ) {
-            Row(
-                modifier = Modifier.padding(start = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                extraPresets.forEach { preset ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(modifier = Modifier.width(7.dp))
+
+                extraPresets.forEachIndexed { index, preset ->
+                    if (index > 0) Spacer(modifier = Modifier.width(6.dp))
                     val isActive = activeExtraPreset == preset
                     val textColor by animateColorAsState(
                         targetValue = if (isActive) Color.Black else Color.White,
                         animationSpec = tween(150),
-                        label = ""
+                        label = "zoom_extra_text"
                     )
                     Box(
                         modifier = Modifier
@@ -4761,28 +4754,39 @@ private fun ZoomPresetSelector(
             }
         }
 
-        // Pill aktual hanya indikator, bukan tombol.
-        if (showActualPill) {
-            Spacer(modifier = Modifier.width(7.dp))
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .background(Color.Yellow, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = formatZoom(zoomRatio),
-                    color = Color.Black,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false
-                )
+        // Pill zoom aktual adalah indikator non-interaktif.
+        AnimatedVisibility(
+            visible = showActualPill,
+            enter = fadeIn(tween(200)) + expandHorizontally(
+                animationSpec = tween(200),
+                expandFrom = Alignment.Start
+            ),
+            exit = fadeOut(tween(200)) + shrinkHorizontally(
+                animationSpec = tween(200),
+                shrinkTowards = Alignment.Start
+            )
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(modifier = Modifier.width(7.dp))
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(Color.Yellow, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = formatZoom(zoomRatio),
+                        color = Color.Black,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
     }
 }
-
 @Composable
 private fun ZoomTriggerBadge(
     zoomRatio: Float,
