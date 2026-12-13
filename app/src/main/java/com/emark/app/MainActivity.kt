@@ -1724,7 +1724,7 @@ private fun CameraFoundationScreen() {
                         Column(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .padding(bottom = 155.dp),
+                                .padding(bottom = 198.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             AnimatedVisibility(
@@ -1768,7 +1768,7 @@ private fun CameraFoundationScreen() {
                                 .fillMaxWidth()
                                 .navigationBarsPadding()
                                 .padding(horizontal = 22.dp)
-                                .padding(top = 14.dp, bottom = 52.dp),
+                                .padding(top = 14.dp, bottom = 55.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                         Spacer(modifier = Modifier.height(12.dp))
