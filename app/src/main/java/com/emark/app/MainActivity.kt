@@ -3041,7 +3041,7 @@ private fun WatermarkTemplateEditorOverlay(
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.size(28.dp)
                                 )
-                                Text("Atur ›", color = BrandBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Atur", color = BrandBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     },
