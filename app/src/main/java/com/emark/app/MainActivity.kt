@@ -4807,6 +4807,7 @@ private fun ZoomPresetSelector(
 
     var activeExtraPreset by remember { mutableStateOf<Float?>(null) }
     var dismissedForZoom by remember { mutableStateOf<Float?>(null) }
+    var capsuleInteractionTick by remember { mutableIntStateOf(0) }
 
     val isExtraExpandedLatest by rememberUpdatedState(expanded)
     val activeExtraPresetLatest by rememberUpdatedState(activeExtraPreset)
@@ -4814,6 +4815,14 @@ private fun ZoomPresetSelector(
     fun closeExtra() {
         onExpandedChange(false)
         dismissedForZoom = zoomRatio
+    }
+
+    // Auto-collapse preset tambahan setelah 6 detik tanpa interaksi pada kapsul.
+    LaunchedEffect(expanded, capsuleInteractionTick) {
+        if (expanded) {
+            delay(6_000L)
+            closeExtra()
+        }
     }
 
     val showActualPill = remember(zoomRatio, mainPresets, extraPresets) {
@@ -4895,6 +4904,7 @@ private fun ZoomPresetSelector(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) {
+                                capsuleInteractionTick++
                                 activeExtraPreset = null
                                 dismissedForZoom = null
                                 onPresetSelected(preset.coerceIn(safeMin, safeMax))
@@ -4949,6 +4959,7 @@ private fun ZoomPresetSelector(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) {
+                                capsuleInteractionTick++
                                 if (activeExtraPreset == preset) {
                                     closeExtra()
                                 } else {
