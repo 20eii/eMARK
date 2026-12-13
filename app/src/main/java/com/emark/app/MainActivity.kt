@@ -44,6 +44,8 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
 import androidx.camera.core.UseCaseGroup
@@ -60,6 +62,8 @@ import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
+import androidx.camera.view.transform.CoordinateTransform
+import androidx.camera.view.transform.ImageProxyTransformFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -162,6 +166,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.face.FaceDetection
+import com.google.mlkit.vision.face.FaceDetectorOptions
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -172,6 +179,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executors
 import java.util.UUID
 import java.io.IOException
 import kotlin.random.Random
@@ -192,6 +200,11 @@ import kotlin.math.sin
 private const val CUSTOM_WATERMARK_FILENAME = "custom_watermark_logo.png"
 private const val MAX_PHOTO_DECODE_SIDE = 4032
 private const val MAX_LOCATION_AGE_MS = 120_000L
+
+private data class FaceMarkerData(
+    val id: Int,
+    val bounds: androidx.compose.ui.geometry.Rect
+)
 
 private val ScreenBlack = Color(0xFF08090B)
 private val HeaderGlassTop = Color(0x5A24272D)
@@ -473,6 +486,28 @@ private fun CameraFoundationScreen() {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
+    var detectedFaceRects by remember { mutableStateOf<List<FaceMarkerData>>(emptyList()) }
+    val faceDetector = remember {
+        FaceDetection.getClient(
+            FaceDetectorOptions.Builder()
+                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+                .enableTracking()
+                .build()
+        )
+    }
+    val faceAnalysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    val imageProxyTransformFactory = remember {
+        ImageProxyTransformFactory().apply {
+            setUsingCropRect(true)
+            setUsingRotationDegrees(true)
+        }
+    }
+    DisposableEffect(faceDetector, faceAnalysisExecutor) {
+        onDispose {
+            faceDetector.close()
+            faceAnalysisExecutor.shutdown()
+        }
+    }
     // FULL mengikuti rasio aktual area preview, bukan rasio 3:4 yang dipakai sebagai fallback.
     var fullPreviewSize by remember { mutableStateOf(Size(0, 0)) }
     val fullPreviewAspectRatio = if (fullPreviewSize.width > 0 && fullPreviewSize.height > 0) {
@@ -612,6 +647,7 @@ private fun CameraFoundationScreen() {
                 @Suppress("DEPRECATION")
                 fun bindCamera(selector: CameraSelector) {
                     try {
+                        detectedFaceRects = emptyList()
                         // Video selalu 16:9; foto mengikuti rasio yang dipilih pengguna.
                         val ratioKey = if (selectedMode == "VIDEO") "9:16" else photoAspectRatio // FIX V3: video selalu 9:16 portrait
                         // FIX V3: 3:4 & 9:16 punya targetAspect sendiri. FULL = tanpa crop (lihat viewPort=null).
@@ -622,6 +658,64 @@ private fun CameraFoundationScreen() {
                             else -> AspectRatio.RATIO_4_3 // 3:4
                         }
                         val targetRotation = previewView.display?.rotation ?: Surface.ROTATION_0
+                        val faceAnalysis = ImageAnalysis.Builder()
+                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                            .setTargetRotation(targetRotation)
+                            .build()
+                        faceAnalysis.setAnalyzer(faceAnalysisExecutor) { imageProxy ->
+                            val mediaImage = imageProxy.image
+                            if (mediaImage == null) {
+                                imageProxy.close()
+                            } else {
+                                try {
+                                    val input = InputImage.fromMediaImage(
+                                        mediaImage,
+                                        imageProxy.imageInfo.rotationDegrees
+                                    )
+                                    faceDetector.process(input)
+                                        .addOnSuccessListener(mainExecutor) { faces ->
+                                            try {
+                                                val targetTransform = previewView.outputTransform
+                                                if (targetTransform == null) {
+                                                    detectedFaceRects = emptyList()
+                                                } else {
+                                                    val sourceTransform = imageProxyTransformFactory.getOutputTransform(imageProxy)
+                                                    val coordinateTransform = CoordinateTransform(sourceTransform, targetTransform)
+                                                    detectedFaceRects = faces.mapIndexedNotNull { index, face ->
+                                                        val mapped = android.graphics.RectF(face.boundingBox)
+                                                        coordinateTransform.mapRect(mapped)
+                                                        if (mapped.width() <= 0f || mapped.height() <= 0f) {
+                                                            null
+                                                        } else {
+                                                            FaceMarkerData(
+                                                                face.trackingId ?: (1000 + index),
+                                                                androidx.compose.ui.geometry.Rect(
+                                                                    mapped.left,
+                                                                    mapped.top,
+                                                                    mapped.right,
+                                                                    mapped.bottom
+                                                                )
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            } catch (e: Exception) {
+                                                android.util.Log.w("eMARKFace", "Gagal memetakan posisi wajah", e)
+                                                detectedFaceRects = emptyList()
+                                            }
+                                        }
+                                        .addOnFailureListener(mainExecutor) { error ->
+                                            android.util.Log.w("eMARKFace", "Deteksi wajah gagal", error)
+                                        }
+                                        .addOnCompleteListener {
+                                            imageProxy.close()
+                                        }
+                                } catch (e: Exception) {
+                                    imageProxy.close()
+                                    android.util.Log.w("eMARKFace", "Gagal menganalisis frame kamera", e)
+                                }
+                            }
+                        }
                         // ViewPort memakai rasio sesuai orientasi tampilan. Pada portrait,
                         // 16:9 menjadi 9:16 agar crop tidak memaksa preview terlihat zoom.
                         // FIX P0: 4:3 was always landscape Rational(4,3) even in portrait, so
@@ -653,11 +747,18 @@ private fun CameraFoundationScreen() {
                                 .also { it.setSurfaceProvider(previewView.surfaceProvider) }
                         }
 
-                        fun createUseCaseGroup(previewUseCase: Preview, captureUseCase: UseCase): UseCaseGroup {
+                        fun createUseCaseGroup(
+                            previewUseCase: Preview,
+                            captureUseCase: UseCase,
+                            analysisUseCase: ImageAnalysis? = null
+                        ): UseCaseGroup {
                             return UseCaseGroup.Builder()
                                 .addUseCase(previewUseCase)
                                 .addUseCase(captureUseCase)
-                                .apply { viewPort?.let { setViewPort(it) } }
+                                .apply {
+                                    analysisUseCase?.let { addUseCase(it) }
+                                    viewPort?.let { setViewPort(it) }
+                                }
                                 .build()
                         }
 
@@ -695,14 +796,24 @@ private fun CameraFoundationScreen() {
 
                         cameraProvider.unbindAll()
                         val binding = if (selectedMode == "VIDEO") {
-                            val videoGroup = createUseCaseGroup(createPreviewUseCase(), builtVideoCapture)
-                            Pair(
-                                cameraProvider.bindToLifecycle(lifecycleOwner, selector, videoGroup),
-                                null
-                            )
+                            try {
+                                val videoGroup = createUseCaseGroup(createPreviewUseCase(), builtVideoCapture, faceAnalysis)
+                                Pair(
+                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, videoGroup),
+                                    null
+                                )
+                            } catch (analysisError: Exception) {
+                                android.util.Log.w("eMARKFace", "Analisis wajah tidak didukung bersamaan dengan video; lanjut tanpa analisis", analysisError)
+                                cameraProvider.unbindAll()
+                                val videoGroup = createUseCaseGroup(createPreviewUseCase(), builtVideoCapture)
+                                Pair(
+                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, videoGroup),
+                                    null
+                                )
+                            }
                         } else {
                             try {
-                                val photoGroup = createUseCaseGroup(createPreviewUseCase(), preferredImageCapture)
+                                val photoGroup = createUseCaseGroup(createPreviewUseCase(), preferredImageCapture, faceAnalysis)
                                 Pair(
                                     cameraProvider.bindToLifecycle(lifecycleOwner, selector, photoGroup),
                                     preferredImageCapture
@@ -724,11 +835,21 @@ private fun CameraFoundationScreen() {
                                     .apply {
                                         if (viewPort == null && cropRatio != null) setCropAspectRatio(cropRatio)
                                     }
-                                val fallbackGroup = createUseCaseGroup(createPreviewUseCase(), fallbackImageCapture)
-                                Pair(
-                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, fallbackGroup),
-                                    fallbackImageCapture
-                                )
+                                try {
+                                    val fallbackGroup = createUseCaseGroup(createPreviewUseCase(), fallbackImageCapture, faceAnalysis)
+                                    Pair(
+                                        cameraProvider.bindToLifecycle(lifecycleOwner, selector, fallbackGroup),
+                                        fallbackImageCapture
+                                    )
+                                } catch (analysisError: Exception) {
+                                    android.util.Log.w("eMARKFace", "Analisis wajah tidak didukung pada perangkat ini; lanjut tanpa analisis", analysisError)
+                                    cameraProvider.unbindAll()
+                                    val compatibleGroup = createUseCaseGroup(createPreviewUseCase(), fallbackImageCapture)
+                                    Pair(
+                                        cameraProvider.bindToLifecycle(lifecycleOwner, selector, compatibleGroup),
+                                        fallbackImageCapture
+                                    )
+                                }
                             }
                         }
                         val boundCamera = binding.first
@@ -1293,6 +1414,7 @@ private fun CameraFoundationScreen() {
                     SafeTapFocus(
                         previewView = previewView,
                         camera = cameraInstance,
+                        faceRects = detectedFaceRects,
                         modifier = Modifier.matchParentSize()
                     )
                     }
@@ -2030,6 +2152,7 @@ private fun FocusBox(pos: Offset) {
 private fun SafeTapFocus(
     previewView: PreviewView,
     camera: Camera?,
+    faceRects: List<FaceMarkerData>,
     modifier: Modifier = Modifier
 ) {
     var showUi by remember { mutableStateOf(false) }
@@ -2049,12 +2172,14 @@ private fun SafeTapFocus(
     val density = LocalDensity.current
 
     val animatedScale by animateFloatAsState(
-        targetValue = if (showUi) 1f else 1.45f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = if (showUi) 1f else 0.86f,
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
         label = "tap_focus_scale"
+    )
+    val animatedAlpha by animateFloatAsState(
+        targetValue = if (showUi) 1f else 0f,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "tap_focus_alpha"
     )
 
     LaunchedEffect(camera) {
@@ -2138,10 +2263,10 @@ private fun SafeTapFocus(
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change == null || !change.pressed) break
-                            accumulated += change.positionChange().y
+                            accumulated += change.positionChange().x
                             val steps = (accumulated / stepPx).toInt()
                             if (steps != 0) {
-                                val next = (currentValue - steps)
+                                val next = (currentValue + steps)
                                     .coerceIn(exposureRange.lower, exposureRange.upper)
                                 if (next != currentValue) {
                                     currentValue = next
@@ -2251,22 +2376,36 @@ private fun SafeTapFocus(
     ) {
         val boxSizePx = with(density) { 80.dp.toPx() }
         val sliderGapPx = with(density) { 8.dp.toPx() }
-        val sliderWidthPx = with(density) { 28.dp.toPx() }
+        val sliderWidthPx = with(density) { 88.dp.toPx() }
+        val sliderHeightPx = with(density) { 24.dp.toPx() }
         val maxLeft = (constraints.maxWidth.toFloat() - boxSizePx).coerceAtLeast(0f)
         val maxTop = (constraints.maxHeight.toFloat() - boxSizePx).coerceAtLeast(0f)
         val focusLeft = (tapPos.x - boxSizePx / 2f).coerceIn(0f, maxLeft)
         val focusTop = (tapPos.y - boxSizePx / 2f).coerceIn(0f, maxTop)
 
-        // EV selalu di sisi luar kotak fokus: kiri jika tersedia, selain itu otomatis ke kanan.
+        // EV berupa satu garis horizontal polos; ditempatkan di sisi luar reticle fokus.
         val canPlaceSliderLeft = focusLeft >= sliderWidthPx + sliderGapPx
-        val sliderLeft = if (canPlaceSliderLeft) {
+        val preferredSliderLeft = if (canPlaceSliderLeft) {
             focusLeft - sliderWidthPx - sliderGapPx
         } else {
-            (focusLeft + boxSizePx + sliderGapPx)
-                .coerceAtMost((constraints.maxWidth.toFloat() - sliderWidthPx).coerceAtLeast(0f))
+            focusLeft + boxSizePx + sliderGapPx
+        }
+        val sliderLeft = preferredSliderLeft.coerceIn(
+            0f,
+            (constraints.maxWidth.toFloat() - sliderWidthPx).coerceAtLeast(0f)
+        )
+        val sliderTop = (focusTop + (boxSizePx - sliderHeightPx) / 2f)
+            .coerceIn(0f, (constraints.maxHeight.toFloat() - sliderHeightPx).coerceAtLeast(0f))
+
+        // Penanda wajah memakai empat sudut L yang mengikuti bounding box secara halus.
+        faceRects.forEach { face ->
+            key(face.id) {
+                FaceCornerOverlay(face = face)
+            }
         }
 
-        if (showUi) {
+        // alpha tetap dirender selama transisi keluar agar fade-out tidak terpotong.
+        if (animatedAlpha > 0.01f) {
             Box(
                 modifier = Modifier
                     .offset { IntOffset(focusLeft.toInt(), focusTop.toInt()) }
@@ -2276,8 +2415,14 @@ private fun SafeTapFocus(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
+                            alpha = animatedAlpha
                             scaleX = animatedScale
                             scaleY = animatedScale
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                renderEffect = android.graphics.RenderEffect
+                                    .createBlurEffect(1.2f, 1.2f, android.graphics.Shader.TileMode.CLAMP)
+                                    .asComposeRenderEffect()
+                            }
                         }
                 ) {
                     val arm = 17.dp.toPx()
@@ -2287,7 +2432,6 @@ private fun SafeTapFocus(
                         false -> Color.Red
                         null -> Color.White
                     }
-                    // Empat bracket sudut berbentuk L, tanpa garis penghubung.
                     drawLine(c, Offset(0f, 0f), Offset(arm, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
                     drawLine(c, Offset(0f, 0f), Offset(0f, arm), strokeWidth = stroke, cap = StrokeCap.Round)
                     drawLine(c, Offset(size.width, 0f), Offset(size.width - arm, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
@@ -2298,51 +2442,87 @@ private fun SafeTapFocus(
                     drawLine(c, Offset(size.width, size.height), Offset(size.width, size.height - arm), strokeWidth = stroke, cap = StrokeCap.Round)
                 }
             }
+        }
 
-            if (camera != null && exposureRange != null &&
-                exposureRange.upper > exposureRange.lower
+        if (showUi && camera != null && exposureRange != null &&
+            exposureRange.upper > exposureRange.lower
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(sliderLeft.toInt(), sliderTop.toInt()) }
+                    .size(width = 88.dp, height = 24.dp)
+                    .onGloballyPositioned { exposureBounds = it.boundsInRoot() }
             ) {
-                val progress = (
-                    (exposureIndex - exposureRange.lower).toFloat() /
-                        (exposureRange.upper - exposureRange.lower).toFloat()
-                    ).coerceIn(0f, 1f)
-
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(sliderLeft.toInt(), focusTop.toInt()) }
-                        .size(width = 28.dp, height = 80.dp)
-                        .onGloballyPositioned { exposureBounds = it.boundsInRoot() }
-                        .background(Color.Black.copy(alpha = 0.48f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxHeight().padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("☀", color = Color.White, fontSize = 12.sp, lineHeight = 12.sp)
-                        Box(
-                            modifier = Modifier
-                                .width(2.dp)
-                                .weight(1f)
-                                .background(Color.White.copy(alpha = 0.35f), CircleShape)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .offset {
-                                        val trackHeight = with(density) { 44.dp.toPx() }
-                                        IntOffset(0, ((1f - progress) * trackHeight).toInt())
-                                    }
-                                    .size(14.dp)
-                                    .background(Color.White, CircleShape)
-                            )
-                        }
-                        Text("◒", color = Color.White, fontSize = 11.sp, lineHeight = 12.sp)
+                Canvas(Modifier.fillMaxSize()) {
+                    val centerX = size.width / 2f
+                    val centerY = size.height / 2f
+                    val iconRadius = 4.dp.toPx()
+                    val rayInner = 6.dp.toPx()
+                    val rayOuter = 9.dp.toPx()
+                    val stroke = 1.dp.toPx()
+                    val gap = 9.dp.toPx()
+                    val lineColor = Color.White.copy(alpha = 0.92f)
+                    drawLine(lineColor, Offset(0f, centerY), Offset(centerX - gap, centerY), strokeWidth = stroke, cap = StrokeCap.Round)
+                    drawLine(lineColor, Offset(centerX + gap, centerY), Offset(size.width, centerY), strokeWidth = stroke, cap = StrokeCap.Round)
+                    drawCircle(Color.White, radius = iconRadius, center = Offset(centerX, centerY))
+                    for (index in 0 until 8) {
+                        val angle = Math.PI * index / 4.0
+                        val dx = kotlin.math.cos(angle).toFloat()
+                        val dy = kotlin.math.sin(angle).toFloat()
+                        drawLine(
+                            Color.White,
+                            Offset(centerX + dx * rayInner, centerY + dy * rayInner),
+                            Offset(centerX + dx * rayOuter, centerY + dy * rayOuter),
+                            strokeWidth = stroke,
+                            cap = StrokeCap.Round
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FaceCornerOverlay(face: FaceMarkerData) {
+    val left by animateFloatAsState(
+        targetValue = face.bounds.left,
+        animationSpec = tween(140, easing = FastOutSlowInEasing),
+        label = "face_left_${face.id}"
+    )
+    val top by animateFloatAsState(
+        targetValue = face.bounds.top,
+        animationSpec = tween(140, easing = FastOutSlowInEasing),
+        label = "face_top_${face.id}"
+    )
+    val right by animateFloatAsState(
+        targetValue = face.bounds.right,
+        animationSpec = tween(140, easing = FastOutSlowInEasing),
+        label = "face_right_${face.id}"
+    )
+    val bottom by animateFloatAsState(
+        targetValue = face.bounds.bottom,
+        animationSpec = tween(140, easing = FastOutSlowInEasing),
+        label = "face_bottom_${face.id}"
+    )
+
+    Canvas(Modifier.fillMaxSize()) {
+        val l = left.coerceIn(0f, size.width)
+        val t = top.coerceIn(0f, size.height)
+        val r = right.coerceIn(l, size.width)
+        val b = bottom.coerceIn(t, size.height)
+        val corner = minOf((r - l) * 0.22f, (b - t) * 0.22f).coerceAtLeast(8.dp.toPx())
+        val stroke = 2.dp.toPx()
+        val color = Color.White.copy(alpha = 0.96f)
+        // Empat sudut L; posisi diinterpolasi agar tidak meloncat antar-frame.
+        drawLine(color, Offset(l, t), Offset(l + corner, t), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(l, t), Offset(l, t + corner), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(r, t), Offset(r - corner, t), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(r, t), Offset(r, t + corner), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(l, b), Offset(l + corner, b), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(l, b), Offset(l, b - corner), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(r, b), Offset(r - corner, b), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(r, b), Offset(r, b - corner), strokeWidth = stroke, cap = StrokeCap.Round)
     }
 }
 
