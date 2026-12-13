@@ -1650,7 +1650,7 @@ private fun CameraFoundationScreen() {
 
                     // Pil REC mengikuti sudut kanan atas bingkai preview; bergeser saat menu eMARK dibuka.
                     AnimatedVisibility(
-                        visible = selectedMode == "VIDEO" && isRecording,
+                        visible = selectedMode == "VIDEO",
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .offset(
@@ -1662,8 +1662,9 @@ private fun CameraFoundationScreen() {
                         exit = fadeOut() + scaleOut(targetScale = 0.9f)
                     ) {
                         RecordingStatusPill(
+                            isRecording = isRecording,
                             elapsedSeconds = recordingElapsedSeconds,
-                            dotAlpha = if (recordingDotVisible) 1f else 0.22f
+                            dotAlpha = if (isRecording && recordingDotVisible) 1f else 0.22f
                         )
                     }
                     }
@@ -1937,6 +1938,7 @@ private fun CameraFoundationScreen() {
 
 @Composable
 private fun RecordingStatusPill(
+    isRecording: Boolean,
     elapsedSeconds: Int,
     dotAlpha: Float
 ) {
@@ -1963,18 +1965,20 @@ private fun RecordingStatusPill(
                 .background(BrandRed, CircleShape)
         )
         Text(
-            text = "REC",
+            text = if (isRecording) "REC" else "RECORD",
             color = BrandRed,
             fontSize = 10.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 0.5.sp
         )
-        Text(
-            text = timerLabel,
-            color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold
-        )
+        if (isRecording) {
+            Text(
+                text = timerLabel,
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 
