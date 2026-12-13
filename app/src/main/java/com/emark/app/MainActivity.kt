@@ -672,6 +672,8 @@ private fun CameraFoundationScreen() {
                                         mediaImage,
                                         imageProxy.imageInfo.rotationDegrees
                                     )
+                                    // Capture transform while ImageProxy is still open; the ML task is async.
+                                    val sourceTransform = imageProxyTransformFactory.getOutputTransform(imageProxy)
                                     faceDetector.process(input)
                                         .addOnSuccessListener(mainExecutor) { faces ->
                                             try {
@@ -679,7 +681,6 @@ private fun CameraFoundationScreen() {
                                                 if (targetTransform == null) {
                                                     detectedFaceRects = emptyList()
                                                 } else {
-                                                    val sourceTransform = imageProxyTransformFactory.getOutputTransform(imageProxy)
                                                     val coordinateTransform = CoordinateTransform(sourceTransform, targetTransform)
                                                     detectedFaceRects = faces.mapIndexedNotNull { index, face ->
                                                         val mapped = android.graphics.RectF(face.boundingBox)
@@ -705,6 +706,7 @@ private fun CameraFoundationScreen() {
                                             }
                                         }
                                         .addOnFailureListener(mainExecutor) { error ->
+                                            detectedFaceRects = emptyList()
                                             android.util.Log.w("eMARKFace", "Deteksi wajah gagal", error)
                                         }
                                         .addOnCompleteListener {
