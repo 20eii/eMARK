@@ -4557,49 +4557,102 @@ private fun ZoomPresetSelector(
     onCloseDial: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    fun formatZoom(value: Float): String {
+        val rounded = kotlin.math.round(value)
+        return if (kotlin.math.abs(value - rounded) < 0.05f) {
+            "${rounded}x"
+        } else {
+            String.format(Locale.US, "%.1f", value) + "x"
+        }
+    }
+
     val safeMin = minZoom.coerceAtLeast(0.1f)
     val safeMax = maxZoom.coerceAtLeast(safeMin).coerceAtMost(25f)
 
-    // Preset utama mengikuti kemampuan ultrawide perangkat.
     val widePreset = when {
         safeMin <= 0.55f -> 0.5f
         safeMin < 0.75f -> 0.6f
         else -> null
     }
+
     val (mainPresets, extraPresets) = remember(widePreset, safeMax) {
         val main = listOfNotNull(widePreset) +
             listOf(1f, 2f) +
             (if (widePreset == null) listOf(3f) else emptyList())
+
         val extra = listOf(5f, 10f)
             .filter { it <= safeMax }
             .filter { it !in main }
+
         main to extra
     }
 
     var activeExtraPreset by remember { mutableStateOf<Float?>(null) }
+    var dismissedForZoom by remember { mutableStateOf<Float?>(null) }
+
+    // Baca state terkini tanpa menjadikannya key efek.
+    val isExtraExpandedLatest by rememberUpdatedState(expanded)
+    val activeExtraPresetLatest by rememberUpdatedState(activeExtraPreset)
+
+    fun closeExtra() {
+        onExpandedChange(false)
+        dismissedForZoom = zoomRatio
+    }
 
     val showActualPill = remember(zoomRatio, mainPresets, extraPresets) {
-        (mainPresets + extraPresets).none { abs(it - zoomRatio) < 0.01f }
-    }
-    val activeMainIndex = remember(zoomRatio, mainPresets) {
-        mainPresets.indexOfFirst { abs(it - zoomRatio) < 0.01f }
+        (mainPresets + extraPresets).none {
+            kotlin.math.abs(it - zoomRatio) < 0.01f
+        }
     }
 
-    // Sinkronkan preset ekstra ketika zoom berubah melalui busur/dial.
-    LaunchedEffect(zoomRatio, extraPresets) {
-        val matchedExtra = extraPresets.firstOrNull { abs(it - zoomRatio) < 0.01f }
-        if (activeExtraPreset != matchedExtra) activeExtraPreset = matchedExtra
+    val activeMainIndex = remember(zoomRatio, mainPresets) {
+        mainPresets.indexOfFirst {
+            kotlin.math.abs(it - zoomRatio) < 0.01f
+        }
+    }
+
+    // Satu efek untuk sinkronisasi preset ekstra, reset dismissal,
+    // dan auto-buka saat zoom masuk ke preset 5x/10x.
+    LaunchedEffect(zoomRatio, extraPresets, dismissedForZoom) {
+        val matchedExtra = extraPresets.firstOrNull {
+            kotlin.math.abs(it - zoomRatio) < 0.01f
+        }
+
+        if (activeExtraPresetLatest != null && activeExtraPresetLatest !in extraPresets) {
+            activeExtraPreset = null
+        } else if (activeExtraPresetLatest != matchedExtra) {
+            activeExtraPreset = matchedExtra
+        }
+
+        if (dismissedForZoom != null && matchedExtra == null) {
+            dismissedForZoom = null
+            return@LaunchedEffect
+        }
+
+        val isDismissed = dismissedForZoom != null &&
+            kotlin.math.abs(dismissedForZoom!! - zoomRatio) < 0.01f
+
+        if (matchedExtra != null && !isExtraExpandedLatest && !isDismissed) {
+            onExpandedChange(true)
+        }
+    }
+
+    val textColorAnim = { isActive: Boolean ->
+        animateColorAsState(
+            targetValue = if (isActive) Color.Black else Color.White,
+            animationSpec = tween(150),
+            label = ""
+        )
     }
 
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Kapsul utama: 108dp x 28dp. Gesture berada di permukaan latar;
-        // klik slot tetap ditangani masing-masing slot.
+        // Kapsul utama: 84dp x 28dp, tiga slot masing-masing 28dp.
         Box(
             modifier = Modifier
-                .width(108.dp)
+                .width(84.dp)
                 .height(28.dp)
                 .background(Color(0xFF2C2C2E), CircleShape)
                 .pointerInput(safeMin, safeMax) {
@@ -4617,7 +4670,7 @@ private fun ZoomPresetSelector(
             if (activeMainIndex >= 0) {
                 Box(
                     modifier = Modifier
-                        .offset(x = 36.dp * activeMainIndex)
+                        .offset(x = 28.dp * activeMainIndex)
                         .size(28.dp)
                         .background(Color.Yellow, CircleShape)
                 )
@@ -4626,26 +4679,23 @@ private fun ZoomPresetSelector(
             Row {
                 mainPresets.forEachIndexed { index, preset ->
                     val isActive = index == activeMainIndex
-                    val textColor by animateColorAsState(
-                        targetValue = if (isActive) Color.Black else Color.White,
-                        animationSpec = tween(150),
-                        label = "zoom_main_text_color_$index"
-                    )
+                    val textColor by textColorAnim(isActive)
                     Box(
                         modifier = Modifier
-                            .size(36.dp, 28.dp)
+                            .size(28.dp)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) {
                                 activeExtraPreset = null
+                                dismissedForZoom = null
                                 onPresetSelected(preset.coerceIn(safeMin, safeMax))
                                 if (extraPresets.isNotEmpty()) onExpandedChange(true)
                             },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (preset % 1f == 0f) "${preset.toInt()}x" else "${preset}x",
+                            text = formatZoom(preset),
                             color = textColor,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
@@ -4657,11 +4707,17 @@ private fun ZoomPresetSelector(
             }
         }
 
-        // Preset tambahan tidak menggeser atau mengganti slot utama.
+        // Preset tambahan: jarak 7dp dari kapsul dan 6dp antar-pill.
         AnimatedVisibility(
             visible = expanded && extraPresets.isNotEmpty(),
-            enter = expandHorizontally(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Start) + fadeIn(tween(180)),
-            exit = shrinkHorizontally(tween(220, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Start) + fadeOut(tween(140))
+            enter = expandHorizontally(
+                tween(260, easing = FastOutSlowInEasing),
+                expandFrom = Alignment.Start
+            ) + fadeIn(tween(180)),
+            exit = shrinkHorizontally(
+                tween(220, easing = FastOutSlowInEasing),
+                shrinkTowards = Alignment.Start
+            ) + fadeOut(tween(140))
         ) {
             Row(
                 modifier = Modifier.padding(start = 7.dp),
@@ -4670,11 +4726,7 @@ private fun ZoomPresetSelector(
             ) {
                 extraPresets.forEach { preset ->
                     val isActive = activeExtraPreset == preset
-                    val textColor by animateColorAsState(
-                        targetValue = if (isActive) Color.Black else Color.White,
-                        animationSpec = tween(150),
-                        label = "zoom_extra_text_color_$preset"
-                    )
+                    val textColor by textColorAnim(isActive)
                     Box(
                         modifier = Modifier
                             .size(28.dp)
@@ -4686,13 +4738,18 @@ private fun ZoomPresetSelector(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) {
-                                activeExtraPreset = preset
-                                onPresetSelected(preset.coerceIn(safeMin, safeMax))
+                                if (activeExtraPreset == preset) {
+                                    closeExtra()
+                                } else {
+                                    activeExtraPreset = preset
+                                    dismissedForZoom = null
+                                    onPresetSelected(preset.coerceIn(safeMin, safeMax))
+                                }
                             },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "${preset.toInt()}x",
+                            text = formatZoom(preset),
                             color = textColor,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
@@ -4714,8 +4771,7 @@ private fun ZoomPresetSelector(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (zoomRatio % 1f == 0f) "${zoomRatio.toInt()}x"
-                        else String.format(Locale.US, "%.1f", zoomRatio) + "x",
+                    text = formatZoom(zoomRatio),
                     color = Color.Black,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -4726,6 +4782,7 @@ private fun ZoomPresetSelector(
         }
     }
 }
+
 @Composable
 private fun ZoomTriggerBadge(
     zoomRatio: Float,
