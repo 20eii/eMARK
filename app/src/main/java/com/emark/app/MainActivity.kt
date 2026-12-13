@@ -4637,14 +4637,6 @@ private fun ZoomPresetSelector(
         }
     }
 
-    val textColorAnim = { isActive: Boolean ->
-        animateColorAsState(
-            targetValue = if (isActive) Color.Black else Color.White,
-            animationSpec = tween(150),
-            label = ""
-        )
-    }
-
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically
@@ -4679,7 +4671,7 @@ private fun ZoomPresetSelector(
             Row {
                 mainPresets.forEachIndexed { index, preset ->
                     val isActive = index == activeMainIndex
-                    val textColor by textColorAnim(isActive)
+                    val textColor by animateColorAsState(\n                        targetValue = if (isActive) Color.Black else Color.White,\n                        animationSpec = tween(150),\n                        label = \"\"\n                    )
                     Box(
                         modifier = Modifier
                             .size(28.dp)
