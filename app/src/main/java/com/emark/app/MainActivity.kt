@@ -2035,6 +2035,7 @@ private fun SafeTapFocus(
     var showUi by remember { mutableStateOf(false) }
     var tapPos by remember { mutableStateOf(Offset.Zero) }
     var focusSuccess by remember { mutableStateOf<Boolean?>(null) }
+    var focusUiRequest by remember { mutableIntStateOf(0) }
     var exposureIndex by remember(camera) {
         mutableIntStateOf(camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0)
     }
@@ -2063,7 +2064,7 @@ private fun SafeTapFocus(
     }
 
     // Satu timer untuk seluruh overlay; perubahan EV tidak membuat timer bertumpuk.
-    LaunchedEffect(showUi) {
+    LaunchedEffect(showUi, focusUiRequest) {
         if (showUi) {
             delay(3_000L)
             showUi = false
@@ -2131,6 +2132,7 @@ private fun SafeTapFocus(
                         var moved = false
                         tapPos = down.position
                         focusSuccess = null
+                        focusUiRequest++
                         showUi = true
 
                         // Tunggu pointer kedua sebentar agar pinch tidak dianggap tap.
