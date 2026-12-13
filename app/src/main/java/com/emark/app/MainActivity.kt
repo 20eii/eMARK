@@ -14,6 +14,8 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Looper
 import android.graphics.Bitmap
+import android.graphics.ImageFormat
+import android.hardware.camera2.CameraCharacteristics
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -38,6 +40,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -335,11 +338,12 @@ private fun CameraFoundationScreen() {
     var shutterSoundEnabled by remember {
         mutableStateOf(cameraPreferences.getBoolean("shutter_sound_enabled", false))
     }
+    var photo48MpSize by remember { mutableStateOf<Size?>(null) }
     var photoResolution by remember {
         mutableStateOf(
             cameraPreferences.getString("photo_resolution", "12MP")
                 ?.let { if (it == "4K") "8MP" else it }
-                ?.takeIf { it == "8MP" || it == "12MP" } ?: "12MP"
+                ?.takeIf { it == "8MP" || it == "12MP" || it == "48MP" } ?: "12MP"
         )
     }
     val mediaActionSound = remember { MediaActionSound() }
@@ -668,7 +672,11 @@ private fun CameraFoundationScreen() {
                         // so CameraX silently stretched/cropped. Size now follows the chosen ratio.
                         // FIX V3: ukuran mengikuti rasio + orientasi portrait (width < height untuk 9:16/3:4).
                         // Sebelumnya 9:16 pakai Size landscape 4032x2268 -> hasil keputar/stretch.
-                        val targetPhotoSize = when (photoAspectRatio) {
+                        val native48MpSize = photo48MpSize
+                        val targetPhotoSize = if (photoResolution == "48MP" && native48MpSize != null) {
+                            if (photoAspectRatio == "FULL") native48MpSize
+                            else Size(minOf(native48MpSize.width, native48MpSize.height), maxOf(native48MpSize.width, native48MpSize.height))
+                        } else when (photoAspectRatio) {
                             "9:16" -> if (photoResolution == "12MP") Size(2268, 4032) else Size(2160, 3840)
                             "1:1" -> if (photoResolution == "12MP") Size(3024, 3024) else Size(2160, 2160)
                             "FULL" -> if (photoResolution == "12MP") Size(4032, 3024) else Size(4000, 3000) // sensor native, tanpa crop
@@ -734,6 +742,18 @@ private fun CameraFoundationScreen() {
                         }
                         val boundCamera = binding.first
                         cameraInstance = boundCamera
+                        val jpegSizes = runCatching {
+                            val streamMap = Camera2CameraInfo.from(boundCamera.cameraInfo)
+                                .getCameraCharacteristic(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                            streamMap?.getOutputSizes(ImageFormat.JPEG)?.toList().orEmpty()
+                        }.getOrDefault(emptyList())
+                        photo48MpSize = jpegSizes
+                            .filter { it.width.toLong() * it.height.toLong() >= 40_000_000L }
+                            .maxByOrNull { it.width.toLong() * it.height.toLong() }
+                        if (photoResolution == "48MP" && photo48MpSize == null) {
+                            photoResolution = "12MP"
+                            cameraPreferences.edit().putString("photo_resolution", "12MP").apply()
+                        }
                         imageCapture = binding.second
                         videoCapture = if (selectedMode == "VIDEO") builtVideoCapture else null
 
@@ -1877,6 +1897,7 @@ private fun CameraFoundationScreen() {
                 ) {
                     CameraQuickSettingsCard(
                         resolution = photoResolution,
+                        availableResolutions = if (photo48MpSize != null) listOf("8MP", "12MP", "48MP") else listOf("8MP", "12MP"),
                         onResolutionChange = { selected ->
                             photoResolution = selected
                             cameraPreferences.edit().putString("photo_resolution", selected).apply()
@@ -2354,6 +2375,7 @@ private fun SafeTapFocus(
 @Composable
 private fun CameraQuickSettingsCard(
     resolution: String,
+    availableResolutions: List<String>,
     onResolutionChange: (String) -> Unit,
     isWatermarkEnabled: Boolean,
     onWatermarkToggle: (Boolean) -> Unit,
@@ -2404,7 +2426,7 @@ private fun CameraQuickSettingsCard(
         SettingsPillRow(
             iconKind = "resolution",
             label = "Resolusi Foto",
-            options = listOf("8MP", "12MP"),
+            options = availableResolutions,
             selectedOption = resolution,
             onSelect = onResolutionChange
         )
