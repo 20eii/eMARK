@@ -2041,7 +2041,9 @@ private fun SafeTapFocus(
     var rootPosition by remember { mutableStateOf(Offset.Zero) }
     var exposureBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val exposureRange = camera?.cameraInfo?.exposureState?.exposureCompensationRange
-    val scope = rememberCoroutineScope()
+    val latestExposureBounds by rememberUpdatedState(exposureBounds)
+    val latestRootPosition by rememberUpdatedState(rootPosition)
+    val latestExposureIndex by rememberUpdatedState(exposureIndex)
     val density = LocalDensity.current
 
     val animatedScale by animateFloatAsState(
@@ -2094,14 +2096,14 @@ private fun SafeTapFocus(
                         requireUnconsumed = false,
                         pass = PointerEventPass.Initial
                     )
-                    val startRoot = down.position + rootPosition
-                    val sliderHit = exposureBounds?.contains(startRoot) == true
+                    val startRoot = down.position + latestRootPosition
+                    val sliderHit = latestExposureBounds?.contains(startRoot) == true
                     val currentCamera = camera
 
                     if (sliderHit && currentCamera != null && exposureRange != null) {
                         // Drag exposure dipisahkan dari tap fokus dan pinch zoom.
                         var accumulated = 0f
-                        var currentValue = exposureIndex
+                        var currentValue = latestExposureIndex
                         val stepPx = with(density) { 18.dp.toPx() }
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -2125,20 +2127,29 @@ private fun SafeTapFocus(
                         var isPinch = false
                         var lastSpan = 0f
                         var moved = false
+                        tapPos = down.position
+                        focusSuccess = null
+                        showUi = true
 
                         // Tunggu pointer kedua sebentar agar pinch tidak dianggap tap.
+                        var releasedDuringDetection = false
+                        var releaseEvent: PointerEvent? = null
                         val second = withTimeoutOrNull(120L) {
                             var found: PointerEvent? = null
-                            while (found == null) {
+                            while (found == null && !releasedDuringDetection) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
                                 if (event.changes.count { it.pressed } > 1) found = event
-                                if (event.changes.all { !it.pressed }) break
+                                if (event.changes.all { !it.pressed }) {
+                                    releasedDuringDetection = true
+                                    releaseEvent = event
+                                }
                             }
                             found
                         }
 
                         if (second != null) {
                             isPinch = true
+                            showUi = false
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
                                 if (event.changes.all { !it.pressed }) break
@@ -2163,10 +2174,11 @@ private fun SafeTapFocus(
 
                         if (!isPinch) {
                             // Tap fokus langsung ditampilkan saat DOWN; gerakan > 12px membatalkan tap.
-                            tapPos = down.position
-                            focusSuccess = null
-                            showUi = true
-                            var finished = false
+                            var finished = releasedDuringDetection
+                            if (releasedDuringDetection) {
+                                moved = releaseEvent?.changes?.firstOrNull { it.id == down.id }
+                                    ?.let { (it.position - down.position).getDistance() > 12.dp.toPx() } ?: false
+                            }
                             while (!finished) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
                                 val change = event.changes.firstOrNull { it.id == down.id }
@@ -2304,8 +2316,6 @@ private fun SafeTapFocus(
                     }
                 }
             }
-        } else {
-            exposureBounds = null
         }
     }
 }
