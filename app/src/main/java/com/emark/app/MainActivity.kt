@@ -4652,7 +4652,7 @@ private fun ZoomPresetSelector(
                         )
                         Box(
                             modifier = Modifier
-                                .size(width = 35.dp, height = 28.dp)
+                                .size(width = 36.dp, height = 28.dp)
                                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                     onExpandedChange(true)
                                     if (index < 2) {
