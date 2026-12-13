@@ -4576,6 +4576,7 @@ private fun ZoomPresetSelector(
         mutableStateOf(availablePresets.take(3))
     }
     val extras = availablePresets.filterNot { it in mainPresets }.take(2)
+    var showActualZoomInThirdSlot by remember { mutableStateOf(false) }
     fun selectPreset(preset: Float) {
         onPresetSelected(preset.coerceIn(safeMin, safeMax))
     }
@@ -4607,6 +4608,7 @@ private fun ZoomPresetSelector(
                         onDragStart = { onOpenDial() },
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
+                            showActualZoomInThirdSlot = true
                             onZoomDrag(dragAmount)
                         },
                         onDragEnd = { onCloseDial() },
@@ -4616,10 +4618,12 @@ private fun ZoomPresetSelector(
             horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val displayedPresets = mainPresets.take(2) + zoomRatio.coerceIn(safeMin, safeMax)
+            val thirdSlotValue = if (showActualZoomInThirdSlot) zoomRatio.coerceIn(safeMin, safeMax)
+                else (mainPresets.getOrNull(2) ?: availablePresets.getOrNull(2) ?: safeMin)
+            val displayedPresets = mainPresets.take(2) + thirdSlotValue
             val activeMainIndex = if (abs(zoomRatio - mainPresets.getOrNull(0)!!) <= 0.015f) 0
                 else if (abs(zoomRatio - mainPresets.getOrNull(1)!!) <= 0.015f) 1 else 2
-            val indicatorOffset = 4.dp + 36.dp * activeMainIndex
+            val indicatorOffset = 36.dp * activeMainIndex
             val indicatorAlpha by animateFloatAsState(
                 targetValue = if (activeMainIndex >= 0) 1f else 0f,
                 animationSpec = tween(durationMillis = 120),
@@ -4629,7 +4633,7 @@ private fun ZoomPresetSelector(
                 Box(
                     modifier = Modifier
                         .offset(x = indicatorOffset)
-                        .size(28.dp)
+                        .size(35.dp)
                         .graphicsLayer { alpha = indicatorAlpha }
                         .clip(CircleShape)
                         .background(AccentYellow)
@@ -4651,12 +4655,17 @@ private fun ZoomPresetSelector(
                                 .size(width = 36.dp, height = 28.dp)
                                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                     onExpandedChange(true)
-                                    if (index < 2) selectPreset(preset)
+                                    if (index < 2) {
+                                        showActualZoomInThirdSlot = false
+                                        selectPreset(preset)
+                                    } else {
+                                        selectPreset(zoomRatio)
+                                    }
                                 },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = if (index == 2) "${String.format(Locale.US, "%.1f", zoomRatio)}x"
+                                text = if (index == 2) "${String.format(Locale.US, "%.1f", thirdSlotValue)}x"
                                     else if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
                                 color = textColor,
                                 fontSize = 10.sp,
@@ -4706,6 +4715,7 @@ private fun ZoomPresetSelector(
                                     else -> (listOf(lowest) + mainPresets.drop(1).dropLast(1) + preset).distinct().take(3)
                                 }
                                 onExpandedChange(true)
+                                showActualZoomInThirdSlot = false
                                 selectPreset(preset)
                             },
                         contentAlignment = Alignment.Center
