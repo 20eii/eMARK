@@ -3003,6 +3003,7 @@ private fun WatermarkTemplateEditorOverlay(
                 TemplateToggleRow(
                     checked = config.logoEnabled,
                     label = "Logo",
+                    iconKind = "logo",
                     hasValue = processedLogo != null,
                     onCheckedChange = { checked ->
                         if (checked && processedLogo == null) {
@@ -3064,6 +3065,7 @@ private fun WatermarkTemplateEditorOverlay(
                 TemplateToggleRow(
                     checked = config.companyEnabled,
                     label = if (config.companyText.isNotBlank()) "Perusahaan: ${config.companyText}" else "Perusahaan",
+                    iconKind = "company",
                     hasValue = config.companyEnabled,
                     onCheckedChange = { c -> onUpdateConfig { it.copy(companyEnabled = c, enabled = true) } },
                     onRowClick = {
@@ -3076,6 +3078,7 @@ private fun WatermarkTemplateEditorOverlay(
                 TemplateToggleRow(
                     checked = config.nameEnabled,
                     label = if (config.nameText.isNotBlank()) "Nama: ${config.nameText}" else "Nama",
+                    iconKind = "name",
                     hasValue = config.nameEnabled,
                     onCheckedChange = { c -> onUpdateConfig { it.copy(nameEnabled = c, enabled = true) } },
                     onRowClick = {
@@ -3088,6 +3091,7 @@ private fun WatermarkTemplateEditorOverlay(
                 TemplateToggleRow(
                     checked = config.timeEnabled,
                     label = "Waktu: $formattedPreviewTime",
+                    iconKind = "time",
                     hasValue = config.timeEnabled,
                     onCheckedChange = { c -> onUpdateConfig { it.copy(timeEnabled = c, enabled = true) } },
                     onRowClick = {
@@ -3098,24 +3102,39 @@ private fun WatermarkTemplateEditorOverlay(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isFetchingLocation) Color(0xFFE5E7EB) else Color(0xFFEAF2FF))
+                        .clip(RoundedCornerShape(17.dp))
+                        .background(Color.White.copy(alpha = 0.82f))
+                        .border(1.dp, Color(0xFFD8E3F1), RoundedCornerShape(17.dp))
                         .clickable(enabled = !isFetchingLocation) { onRefreshLocation() }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
-                    Text(
-                        text = if (isFetchingLocation) "⏳  Mengambil lokasi GPS & cuaca..." else "⌖  Ambil data GPS, alamat, cuaca & ketinggian",
-                        color = if (isFetchingLocation) Color(0xFF4B5563) else BrandBlue,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFFE4EEFF), Color(0xFFD4E3FA)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(if (isFetchingLocation) "…" else "⌖", color = Color(0xFF316CC4), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            if (isFetchingLocation) "Mengambil data lokasi…" else "Perbarui data GPS & cuaca",
+                            color = Color(0xFF1D3555),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text("Alamat, koordinat, cuaca dan ketinggian", color = Color(0xFF8493A8), fontSize = 10.sp)
+                    }
+                    Text("↻", color = Color(0xFF3979D5), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
 
                 TemplateToggleRow(
                     checked = config.addressEnabled,
                     label = if (config.addressText.isNotBlank()) "Alamat: ${config.addressText}" else "Alamat",
+                    iconKind = "address",
                     hasValue = config.addressEnabled,
                     onCheckedChange = { c -> onUpdateConfig { it.copy(addressEnabled = c, enabled = true) } },
                     onRowClick = {
@@ -3128,6 +3147,7 @@ private fun WatermarkTemplateEditorOverlay(
                 TemplateToggleRow(
                     checked = config.coordEnabled,
                     label = if (config.coordText.isNotBlank()) "Koordinat: ${config.coordText}" else "Koordinat",
+                    iconKind = "coord",
                     hasValue = config.coordEnabled,
                     onCheckedChange = { c -> onUpdateConfig { it.copy(coordEnabled = c, enabled = true) } },
                     onRowClick = {
@@ -3140,6 +3160,7 @@ private fun WatermarkTemplateEditorOverlay(
                 TemplateToggleRow(
                     checked = config.weatherEnabled,
                     label = if (config.weatherText.isNotBlank()) "Cuaca: ${config.weatherText}" else "Cuaca",
+                    iconKind = "weather",
                     hasValue = config.weatherEnabled,
                     onCheckedChange = { c -> onUpdateConfig { it.copy(weatherEnabled = c, enabled = true) } },
                     onRowClick = {
@@ -3152,6 +3173,7 @@ private fun WatermarkTemplateEditorOverlay(
                 TemplateToggleRow(
                     checked = config.altitudeEnabled,
                     label = if (config.altitudeText.isNotBlank()) "Ketinggian: ${config.altitudeText}" else "Ketinggian",
+                    iconKind = "altitude",
                     hasValue = config.altitudeEnabled,
                     onCheckedChange = { c -> onUpdateConfig { it.copy(altitudeEnabled = c, enabled = true) } },
                     onRowClick = {
@@ -3164,6 +3186,7 @@ private fun WatermarkTemplateEditorOverlay(
                 TemplateToggleRow(
                     checked = config.photoCodeEnabled,
                     label = "Kode Foto: $photoCode",
+                    iconKind = "code",
                     hasValue = config.photoCodeEnabled,
                     onCheckedChange = { enabled ->
                         if (enabled) {
@@ -3351,42 +3374,68 @@ private fun TemplateToggleRow(
     hasValue: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     onRowClick: () -> Unit,
-    trailingContent: (@Composable () -> Unit)? = null
+    trailingContent: (@Composable () -> Unit)? = null,
+    iconKind: String = "watermark"
 ) {
+    val iconGlyph = when (iconKind) {
+        "logo" -> "▧"
+        "company" -> "▤"
+        "name" -> "◉"
+        "time" -> "◷"
+        "address" -> "⌖"
+        "coord" -> "⌗"
+        "weather" -> "☼"
+        "altitude" -> "⌁"
+        "code" -> "#"
+        else -> "✦"
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(17.dp))
+            .background(Color.White.copy(alpha = 0.82f))
+            .border(1.dp, Color(0xFFD8E3F1), RoundedCornerShape(17.dp))
             .clickable(onClick = onRowClick)
-            .padding(vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFE4EEFF), Color(0xFFD4E3FA)))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(iconGlyph, color = Color(0xFF316CC4), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(modifier = Modifier.width(11.dp))
+        Text(
+            text = label,
+            color = if (hasValue) Color(0xFF1D3555) else Color(0xFF8493A8),
+            fontSize = 13.sp,
+            fontWeight = if (hasValue) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        if (trailingContent != null) {
+            trailingContent()
+        } else {
+            Text("›", color = Color(0xFF7D94B4), fontSize = 20.sp)
+        }
+        Spacer(modifier = Modifier.width(4.dp))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = Color(0xFF22C55E),
+                checkedTrackColor = Color(0xFF3979D5),
                 uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFE5E7EB),
-                uncheckedBorderColor = Color.Transparent
+                uncheckedTrackColor = Color(0xFFD6DFEB),
+                uncheckedBorderColor = Color(0xFFC7D3E2)
             )
         )
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = label,
-            color = if (hasValue) Color(0xFF111827) else Color(0xFF9CA3AF),
-            fontSize = 14.sp,
-            fontWeight = if (hasValue) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        if (trailingContent != null) {
-            trailingContent()
-        } else {
-            Text("›", color = Color(0xFF9CA3AF), fontSize = 20.sp)
-        }
     }
 }
 
