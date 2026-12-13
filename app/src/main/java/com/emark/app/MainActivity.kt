@@ -4559,183 +4559,173 @@ private fun ZoomPresetSelector(
 ) {
     val safeMin = minZoom.coerceAtLeast(0.1f)
     val safeMax = maxZoom.coerceAtLeast(safeMin).coerceAtMost(25f)
-    // Pilih ultrawide dari batas minimum CameraX, lalu pertahankan dua preset ekstra.
-    // Kamera 0.5x: 0.5 / 1 / 2; kamera 0.6x: 0.6 / 1 / 2;
-    // kamera tanpa ultrawide: 1 / 2 / 3. Ekstra selalu 5x dan 10x.
+
+    // Preset utama mengikuti kemampuan ultrawide perangkat.
     val widePreset = when {
         safeMin <= 0.55f -> 0.5f
         safeMin < 0.75f -> 0.6f
         else -> null
     }
-    val availablePresets = remember(widePreset) {
-        (listOfNotNull(widePreset) + listOf(1f, 2f) +
-            (if (widePreset == null) listOf(3f) else emptyList()) +
-            listOf(5f, 10f))
+    val (mainPresets, extraPresets) = remember(widePreset, safeMax) {
+        val main = listOfNotNull(widePreset) +
+            listOf(1f, 2f) +
+            (if (widePreset == null) listOf(3f) else emptyList())
+        val extra = listOf(5f, 10f)
+            .filter { it <= safeMax }
+            .filter { it !in main }
+        main to extra
     }
-    var mainPresets by remember(widePreset) {
-        mutableStateOf(availablePresets.take(3))
+
+    var activeExtraPreset by remember { mutableStateOf<Float?>(null) }
+
+    val showActualPill = remember(zoomRatio, mainPresets, extraPresets) {
+        (mainPresets + extraPresets).none { abs(it - zoomRatio) < 0.01f }
     }
-    val extras = availablePresets.filterNot { it in mainPresets }.take(2)
-    var showActualZoomInThirdSlot by remember { mutableStateOf(false) }
-    fun selectPreset(preset: Float) {
-        onPresetSelected(preset.coerceIn(safeMin, safeMax))
+    val activeMainIndex = remember(zoomRatio, mainPresets) {
+        mainPresets.indexOfFirst { abs(it - zoomRatio) < 0.01f }
+    }
+
+    // Sinkronkan preset ekstra ketika zoom berubah melalui busur/dial.
+    LaunchedEffect(zoomRatio, extraPresets) {
+        val matchedExtra = extraPresets.firstOrNull { abs(it - zoomRatio) < 0.01f }
+        if (activeExtraPreset != matchedExtra) activeExtraPreset = matchedExtra
     }
 
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        // Kapsul utama: 108dp x 28dp. Gesture berada di permukaan latar;
+        // klik slot tetap ditangani masing-masing slot.
+        Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.07f))
-                    )
-                )
-                .border(
-                    1.dp,
-                    Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.12f))
-                    ),
-                    RoundedCornerShape(50)
-                )
+                .width(108.dp)
                 .height(28.dp)
-                .padding(0.dp)
+                .background(Color(0xFF2C2C2E), CircleShape)
                 .pointerInput(safeMin, safeMax) {
                     detectHorizontalDragGestures(
                         onDragStart = { onOpenDial() },
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
-                            showActualZoomInThirdSlot = true
                             onZoomDrag(dragAmount)
                         },
                         onDragEnd = { onCloseDial() },
                         onDragCancel = { onCloseDial() }
                     )
-                },
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
-            verticalAlignment = Alignment.CenterVertically
+                }
         ) {
-            val thirdSlotValue = if (showActualZoomInThirdSlot) zoomRatio.coerceIn(safeMin, safeMax)
-                else (mainPresets.getOrNull(2) ?: availablePresets.getOrNull(2) ?: safeMin)
-            val displayedPresets = mainPresets.take(2) + thirdSlotValue
-            val activeMainIndex = if (abs(zoomRatio - mainPresets.getOrNull(0)!!) <= 0.015f) 0
-                else if (abs(zoomRatio - mainPresets.getOrNull(1)!!) <= 0.015f) 1 else 2
-            val indicatorOffset = 35.dp * activeMainIndex + 3.5.dp
-            val indicatorAlpha by animateFloatAsState(
-                targetValue = if (activeMainIndex >= 0) 1f else 0f,
-                animationSpec = tween(durationMillis = 120),
-                label = "zoom_preset_indicator_alpha"
-            )
-            Box {
+            if (activeMainIndex >= 0) {
                 Box(
                     modifier = Modifier
-                        .offset(x = indicatorOffset)
+                        .offset(x = 36.dp * activeMainIndex)
                         .size(28.dp)
-                        .graphicsLayer { alpha = indicatorAlpha }
-                        .clip(CircleShape)
-                        .background(AccentYellow)
-                        .border(1.dp, AccentYellow, CircleShape)
+                        .background(Color.Yellow, CircleShape)
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(0.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    displayedPresets.forEachIndexed { index, preset ->
-                        val active = index == activeMainIndex
-                        val textColor by animateColorAsState(
-                            targetValue = if (active) Color.Black else Color.White,
-                            animationSpec = tween(durationMillis = 150),
-                            label = "zoom_preset_text_color"
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(width = 36.dp, height = 28.dp)
-                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                    onExpandedChange(true)
-                                    if (index < 2) {
-                                        showActualZoomInThirdSlot = false
-                                        selectPreset(preset)
-                                    } else {
-                                        selectPreset(zoomRatio)
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (index == 2) "${String.format(Locale.US, "%.1f", thirdSlotValue)}x"
-                                    else if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
-                                color = textColor,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
             }
-        }
 
-        AnimatedVisibility(
-            visible = expanded && extras.isNotEmpty(),
-            enter = expandHorizontally(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Start) + fadeIn(tween(180)),
-            exit = shrinkHorizontally(tween(220, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Start) + fadeOut(tween(140))
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                extras.forEach { preset ->
-                    val active = abs(zoomRatio - preset) <= 0.015f
+            Row {
+                mainPresets.forEachIndexed { index, preset ->
+                    val isActive = index == activeMainIndex
+                    val textColor by animateColorAsState(
+                        targetValue = if (isActive) Color.Black else Color.White,
+                        animationSpec = tween(150),
+                        label = "zoom_main_text_color_$index"
+                    )
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        if (active) AccentYellow.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.20f),
-                                        if (active) AccentYellow.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.07f)
-                                    )
-                                )
-                            )
-                            .border(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.16f))
-                                ),
-                                CircleShape
-                            )
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                val lowest = mainPresets.firstOrNull() ?: availablePresets.firstOrNull()
-                                mainPresets = when {
-                                    lowest == null -> listOf(preset)
-                                    mainPresets.size < 2 -> (listOf(lowest) + preset).distinct().take(3)
-                                    else -> (listOf(lowest) + mainPresets.drop(1).dropLast(1) + preset).distinct().take(3)
-                                }
-                                onExpandedChange(true)
-                                showActualZoomInThirdSlot = false
-                                selectPreset(preset)
+                            .size(36.dp, 28.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                activeExtraPreset = null
+                                onPresetSelected(preset.coerceIn(safeMin, safeMax))
+                                if (extraPresets.isNotEmpty()) onExpandedChange(true)
                             },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
-                            color = if (active) Color.Black else Color.White,
+                            text = if (preset % 1f == 0f) "${preset.toInt()}x" else "${preset}x",
+                            color = textColor,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
-                            softWrap = false,
-                            textAlign = TextAlign.Center
+                            softWrap = false
                         )
                     }
                 }
             }
         }
+
+        // Preset tambahan tidak menggeser atau mengganti slot utama.
+        AnimatedVisibility(
+            visible = expanded && extraPresets.isNotEmpty(),
+            enter = expandHorizontally(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Start) + fadeIn(tween(180)),
+            exit = shrinkHorizontally(tween(220, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Start) + fadeOut(tween(140))
+        ) {
+            Row(
+                modifier = Modifier.padding(start = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                extraPresets.forEach { preset ->
+                    val isActive = activeExtraPreset == preset
+                    val textColor by animateColorAsState(
+                        targetValue = if (isActive) Color.Black else Color.White,
+                        animationSpec = tween(150),
+                        label = "zoom_extra_text_color_$preset"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .background(
+                                if (isActive) Color.Yellow else Color(0xFF2C2C2E),
+                                CircleShape
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                activeExtraPreset = preset
+                                onPresetSelected(preset.coerceIn(safeMin, safeMax))
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "${preset.toInt()}x",
+                            color = textColor,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+
+        // Pill aktual hanya indikator, bukan tombol.
+        if (showActualPill) {
+            Spacer(modifier = Modifier.width(7.dp))
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .background(Color.Yellow, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (zoomRatio % 1f == 0f) "${zoomRatio.toInt()}x"
+                        else String.format(Locale.US, "%.1f", zoomRatio) + "x",
+                    color = Color.Black,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
     }
 }
-
 @Composable
 private fun ZoomTriggerBadge(
     zoomRatio: Float,
