@@ -311,7 +311,7 @@ private fun CameraFoundationScreen() {
     var permissionRequested by remember { mutableStateOf(false) }
 
     var selectedMode by remember { mutableStateOf("PHOTO") }
-    var flashMode by remember { mutableStateOf("AUTO") }
+    var flashMode by remember { mutableStateOf("OFF") }
     var cameraControlsExpanded by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
     var showRatioPopup by remember { mutableStateOf(false) }
@@ -1337,7 +1337,7 @@ private fun CameraFoundationScreen() {
                     label = "header_recording_offset"
                 )
                 val animatedRecOffset by animateDpAsState(
-                    targetValue = if (isRecording && cameraControlsExpanded) (-30).dp else 0.dp,
+                    targetValue = if (isRecording && cameraControlsExpanded) (-35).dp else 0.dp,
                     animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
                     label = "rec_header_offset"
                 )
@@ -1439,6 +1439,10 @@ private fun CameraFoundationScreen() {
                                                     showRatioPopup = false
                                                     showSettings = false
 
+                                                    photoAspectRatio = "FULL"
+                                                    cameraPreferences.edit()
+                                                        .putString("photo_aspect_ratio", "FULL")
+                                                        .apply()
                                                     showTemplateEditor = true
                                                 }
                                             )
@@ -1478,6 +1482,7 @@ private fun CameraFoundationScreen() {
                                             TopCameraIcon(
                                                 kind = "flash",
                                                 active = flashMode != "OFF",
+                                                valueLabel = flashMode,
                                                 onClick = {
                                                     if (nightModeEnabled) {
                                                         Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
@@ -1645,7 +1650,7 @@ private fun CameraFoundationScreen() {
 
                     // Pil REC mengikuti sudut kanan atas bingkai preview; bergeser saat menu eMARK dibuka.
                     AnimatedVisibility(
-                        visible = isRecording,
+                        visible = selectedMode == "VIDEO" && isRecording,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .offset(
@@ -5117,7 +5122,12 @@ fun ModeSelectorLiquidGlass(
 
 
 @Composable
-private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
+private fun TopCameraIcon(
+    kind: String,
+    active: Boolean,
+    valueLabel: String? = null,
+    onClick: () -> Unit
+) {
     val tint = if (active) AccentYellow else Color.White
 
     // FIX V4 — PIL eMARK: ikon lama cuma 24dp, rapat 5dp, gampang salah pencet / tidak ke-tap.
@@ -5133,7 +5143,11 @@ private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
             ),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(17.dp)) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+        Canvas(Modifier.size(if (valueLabel == null) 17.dp else 15.dp)) {
             val w = size.width
             val h = size.height
             val strokeStyle = Stroke(
@@ -5187,22 +5201,46 @@ private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
                     }
                 }
                 "ratio" -> {
-                    val frame = Path().apply {
-                        moveTo(w * 0.16f, h * 0.34f)
-                        lineTo(w * 0.16f, h * 0.16f)
-                        lineTo(w * 0.34f, h * 0.16f)
-                        moveTo(w * 0.66f, h * 0.16f)
-                        lineTo(w * 0.84f, h * 0.16f)
-                        lineTo(w * 0.84f, h * 0.34f)
-                        moveTo(w * 0.84f, h * 0.66f)
-                        lineTo(w * 0.84f, h * 0.84f)
-                        lineTo(w * 0.66f, h * 0.84f)
-                        moveTo(w * 0.34f, h * 0.84f)
-                        lineTo(w * 0.16f, h * 0.84f)
-                        lineTo(w * 0.16f, h * 0.66f)
+                    drawRoundRect(
+                        color = tint,
+                        topLeft = Offset(w * 0.20f, h * 0.10f),
+                        size = androidx.compose.ui.geometry.Size(w * 0.60f, h * 0.80f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.08f, h * 0.08f),
+                        style = strokeStyle
+                    )
+                    drawLine(
+                        tint,
+                        Offset(w * 0.20f, h * 0.40f),
+                        Offset(w * 0.80f, h * 0.40f),
+                        strokeWidth = 1.4.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        tint,
+                        Offset(w * 0.50f, h * 0.40f),
+                        Offset(w * 0.50f, h * 0.90f),
+                        strokeWidth = 1.4.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+                "settings" -> {
+                    val rows = listOf(0.28f, 0.50f, 0.72f)
+                    val knobs = listOf(0.38f, 0.66f, 0.46f)
+                    rows.forEachIndexed { index, y ->
+                        drawLine(
+                            tint,
+                            Offset(w * 0.14f, h * y),
+                            Offset(w * 0.86f, h * y),
+                            strokeWidth = 1.6.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        drawCircle(
+                            color = tint,
+                            radius = w * 0.10f,
+                            center = Offset(w * knobs[index], h * y),
+                            style = Stroke(width = 1.5.dp.toPx())
+                        )
                     }
-                    drawPath(frame, tint, style = strokeStyle)
-                    drawLine(tint, Offset(w * 0.38f, h * 0.5f), Offset(w * 0.62f, h * 0.5f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
                 }
                 "night" -> {
                     val moon = Path().apply {
@@ -5232,6 +5270,18 @@ private fun TopCameraIcon(kind: String, active: Boolean, onClick: () -> Unit) {
                     drawCircle(color = tint, radius = w * 0.10f, center = center, style = Stroke(width = 1.5.dp.toPx()))
                 }
             }
+        }
+        valueLabel?.let { label ->
+            Text(
+                text = "FLASH $label",
+                color = tint,
+                fontSize = 6.sp,
+                lineHeight = 7.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
         }
     }
 }
