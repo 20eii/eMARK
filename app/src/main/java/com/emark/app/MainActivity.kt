@@ -2288,11 +2288,11 @@ private fun SafeTapFocus(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(
-                            Icons.Default.WbSunny,
-                            contentDescription = "Exposure lebih terang",
-                            tint = Color.White,
-                            modifier = Modifier.size(12.dp)
+                        Text(
+                            text = "☀",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            lineHeight = 12.sp
                         )
                         Box(
                             modifier = Modifier
@@ -2311,11 +2311,11 @@ private fun SafeTapFocus(
                                     .background(Color.White, CircleShape)
                             )
                         }
-                        Icon(
-                            Icons.Default.BrightnessLow,
-                            contentDescription = "Exposure lebih gelap",
-                            tint = Color.White,
-                            modifier = Modifier.size(12.dp)
+                        Text(
+                            text = "◒",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            lineHeight = 12.sp
                         )
                     }
                 }
