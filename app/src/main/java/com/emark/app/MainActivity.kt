@@ -1768,7 +1768,7 @@ private fun CameraFoundationScreen() {
                                 .fillMaxWidth()
                                 .navigationBarsPadding()
                                 .padding(horizontal = 22.dp)
-                                .padding(top = 14.dp, bottom = 58.dp),
+                                .padding(top = 14.dp, bottom = 50.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                         Spacer(modifier = Modifier.height(12.dp))
