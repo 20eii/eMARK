@@ -296,7 +296,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalCamera2Interop::class)
+@ExperimentalCamera2Interop
 @Composable
 private fun CameraFoundationScreen() {
     val context = LocalContext.current
