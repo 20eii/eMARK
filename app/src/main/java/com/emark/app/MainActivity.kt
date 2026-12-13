@@ -2866,57 +2866,104 @@ private fun WatermarkTemplateEditorOverlay(
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
-        // Bagian atas: preview kamera live dengan stamp watermark di bagian bawahnya
+        // Kartu Pratinjau: live preview tetap memakai renderer watermark yang sama.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.32f)
-                .background(Color.Black.copy(alpha = 0.25f))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF26384D), Color(0xFF101B2B))
+                    )
+                )
                 .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            WatermarkStampOverlay(
-                config = config.copy(enabled = true),
-                logoBitmap = processedLogo,
-                currentTimeMillis = currentTimeMillis,
-                photoCode = photoCode,
-                modifier = Modifier.fillMaxSize()
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color.White.copy(alpha = 0.10f))
+                    .border(
+                        1.dp,
+                        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.14f))),
+                        RoundedCornerShape(22.dp)
+                    )
+            ) {
+                Text(
+                    text = "◉  PRATINJAU WATERMARK",
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(14.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0x66304460))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+                WatermarkStampOverlay(
+                    config = config.copy(enabled = true),
+                    logoBitmap = processedLogo,
+                    currentTimeMillis = currentTimeMillis,
+                    photoCode = photoCode,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
 
-        // Bagian bawah: Sheet "Edit template"
+        // Panel editor bergaya frosted glass; seluruh kontrol dan callback tetap dipertahankan.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(0.68f)
-                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .background(Color(0xFFFAFAFC))
+                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFFF2F6FC), Color(0xFFE5ECF6))
+                    )
+                )
                 .navigationBarsPadding()
         ) {
-            // Header Sheet
+            // Kartu Edit Template
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Edit template",
-                    color = Color(0xFF1A1C1E),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF78A9F5), Color(0xFF356ED0)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("✎", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Edit Template", color = Color(0xFF172A45), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Atur elemen watermark sesuai kebutuhan", color = Color(0xFF64748B), fontSize = 11.sp)
+                    }
+                }
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.72f))
+                        .border(1.dp, Color(0xFFD7E2F0), CircleShape)
                         .clickable(onClick = onClose),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("✕", color = Color(0xFF222428), fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                    Text("✕", color = Color(0xFF40536D), fontSize = 17.sp, fontWeight = FontWeight.Medium)
                 }
             }
-            HorizontalDivider(color = Color(0xFFE5E7EB))
 
             Column(
                 modifier = Modifier
@@ -2924,6 +2971,34 @@ private fun WatermarkTemplateEditorOverlay(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
             ) {
+                // Kartu aksi Tambah Template: membuka alur tambah logo yang sudah ada.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = 0.78f))
+                        .border(1.dp, Color(0xFFD5E1F0), RoundedCornerShape(18.dp))
+                        .clickable(onClick = onOpenAddLogo)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF6EA6FF), Color(0xFF2869D8)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("+", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Light)
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Tambah Template", color = Color(0xFF1D3555), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("Tambahkan logo atau identitas watermark", color = Color(0xFF718198), fontSize = 11.sp)
+                    }
+                    Text("›", color = Color(0xFF5279B4), fontSize = 25.sp, fontWeight = FontWeight.Medium)
+                }
+                Spacer(Modifier.height(12.dp))
                 // Baris Logo (dengan tombol + Tambah atau Edit)
                 TemplateToggleRow(
                     checked = config.logoEnabled,
@@ -3354,14 +3429,14 @@ private fun AddLogoScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "Tambahkan logo",
-                color = Color(0xFF1F2937),
-                fontSize = 28.sp,
+                text = "Tambah Template",
+                color = Color(0xFF1D3555),
+                fontSize = 27.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Buat foto Anda terlihat lebih profesional",
-                color = Color(0xFF6B7280),
+                text = "Pilih sumber logo untuk identitas watermark Anda",
+                color = Color(0xFF718198),
                 fontSize = 13.sp
             )
         }
