@@ -3349,6 +3349,7 @@ private fun TemplateToggleRow(
         label.startsWith("Ketinggian") -> Icons.Outlined.Terrain
         else -> Icons.Outlined.Tag
     }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -3356,10 +3357,17 @@ private fun TemplateToggleRow(
             .clip(RoundedCornerShape(17.dp))
             .background(
                 Brush.horizontalGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.78f), Color(0xFFF7FAFF).copy(alpha = 0.56f))
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.78f),
+                        Color(0xFFF7FAFF).copy(alpha = 0.56f)
+                    )
                 )
             )
-            .border(1.dp, Color.White.copy(alpha = 0.92f), RoundedCornerShape(17.dp))
+            .border(
+                1.dp,
+                Color.White.copy(alpha = 0.92f),
+                RoundedCornerShape(17.dp)
+            )
             .clickable(onClick = onRowClick)
             .padding(horizontal = 11.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -3368,30 +3376,40 @@ private fun TemplateToggleRow(
             modifier = Modifier
                 .size(38.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (checked) Color(0xFFDBEAFE) else Color(0xFFE9EEF5)),
+                .background(
+                    if (checked) Color(0xFFDBEAFE)
+                    else Color(0xFFE9EEF5)
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (checked) Color(0xFF2563EB) else Color(0xFF64748B),
+                tint = if (checked) Color(0xFF2563EB)
+                else Color(0xFF64748B),
                 modifier = Modifier.size(19.dp)
             )
         }
-        Spacer(modifier = Modifier.width(11.dp))
+
+        Spacer(Modifier.width(11.dp))
+
         Text(
             text = label,
-            color = if (hasValue) Color(0xFF172033) else Color(0xFF7B8798),
+            color = if (hasValue) Color(0xFF172033)
+            else Color(0xFF7B8798),
             fontSize = 13.sp,
-            fontWeight = if (hasValue) FontWeight.SemiBold else FontWeight.Medium,
+            fontWeight = if (hasValue) FontWeight.SemiBold
+            else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Spacer(modifier = Modifier.width(6.dp))
+
         if (trailingContent != null) {
+            Spacer(Modifier.width(6.dp))
             trailingContent()
         } else {
+            Spacer(Modifier.width(6.dp))
             Icon(
                 imageVector = Icons.Outlined.ChevronRight,
                 contentDescription = "Edit $label",
@@ -3399,11 +3417,16 @@ private fun TemplateToggleRow(
                 modifier = Modifier.size(19.dp)
             )
         }
-        Spacer(modifier = Modifier.width(7.dp))
+
+        Spacer(Modifier.width(7.dp))
+
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            modifier = Modifier.graphicsLayer { scaleX = 0.88f; scaleY = 0.88f },
+            modifier = Modifier.graphicsLayer {
+                scaleX = 0.88f
+                scaleY = 0.88f
+            },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = Color(0xFF3B82F6),
