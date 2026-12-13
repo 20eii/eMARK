@@ -337,8 +337,9 @@ private fun CameraFoundationScreen() {
     }
     var photoResolution by remember {
         mutableStateOf(
-            cameraPreferences.getString("photo_resolution", "4K")
-                ?.takeIf { it == "4K" || it == "12MP" } ?: "4K"
+            cameraPreferences.getString("photo_resolution", "12MP")
+                ?.let { if (it == "4K") "8MP" else it }
+                ?.takeIf { it == "8MP" || it == "12MP" } ?: "12MP"
         )
     }
     val mediaActionSound = remember { MediaActionSound() }
@@ -1532,6 +1533,14 @@ private fun CameraFoundationScreen() {
                                                 }
                                             )
                                             TopCameraIcon(
+                                                kind = "grid",
+                                                active = gridEnabled,
+                                                onClick = {
+                                                    gridEnabled = !gridEnabled
+                                                    cameraPreferences.edit().putBoolean("grid_enabled", gridEnabled).apply()
+                                                }
+                                            )
+                                            TopCameraIcon(
                                                 kind = "settings",
                                                 active = showSettings,
                                                 onClick = {
@@ -1871,11 +1880,6 @@ private fun CameraFoundationScreen() {
                         onResolutionChange = { selected ->
                             photoResolution = selected
                             cameraPreferences.edit().putString("photo_resolution", selected).apply()
-                        },
-                        isGridEnabled = gridEnabled,
-                        onGridToggle = { enabled ->
-                            gridEnabled = enabled
-                            cameraPreferences.edit().putBoolean("grid_enabled", enabled).apply()
                         },
                         isWatermarkEnabled = wmConfig.enabled,
                         onWatermarkToggle = { enabled ->
@@ -2351,8 +2355,6 @@ private fun SafeTapFocus(
 private fun CameraQuickSettingsCard(
     resolution: String,
     onResolutionChange: (String) -> Unit,
-    isGridEnabled: Boolean,
-    onGridToggle: (Boolean) -> Unit,
     isWatermarkEnabled: Boolean,
     onWatermarkToggle: (Boolean) -> Unit,
     onOpenWatermarkEditor: () -> Unit,
@@ -2402,16 +2404,9 @@ private fun CameraQuickSettingsCard(
         SettingsPillRow(
             iconKind = "resolution",
             label = "Resolusi Foto",
-            options = listOf("4K", "12MP"),
+            options = listOf("8MP", "12MP"),
             selectedOption = resolution,
             onSelect = onResolutionChange
-        )
-        SettingsRowDivider()
-        SettingsSwitchRow(
-            iconKind = "grid",
-            label = "Grid Kamera",
-            checked = isGridEnabled,
-            onCheckedChange = onGridToggle
         )
         SettingsRowDivider()
         SettingsSwitchRow(
@@ -5631,6 +5626,14 @@ private fun TopCameraIcon(
                         strokeWidth = 1.4.dp.toPx(),
                         cap = StrokeCap.Round
                     )
+                }
+                "grid" -> {
+                    for (i in 1..2) {
+                        val p = i / 3f
+                        drawLine(tint, Offset(w * p, h * 0.12f), Offset(w * p, h * 0.88f), strokeWidth = 1.35.dp.toPx(), cap = StrokeCap.Round)
+                        drawLine(tint, Offset(w * 0.12f, h * p), Offset(w * 0.88f, h * p), strokeWidth = 1.35.dp.toPx(), cap = StrokeCap.Round)
+                    }
+                    drawRoundRect(color = tint, topLeft = Offset(w * 0.12f, h * 0.12f), size = androidx.compose.ui.geometry.Size(w * 0.76f, h * 0.76f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.05f, h * 0.05f), style = strokeStyle)
                 }
                 "settings" -> {
                     val rows = listOf(0.28f, 0.50f, 0.72f)
