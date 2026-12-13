@@ -4633,7 +4633,7 @@ private fun ZoomPresetSelector(
                 Box(
                     modifier = Modifier
                         .offset(x = indicatorOffset)
-                        .size(35.dp)
+                        .size(28.dp)
                         .graphicsLayer { alpha = indicatorAlpha }
                         .clip(CircleShape)
                         .background(AccentYellow)
