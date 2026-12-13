@@ -305,6 +305,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(androidx.camera.view.TransformExperimental::class)
 @Composable
 private fun CameraFoundationScreen() {
     val context = LocalContext.current
