@@ -1346,7 +1346,7 @@ private fun CameraFoundationScreen() {
                     label = "header_recording_offset"
                 )
                 val animatedRecOffset by animateDpAsState(
-                    targetValue = if (isRecording && cameraControlsExpanded) (-35).dp else 0.dp,
+                    targetValue = if (cameraControlsExpanded) (-35).dp else 0.dp,
                     animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
                     label = "rec_header_offset"
                 )
@@ -4616,9 +4616,10 @@ private fun ZoomPresetSelector(
             horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val activeMainIndex = mainPresets.indexOfFirst { abs(zoomRatio - it) <= 0.015f }
-            val indicatorOffset =
-                36.dp * (if (activeMainIndex >= 0) activeMainIndex else 0)
+            val displayedPresets = mainPresets.take(2) + zoomRatio.coerceIn(safeMin, safeMax)
+            val activeMainIndex = if (abs(zoomRatio - mainPresets.getOrNull(0)!!) <= 0.015f) 0
+                else if (abs(zoomRatio - mainPresets.getOrNull(1)!!) <= 0.015f) 1 else 2
+            val indicatorOffset = 4.dp + 36.dp * activeMainIndex
             val indicatorAlpha by animateFloatAsState(
                 targetValue = if (activeMainIndex >= 0) 1f else 0f,
                 animationSpec = tween(durationMillis = 120),
@@ -4638,8 +4639,8 @@ private fun ZoomPresetSelector(
                     horizontalArrangement = Arrangement.spacedBy(0.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    mainPresets.forEach { preset ->
-                        val active = abs(zoomRatio - preset) <= 0.015f
+                    displayedPresets.forEachIndexed { index, preset ->
+                        val active = index == activeMainIndex
                         val textColor by animateColorAsState(
                             targetValue = if (active) Color.Black else Color.White,
                             animationSpec = tween(durationMillis = 150),
@@ -4650,12 +4651,13 @@ private fun ZoomPresetSelector(
                                 .size(width = 36.dp, height = 28.dp)
                                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                     onExpandedChange(true)
-                                    selectPreset(preset)
+                                    if (index < 2) selectPreset(preset)
                                 },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
+                                text = if (index == 2) "${String.format(Locale.US, "%.1f", zoomRatio)}x"
+                                    else if (preset == 1f) "1x" else "${preset.toString().removeSuffix(".0")}x",
                                 color = textColor,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
