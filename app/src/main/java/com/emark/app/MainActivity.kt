@@ -4617,11 +4617,8 @@ private fun ZoomPresetSelector(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val activeMainIndex = mainPresets.indexOfFirst { abs(zoomRatio - it) <= 0.015f }
-            val indicatorOffset by animateDpAsState(
-                targetValue = 36.dp * (if (activeMainIndex >= 0) activeMainIndex else 0),
-                animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
-                label = "zoom_preset_indicator_position"
-            )
+            val indicatorOffset =
+                36.dp * (if (activeMainIndex >= 0) activeMainIndex else 0)
             val indicatorAlpha by animateFloatAsState(
                 targetValue = if (activeMainIndex >= 0) 1f else 0f,
                 animationSpec = tween(durationMillis = 120),
