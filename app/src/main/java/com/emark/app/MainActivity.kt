@@ -1904,10 +1904,8 @@ private fun CameraFoundationScreen() {
                 AnimatedVisibility(
                     visible = showTimerPopup,
                     modifier = Modifier
-                        .offset(
-                            x = frameLeftForHeader + frameWidthForHeader - headerHorizontalInset - (52.dp * 4 + 2.dp * 3 + 8.dp),
-                            y = maxHeight - 198.dp - 44.dp - 5.dp
-                        )
+                        .align(Alignment.BottomEnd)
+                        .offset(x = (-12).dp, y = (-247).dp)
                         .zIndex(10f),
                     enter = fadeIn(animationSpec = tween(200)) + slideInHorizontally(initialOffsetX = { it / 6 }) + scaleIn(initialScale = 0.96f),
                     exit = fadeOut(animationSpec = tween(140)) + slideOutHorizontally(targetOffsetX = { it / 6 }) + scaleOut(targetScale = 0.96f)
