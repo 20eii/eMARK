@@ -1633,6 +1633,16 @@ private fun CameraFoundationScreen() {
                                                     }
                                                 )
                                             TopCameraIcon(
+                                                kind = "flash",
+                                                active = flashMode != "OFF",
+                                                onClick = {
+                                                    showSettings = false
+                                                    showRatioPopup = false
+                                                    showTimerPopup = false
+                                                    showFlashPopup = !showFlashPopup
+                                                }
+                                            )
+                                            TopCameraIcon(
                                                 kind = "night",
                                                 active = nightModeEnabled,
                                                 onClick = {
