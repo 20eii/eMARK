@@ -258,6 +258,15 @@ private fun Modifier.liquidGlassSurface(
 // Diisi dari pinch, dibaca LaunchedEffect di CameraFoundationScreen untuk update zoomRatio.
 private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(1f)
 
+private data class TextTickerConfig(
+    val enabled: Boolean = false,
+    val text: String = "eMARK • Capture every moment • Your identity, your watermark",
+    val colorHex: Long = 0xFFFFFFFFL,
+    val bold: Boolean = true,
+    val speed: Int = 5,
+    val size: Int = 13
+)
+
 private data class WatermarkConfig(
     val enabled: Boolean = true,
     val logoEnabled: Boolean = false,
@@ -378,6 +387,31 @@ private fun CameraFoundationScreen() {
     }
     var shutterSoundEnabled by remember {
         mutableStateOf(cameraPreferences.getBoolean("shutter_sound_enabled", false))
+    }
+    var textTickerConfig by remember {
+        mutableStateOf(
+            TextTickerConfig(
+                enabled = cameraPreferences.getBoolean("ticker_enabled", false),
+                text = cameraPreferences.getString("ticker_text", "eMARK • Capture every moment • Your identity, your watermark")
+                    ?.take(120) ?: "eMARK • Capture every moment • Your identity, your watermark",
+                colorHex = cameraPreferences.getLong("ticker_color", 0xFFFFFFFFL),
+                bold = cameraPreferences.getBoolean("ticker_bold", true),
+                speed = cameraPreferences.getInt("ticker_speed", 5).coerceIn(1, 10),
+                size = cameraPreferences.getInt("ticker_size", 13).coerceIn(10, 22)
+            )
+        )
+    }
+    fun updateTextTicker(transform: (TextTickerConfig) -> TextTickerConfig) {
+        val updated = transform(textTickerConfig)
+        textTickerConfig = updated
+        cameraPreferences.edit()
+            .putBoolean("ticker_enabled", updated.enabled)
+            .putString("ticker_text", updated.text)
+            .putLong("ticker_color", updated.colorHex)
+            .putBoolean("ticker_bold", updated.bold)
+            .putInt("ticker_speed", updated.speed)
+            .putInt("ticker_size", updated.size)
+            .apply()
     }
     var photo48MpSize by remember { mutableStateOf<Size?>(null) }
     var photoResolution by remember {
@@ -1310,6 +1344,7 @@ private fun CameraFoundationScreen() {
                         showLogoStudio = true
                     }
                 },
+                tickerConfig = textTickerConfig,
                 onBack = { showAddLogoScreen = false }
             )
         }
@@ -1898,6 +1933,8 @@ private fun CameraFoundationScreen() {
                             shutterSoundEnabled = enabled
                             cameraPreferences.edit().putBoolean("shutter_sound_enabled", enabled).apply()
                         },
+                        tickerConfig = textTickerConfig,
+                        onTickerConfigChange = ::updateTextTicker,
                         onDismiss = { showSettings = false }
                     )
                 }
@@ -2334,6 +2371,129 @@ private fun SafeTapFocus(
     }
 }
 
+
+@Composable
+private fun TextTickerSettingsSection(
+    config: TextTickerConfig,
+    onConfigChange: (TextTickerConfig) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Teks Berjalan", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Tampil di luar kartu Tambah Template", color = Color.White.copy(alpha = 0.58f), fontSize = 11.sp)
+            }
+            Switch(
+                checked = config.enabled,
+                onCheckedChange = { onConfigChange(config.copy(enabled = it)) },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = ScreenBlack,
+                    checkedTrackColor = AccentYellow,
+                    uncheckedThumbColor = Color.LightGray,
+                    uncheckedTrackColor = Color(0xFF2C2F36),
+                    uncheckedBorderColor = Color.Transparent
+                )
+            )
+        }
+        if (config.enabled) {
+            OutlinedTextField(
+                value = config.text,
+                onValueChange = { onConfigChange(config.copy(text = it.take(120))) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Isi teks") },
+                singleLine = true
+            )
+            Text("Warna teks", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf(0xFFFFFFFFL, 0xFFFFD54FL, 0xFF80DEEA L, 0xFFFF8A80L, 0xFFB39DDBL).forEach { hex ->
+                    Box(
+                        modifier = Modifier.size(28.dp).clip(CircleShape)
+                            .background(Color(hex))
+                            .border(
+                                if (config.colorHex == hex) 2.dp else 1.dp,
+                                if (config.colorHex == hex) AccentYellow else Color.White.copy(alpha = 0.35f),
+                                CircleShape
+                            )
+                            .clickable { onConfigChange(config.copy(colorHex = hex)) }
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Gaya", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
+                listOf(false to "Normal", true to "Bold").forEach { (bold, label) ->
+                    Box(
+                        modifier = Modifier.clip(CircleShape)
+                            .background(if (config.bold == bold) AccentYellow else Color.White.copy(alpha = 0.10f))
+                            .clickable { onConfigChange(config.copy(bold = bold)) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(label, color = if (config.bold == bold) ScreenBlack else Color.White, fontSize = 11.sp,
+                            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
+            Text("Ukuran · ${config.size} sp", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
+            Slider(
+                value = config.size.toFloat(),
+                onValueChange = { onConfigChange(config.copy(size = it.roundToInt().coerceIn(10, 22))) },
+                valueRange = 10f..22f,
+                steps = 11,
+                colors = SliderDefaults.colors(thumbColor = AccentYellow, activeTrackColor = AccentYellow)
+            )
+            Text("Kecepatan", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
+            Slider(
+                value = config.speed.toFloat(),
+                onValueChange = { onConfigChange(config.copy(speed = it.roundToInt().coerceIn(1, 10))) },
+                valueRange = 1f..10f,
+                steps = 8,
+                colors = SliderDefaults.colors(thumbColor = AccentYellow, activeTrackColor = AccentYellow)
+            )
+        }
+    }
+}
+
+@Composable
+private fun TemplateTickerLine(config: TextTickerConfig, modifier: Modifier = Modifier) {
+    if (!config.enabled || config.text.isBlank()) return
+    val density = LocalDensity.current
+    var textWidthPx by remember(config.text, config.size, config.bold) { mutableIntStateOf(0) }
+    val availableWidthPx = with(density) { 280.dp.toPx() }
+    val offset = remember { androidx.compose.animation.core.Animatable(availableWidthPx) }
+    val duration = (11000 - config.speed * 850).coerceAtLeast(2500)
+    LaunchedEffect(config.text, config.speed, textWidthPx) {
+        if (textWidthPx > 0) {
+            offset.snapTo(availableWidthPx)
+            while (true) {
+                offset.animateTo(
+                    targetValue = -textWidthPx.toFloat(),
+                    animationSpec = tween(durationMillis = duration, easing = androidx.compose.animation.core.LinearEasing)
+                )
+                offset.snapTo(availableWidthPx)
+            }
+        }
+    }
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth().height(30.dp).clipToBounds(),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        val widthPx = with(density) { maxWidth.toPx() }
+        LaunchedEffect(widthPx) {
+            if (widthPx > 0f && widthPx != availableWidthPx) offset.snapTo(widthPx)
+        }
+        Text(
+            text = config.text,
+            color = Color(config.colorHex),
+            fontSize = config.size.sp,
+            fontWeight = if (config.bold) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .onSizeChanged { textWidthPx = it.width }
+                .offset { IntOffset(offset.value.roundToInt(), 0) }
+        )
+    }
+}
+
 @Composable
 private fun CameraQuickSettingsCard(
     resolution: String,
@@ -2346,6 +2506,8 @@ private fun CameraQuickSettingsCard(
     onGpsWeatherToggle: (Boolean) -> Unit,
     isShutterSoundEnabled: Boolean,
     onShutterSoundToggle: (Boolean) -> Unit,
+    tickerConfig: TextTickerConfig,
+    onTickerConfigChange: (TextTickerConfig) -> Unit,
     onDismiss: () -> Unit
 ) {
     Column(
@@ -2413,6 +2575,11 @@ private fun CameraQuickSettingsCard(
             label = "Suara Shutter",
             checked = isShutterSoundEnabled,
             onCheckedChange = onShutterSoundToggle
+        )
+        SettingsRowDivider()
+        TextTickerSettingsSection(
+            config = tickerConfig,
+            onConfigChange = onTickerConfigChange
         )
     }
 }
@@ -3359,98 +3526,117 @@ private fun TemplateToggleRow(
 private fun AddLogoScreen(
     onLogoSelected: (Uri) -> Unit,
     onTextLogoGenerated: (Bitmap) -> Unit,
+    tickerConfig: TextTickerConfig,
     onBack: () -> Unit
 ) {
-    val albumLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
+    val albumLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) onLogoSelected(uri)
     }
-
     var showTextLogoDialog by remember { mutableStateOf(false) }
     var textLogoInput by remember { mutableStateOf("eMARK") }
     var textLogoColorHex by remember { mutableStateOf(0xFFF42A41L) }
 
-    AlertDialog(
-        onDismissRequest = {
-            if (showTextLogoDialog) showTextLogoDialog = false else onBack()
-        },
-        title = {
-            Text(
-                if (showTextLogoDialog) "Hasilkan Logo dengan Teks" else "Tambah Template",
-                color = Color(0xFF1D3555),
-                fontWeight = FontWeight.Bold
+    Box(
+        modifier = Modifier.fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { if (showTextLogoDialog) showTextLogoDialog = false else onBack() }
             )
-        },
-        text = {
-            if (showTextLogoDialog) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            TemplateTickerLine(config = tickerConfig)
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color(0xF2262930))
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.10f))),
+                        RoundedCornerShape(28.dp)
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    if (showTextLogoDialog) "Hasilkan Logo dengan Teks" else "Tambah Template",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (showTextLogoDialog) {
                     OutlinedTextField(
                         value = textLogoInput,
                         onValueChange = { textLogoInput = it },
                         label = { Text("Nama Merek / Perusahaan") },
-                        singleLine = true
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf(0xFFF42A41L, 0xFFF7B500L, 0xFF0088FFL, 0xFF111827L).forEach { hex ->
                             Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(hex))
+                                modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(hex))
                                     .border(
-                                        width = if (textLogoColorHex == hex) 2.5.dp else 1.dp,
-                                        color = if (textLogoColorHex == hex) Color.Black else Color.LightGray,
-                                        shape = CircleShape
+                                        if (textLogoColorHex == hex) 2.5.dp else 1.dp,
+                                        if (textLogoColorHex == hex) Color.White else Color.LightGray,
+                                        CircleShape
                                     )
                                     .clickable { textLogoColorHex = hex }
                             )
                         }
                     }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { showTextLogoDialog = false }) { Text("Kembali") }
+                        TextButton(onClick = {
+                            val cleanText = textLogoInput.trim().ifEmpty { "eMARK" }
+                            onTextLogoGenerated(generateTextBadgeBitmap(cleanText, Color(textLogoColorHex).toArgb()))
+                        }) { Text("Buat Logo", color = AccentYellow, fontWeight = FontWeight.Bold) }
+                    }
+                } else {
                     Text(
                         "Pilih sumber logo untuk identitas watermark.",
-                        color = Color(0xFF718198),
-                        fontSize = 12.sp
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontSize = 13.sp
                     )
-                    AddLogoOptionCard(
-                        iconKind = "image",
+                    GlassActionRow(
                         title = "Pilih dari album",
+                        icon = Icons.Rounded.Image,
+                        shape = RoundedCornerShape(18.dp),
                         onClick = { albumLauncher.launch("image/*") }
                     )
-                    AddLogoOptionCard(
-                        iconKind = "text",
+                    GlassActionRow(
                         title = "Hasilkan logo dengan teks",
+                        icon = Icons.Rounded.TextFields,
+                        shape = RoundedCornerShape(18.dp),
                         onClick = { showTextLogoDialog = true }
                     )
-                }
-            }
-        },
-        confirmButton = {
-            if (showTextLogoDialog) {
-                TextButton(
-                    onClick = {
-                        val cleanText = textLogoInput.trim().ifEmpty { "eMARK" }
-                        val bmp = generateTextBadgeBitmap(cleanText, Color(textLogoColorHex).toArgb())
-                        onTextLogoGenerated(bmp)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Text(
+                            "Batal",
+                            color = Color.White.copy(alpha = 0.88f),
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = onBack)
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
                     }
-                ) {
-                    Text("Buat Logo", color = BrandBlue, fontWeight = FontWeight.Bold)
                 }
             }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = {
-                    if (showTextLogoDialog) showTextLogoDialog = false else onBack()
-                }
-            ) {
-                Text(if (showTextLogoDialog) "Kembali" else "Batal")
-            }
+            TemplateTickerLine(config = tickerConfig)
         }
-    )
+    }
 }
 
 @Composable
