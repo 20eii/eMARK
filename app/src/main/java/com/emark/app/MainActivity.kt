@@ -1795,7 +1795,8 @@ private fun CameraFoundationScreen() {
                                         ) {
                                             if (selectedMode == "VIDEO") selectedMode = "PHOTO"
                                             photoAspectRatio = ratio
-                                            showRatioPopup = false
+                                            // Biarkan kapsul rasio terbuka agar user bisa menyesuaikan pilihan.
+                                            // Popup hanya ditutup oleh tap di luar area kapsul.
                                             cameraPreferences.edit()
                                                 .putString("photo_aspect_ratio", ratio)
                                                 .apply()
