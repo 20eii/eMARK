@@ -335,34 +335,6 @@ private fun CameraFoundationScreen() {
     val cameraFlipRotation = remember { androidx.compose.animation.core.Animatable(0f) }
     val cameraFlipScale = remember { androidx.compose.animation.core.Animatable(1f) }
 
-    fun flipCameraTo(targetFront: Boolean) {
-        if (isCameraFlipAnimating || targetFront == useFrontCamera) return
-        coroutineScope.launch {
-            isCameraFlipAnimating = true
-            try {
-                cameraFlipRotation.snapTo(0f)
-                cameraFlipScale.snapTo(1f)
-                cameraFlipScale.animateTo(0.88f, animationSpec = tween(180, easing = FastOutSlowInEasing))
-                cameraFlipRotation.animateTo(90f, animationSpec = tween(180, easing = FastOutSlowInEasing))
-                if (targetFront && nightModeEnabled) nightModeEnabled = false
-                useFrontCamera = targetFront
-                val neutralZoom = 1.0f
-                zoomRatio = neutralZoom
-                zoomRatioStateHolder.floatValue = neutralZoom
-                showZoomDial = false
-                zoomPresetsExpanded = false
-                // Sisi kamera baru muncul dari balik sumbu flip.
-                cameraFlipRotation.snapTo(-90f)
-                cameraFlipScale.animateTo(1f, animationSpec = tween(180, easing = FastOutSlowInEasing))
-                cameraFlipRotation.animateTo(0f, animationSpec = tween(180, easing = FastOutSlowInEasing))
-            } finally {
-                cameraFlipRotation.snapTo(0f)
-                cameraFlipScale.snapTo(1f)
-                isCameraFlipAnimating = false
-            }
-        }
-    }
-
     val cameraPreferences = remember(context) {
         context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
     }
@@ -483,6 +455,35 @@ private fun CameraFoundationScreen() {
     var maxZoom by remember { mutableFloatStateOf(1.0f) }
     var showZoomDial by remember { mutableStateOf(false) }
     var zoomPresetsExpanded by remember { mutableStateOf(false) }
+
+    fun flipCameraTo(targetFront: Boolean) {
+        if (isCameraFlipAnimating || targetFront == useFrontCamera) return
+        coroutineScope.launch {
+            isCameraFlipAnimating = true
+            try {
+                cameraFlipRotation.snapTo(0f)
+                cameraFlipScale.snapTo(1f)
+                cameraFlipScale.animateTo(0.88f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                cameraFlipRotation.animateTo(90f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                if (targetFront && nightModeEnabled) nightModeEnabled = false
+                useFrontCamera = targetFront
+                val neutralZoom = 1.0f
+                zoomRatio = neutralZoom
+                zoomRatioStateHolder.floatValue = neutralZoom
+                showZoomDial = false
+                zoomPresetsExpanded = false
+                // Sisi kamera baru muncul dari balik sumbu flip.
+                cameraFlipRotation.snapTo(-90f)
+                cameraFlipScale.animateTo(1f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                cameraFlipRotation.animateTo(0f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+            } finally {
+                cameraFlipRotation.snapTo(0f)
+                cameraFlipScale.snapTo(1f)
+                isCameraFlipAnimating = false
+            }
+        }
+    }
+
 
     LaunchedEffect(isRecording) {
         if (isRecording) {
