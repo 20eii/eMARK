@@ -695,7 +695,7 @@ private fun CameraFoundationScreen() {
                 fun bindCamera(selector: CameraSelector): Boolean {
                     try {
                         // Video selalu 16:9; foto mengikuti rasio yang dipilih pengguna.
-                        val ratioKey = if (selectedMode == "VIDEO") "9:16" else photoAspectRatio // FIX V3: video selalu 9:16 portrait
+                        val ratioKey = photoAspectRatio
                         // FIX V3: 3:4 & 9:16 punya targetAspect sendiri. FULL = tanpa crop (lihat viewPort=null).
                         val targetAspect = when (ratioKey) {
                             "9:16" -> AspectRatio.RATIO_16_9
@@ -1363,16 +1363,12 @@ private fun CameraFoundationScreen() {
                         }
                     }
             ) {
-                val previewAspectRatio = if (selectedMode == "VIDEO") {
-                    9f / 16f
-                } else {
-                    when (photoAspectRatio) {
-                        "9:16" -> 9f / 16f
-                        "1:1" -> 1f
-                        "FULL" -> fullPreviewAspectRatio
-                        "3:4" -> 3f / 4f
-                        else -> 3f / 4f
-                    }
+                val previewAspectRatio = when (photoAspectRatio) {
+                    "9:16" -> 9f / 16f
+                    "1:1" -> 1f
+                    "FULL" -> fullPreviewAspectRatio
+                    "3:4" -> 3f / 4f
+                    else -> 3f / 4f
                 }
 
                 // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
@@ -1637,7 +1633,7 @@ private fun CameraFoundationScreen() {
                                             Box(Modifier.offset(x=(iw+gap)*anim).size(iw,36.dp).clip(CircleShape).softGlassYellowIndicator())
                                             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(gap),verticalAlignment=Alignment.CenterVertically){
                                                 opts.forEach{v->Box(Modifier.size(iw,36.dp).clip(CircleShape).clickable(interactionSource=remember{MutableInteractionSource()},indication=ripple(bounded=true)){
-                                                    if(selectedMode=="VIDEO")selectedMode="PHOTO";photoAspectRatio=v;cameraPreferences.edit().putString("photo_aspect_ratio",v).apply()
+                                                    photoAspectRatio=v;cameraPreferences.edit().putString("photo_aspect_ratio",v).apply()
                                                 },contentAlignment=Alignment.Center){Text(v,color=if(photoAspectRatio==v)ScreenBlack else Color.White.copy(alpha=.88f),fontSize=12.sp,fontWeight=FontWeight.Bold)}}
                                             }
                                         }
@@ -1788,86 +1784,74 @@ private fun CameraFoundationScreen() {
                         ) {
                         Spacer(modifier = Modifier.height(12.dp))
 
+                        if (!isRecording) {
+                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                ModeSelectorLiquidGlass(
+                                    selectedMode = selectedMode,
+                                    onModeSelected = {
+                                        if (isRecording) { Toast.makeText(context, "Hentikan rekaman dulu sebelum ganti mode", Toast.LENGTH_SHORT).show(); return@ModeSelectorLiquidGlass }
+                                        if (countdownIsActive) cancelPhotoCountdown()
+                                        if (it != "PHOTO") {
+                                            showRatioPopup = false
+                                            if (nightModeEnabled) {
+                                                nightModeEnabled = false
+                                                Toast.makeText(context, "Mode malam dimatikan", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                        selectedMode = it
+                                        val neutralZoom = 1.0f
+                                        zoomRatio = neutralZoom
+                                        zoomRatioStateHolder.floatValue = neutralZoom
+                                        showZoomDial = false
+                                        zoomPresetsExpanded = false
+                                    }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Galeri — shutter — alih kamera berada pada satu garis horizontal.
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RoundControl(
                                 symbol = if (isRecordingPaused) "resume" else "pause",
                                 active = false,
                                 size = 46,
-                                onClick = {
-                                    if (isRecording) toggleVideoPause() else openGallery()
-                                },
-                                onLongClick = {
-                                    if (!isRecording) editLatestMedia()
-                                },
+                                onClick = { if (isRecording) toggleVideoPause() else openGallery() },
+                                onLongClick = { if (!isRecording) editLatestMedia() },
                                 gallery = !isRecording,
                                 thumbnail = latestThumbBitmap
                             )
-
-                            if (!isRecording) ModeSelectorLiquidGlass(
-                                selectedMode = selectedMode,
-                                onModeSelected = {
-                                    // FIX P1-11: ganti mode saat recording = rebind = stop() mendadak + video terpotong.
-                                    if (isRecording) { Toast.makeText(context, "Hentikan rekaman dulu sebelum ganti mode", Toast.LENGTH_SHORT).show(); return@ModeSelectorLiquidGlass }
-
-                                    if (countdownIsActive) cancelPhotoCountdown()
-                                    if (it != "PHOTO") {
-                                        showRatioPopup = false
-                                        if (nightModeEnabled) {
-                                            nightModeEnabled = false
-                                            Toast.makeText(context, "Mode malam dimatikan", Toast.LENGTH_SHORT).show()
-                                        }
+                            Box(
+                                modifier = Modifier
+                                    .size(78.dp)
+                                    .clip(CircleShape)
+                                    .border(2.5.dp, Color.White, CircleShape)
+                                    .padding(5.dp)
+                                    .clip(CircleShape)
+                                    .background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
+                                    .clickable {
+                                        if (selectedMode == "VIDEO") toggleVideoRecording()
+                                        else requestPhotoCapture()
                                     }
-                                    selectedMode = it
-                                    val neutralZoom = 1.0f
-                                    zoomRatio = neutralZoom
-                                    zoomRatioStateHolder.floatValue = neutralZoom
-                                    showZoomDial = false
-                                    zoomPresetsExpanded = false
-                                }
                             )
-
                             if (!isRecording) RoundControl(
                                 symbol = "switch",
                                 active = false,
                                 size = 46,
                                 onClick = {
-                                    // FIX P1-11: ganti kamera saat recording = rebind = video terpotong.
-                                    if (isRecording) { Toast.makeText(context, "Hentikan rekaman dulu sebelum ganti kamera", Toast.LENGTH_SHORT).show(); return@RoundControl }
-
                                     if (countdownIsActive) cancelPhotoCountdown()
                                     if (!useFrontCamera && nightModeEnabled) {
                                         Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
                                     }
-                                    // Tombol dan gesture memakai transisi flip 3D yang sama.
                                     flipCameraTo(!useFrontCamera)
                                 }
-                            )
+                            ) else Spacer(modifier = Modifier.size(46.dp))
                         }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Shutter utama tetap terpisah dan tidak lagi ditemani tombol Settings.
-                        Box(
-                            modifier = Modifier
-                                .size(78.dp)
-                                .clip(CircleShape)
-                                .border(2.5.dp, Color.White, CircleShape)
-                                .padding(5.dp)
-                                .clip(CircleShape)
-                                .background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
-                                .clickable {
-
-                                    if (selectedMode == "VIDEO") {
-                                        toggleVideoRecording()
-                                    } else {
-                                        requestPhotoCapture()
-                                    }
-                                }
-                        )
                         }
                     }
                 }
