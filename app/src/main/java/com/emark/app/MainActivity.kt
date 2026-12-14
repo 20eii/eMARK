@@ -1534,8 +1534,9 @@ private fun CameraFoundationScreen() {
                     val capsuleMorphCenter = frameLeftForHeader + frameWidthForHeader -
                         headerHorizontalInset - expandedHeaderWidth / 2f
                     val capsuleX = capsuleMorphCenter - capsuleWidth / 2f
+                    val zoomPresetClearance = 36.dp // 28dp tinggi pil zoom + 8dp jarak aman
                     Box(
-                        modifier = Modifier.offset(x = capsuleX, y = maxHeight - 198.dp - capsuleHeight - 5.dp)
+                        modifier = Modifier.offset(x = capsuleX, y = maxHeight - 198.dp - capsuleHeight - 5.dp - zoomPresetClearance)
                             .width(capsuleWidth).height(if (isRecording) 0.dp else capsuleHeight).zIndex(10f)
                             .onGloballyPositioned { headerBoundsInRoot = it.boundsInRoot() }
                             .clickable(
