@@ -2401,7 +2401,16 @@ private fun TextTickerSettingsSection(
                 onValueChange = { onConfigChange(config.copy(text = it.take(120))) },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Isi teks") },
-                singleLine = true
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    cursorColor = AccentYellow,
+                    focusedLabelColor = AccentYellow,
+                    unfocusedLabelColor = Color.White.copy(alpha = 0.72f),
+                    focusedBorderColor = AccentYellow,
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.38f)
+                )
             )
             Text("Warna teks", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2455,41 +2464,50 @@ private fun TextTickerSettingsSection(
 @Composable
 private fun TemplateTickerLine(config: TextTickerConfig, modifier: Modifier = Modifier) {
     if (!config.enabled || config.text.isBlank()) return
-    val density = LocalDensity.current
-    var textWidthPx by remember(config.text, config.size, config.bold) { mutableIntStateOf(0) }
-    val availableWidthPx = with(density) { 280.dp.toPx() }
-    val offset = remember { androidx.compose.animation.core.Animatable(availableWidthPx) }
-    val duration = (11000 - config.speed * 850).coerceAtLeast(2500)
-    LaunchedEffect(config.text, config.speed, textWidthPx) {
-        if (textWidthPx > 0) {
-            offset.snapTo(availableWidthPx)
-            while (true) {
-                offset.animateTo(
-                    targetValue = -textWidthPx.toFloat(),
-                    animationSpec = tween(durationMillis = duration, easing = androidx.compose.animation.core.LinearEasing)
-                )
-                offset.snapTo(availableWidthPx)
+    var visibleCharacters by remember(config.text) { mutableIntStateOf(0) }
+    LaunchedEffect(config.text, config.speed) {
+        visibleCharacters = 0
+        val typingDelay = (115L - config.speed * 9L).coerceAtLeast(25L)
+        while (true) {
+            while (visibleCharacters < config.text.length) {
+                delay(typingDelay)
+                visibleCharacters++
             }
+            delay(900L)
+            visibleCharacters = 0
         }
     }
-    BoxWithConstraints(
-        modifier = modifier.fillMaxWidth().height(30.dp).clipToBounds(),
+    Box(
+        modifier = modifier.fillMaxWidth().height(32.dp).clipToBounds(),
         contentAlignment = Alignment.CenterStart
     ) {
-        val widthPx = with(density) { maxWidth.toPx() }
-        LaunchedEffect(widthPx) {
-            if (widthPx > 0f && widthPx != availableWidthPx) offset.snapTo(widthPx)
-        }
         Text(
-            text = config.text,
+            text = config.text.take(visibleCharacters) + "|",
             color = Color(config.colorHex),
             fontSize = config.size.sp,
             fontWeight = if (config.bold) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1,
-            softWrap = false,
-            modifier = Modifier
-                .onSizeChanged { textWidthPx = it.width }
-                .offset { IntOffset(offset.value.roundToInt(), 0) }
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun TemplateTickerBrandPill(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Brush.horizontalGradient(listOf(Color(0xFFFFD477), Color(0xFFE6A12B))))
+            .border(1.dp, Color(0xFFFFE7B0), CircleShape)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "eMARK • Capture every moment • Your identity",
+            color = Color(0xFF35220A),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
         )
     }
 }
@@ -3531,10 +3549,10 @@ private fun AddLogoScreen(
             Column(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(28.dp))
-                    .background(Color(0xF2262930))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF29251E), Color(0xFF171A20))))
                     .border(
                         1.dp,
-                        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.10f))),
+                        Brush.linearGradient(listOf(Color(0xFFFFD477).copy(alpha = 0.72f), Color.White.copy(alpha = 0.12f))),
                         RoundedCornerShape(28.dp)
                     )
                     .clickable(
@@ -3557,7 +3575,18 @@ private fun AddLogoScreen(
                         onValueChange = { textLogoInput = it },
                         label = { Text("Nama Merek / Perusahaan") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color(0xFF29251E),
+                            unfocusedTextColor = Color(0xFF29251E),
+                            focusedContainerColor = Color(0xFFFFFBF2),
+                            unfocusedContainerColor = Color(0xFFFFFBF2),
+                            cursorColor = Color(0xFFB87508),
+                            focusedLabelColor = Color(0xFF9A620C),
+                            unfocusedLabelColor = Color(0xFF78684F),
+                            focusedBorderColor = Color(0xFFE3A12B),
+                            unfocusedBorderColor = Color(0xFFD8C49F)
+                        )
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf(0xFFF42A41L, 0xFFF7B500L, 0xFF0088FFL, 0xFF111827L).forEach { hex ->
@@ -3565,7 +3594,7 @@ private fun AddLogoScreen(
                                 modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(hex))
                                     .border(
                                         if (textLogoColorHex == hex) 2.5.dp else 1.dp,
-                                        if (textLogoColorHex == hex) Color.White else Color.LightGray,
+                                        if (textLogoColorHex == hex) Color(0xFFE3A12B) else Color.LightGray,
                                         CircleShape
                                     )
                                     .clickable { textLogoColorHex = hex }
@@ -3573,11 +3602,11 @@ private fun AddLogoScreen(
                         }
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { showTextLogoDialog = false }) { Text("Kembali") }
+                        TextButton(onClick = { showTextLogoDialog = false }) { Text("Kembali", color = Color(0xFF9A620C)) }
                         TextButton(onClick = {
                             val cleanText = textLogoInput.trim().ifEmpty { "eMARK" }
                             onTextLogoGenerated(generateTextBadgeBitmap(cleanText, Color(textLogoColorHex).toArgb()))
-                        }) { Text("Buat Logo", color = AccentYellow, fontWeight = FontWeight.Bold) }
+                        }) { Text("Buat Logo", color = Color(0xFFB87508), fontWeight = FontWeight.Bold) }
                     }
                 } else {
                     Text(
@@ -3598,16 +3627,19 @@ private fun AddLogoScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         Text(
                             "Batal",
-                            color = Color.White.copy(alpha = 0.88f),
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                            color = Color(0xFFFFE8BD),
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .border(1.dp, Color(0xFFFFD477).copy(alpha = 0.48f), CircleShape)
                                 .clickable(onClick = onBack)
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .padding(horizontal = 18.dp, vertical = 9.dp)
                         )
                     }
                 }
             }
-            TemplateTickerLine(config = tickerConfig)
+            TemplateTickerBrandPill()
         }
     }
 }
@@ -3623,7 +3655,7 @@ private fun AddLogoOptionCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(17.dp))
             .background(Color.White.copy(alpha = 0.90f))
-            .border(1.dp, Color(0xFFD8E3F1), RoundedCornerShape(17.dp))
+            .border(1.dp, Color(0xFFE6C98F), RoundedCornerShape(17.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -3632,10 +3664,10 @@ private fun AddLogoOptionCard(
             modifier = Modifier
                 .size(38.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFE4EEFF), Color(0xFFD4E3FA)))),
+                .background(Brush.linearGradient(listOf(Color(0xFFFFF0D2), Color(0xFFFFDFA0)))),
             contentAlignment = Alignment.Center
         ) {
-            CanvasGlyph(kind = iconKind, color = Color(0xFF316CC4), size = 21)
+            CanvasGlyph(kind = iconKind, color = Color(0xFF9A620C), size = 21)
         }
         Spacer(modifier = Modifier.width(11.dp))
         Text(
@@ -3645,7 +3677,7 @@ private fun AddLogoOptionCard(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f)
         )
-        CanvasGlyph(kind = "chevron-right", color = Color(0xFF3979D5), size = 20)
+        CanvasGlyph(kind = "chevron-right", color = Color(0xFFB87508), size = 20)
     }
 }
 
