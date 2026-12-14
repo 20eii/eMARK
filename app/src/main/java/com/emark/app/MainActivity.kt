@@ -271,14 +271,14 @@ private data class TextTickerConfig(
 
 private data class WatermarkConfig(
     val enabled: Boolean = true,
-    val logoEnabled: Boolean = false,
+    val logoEnabled: Boolean = true,
     val logoPosition: String = "FOLLOW", // FOLLOW, TOP_LEFT, TOP_RIGHT, CENTER
     val logoScale: Float = 1.0f,
     val logoAlpha: Float = 1.0f,
-    val logoOutline: Boolean = false,
+    val logoOutline: Boolean = true,
     val logoRounded: Boolean = false,
     val logoRemoveBg: Boolean = false,
-    val brandColorHex: Long = 0xFFF7B500L,
+    val brandColorHex: Long = 0xFFF42A41L,
     val companyEnabled: Boolean = false,
     val companyText: String = "",
     val nameEnabled: Boolean = false,
@@ -456,7 +456,7 @@ private fun CameraFoundationScreen() {
     }
 
     var rawLogoBitmap by remember {
-        mutableStateOf(loadSavedWatermarkLogo(context))
+        mutableStateOf(loadSavedWatermarkLogo(context) ?: generateDefaultTextLogoBitmap())
     }
     val processedLogoBitmap = remember(
         rawLogoBitmap,
@@ -1774,7 +1774,7 @@ private fun CameraFoundationScreen() {
                         visible = selectedMode == "VIDEO",
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .offset(x = 0.dp, y = frameTopForHeader + 12.dp)
+                            .offset(x = 0.dp, y = frameTopForHeader + 4.dp)
                             .zIndex(11f),
                         enter = fadeIn() + scaleIn(initialScale = 0.88f),
                         exit = fadeOut() + scaleOut(targetScale = 0.9f)
@@ -4207,14 +4207,14 @@ private fun CameraSettingsScreen(
 private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): WatermarkConfig {
     return WatermarkConfig(
         enabled = prefs.getBoolean("wm_enabled", true),
-        logoEnabled = prefs.getBoolean("wm_logo_enabled", false),
+        logoEnabled = prefs.getBoolean("wm_logo_enabled", true),
         logoPosition = prefs.getString("wm_logo_position", "FOLLOW") ?: "FOLLOW",
         logoScale = prefs.getFloat("wm_logo_scale", 1.0f),
         logoAlpha = prefs.getFloat("wm_logo_alpha", 1.0f),
-        logoOutline = prefs.getBoolean("wm_logo_outline", false),
+        logoOutline = prefs.getBoolean("wm_logo_outline", true),
         logoRounded = prefs.getBoolean("wm_logo_rounded", false),
         logoRemoveBg = prefs.getBoolean("wm_logo_remove_bg", false),
-        brandColorHex = prefs.getLong("wm_brand_color", 0xFFF7B500L),
+        brandColorHex = prefs.getLong("wm_brand_color", 0xFFF42A41L),
         companyEnabled = prefs.getBoolean("wm_company_enabled", false),
         companyText = prefs.getString("wm_company_text", "") ?: "",
         nameEnabled = prefs.getBoolean("wm_name_enabled", false),
@@ -4315,6 +4315,36 @@ private fun saveCustomWatermarkLogo(context: Context, uri: Uri): Bitmap? {
         finalBitmap
     } catch (_: Exception) {
         null
+    }
+}
+
+private fun generateDefaultTextLogoBitmap(): Bitmap {
+    val text = "eMARK"
+    val textSize = 64f
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(244, 42, 65)
+        this.textSize = textSize
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        this.textSize = textSize
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = 3f
+    }
+    val metrics = fillPaint.fontMetrics
+    val padding = 10
+    val width = (fillPaint.measureText(text) + padding * 2).roundToInt().coerceAtLeast(1)
+    val height = (metrics.descent - metrics.ascent + padding * 2).roundToInt().coerceAtLeast(1)
+    return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+        val canvas = android.graphics.Canvas(bitmap)
+        val baseline = height / 2f - (metrics.ascent + metrics.descent) / 2f
+        canvas.drawText(text, width / 2f, baseline, outlinePaint)
+        canvas.drawText(text, width / 2f, baseline, fillPaint)
     }
 }
 
