@@ -3312,7 +3312,7 @@ private fun WatermarkTemplateEditorOverlay(
                             .background(Brush.linearGradient(listOf(Color(0xFF6EA6FF), Color(0xFF2869D8)))),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("+", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Light)
+                        CanvasGlyph(kind = "plus", color = Color.White, size = 22)
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Tambah Template", color = Color(0xFF1D3555), fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -4356,7 +4356,7 @@ private fun CameraSettingsScreen(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                Text("›", color = AccentYellow, fontSize = 20.sp)
+                CanvasGlyph(kind = "chevron-right", color = AccentYellow, size = 15)
             }
         }
     }
