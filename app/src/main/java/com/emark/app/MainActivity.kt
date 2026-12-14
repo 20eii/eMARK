@@ -2632,7 +2632,7 @@ private fun SafeTapFocus(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("☀", color = Color.White, fontSize = 12.sp, lineHeight = 12.sp)
+                        CanvasGlyph(kind = "sun", color = Color.White, size = 12)
                         Box(
                             modifier = Modifier
                                 .width(2.dp)
@@ -2650,7 +2650,7 @@ private fun SafeTapFocus(
                                     .background(Color.White, CircleShape)
                             )
                         }
-                        Text("◒", color = Color.White, fontSize = 11.sp, lineHeight = 12.sp)
+                        CanvasGlyph(kind = "moon", color = Color.White, size = 12)
                     }
                 }
             }
@@ -2966,6 +2966,69 @@ private fun CanvasGlyph(
                 drawLine(color, Offset(w * 0.50f, h * 0.18f), Offset(w * 0.50f, h * 0.82f), strokeWidth = stroke.width, cap = StrokeCap.Round)
                 drawLine(color, Offset(w * 0.18f, h * 0.50f), Offset(w * 0.82f, h * 0.50f), strokeWidth = stroke.width, cap = StrokeCap.Round)
             }
+            "sun" -> {
+                val center = Offset(w * 0.5f, h * 0.5f)
+                drawCircle(color, radius = w * 0.22f, center = center, style = stroke)
+                for (i in 0 until 8) {
+                    val angle = i * (Math.PI / 4.0)
+                    drawLine(
+                        color,
+                        Offset(center.x + cos(angle).toFloat() * w * 0.32f, center.y + sin(angle).toFloat() * h * 0.32f),
+                        Offset(center.x + cos(angle).toFloat() * w * 0.44f, center.y + sin(angle).toFloat() * h * 0.44f),
+                        strokeWidth = stroke.width,
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+            "moon" -> {
+                val moon = Path().apply {
+                    moveTo(w * 0.43f, h * 0.12f)
+                    cubicTo(w * 0.12f, h * 0.20f, w * 0.12f, h * 0.80f, w * 0.52f, h * 0.88f)
+                    cubicTo(w * 0.72f, h * 0.90f, w * 0.88f, h * 0.76f, w * 0.91f, h * 0.59f)
+                    cubicTo(w * 0.62f, h * 0.70f, w * 0.36f, h * 0.45f, w * 0.43f, h * 0.12f)
+                    close()
+                }
+                drawPath(moon, color, style = stroke)
+            }
+            "edit" -> {
+                val pencil = Path().apply {
+                    moveTo(w * 0.18f, h * 0.82f)
+                    lineTo(w * 0.24f, h * 0.58f)
+                    lineTo(w * 0.68f, h * 0.14f)
+                    lineTo(w * 0.86f, h * 0.32f)
+                    lineTo(w * 0.42f, h * 0.76f)
+                    close()
+                }
+                drawPath(pencil, color, style = stroke)
+                drawLine(color, Offset(w * 0.58f, h * 0.24f), Offset(w * 0.76f, h * 0.42f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+            }
+            "location" -> {
+                val pin = Path().apply {
+                    moveTo(w * 0.5f, h * 0.91f)
+                    cubicTo(w * 0.18f, h * 0.58f, w * 0.18f, h * 0.14f, w * 0.5f, h * 0.14f)
+                    cubicTo(w * 0.82f, h * 0.14f, w * 0.82f, h * 0.58f, w * 0.5f, h * 0.91f)
+                    close()
+                }
+                drawPath(pin, color, style = stroke)
+                drawCircle(color, radius = w * 0.12f, center = Offset(w * 0.5f, h * 0.40f), style = stroke)
+            }
+            "refresh" -> {
+                drawArc(color, 35f, 285f, false, Offset(w * 0.16f, h * 0.16f), androidx.compose.ui.geometry.Size(w * 0.68f, h * 0.68f), style = stroke)
+                val arrow = Path().apply {
+                    moveTo(w * 0.72f, h * 0.12f)
+                    lineTo(w * 0.88f, h * 0.16f)
+                    lineTo(w * 0.82f, h * 0.32f)
+                }
+                drawPath(arrow, color, style = stroke)
+            }
+            "check" -> {
+                val check = Path().apply {
+                    moveTo(w * 0.18f, h * 0.52f)
+                    lineTo(w * 0.41f, h * 0.74f)
+                    lineTo(w * 0.84f, h * 0.26f)
+                }
+                drawPath(check, color, style = stroke)
+            }
         }
     }
 }
@@ -3278,7 +3341,7 @@ private fun WatermarkTemplateEditorOverlay(
                             .background(Brush.linearGradient(listOf(Color(0xFF78A9F5), Color(0xFF356ED0)))),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("✎", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        CanvasGlyph(kind = "edit", color = Color.White, size = 22)
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Edit Template", color = Color(0xFF172A45), fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -3438,7 +3501,7 @@ private fun WatermarkTemplateEditorOverlay(
                             .background(Brush.linearGradient(listOf(Color(0xFFE4EEFF), Color(0xFFD4E3FA)))),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(if (isFetchingLocation) "…" else "⌖", color = Color(0xFF316CC4), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        if (isFetchingLocation) Text("…", color = Color(0xFF316CC4), fontSize = 22.sp) else CanvasGlyph(kind = "location", color = Color(0xFF316CC4), size = 21)
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
@@ -3449,7 +3512,7 @@ private fun WatermarkTemplateEditorOverlay(
                         )
                         Text("Alamat, koordinat, cuaca dan ketinggian", color = Color(0xFF8493A8), fontSize = 10.sp)
                     }
-                    Text("↻", color = Color(0xFF3979D5), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    CanvasGlyph(kind = "refresh", color = Color(0xFF3979D5), size = 20)
                 }
 
                 TemplateToggleRow(
@@ -4162,7 +4225,7 @@ private fun LogoStudioScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (selected) {
-                                    Text("✓", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    CanvasGlyph(kind = "check", color = Color.White, size = 16)
                                 }
                             }
                         }
