@@ -1657,7 +1657,7 @@ private fun CameraFoundationScreen() {
                                         TopCameraIcon("settings",showSettings){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=!showSettings}
                                         TopCameraIcon("edit",showTemplateEditor){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=false;templateReturnAspectRatio=photoAspectRatio;photoAspectRatio="FULL";showTemplateEditor=true}
                                         TopCameraIcon("timer",timerSeconds>0,timerSeconds.takeIf{it>0}?.let{"${it}s"}){showSettings=false;showRatioPopup=false;showFlashPopup=false;showTimerPopup=true}
-                                        TopCameraIcon("flash",flashMode!="OFF",if(flashMode=="AUTO")"A" else null){showSettings=false;showRatioPopup=false;showTimerPopup=false;showFlashPopup=true}
+                                        TopCameraIcon("flash",flashMode!="OFF",if(flashMode=="AUTO")"AUTO" else if(flashMode=="ON")"ON" else null){showSettings=false;showRatioPopup=false;showTimerPopup=false;showFlashPopup=true}
                                         TopCameraIcon("night",nightModeEnabled){
                                             when { selectedMode!="PHOTO"->Toast.makeText(context,"Mode malam hanya tersedia untuk foto",Toast.LENGTH_SHORT).show()
                                                 useFrontCamera->Toast.makeText(context,"Mode malam hanya tersedia di kamera belakang",Toast.LENGTH_SHORT).show()
@@ -5521,17 +5521,34 @@ private fun TopCameraIcon(
         else -> kind
     }
     Box(
-        modifier = Modifier.size(28.dp).clip(CircleShape).clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = ripple(bounded = true),
-            onClick = onClick
-        ),
+        modifier = Modifier
+            .width(if (valueLabel != null) 46.dp else 28.dp)
+            .height(28.dp)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(bounded = true),
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Row(
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             CanvasGlyph(kind = iconKind, color = tint, size = if (valueLabel == null) 20 else 17)
             valueLabel?.let { label ->
-                Text(label, color = tint, fontSize = 7.sp, lineHeight = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.1.sp, maxLines = 1, softWrap = false)
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    label,
+                    color = tint,
+                    fontSize = 8.sp,
+                    lineHeight = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.1.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }
