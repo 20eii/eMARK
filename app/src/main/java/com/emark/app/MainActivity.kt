@@ -3793,7 +3793,7 @@ private fun AddLogoScreen(
                 .clickable(onClick = onBack),
             contentAlignment = Alignment.CenterStart
         ) {
-            Text("‹", color = Color(0xFF1F2937), fontSize = 28.sp, fontWeight = FontWeight.Medium)
+            CanvasGlyph(kind = "chevron-left", color = Color(0xFF1F2937), size = 22)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -3946,15 +3946,12 @@ private fun LogoStudioScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "‹",
-                color = Color(0xFF1F2937),
-                fontSize = 26.sp,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onBack)
-                    .padding(horizontal = 8.dp)
-            )
+            Box(
+                modifier = Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onBack),
+                contentAlignment = Alignment.Center
+            ) {
+                CanvasGlyph(kind = "chevron-left", color = Color(0xFF1F2937), size = 20)
+            }
             Text(
                 text = "Pratinjau",
                 color = Color(0xFF111827),
@@ -4269,12 +4266,10 @@ private fun CameraSettingsScreen(
                     .clickable(onClick = onBack)
                     .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
-                Text(
-                    text = "← Kembali",
-                    color = AccentYellow,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CanvasGlyph(kind = "back", color = AccentYellow, size = 15)
+                    Text("Kembali", color = AccentYellow, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
             }
             Text(
                 text = "PENGATURAN KAMERA",
