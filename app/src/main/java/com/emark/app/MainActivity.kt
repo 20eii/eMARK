@@ -1726,8 +1726,8 @@ private fun CameraFoundationScreen() {
                 AnimatedVisibility(
                     visible = showRatioPopup,
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = (-12).dp, y = (-247).dp)
+                        .align(Alignment.BottomCenter)
+                        .offset(y = (-201).dp)
                         .zIndex(10f),
                     enter = fadeIn(animationSpec = tween(200)) + slideInHorizontally(initialOffsetX = { it / 6 }) + scaleIn(initialScale = 0.96f),
                     exit = fadeOut(animationSpec = tween(140)) + slideOutHorizontally(targetOffsetX = { it / 6 }) + scaleOut(targetScale = 0.96f)
@@ -1757,9 +1757,11 @@ private fun CameraFoundationScreen() {
                             .width(ratioItemWidth * 4 + ratioGap * 3 + 8.dp)
                             .height(44.dp)
                             .onGloballyPositioned { ratioCapsuleBoundsInRoot = it.boundsInRoot() }
-                            .glassMorphSurface(shape = CircleShape, blurRadius = 24f)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.42f), CircleShape)
                             .padding(4.dp)
                     ) {
+                        Box(modifier = Modifier.matchParentSize().glassMorphSurface(shape = CircleShape, blurRadius = 24f))
                         // Indikator kuning bergerak halus seperti kapsul PHOTO/VIDEO.
                         Box(
                             modifier = Modifier
@@ -1782,6 +1784,7 @@ private fun CameraFoundationScreen() {
                                     modifier = Modifier
                                         .size(width = ratioItemWidth, height = 36.dp)
                                         .clip(CircleShape)
+                                        .background(if (photoAspectRatio == ratio) Color.Transparent else Color.Black.copy(alpha = 0.52f), CircleShape)
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = ripple(bounded = true)
@@ -1836,8 +1839,8 @@ private fun CameraFoundationScreen() {
                 AnimatedVisibility(
                     visible = showFlashPopup,
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = (-12).dp, y = (-247).dp)
+                        .align(Alignment.BottomCenter)
+                        .offset(y = (-201).dp)
                         .zIndex(10f),
                     enter = fadeIn(animationSpec = tween(200)) + slideInHorizontally(initialOffsetX = { it / 6 }) + scaleIn(initialScale = 0.96f),
                     exit = fadeOut(animationSpec = tween(140)) + slideOutHorizontally(targetOffsetX = { it / 6 }) + scaleOut(targetScale = 0.96f)
@@ -1856,9 +1859,11 @@ private fun CameraFoundationScreen() {
                             .width(itemWidth * 3 + gap * 2 + 8.dp)
                             .height(44.dp)
                             .onGloballyPositioned { flashCapsuleBoundsInRoot = it.boundsInRoot() }
-                            .glassMorphSurface(shape = CircleShape, blurRadius = 24f)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.42f), CircleShape)
                             .padding(4.dp)
                     ) {
+                        Box(modifier = Modifier.matchParentSize().glassMorphSurface(shape = CircleShape, blurRadius = 24f))
                         Box(
                             modifier = Modifier
                                 .offset(x = (itemWidth + gap) * animatedIndex)
@@ -1872,6 +1877,7 @@ private fun CameraFoundationScreen() {
                                     modifier = Modifier
                                         .size(width = itemWidth, height = 36.dp)
                                         .clip(CircleShape)
+                                        .background(if (flashMode == option) Color.Transparent else Color.Black.copy(alpha = 0.52f), CircleShape)
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = ripple(bounded = true)
@@ -1901,8 +1907,8 @@ private fun CameraFoundationScreen() {
                 AnimatedVisibility(
                     visible = showTimerPopup,
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = (-12).dp, y = (-247).dp)
+                        .align(Alignment.BottomCenter)
+                        .offset(y = (-201).dp)
                         .zIndex(10f),
                     enter = fadeIn(animationSpec = tween(200)) + slideInHorizontally(initialOffsetX = { it / 6 }) + scaleIn(initialScale = 0.96f),
                     exit = fadeOut(animationSpec = tween(140)) + slideOutHorizontally(targetOffsetX = { it / 6 }) + scaleOut(targetScale = 0.96f)
@@ -1922,9 +1928,11 @@ private fun CameraFoundationScreen() {
                             .width(itemWidth * 4 + gap * 3 + 8.dp)
                             .height(44.dp)
                             .onGloballyPositioned { timerCapsuleBoundsInRoot = it.boundsInRoot() }
-                            .glassMorphSurface(shape = CircleShape, blurRadius = 24f)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.42f), CircleShape)
                             .padding(4.dp)
                     ) {
+                        Box(modifier = Modifier.matchParentSize().glassMorphSurface(shape = CircleShape, blurRadius = 24f))
                         Box(
                             modifier = Modifier
                                 .offset(x = (itemWidth + gap) * animatedIndex)
@@ -1938,6 +1946,7 @@ private fun CameraFoundationScreen() {
                                     modifier = Modifier
                                         .size(width = itemWidth, height = 36.dp)
                                         .clip(CircleShape)
+                                        .background(if (timerSeconds == seconds) Color.Transparent else Color.Black.copy(alpha = 0.52f), CircleShape)
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = ripple(bounded = true)
