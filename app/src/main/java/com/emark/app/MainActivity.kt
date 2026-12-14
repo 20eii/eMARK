@@ -338,7 +338,7 @@ private fun CameraFoundationScreen() {
                 message.contains("diperbarui", ignoreCase = true) -> "SUCCESS"
             else -> "INFO"
         }
-        islandNotice = message
+        islandNotice = if (message.length > 42) message.take(39).trimEnd() + "…" else message
     }
     LaunchedEffect(islandNotice) {
         if (islandNotice != null) {
@@ -358,6 +358,8 @@ private fun CameraFoundationScreen() {
         )
     }
     var permissionRequested by remember { mutableStateOf(false) }
+    val locationPermissionInitiallyGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    var showLocationPermissionCard by remember { mutableStateOf(!locationPermissionInitiallyGranted) }
 
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashMode by remember { mutableStateOf("OFF") }
@@ -688,9 +690,11 @@ private fun CameraFoundationScreen() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         if (permissions.values.any { it }) {
+            showLocationPermissionCard = false
             loadAndApplyLocation()
         } else {
-            showIslandNotice("Izin lokasi diperlukan untuk watermark GPS")
+            showLocationPermissionCard = true
+            showIslandNotice("Izin lokasi belum diberikan")
         }
     }
 
@@ -1789,12 +1793,13 @@ private fun CameraFoundationScreen() {
                         }
                     }
 
-                    // Pil REC berdiri sendiri di tengah atas preview; tidak terikat ke kapsul eMARK.
+                    // Pil REC menetap di header layar, tidak mengikuti perubahan rasio preview.
                     AnimatedVisibility(
                         visible = selectedMode == "VIDEO",
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .offset(x = 0.dp, y = frameTopForHeader + 4.dp)
+                            .windowInsetsPadding(WindowInsets.statusBars)
+                            .padding(top = 8.dp)
                             .zIndex(11f),
                         enter = fadeIn() + scaleIn(initialScale = 0.88f),
                         exit = fadeOut() + scaleOut(targetScale = 0.9f)
@@ -2051,29 +2056,60 @@ private fun CameraFoundationScreen() {
                     }
                     Row(
                         modifier = Modifier
-                            .widthIn(min = 150.dp, max = 320.dp)
-                            .clip(RoundedCornerShape(28.dp))
+                            .widthIn(min = 120.dp, max = 280.dp)
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(20.dp))
                             .background(Color(0xF0181A1F))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp))
-                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
+                            .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(9.dp)
+                                .size(7.dp)
                                 .clip(CircleShape)
                                 .background(noticeColor)
                         )
                         Text(
                             text = islandNotice.orEmpty(),
                             color = Color.White,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 3,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = showLocationPermissionCard && !showTemplateEditor,
+                    modifier = Modifier.fillMaxSize().zIndex(45f),
+                    enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.96f),
+                    exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.96f)
+                ) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)), contentAlignment = Alignment.Center) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 28.dp).widthIn(max = 340.dp)
+                                .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
+                                .padding(horizontal = 22.dp, vertical = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("Izinkan lokasi?", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("Agar watermark dapat menampilkan alamat dan koordinat.", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp, textAlign = TextAlign.Center)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.12f)).clickable { showLocationPermissionCard = false }, contentAlignment = Alignment.Center) {
+                                    Text("Nanti", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                }
+                                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp)).background(BrandRed).clickable {
+                                    locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                                }, contentAlignment = Alignment.Center) {
+                                    Text("Ijinkan", color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -2121,17 +2157,17 @@ private fun RecordingStatusPill(
     elapsedSeconds: Int,
     dotAlpha: Float
 ) {
-    val minutes = elapsedSeconds / 60
+    val hours = elapsedSeconds / 3600
+    val minutes = (elapsedSeconds % 3600) / 60
     val seconds = elapsedSeconds % 60
-    val timerLabel = String.format(Locale.US, "%02d:%02d", minutes, seconds)
+    val timerLabel = String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
 
     Row(
         modifier = Modifier
-            .height(30.dp)
+            .height(32.dp)
             .clip(RoundedCornerShape(50))
-            .background(Color(0xE6000000))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(50))
-            .padding(horizontal = if (isRecording) 11.dp else 14.dp),
+            .background(BrandRed)
+            .padding(horizontal = 13.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2139,11 +2175,11 @@ private fun RecordingStatusPill(
             modifier = Modifier
                 .size(if (isRecording) 8.dp else 7.dp)
                 .alpha(if (isRecording) dotAlpha else 0.9f)
-                .background(BrandRed, CircleShape)
+                .background(Color.White, CircleShape)
         )
         Text(
             text = if (isRecording) timerLabel else "REC",
-            color = if (isRecording) Color.White else BrandRed,
+            color = Color.White,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.35.sp
@@ -4385,30 +4421,22 @@ private fun saveCustomWatermarkLogo(context: Context, uri: Uri): Bitmap? {
 private fun generateDefaultTextLogoBitmap(): Bitmap {
     val text = "eMARK"
     val textSize = 64f
-    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.rgb(244, 42, 65)
-        this.textSize = textSize
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        textAlign = Paint.Align.CENTER
-    }
-    val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.WHITE
         this.textSize = textSize
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         textAlign = Paint.Align.CENTER
-        style = Paint.Style.STROKE
-        strokeJoin = Paint.Join.ROUND
-        strokeWidth = 3f
     }
-    val metrics = fillPaint.fontMetrics
-    val padding = 10
-    val width = (fillPaint.measureText(text) + padding * 2).roundToInt().coerceAtLeast(1)
-    val height = (metrics.descent - metrics.ascent + padding * 2).roundToInt().coerceAtLeast(1)
+    val metrics = textPaint.fontMetrics
+    val paddingX = 22
+    val paddingY = 14
+    val width = (textPaint.measureText(text) + paddingX * 2).roundToInt().coerceAtLeast(1)
+    val height = (metrics.descent - metrics.ascent + paddingY * 2).roundToInt().coerceAtLeast(1)
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
         val canvas = android.graphics.Canvas(bitmap)
+        canvas.drawColor(android.graphics.Color.rgb(244, 42, 65))
         val baseline = height / 2f - (metrics.ascent + metrics.descent) / 2f
-        canvas.drawText(text, width / 2f, baseline, outlinePaint)
-        canvas.drawText(text, width / 2f, baseline, fillPaint)
+        canvas.drawText(text, width / 2f, baseline, textPaint)
     }
 }
 
