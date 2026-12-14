@@ -1528,22 +1528,13 @@ private fun CameraFoundationScreen() {
                         spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_width")
                     val capsuleHeight by animateDpAsState(if (!cameraControlsExpanded) 28.dp else 40.dp,
                         spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_height")
-                    // Pusat morph dibuat tetap pada pusat slot kontrol yang sisi kanannya
-                    // sejajar dengan inset preview. Lebar kapsul tumbuh/mengecil ke dua arah
-                    // secara simetris, sementara posisi akhir slot tetap di kanan bawah.
-                    // Saat ringkas: eMARK berada di kanan pil zoom dalam satu baris.
-                    // Saat terbuka: zoom disembunyikan, kapsul memakai slot kanan preview.
-                    val zoomBounds = zoomPresetBoundsInRoot
-                    val collapsedCapsuleX = zoomBounds?.let {
-                        (it.right - cameraRootPosition.x).toDp() + 8.dp
-                    } ?: (frameLeftForHeader + frameWidthForHeader - headerHorizontalInset - 84.dp)
+                    // Pil zoom tetap di tengah (tidak disentuh/bergeser).
+                    // Kapsul eMARK saat ringkas menempati sisi kanan preview.
+                    // Saat expand, toolbar melebar dari anchor kanan yang sama.
                     val expandedCapsuleX = frameLeftForHeader + frameWidthForHeader -
                         headerHorizontalInset - capsuleWidth
-                    val capsuleX by animateDpAsState(
-                        targetValue = if (cameraControlsExpanded) expandedCapsuleX else collapsedCapsuleX,
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
-                        label = "capsule_horizontal_position"
-                    )
+                    val capsuleX = expandedCapsuleX
+                    val zoomBounds = zoomPresetBoundsInRoot
                     val capsuleY = zoomBounds?.let {
                         (it.center.y - cameraRootPosition.y).toDp() - capsuleHeight / 2f
                     } ?: (maxHeight - 198.dp - capsuleHeight - 5.dp)
