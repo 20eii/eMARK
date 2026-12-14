@@ -1504,7 +1504,7 @@ private fun CameraFoundationScreen() {
                     val frameLeftForHeader = (maxWidth - frameWidthForHeader) / 2f
                     val frameTopForHeader = (maxHeight - frameHeightForHeader) / 2f
                     val headerHorizontalInset = 12.dp
-                    val expandedHeaderWidth = (frameWidthForHeader - headerHorizontalInset * 2 - if (isRecording) 14.dp else 0.dp).coerceAtLeast(0.dp)
+                    val expandedHeaderWidth = minOf(220.dp, (frameWidthForHeader - headerHorizontalInset * 2 - if (isRecording) 14.dp else 0.dp).coerceAtLeast(0.dp))
                     val animatedHeaderWidth by animateDpAsState(
                         targetValue = if (cameraControlsExpanded) expandedHeaderWidth else 84.dp,
                         animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
@@ -1512,7 +1512,10 @@ private fun CameraFoundationScreen() {
                     )
                     Box(
                         modifier = Modifier
-                            .offset(x = frameLeftForHeader + headerHorizontalInset, y = maxHeight - 198.dp - 28.dp)
+                            .offset(
+                                x = frameLeftForHeader + frameWidthForHeader - headerHorizontalInset - animatedHeaderWidth,
+                                y = maxHeight - 198.dp - (if (cameraControlsExpanded) 40.dp else 28.dp) - 5.dp
+                            )
                             .width(animatedHeaderWidth)
                             .zIndex(10f)
                             .onGloballyPositioned { headerBoundsInRoot = it.boundsInRoot() }
@@ -1530,7 +1533,7 @@ private fun CameraFoundationScreen() {
                         Box(
                             modifier = Modifier
                                 .offset(x = animatedHeaderOffset)
-                                .height(if (isRecording) 0.dp else 28.dp)
+                                .height(if (isRecording) 0.dp else if (cameraControlsExpanded) 40.dp else 28.dp)
                                 .fillMaxWidth()
                                 .clipToBounds()
                                 .animateContentSize(
@@ -1562,7 +1565,7 @@ private fun CameraFoundationScreen() {
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 6.dp),
+                                    .padding(horizontal = if (cameraControlsExpanded) 4.dp else 6.dp),
                                 horizontalArrangement = if (cameraControlsExpanded) Arrangement.SpaceEvenly else Arrangement.spacedBy(2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -5685,11 +5688,10 @@ private fun TopCameraIcon(
 ) {
     val tint = if (active) AccentYellow else Color.White
 
-    // Ukuran ikon diselaraskan dengan kapsul preset zoom 28dp agar proporsional.
-    // Area sentuh mengikuti slot kapsul, dengan ikon gambar 14dp.
+    // Slot ikon 24dp agar delapan kontrol muat dalam kapsul 220x40dp.
     Box(
         modifier = Modifier
-            .size(28.dp)
+            .size(24.dp)
             .clip(CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -5702,7 +5704,7 @@ private fun TopCameraIcon(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-        Canvas(Modifier.size(if (valueLabel == null) 14.dp else 13.dp)) {
+        Canvas(Modifier.size(if (valueLabel == null) 13.dp else 12.dp)) {
             val w = size.width
             val h = size.height
             val strokeStyle = Stroke(
