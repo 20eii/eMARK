@@ -100,6 +100,7 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.positionChange
 import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -1437,21 +1438,55 @@ private fun CameraFoundationScreen() {
                                 scaleY = cameraFlipScale.value
                             }
                             .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
-                            .pointerInput(isRecording, useFrontCamera, isCameraFlipAnimating) {
+                            .pointerInput(isRecording, useFrontCamera, isCameraFlipAnimating, selectedMode) {
+                                var horizontalDistance = 0f
                                 var verticalDistance = 0f
-                                detectVerticalDragGestures(
-                                    onVerticalDrag = { change, dragAmount ->
-                                        verticalDistance += dragAmount
+                                detectDragGestures(
+                                    onDrag = { change, dragAmount ->
                                         change.consume()
+                                        horizontalDistance += dragAmount.x
+                                        verticalDistance += dragAmount.y
                                     },
                                     onDragEnd = {
-                                        if (kotlin.math.abs(verticalDistance) >= 55f && !isRecording && !isCameraFlipAnimating) {
-                                            // Swipe atas selalu menuju kamera depan; swipe bawah menuju belakang.
-                                            flipCameraTo(verticalDistance < 0f)
+                                        val horizontal = kotlin.math.abs(horizontalDistance)
+                                        val vertical = kotlin.math.abs(verticalDistance)
+                                        if (maxOf(horizontal, vertical) >= 55f) {
+                                            if (horizontal > vertical) {
+                                                // Swipe kiri/kanan berpindah satu mode; tidak pernah melingkar.
+                                                if (!isRecording) {
+                                                    val modes = listOf("VIDEO", "PHOTO", "PORTRAIT")
+                                                    val currentIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
+                                                    val nextIndex = (currentIndex + if (horizontalDistance < 0f) 1 else -1)
+                                                        .coerceIn(0, modes.lastIndex)
+                                                    val nextMode = modes[nextIndex]
+                                                    if (nextMode != selectedMode) {
+                                                        if (countdownIsActive) cancelPhotoCountdown()
+                                                        if (nextMode != "PHOTO") {
+                                                            showRatioPopup = false
+                                                            if (nightModeEnabled) {
+                                                                nightModeEnabled = false
+                                                                Toast.makeText(context, "Mode malam dimatikan", Toast.LENGTH_SHORT).show()
+                                                            }
+                                                        }
+                                                        selectedMode = nextMode
+                                                        zoomRatio = 1.0f
+                                                        zoomRatioStateHolder.floatValue = 1.0f
+                                                        showZoomDial = false
+                                                        zoomPresetsExpanded = false
+                                                    }
+                                                }
+                                            } else if (!isRecording && !isCameraFlipAnimating) {
+                                                // Swipe vertikal mempertahankan perilaku alih kamera yang sudah ada.
+                                                flipCameraTo(verticalDistance < 0f)
+                                            }
                                         }
+                                        horizontalDistance = 0f
                                         verticalDistance = 0f
                                     },
-                                    onDragCancel = { verticalDistance = 0f }
+                                    onDragCancel = {
+                                        horizontalDistance = 0f
+                                        verticalDistance = 0f
+                                    }
                                 )
                             }
                     ) {
