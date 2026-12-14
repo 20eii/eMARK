@@ -1727,7 +1727,7 @@ private fun CameraFoundationScreen() {
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = ripple(bounded = true)
                                         ) {
-                                            if (selectedMode != "PHOTO") selectedMode = "PHOTO"
+                                            if (selectedMode == "VIDEO") selectedMode = "PHOTO"
                                             photoAspectRatio = ratio
                                             cameraPreferences.edit()
                                                 .putString("photo_aspect_ratio", ratio)
