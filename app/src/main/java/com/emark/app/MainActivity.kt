@@ -2522,6 +2522,7 @@ private fun CameraQuickSettingsCard(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {}
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp)
     ) {
         Row(
