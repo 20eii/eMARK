@@ -3923,7 +3923,27 @@ private fun LogoStudioScreen(
                     }
 
                     // Pengaturan Logo (2 baris ikon)
-                    Text("Pengaturan Logo", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Garis Aksen",
+                            color = Color(0xFF111827),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(BrandBlue)
+                                .clickable(onClick = onSave)
+                                .padding(horizontal = 17.dp, vertical = 9.dp)
+                        ) {
+                            Text("SIMPAN", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
