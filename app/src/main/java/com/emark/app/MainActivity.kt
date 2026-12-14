@@ -331,6 +331,37 @@ private fun CameraFoundationScreen() {
     var portraitBokehAvailable by remember { mutableStateOf<Boolean?>(null) }
     var portraitBokehActive by remember { mutableStateOf(false) }
     var useFrontCamera by remember { mutableStateOf(false) }
+    var isCameraFlipAnimating by remember { mutableStateOf(false) }
+    val cameraFlipRotation = remember { androidx.compose.animation.core.Animatable(0f) }
+    val cameraFlipScale = remember { androidx.compose.animation.core.Animatable(1f) }
+
+    fun flipCameraTo(targetFront: Boolean) {
+        if (isCameraFlipAnimating || isRecording || targetFront == useFrontCamera) return
+        coroutineScope.launch {
+            isCameraFlipAnimating = true
+            try {
+                cameraFlipRotation.snapTo(0f)
+                cameraFlipScale.snapTo(1f)
+                cameraFlipScale.animateTo(0.88f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                cameraFlipRotation.animateTo(90f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                if (targetFront && nightModeEnabled) nightModeEnabled = false
+                useFrontCamera = targetFront
+                val neutralZoom = 1.0f
+                zoomRatio = neutralZoom
+                zoomRatioStateHolder.floatValue = neutralZoom
+                showZoomDial = false
+                zoomPresetsExpanded = false
+                // Sisi kamera baru muncul dari balik sumbu flip.
+                cameraFlipRotation.snapTo(-90f)
+                cameraFlipScale.animateTo(1f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                cameraFlipRotation.animateTo(0f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+            } finally {
+                cameraFlipRotation.snapTo(0f)
+                cameraFlipScale.snapTo(1f)
+                isCameraFlipAnimating = false
+            }
+        }
+    }
 
     val cameraPreferences = remember(context) {
         context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
@@ -1313,8 +1344,15 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
                             .clip(RoundedCornerShape(28.dp))
+                            .graphicsLayer {
+                                rotationY = cameraFlipRotation.value
+                                val density = this.density
+                                cameraDistance = 12f * density
+                                scaleX = cameraFlipScale.value
+                                scaleY = cameraFlipScale.value
+                            }
                             .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
-                            .pointerInput(isRecording, useFrontCamera, minZoom, maxZoom) {
+                            .pointerInput(isRecording, useFrontCamera, isCameraFlipAnimating) {
                                 var verticalDistance = 0f
                                 detectVerticalDragGestures(
                                     onVerticalDrag = { change, dragAmount ->
@@ -1322,17 +1360,9 @@ private fun CameraFoundationScreen() {
                                         change.consume()
                                     },
                                     onDragEnd = {
-                                        if (kotlin.math.abs(verticalDistance) >= 55f && !isRecording) {
-                                            val switchToFront = verticalDistance < 0f
-                                            if (switchToFront != useFrontCamera) {
-                                                if (switchToFront && nightModeEnabled) nightModeEnabled = false
-                                                useFrontCamera = switchToFront
-                                                val neutralZoom = 1.0f
-                                                zoomRatio = neutralZoom
-                                                zoomRatioStateHolder.floatValue = neutralZoom
-                                                showZoomDial = false
-                                                zoomPresetsExpanded = false
-                                            }
+                                        if (kotlin.math.abs(verticalDistance) >= 55f && !isRecording && !isCameraFlipAnimating) {
+                                            // Swipe atas selalu menuju kamera depan; swipe bawah menuju belakang.
+                                            flipCameraTo(verticalDistance < 0f)
                                         }
                                         verticalDistance = 0f
                                     },
