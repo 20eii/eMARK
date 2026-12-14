@@ -1538,7 +1538,7 @@ private fun CameraFoundationScreen() {
                                                 TopCameraIcon(
                                                     kind = "timer",
                                                     active = timerSeconds > 0,
-                                                    valueLabel = if (timerSeconds > 0) "${timerSeconds}s" else null,
+                                                    valueLabel = if (timerSeconds > 0) "${timerSeconds}s" else "",
                                                     onClick = { activeHeaderControl = "timer" }
                                                 )
                                                 TopCameraIcon(
