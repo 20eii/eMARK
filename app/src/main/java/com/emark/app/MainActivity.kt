@@ -3479,6 +3479,7 @@ private fun WatermarkTemplateEditorOverlay(
                             val nextColor = when (config.brandColorHex) {
                                 0xFFF7B500L -> 0xFFF42A41L
                                 0xFFF42A41L -> 0xFF0088FFL
+                                0xFF0088FFL -> 0xFF22C55EL
                                 else -> 0xFFF7B500L
                             }
                             onUpdateConfig { it.copy(brandColorHex = nextColor, enabled = true) }
