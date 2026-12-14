@@ -34,6 +34,8 @@ import android.view.Surface
 import android.util.Size
 import android.widget.Toast
 import com.emark.app.data.CameraSettingsDataStore
+import com.emark.app.data.PersistedCameraSettings
+import kotlinx.coroutines.flow.map
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -329,7 +331,9 @@ private fun CameraFoundationScreen() {
         context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
     }
     val cameraSettingsStore = remember(context) { CameraSettingsDataStore(context) }
-    val persistedCameraSettings by cameraSettingsStore.settings.collectAsState(initial = null)
+    val persistedCameraSettings by cameraSettingsStore.settings
+        .map<PersistedCameraSettings, PersistedCameraSettings?> { it }
+        .collectAsState(initial = null)
     var gridEnabled by remember {
         mutableStateOf(cameraPreferences.getBoolean("grid_enabled", false))
     }
