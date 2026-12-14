@@ -2859,8 +2859,10 @@ private fun CanvasGlyph(
         "location" -> androidx.compose.material.icons.Icons.Rounded.LocationOn
         "refresh" -> androidx.compose.material.icons.Icons.Rounded.Refresh
         "check" -> androidx.compose.material.icons.Icons.Rounded.Check
-        "timer", "timer-off" -> androidx.compose.material.icons.Icons.Rounded.Timer
-        "flash", "flash-off" -> androidx.compose.material.icons.Icons.Rounded.FlashOn
+        "timer" -> androidx.compose.material.icons.Icons.Rounded.Timer
+        "timer-off" -> androidx.compose.material.icons.Icons.Rounded.TimerOff
+        "flash" -> androidx.compose.material.icons.Icons.Rounded.FlashOn
+        "flash-off" -> androidx.compose.material.icons.Icons.Rounded.FlashOff
         "ratio", "aspect" -> androidx.compose.material.icons.Icons.Rounded.AspectRatio
         "grid" -> androidx.compose.material.icons.Icons.Rounded.GridOn
         "settings" -> androidx.compose.material.icons.Icons.Rounded.Tune
