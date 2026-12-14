@@ -3022,7 +3022,7 @@ private fun WatermarkStampOverlay(
                         fontSize = (36f * config.textSizeScale).sp,
                         fontWeight = watermarkFontWeight,
                         letterSpacing = (-1.2).sp,
-                        style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
+                        style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
                     )
                     Box(
                         modifier = Modifier
@@ -3036,14 +3036,14 @@ private fun WatermarkStampOverlay(
                             color = watermarkTextColor,
                             fontSize = (13f * config.textSizeScale).sp,
                             fontWeight = watermarkFontWeight,
-                            style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
+                            style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
                         )
                         Text(
                             text = when (config.textCase) { "UPPER" -> dayText.uppercase(); "LOWER" -> dayText.lowercase(); else -> dayText },
                             color = watermarkTextColor,
                             fontSize = (13f * config.textSizeScale).sp,
                             fontWeight = watermarkFontWeight,
-                            style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
+                            style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
                         )
                     }
                 }
@@ -3055,7 +3055,7 @@ private fun WatermarkStampOverlay(
                     color = watermarkTextColor,
                     fontSize = (13f * config.textSizeScale).sp,
                     fontWeight = watermarkFontWeight,
-                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
+                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
                 )
             }
 
@@ -3065,7 +3065,7 @@ private fun WatermarkStampOverlay(
                     color = watermarkTextColor.copy(alpha = 0.95f),
                     fontSize = (12f * config.textSizeScale).sp,
                     fontWeight = watermarkFontWeight,
-                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
+                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
                 )
             }
 
@@ -3078,7 +3078,7 @@ private fun WatermarkStampOverlay(
                     fontWeight = watermarkFontWeight,
                     lineHeight = 14.sp,
                     modifier = Modifier.fillMaxWidth(0.78f),
-                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
+                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
                 )
             }
 
@@ -3088,7 +3088,7 @@ private fun WatermarkStampOverlay(
                     color = watermarkTextColor.copy(alpha = 0.92f),
                     fontSize = (10f * config.textSizeScale).sp,
                     fontWeight = watermarkFontWeight,
-                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
+                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
                 )
             }
 
@@ -3104,7 +3104,7 @@ private fun WatermarkStampOverlay(
                     color = watermarkTextColor.copy(alpha = 0.92f),
                     fontSize = (10f * config.textSizeScale).sp,
                     fontWeight = watermarkFontWeight,
-                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
+                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
                 )
             }
 
@@ -3145,19 +3145,7 @@ private fun WatermarkStampOverlay(
                         color = watermarkTextColor.copy(alpha = 0.85f),
                         fontSize = (10f * config.textSizeScale).sp,
                         fontWeight = watermarkFontWeight,
-                        style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
-                    )
-                }
-            }
-        }
-    }
-}
-               text = "Kode Foto: $photoCode",
-                        color = watermarkTextColor.copy(alpha = 0.85f),
-                        fontSize = (10f * config.textSizeScale).sp,
-                        fontWeight = watermarkFontWeight,
-                        fontStyle = watermarkFontStyle,
-                        style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
+                        style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
                     )
                 }
             }
