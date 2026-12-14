@@ -1,5 +1,8 @@
 package com.emark.app
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+
 // FIXED BUILD — see LAPORAN_AUDIT_eMARK.md for full changelog.
 // P0 fixes: EXIF transpose, rotation, permission OR-bug,
 // double-bind night extension, recording-stop race, OOM sampled decode, unique photo code.
