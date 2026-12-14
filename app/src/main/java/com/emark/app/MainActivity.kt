@@ -1504,12 +1504,17 @@ private fun CameraFoundationScreen() {
                     val frameLeftForHeader = (maxWidth - frameWidthForHeader) / 2f
                     val frameTopForHeader = (maxHeight - frameHeightForHeader) / 2f
                     val headerHorizontalInset = 12.dp
-                    val expandedHeaderWidth = minOf(220.dp, (frameWidthForHeader - headerHorizontalInset * 2 - if (isRecording) 14.dp else 0.dp).coerceAtLeast(0.dp))
+                    val expandedHeaderWidth = (frameWidthForHeader - headerHorizontalInset * 2 - if (isRecording) 14.dp else 0.dp).coerceAtLeast(0.dp)
                     val animatedHeaderWidth by animateDpAsState(
                         targetValue = if (cameraControlsExpanded) expandedHeaderWidth else 84.dp,
                         animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
                         label = "header_width"
                     )
+                    AnimatedVisibility(
+                        visible = !showRatioPopup,
+                        enter = fadeIn(animationSpec = tween(180)) + scaleIn(initialScale = 0.96f),
+                        exit = fadeOut(animationSpec = tween(140)) + scaleOut(targetScale = 0.96f)
+                    ) {
                     Box(
                         modifier = Modifier
                             .offset(
@@ -1718,18 +1723,19 @@ private fun CameraFoundationScreen() {
                             }
                         }
                     }
+                    }
 
-                    // Kapsul rasio menjadi bagian kontrol kamera, tepat di bawah kapsul eMARK.
+                    // Kapsul rasio menggantikan kapsul eMARK pada posisi bawah yang sama.
                 AnimatedVisibility(
                     visible = showRatioPopup,
                     modifier = Modifier
                         .offset(
-                            x = frameLeftForHeader + (frameWidthForHeader - (60.dp * 4 + 2.dp * 3 + 8.dp)) / 2,
-                            y = frameTopForHeader + 64.dp
+                            x = frameLeftForHeader + frameWidthForHeader - headerHorizontalInset - (60.dp * 4 + 2.dp * 3 + 8.dp),
+                            y = maxHeight - 198.dp - 44.dp - 5.dp
                         )
                         .zIndex(10f),
-                    enter = fadeIn() + scaleIn(initialScale = 0.95f),
-                    exit = fadeOut() + scaleOut(targetScale = 0.95f)
+                    enter = fadeIn(animationSpec = tween(200)) + slideInHorizontally(initialOffsetX = { it / 6 }) + scaleIn(initialScale = 0.96f),
+                    exit = fadeOut(animationSpec = tween(140)) + slideOutHorizontally(targetOffsetX = { it / 6 }) + scaleOut(targetScale = 0.96f)
                 ) {
                     val ratioOptions = listOf("3:4", "9:16", "1:1", "FULL")
                     val ratioItemWidth = 60.dp
@@ -1787,6 +1793,7 @@ private fun CameraFoundationScreen() {
                                         ) {
                                             if (selectedMode == "VIDEO") selectedMode = "PHOTO"
                                             photoAspectRatio = ratio
+                                            showRatioPopup = false
                                             cameraPreferences.edit()
                                                 .putString("photo_aspect_ratio", ratio)
                                                 .apply()
