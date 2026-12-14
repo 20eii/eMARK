@@ -1421,7 +1421,14 @@ private fun CameraFoundationScreen() {
                                 fullPreviewSize = Size(size.width, size.height)
                             }
                         },
-                    contentAlignment = Alignment.Center
+                    // 9:16 menjadi patokan posisi atas. Rasio 3:4 menempel pada
+                    // patokan yang sama sehingga perubahan hanya menggeser sisi bawah.
+                    // Rasio 1:1 dan FULL tetap berpusat agar sisi atas-bawah bergerak seimbang.
+                    contentAlignment = if (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") {
+                        Alignment.TopCenter
+                    } else {
+                        Alignment.Center
+                    }
                 ) {
                     val frameWidth = minOf(maxWidth, maxHeight * previewAspectRatio)
                     val frameHeight = frameWidth / previewAspectRatio
