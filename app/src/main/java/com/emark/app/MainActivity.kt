@@ -325,6 +325,7 @@ private fun CameraFoundationScreen() {
     var cameraControlsExpanded by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
     var showRatioPopup by remember { mutableStateOf(false) }
+    var showFlashPopup by remember { mutableStateOf(false) }
     var showTemplateEditor by remember { mutableStateOf(false) }
     var templateReturnAspectRatio by remember { mutableStateOf<String?>(null) }
     var showAddLogoScreen by remember { mutableStateOf(false) }
@@ -429,13 +430,14 @@ private fun CameraFoundationScreen() {
     BackHandler(enabled = showSettings && !showTemplateEditor && !showAddLogoScreen && !showLogoStudio) {
         showSettings = false
     }
-    BackHandler(enabled = showRatioPopup && !showSettings && !showTemplateEditor) {
+    BackHandler(enabled = (showRatioPopup || showFlashPopup) && !showSettings && !showTemplateEditor) {
         showRatioPopup = false
+        showFlashPopup = false
     }
 
     // Kapsul rasio otomatis ikut tertutup saat kapsul eMARK ditutup.
     LaunchedEffect(cameraControlsExpanded) {
-        if (!cameraControlsExpanded) showRatioPopup = false
+        if (!cameraControlsExpanded) { showRatioPopup = false; showFlashPopup = false }
     }
 
     var cameraInstance by remember { mutableStateOf<Camera?>(null) }
@@ -1288,6 +1290,7 @@ private fun CameraFoundationScreen() {
         granted -> {
             var headerBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             var ratioCapsuleBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+            var flashCapsuleBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             var cameraRootPosition by remember { mutableStateOf(Offset.Zero) }
             var zoomPresetBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             Box(
@@ -1295,7 +1298,7 @@ private fun CameraFoundationScreen() {
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.80f))
                     .onGloballyPositioned { cameraRootPosition = it.positionInRoot() }
-                    .pointerInput(cameraControlsExpanded, showRatioPopup, headerBoundsInRoot, ratioCapsuleBoundsInRoot, cameraRootPosition) {
+                    .pointerInput(cameraControlsExpanded, showRatioPopup, showFlashPopup, headerBoundsInRoot, ratioCapsuleBoundsInRoot, flashCapsuleBoundsInRoot, cameraRootPosition) {
                         if (cameraControlsExpanded) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -1307,11 +1310,12 @@ private fun CameraFoundationScreen() {
                                 } while (event.changes.any { it.pressed })
                                 if (!moved &&
                                     headerBoundsInRoot?.contains(start) != true &&
-                                    ratioCapsuleBoundsInRoot?.contains(start) != true
+                                    ratioCapsuleBoundsInRoot?.contains(start) != true &&
+                                    flashCapsuleBoundsInRoot?.contains(start) != true
                                 ) {
-                                    if (showRatioPopup) {
-                                        // Tap di luar popup hanya menutup popup, bukan meruntuhkan header.
+                                    if (showRatioPopup || showFlashPopup) {
                                         showRatioPopup = false
+                                        showFlashPopup = false
                                     } else {
                                         cameraControlsExpanded = false
                                     }
@@ -1499,7 +1503,7 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .fillMaxSize()
                             // Parent kontrol harus berada di atas scrim luar agar opsi rasio menerima tap.
-                            .zIndex(if (showRatioPopup) 10f else 0f)
+                            .zIndex(if (showRatioPopup || showFlashPopup) 10f else 0f)
                     ) {
                     val frameWidthForHeader = minOf(maxWidth, maxHeight * previewAspectRatio)
                     val frameHeightForHeader = frameWidthForHeader / previewAspectRatio
@@ -1513,7 +1517,7 @@ private fun CameraFoundationScreen() {
                         label = "header_width"
                     )
                     AnimatedVisibility(
-                        visible = !showRatioPopup,
+                        visible = !showRatioPopup && !showFlashPopup,
                         enter = fadeIn(animationSpec = tween(180)) + scaleIn(initialScale = 0.96f),
                         exit = fadeOut(animationSpec = tween(140)) + scaleOut(targetScale = 0.96f)
                     ) {
@@ -1642,41 +1646,15 @@ private fun CameraFoundationScreen() {
                                                     )
                                                 }
                                             }
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(if (flashMode == "AUTO") 38.dp else 32.dp)
-                                                    .height(28.dp)
-                                                    .clip(RoundedCornerShape(50))
-                                                    .clickable(
-                                                        interactionSource = remember { MutableInteractionSource() },
-                                                        indication = ripple(bounded = true)
-                                                    ) {
-                                                        if (nightModeEnabled) {
-                                                            Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
-                                                        } else if (useFrontCamera || cameraInstance?.cameraInfo?.hasFlashUnit() == false) {
-                                                            Toast.makeText(context, "Flash tidak tersedia pada kamera ini", Toast.LENGTH_SHORT).show()
-                                                        } else {
-                                                            flashMode = when (flashMode) {
-                                                                "AUTO" -> "ON"
-                                                                "ON" -> "OFF"
-                                                                else -> "AUTO"
-                                                            }
-                                                            Toast.makeText(context, "Flash: " + when (flashMode) {
-                                                                "AUTO" -> "Auto"; "ON" -> "On"; else -> "Off"
-                                                            }, Toast.LENGTH_SHORT).show()
-                                                        }
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = flashMode,
-                                                    color = if (flashMode == "OFF") Color.White else AccentYellow,
-                                                    fontSize = if (flashMode == "AUTO") 8.sp else 9.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
+                                            TopCameraIcon(
+                                                kind = "flash",
+                                                active = flashMode != "OFF",
+                                                onClick = {
+                                                    showSettings = false
+                                                    showRatioPopup = false
+                                                    showFlashPopup = !showFlashPopup
+                                                }
+                                            )
                                             TopCameraIcon(
                                                 kind = "night",
                                                 active = nightModeEnabled,
@@ -1702,6 +1680,7 @@ private fun CameraFoundationScreen() {
                                                         indication = ripple(bounded = true)
                                                     ) {
                                                         showSettings = false
+                                                        showFlashPopup = false
                                                         showRatioPopup = !showRatioPopup
                                                     },
                                                 contentAlignment = Alignment.Center
@@ -1867,8 +1846,75 @@ private fun CameraFoundationScreen() {
                     }
                 }
 
-                // Ketukan di luar kartu menutup popup rasio, timer, atau Settings.
-                if (showRatioPopup || showSettings) {
+                AnimatedVisibility(
+                    visible = showFlashPopup,
+                    modifier = Modifier
+                        .offset(
+                            x = frameLeftForHeader + frameWidthForHeader - headerHorizontalInset - (56.dp * 3 + 2.dp * 2 + 8.dp),
+                            y = maxHeight - 198.dp - 44.dp - 5.dp
+                        )
+                        .zIndex(10f),
+                    enter = fadeIn(animationSpec = tween(200)) + slideInHorizontally(initialOffsetX = { it / 6 }) + scaleIn(initialScale = 0.96f),
+                    exit = fadeOut(animationSpec = tween(140)) + slideOutHorizontally(targetOffsetX = { it / 6 }) + scaleOut(targetScale = 0.96f)
+                ) {
+                    val options = listOf("ON", "OFF", "AUTO")
+                    val itemWidth = 56.dp
+                    val gap = 2.dp
+                    val selectedIndex = options.indexOf(flashMode).coerceAtLeast(0)
+                    val animatedIndex by animateFloatAsState(
+                        targetValue = selectedIndex.toFloat(),
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+                        label = "flash_liquid_pill_slide"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(itemWidth * 3 + gap * 2 + 8.dp)
+                            .height(44.dp)
+                            .onGloballyPositioned { flashCapsuleBoundsInRoot = it.boundsInRoot() }
+                            .liquidGlassSurface(shape = CircleShape)
+                            .padding(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .offset(x = (itemWidth + gap) * animatedIndex)
+                                .size(width = itemWidth, height = 36.dp)
+                                .clip(CircleShape)
+                                .background(AccentYellow)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+                            options.forEach { option ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = itemWidth, height = 36.dp)
+                                        .clip(CircleShape)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = ripple(bounded = true)
+                                        ) {
+                                            when {
+                                                nightModeEnabled -> Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
+                                                useFrontCamera || cameraInstance?.cameraInfo?.hasFlashUnit() == false -> Toast.makeText(context, "Flash tidak tersedia pada kamera ini", Toast.LENGTH_SHORT).show()
+                                                else -> flashMode = option
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = option,
+                                        color = if (flashMode == option) ScreenBlack else Color.White.copy(alpha = 0.88f),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Ketukan di luar kapsul menutup popup rasio, flash, atau Settings.
+                if (showRatioPopup || showFlashPopup || showSettings) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1878,9 +1924,10 @@ private fun CameraFoundationScreen() {
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) {
-                                if (showRatioPopup) {
-                                    // Menutup rasio tidak ikut meruntuhkan kapsul eMARK.
+                                if (showRatioPopup || showFlashPopup) {
+                                    // Menutup popup tidak ikut meruntuhkan kapsul eMARK.
                                     showRatioPopup = false
+                                    showFlashPopup = false
                                 } else {
                                     showSettings = false
 
