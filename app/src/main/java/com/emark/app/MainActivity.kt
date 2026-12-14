@@ -3941,13 +3941,31 @@ private fun LogoStudioScreen(
                 }
 
                 else -> {
-                    // Judul garis aksen dan tombol simpan di sisi kanan atas kartu
+                    // Header eMARK STUDIO dengan animasi ketik seperti kartu Tambah Template.
+                    var studioTitleCharacters by remember { mutableIntStateOf(0) }
+                    LaunchedEffect(Unit) {
+                        while (true) {
+                            studioTitleCharacters = 0
+                            while (studioTitleCharacters < "eMARK STUDIO".length) {
+                                delay(79L)
+                                studioTitleCharacters++
+                            }
+                            delay(900L)
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Teks Garis Aksen", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "eMARK STUDIO".take(studioTitleCharacters) + "|",
+                            color = Color(0xFF111827),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -3981,27 +3999,6 @@ private fun LogoStudioScreen(
                     }
 
                     // Pengaturan Logo (2 baris ikon)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "Garis Aksen",
-                            color = Color(0xFF111827),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(BrandBlue)
-                                .clickable(onClick = onSave)
-                                .padding(horizontal = 17.dp, vertical = 9.dp)
-                        ) {
-                            Text("SIMPAN", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
