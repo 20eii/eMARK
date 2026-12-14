@@ -327,6 +327,26 @@ private fun CameraFoundationScreen() {
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashMode by remember { mutableStateOf("OFF") }
     var cameraControlsExpanded by remember { mutableStateOf(true) }
+    var capsuleMotionPhase by remember { mutableStateOf("OPEN") }
+    var capsuleMotionInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(cameraControlsExpanded) {
+        if (!capsuleMotionInitialized) {
+            capsuleMotionInitialized = true
+            capsuleMotionPhase = if (cameraControlsExpanded) "OPEN" else "CLOSED_BRAND"
+            return@LaunchedEffect
+        }
+        if (cameraControlsExpanded) {
+            capsuleMotionPhase = "OPENING_BRAND"
+            delay(170L)
+            capsuleMotionPhase = "OPENING_CONTROLS"
+            delay(240L)
+            capsuleMotionPhase = "OPEN"
+        } else {
+            capsuleMotionPhase = "CLOSING_CONTROLS"
+            delay(210L)
+            capsuleMotionPhase = "CLOSED_BRAND"
+        }
+    }
     var showSettings by remember { mutableStateOf(false) }
     var showRatioPopup by remember { mutableStateOf(false) }
     var showFlashPopup by remember { mutableStateOf(false) }
@@ -1524,10 +1544,23 @@ private fun CameraFoundationScreen() {
                         showFlashPopup -> 56.dp * 3f + 2.dp * 2f + 8.dp
                         else -> expandedHeaderWidth
                     }
-                    val capsuleWidth by animateDpAsState(if (!cameraControlsExpanded) 84.dp else optionWidth,
+                    val capsuleExpandedForLayout = capsuleMotionPhase == "OPEN" ||
+                        capsuleMotionPhase == "CLOSING_CONTROLS" ||
+                        capsuleMotionPhase == "OPENING_CONTROLS"
+                    val capsuleWidth by animateDpAsState(if (capsuleExpandedForLayout) optionWidth else 84.dp,
                         spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_width")
-                    val capsuleHeight by animateDpAsState(if (!cameraControlsExpanded) 28.dp else 40.dp,
+                    val capsuleHeight by animateDpAsState(if (capsuleExpandedForLayout) 40.dp else 28.dp,
                         spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_height")
+                    val controlsMorphScale by animateFloatAsState(
+                        if (capsuleMotionPhase == "OPEN" || capsuleMotionPhase == "OPENING_CONTROLS") 1f else 0f,
+                        animationSpec = tween(190, easing = FastOutSlowInEasing),
+                        label = "capsule_controls_morph"
+                    )
+                    val brandMorphScale by animateFloatAsState(
+                        if (capsuleMotionPhase == "CLOSED_BRAND") 1f else 0f,
+                        animationSpec = tween(190, easing = FastOutSlowInEasing),
+                        label = "capsule_brand_morph"
+                    )
                     // Pil zoom tetap di tengah (tidak disentuh/bergeser).
                     // Kapsul eMARK saat ringkas menempati sisi kanan preview.
                     // Saat expand, toolbar melebar dari anchor kanan yang sama.
@@ -1551,7 +1584,7 @@ private fun CameraFoundationScreen() {
                     ) {
                         androidx.compose.animation.AnimatedContent(
                             targetState = when {
-                                !cameraControlsExpanded -> "BRAND"
+                                capsuleMotionPhase == "CLOSED_BRAND" || capsuleMotionPhase == "OPENING_BRAND" -> "BRAND"
                                 showRatioPopup -> "RATIO"
                                 showFlashPopup -> "FLASH"
                                 showTimerPopup -> "TIMER"
@@ -1562,7 +1595,16 @@ private fun CameraFoundationScreen() {
                                 (shrinkHorizontally(shrinkTowards = Alignment.CenterHorizontally, animationSpec = tween(190, easing = FastOutSlowInEasing)) + fadeOut(tween(110)))
                             }, label = "unified_capsule_content"
                         ) { contentMode ->
-                            Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier.fillMaxSize().padding(horizontal = 4.dp)
+                                    .graphicsLayer {
+                                        val morph = if (contentMode == "BRAND") brandMorphScale else controlsMorphScale
+                                        scaleX = morph
+                                        alpha = morph
+                                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin.Center
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
                                 when (contentMode) {
                                     "BRAND" -> Text("eMARK", Modifier.fillMaxWidth(), color = Color.White, fontSize = 15.sp,
                                         fontWeight = FontWeight.Black, letterSpacing = 0.2.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
@@ -1705,7 +1747,7 @@ private fun CameraFoundationScreen() {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             AnimatedVisibility(
-                                visible = showZoomDial && !cameraControlsExpanded,
+                                visible = showZoomDial && capsuleMotionPhase == "CLOSED_BRAND",
                                 enter = fadeIn() + scaleIn(initialScale = 0.92f),
                                 exit = fadeOut() + scaleOut(targetScale = 0.92f)
                             ) {
