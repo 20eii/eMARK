@@ -1528,10 +1528,12 @@ private fun CameraFoundationScreen() {
                         spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_width")
                     val capsuleHeight by animateDpAsState(if (!cameraControlsExpanded) 28.dp else if (activeCapsuleOption) 44.dp else 40.dp,
                         spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_height")
-                    val capsuleX by animateDpAsState(
-                        if (activeCapsuleOption && cameraControlsExpanded) frameLeftForHeader + (frameWidthForHeader - capsuleWidth) / 2f
-                        else frameLeftForHeader + frameWidthForHeader - headerHorizontalInset - capsuleWidth,
-                        spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_center")
+                    // Pusat morph dibuat tetap pada pusat slot kontrol yang sisi kanannya
+                    // sejajar dengan inset preview. Lebar kapsul tumbuh/mengecil ke dua arah
+                    // secara simetris, sementara posisi akhir slot tetap di kanan bawah.
+                    val capsuleMorphCenter = frameLeftForHeader + frameWidthForHeader -
+                        headerHorizontalInset - expandedHeaderWidth / 2f
+                    val capsuleX = capsuleMorphCenter - capsuleWidth / 2f
                     Box(
                         modifier = Modifier.offset(x = capsuleX, y = maxHeight - 198.dp - capsuleHeight - 5.dp)
                             .width(capsuleWidth).height(if (isRecording) 0.dp else capsuleHeight).zIndex(10f)
