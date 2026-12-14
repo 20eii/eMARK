@@ -170,6 +170,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -293,7 +295,14 @@ private data class WatermarkConfig(
     val weatherText: String = "",
     val altitudeEnabled: Boolean = false,
     val altitudeText: String = "",
-    val photoCodeEnabled: Boolean = true
+    val photoCodeEnabled: Boolean = true,
+    val textSizeScale: Float = 1.0f,
+    val textFont: String = "SANS",
+    val textCase: String = "NORMAL",
+    val textWeight: String = "BOLD",
+    val textColorHex: Long = 0xFFFFFFFFL,
+    val textOutlineEnabled: Boolean = false,
+    val textOutlineColorHex: Long = 0xFF000000L
 )
 
 @ExperimentalCamera2Interop
@@ -360,6 +369,17 @@ private fun CameraFoundationScreen() {
     var permissionRequested by remember { mutableStateOf(false) }
     val locationPermissionInitiallyGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     var showLocationPermissionCard by remember { mutableStateOf(!locationPermissionInitiallyGranted) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                showLocationPermissionCard = !fine && !coarse
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashMode by remember { mutableStateOf("OFF") }
@@ -1799,7 +1819,7 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .windowInsetsPadding(WindowInsets.statusBars)
-                            .padding(top = 8.dp)
+                            .padding(top = 18.dp)
                             .zIndex(11f),
                         enter = fadeIn() + scaleIn(initialScale = 0.88f),
                         exit = fadeOut() + scaleOut(targetScale = 0.9f)
@@ -2044,7 +2064,7 @@ private fun CameraFoundationScreen() {
                         .align(Alignment.TopCenter)
                         .zIndex(40f)
                         .statusBarsPadding()
-                        .padding(top = 8.dp, start = 22.dp, end = 22.dp),
+                        .padding(top = 18.dp, start = 22.dp, end = 22.dp),
                     enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(220, easing = FastOutSlowInEasing)) + expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)),
                     exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + shrinkVertically(animationSpec = tween(180))
                 ) {
@@ -2945,6 +2965,9 @@ private fun WatermarkStampOverlay(
         SimpleDateFormat("EEEE", localeId).format(Date(currentTimeMillis))
     }
     val brandColor = Color(config.brandColorHex)
+    val watermarkTextColor = Color(config.textColorHex)
+    val watermarkFontFamily = when (config.textFont) { "SERIF" -> androidx.compose.ui.text.font.FontFamily.Serif; "MONO" -> androidx.compose.ui.text.font.FontFamily.Monospace; else -> androidx.compose.ui.text.font.FontFamily.SansSerif }
+    val watermarkFontWeight = when (config.textWeight) { "NORMAL" -> FontWeight.Normal; else -> FontWeight.Bold }
     val textShadow = Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 2f), blurRadius = 6f)
 
     Box(
@@ -2994,12 +3017,12 @@ private fun WatermarkStampOverlay(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = timeText,
-                        color = Color.White,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = when (config.textCase) { "UPPER" -> timeText.uppercase(); "LOWER" -> timeText.lowercase(); else -> timeText },
+                        color = watermarkTextColor,
+                        fontSize = (36f * config.textSizeScale).sp,
+                        fontWeight = watermarkFontWeight,
                         letterSpacing = (-1.2).sp,
-                        style = TextStyle(shadow = textShadow)
+                        style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
                     )
                     Box(
                         modifier = Modifier
@@ -3009,18 +3032,18 @@ private fun WatermarkStampOverlay(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = dateText,
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            style = TextStyle(shadow = textShadow)
+                            text = when (config.textCase) { "UPPER" -> dateText.uppercase(); "LOWER" -> dateText.lowercase(); else -> dateText },
+                            color = watermarkTextColor,
+                            fontSize = (13f * config.textSizeScale).sp,
+                            fontWeight = watermarkFontWeight,
+                            style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
                         )
                         Text(
-                            text = dayText,
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            style = TextStyle(shadow = textShadow)
+                            text = when (config.textCase) { "UPPER" -> dayText.uppercase(); "LOWER" -> dayText.lowercase(); else -> dayText },
+                            color = watermarkTextColor,
+                            fontSize = (13f * config.textSizeScale).sp,
+                            fontWeight = watermarkFontWeight,
+                            style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
                         )
                     }
                 }
@@ -3028,44 +3051,44 @@ private fun WatermarkStampOverlay(
 
             if (config.companyEnabled && config.companyText.isNotBlank()) {
                 Text(
-                    text = config.companyText,
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    style = TextStyle(shadow = textShadow)
+                    text = when (config.textCase) { "UPPER" -> config.companyText.uppercase(); "LOWER" -> config.companyText.lowercase(); else -> config.companyText },
+                    color = watermarkTextColor,
+                    fontSize = (13f * config.textSizeScale).sp,
+                    fontWeight = watermarkFontWeight,
+                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
                 )
             }
 
             if (config.nameEnabled && config.nameText.isNotBlank()) {
                 Text(
-                    text = config.nameText,
-                    color = Color.White.copy(alpha = 0.95f),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    style = TextStyle(shadow = textShadow)
+                    text = when (config.textCase) { "UPPER" -> config.nameText.uppercase(); "LOWER" -> config.nameText.lowercase(); else -> config.nameText },
+                    color = watermarkTextColor.copy(alpha = 0.95f),
+                    fontSize = (12f * config.textSizeScale).sp,
+                    fontWeight = watermarkFontWeight,
+                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
                 )
             }
 
             if (config.addressEnabled && config.addressText.isNotBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = config.addressText,
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    text = when (config.textCase) { "UPPER" -> config.addressText.uppercase(); "LOWER" -> config.addressText.lowercase(); else -> config.addressText },
+                    color = watermarkTextColor,
+                    fontSize = (11f * config.textSizeScale).sp,
+                    fontWeight = watermarkFontWeight,
                     lineHeight = 14.sp,
                     modifier = Modifier.fillMaxWidth(0.78f),
-                    style = TextStyle(shadow = textShadow)
+                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
                 )
             }
 
             if (config.coordEnabled && config.coordText.isNotBlank()) {
                 Text(
                     text = "Koordinat: ${config.coordText}",
-                    color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    style = TextStyle(shadow = textShadow)
+                    color = watermarkTextColor.copy(alpha = 0.92f),
+                    fontSize = (10f * config.textSizeScale).sp,
+                    fontWeight = watermarkFontWeight,
+                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
                 )
             }
 
@@ -3078,10 +3101,10 @@ private fun WatermarkStampOverlay(
                 ).joinToString(" • ")
                 Text(
                     text = extraLine,
-                    color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    style = TextStyle(shadow = textShadow)
+                    color = watermarkTextColor.copy(alpha = 0.92f),
+                    fontSize = (10f * config.textSizeScale).sp,
+                    fontWeight = watermarkFontWeight,
+                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
                 )
             }
 
@@ -3109,20 +3132,20 @@ private fun WatermarkStampOverlay(
                             lineTo(w * 0.10f, h * 0.22f)
                             close()
                         }
-                        drawPath(shield, color = Color.White.copy(alpha = 0.85f), style = Stroke(width = 1.2.dp.toPx()))
+                        drawPath(shield, color = watermarkTextColor.copy(alpha = 0.85f), style = Stroke(width = 1.2.dp.toPx()))
                         val check = Path().apply {
                             moveTo(w * 0.30f, h * 0.52f)
                             lineTo(w * 0.45f, h * 0.66f)
                             lineTo(w * 0.72f, h * 0.38f)
                         }
-                        drawPath(check, color = Color.White.copy(alpha = 0.85f), style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        drawPath(check, color = watermarkTextColor.copy(alpha = 0.85f), style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                     }
                     Text(
                         text = "Kode Foto: $photoCode",
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        style = TextStyle(shadow = textShadow)
+                        color = watermarkTextColor.copy(alpha = 0.85f),
+                        fontSize = (10f * config.textSizeScale).sp,
+                        fontWeight = watermarkFontWeight,
+                        style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
                     )
                 }
             }
@@ -3869,6 +3892,26 @@ private fun LogoStudioScreen(
 ) {
     // Sub-panel aktif: null (menu utama), "POSITION", "SIZE", "ALPHA"
     var activeSubPanel by remember { mutableStateOf<String?>(null) }
+    var customColorTarget by remember { mutableStateOf<String?>(null) }
+    var customColorInput by remember { mutableStateOf("#FFFFFFFF") }
+    if (customColorTarget != null) {
+        AlertDialog(
+            onDismissRequest = { customColorTarget = null },
+            title = { Text("Warna kustom") },
+            text = { OutlinedTextField(value = customColorInput, onValueChange = { customColorInput = it }, label = { Text("HEX (contoh #FF33AA)") }, singleLine = true) },
+            confirmButton = { TextButton(onClick = {
+                val raw = customColorInput.trim().removePrefix("#")
+                val parsed = runCatching { raw.toLong(16) }.getOrNull()
+                if (parsed != null && (raw.length == 6 || raw.length == 8)) {
+                    val color = if (raw.length == 6) (0xFF000000L or parsed) else parsed
+                    val target = customColorTarget
+                    onUpdateConfig { if (target == "TEXT") it.copy(textColorHex = color) else it.copy(textOutlineColorHex = color) }
+                    customColorTarget = null
+                }
+            }) { Text("Terapkan") } },
+            dismissButton = { TextButton(onClick = { customColorTarget = null }) { Text("Batal") } }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -4055,6 +4098,50 @@ private fun LogoStudioScreen(
                     )
                 }
 
+                "TEXT" -> {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Pengaturan Teks", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("Selesai", color = BrandBlue, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { activeSubPanel = null })
+                    }
+                    Text("Ukuran teks · ${(config.textSizeScale * 100).roundToInt()}%", color = Color(0xFF374151), fontSize = 12.sp)
+                    Slider(value = config.textSizeScale, onValueChange = { v -> onUpdateConfig { it.copy(textSizeScale = v) } }, valueRange = 0.7f..1.6f, colors = SliderDefaults.colors(thumbColor = BrandBlue, activeTrackColor = BrandBlue))
+                    Text("Jenis teks", color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("SANS" to "Sans", "SERIF" to "Serif", "MONO" to "Mono").forEach { (key, label) ->
+                            Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (config.textFont == key) BrandBlue.copy(alpha = 0.14f) else Color(0xFFF1F3F5)).clickable { onUpdateConfig { it.copy(textFont = key) } }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) { Text(label, color = if (config.textFont == key) BrandBlue else Color(0xFF374151), fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                        }
+                    }
+                    Text("Tipe teks", color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("NORMAL" to "Normal", "UPPER" to "HURUF BESAR", "LOWER" to "huruf kecil").forEach { (key, label) ->
+                            Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (config.textCase == key) BrandBlue.copy(alpha = 0.14f) else Color(0xFFF1F3F5)).clickable { onUpdateConfig { it.copy(textCase = key) } }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) { Text(label, color = if (config.textCase == key) BrandBlue else Color(0xFF374151), fontSize = 9.sp, fontWeight = FontWeight.SemiBold) }
+                        }
+                    }
+                    Text("Gaya teks", color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("NORMAL" to "Reguler", "BOLD" to "Tebal", "ITALIC" to "Miring").forEach { (key, label) ->
+                            Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (config.textWeight == key) BrandBlue.copy(alpha = 0.14f) else Color(0xFFF1F3F5)).clickable { onUpdateConfig { it.copy(textWeight = key) } }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) { Text(label, color = if (config.textWeight == key) BrandBlue else Color(0xFF374151), fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
+                        }
+                    }
+                    Text("Warna teks", color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf(0xFFFFFFFFL, 0xFFFFD54FL, 0xFF80D8FFL, 0xFFFF8A80L).forEach { hex ->
+                            Box(Modifier.size(30.dp).clip(CircleShape).background(Color(hex)).border(if (config.textColorHex == hex) 2.dp else 1.dp, if (config.textColorHex == hex) BrandBlue else Color.LightGray, CircleShape).clickable { onUpdateConfig { it.copy(textColorHex = hex) } })
+                        }
+                        Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0xFF374151)).clickable { customColorTarget = "TEXT" }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 20.sp) }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Garis tepi teks", color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Switch(checked = config.textOutlineEnabled, onCheckedChange = { v -> onUpdateConfig { it.copy(textOutlineEnabled = v) } })
+                    }
+                    Text("Warna garis teks", color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        listOf(0xFF000000L, 0xFFFFFFFFL, 0xFF263238L, 0xFF1565C0L).forEach { hex ->
+                            Box(Modifier.size(30.dp).clip(CircleShape).background(Color(hex)).border(if (config.textOutlineColorHex == hex) 2.dp else 1.dp, if (config.textOutlineColorHex == hex) BrandBlue else Color.LightGray, CircleShape).clickable { onUpdateConfig { it.copy(textOutlineColorHex = hex) } })
+                        }
+                        Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0xFF374151)).clickable { customColorTarget = "OUTLINE" }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 20.sp) }
+                    }
+                }
                 else -> {
                     // Header eMARK STUDIO dengan animasi ketik seperti kartu Tambah Template.
                     var studioTitleCharacters by remember { mutableIntStateOf(0) }
@@ -4136,7 +4223,7 @@ private fun LogoStudioScreen(
                         LogoToolAction("remove-bg", "Hapus latar\nbelakang", config.logoRemoveBg) {
                             onUpdateConfig { it.copy(logoRemoveBg = !it.logoRemoveBg) }
                         }
-                        Spacer(modifier = Modifier.width(68.dp))
+                        LogoToolAction("type", "Teks", activeSubPanel == "TEXT") { activeSubPanel = "TEXT" }
                     }
                 }
             }
@@ -4313,7 +4400,7 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         logoScale = prefs.getFloat("wm_logo_scale", 1.0f),
         logoAlpha = prefs.getFloat("wm_logo_alpha", 1.0f),
         logoOutline = prefs.getBoolean("wm_logo_outline", true),
-        logoRounded = prefs.getBoolean("wm_logo_rounded", false),
+        logoRounded = prefs.getBoolean("wm_logo_rounded", true),
         logoRemoveBg = prefs.getBoolean("wm_logo_remove_bg", false),
         brandColorHex = prefs.getLong("wm_brand_color", 0xFFF42A41L),
         companyEnabled = prefs.getBoolean("wm_company_enabled", false),
@@ -4329,7 +4416,14 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         weatherText = prefs.getString("wm_weather_text", "") ?: "",
         altitudeEnabled = prefs.getBoolean("wm_altitude_enabled", false),
         altitudeText = prefs.getString("wm_altitude_text", "") ?: "",
-        photoCodeEnabled = prefs.getBoolean("wm_photo_code_enabled", true)
+        photoCodeEnabled = prefs.getBoolean("wm_photo_code_enabled", true),
+        textSizeScale = prefs.getFloat("wm_text_size_scale", 1.0f).coerceIn(0.7f, 1.6f),
+        textFont = prefs.getString("wm_text_font", "SANS") ?: "SANS",
+        textCase = prefs.getString("wm_text_case", "NORMAL") ?: "NORMAL",
+        textWeight = prefs.getString("wm_text_weight", "BOLD") ?: "BOLD",
+        textColorHex = prefs.getLong("wm_text_color", 0xFFFFFFFFL),
+        textOutlineEnabled = prefs.getBoolean("wm_text_outline_enabled", false),
+        textOutlineColorHex = prefs.getLong("wm_text_outline_color", 0xFF000000L)
     )
 }
 
@@ -4358,6 +4452,13 @@ private fun saveWatermarkConfig(prefs: android.content.SharedPreferences, c: Wat
         .putBoolean("wm_altitude_enabled", c.altitudeEnabled)
         .putString("wm_altitude_text", c.altitudeText)
         .putBoolean("wm_photo_code_enabled", c.photoCodeEnabled)
+        .putFloat("wm_text_size_scale", c.textSizeScale)
+        .putString("wm_text_font", c.textFont)
+        .putString("wm_text_case", c.textCase)
+        .putString("wm_text_weight", c.textWeight)
+        .putLong("wm_text_color", c.textColorHex)
+        .putBoolean("wm_text_outline_enabled", c.textOutlineEnabled)
+        .putLong("wm_text_outline_color", c.textOutlineColorHex)
         .apply()
 }
 
@@ -4649,15 +4750,17 @@ private fun savePhotoWithWatermarkTemplate(
 
     val codePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.argb(210, 255, 255, 255)
-        textSize = (shortSide * 0.021f).coerceIn(18f, 44f)
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textSize = (shortSide * 0.021f * config.textSizeScale).coerceIn(14f, 58f)
+        typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", if (config.textWeight == "NORMAL") Typeface.NORMAL else Typeface.BOLD); "MONO" -> Typeface.create("monospace", if (config.textWeight == "NORMAL") Typeface.NORMAL else Typeface.BOLD); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.BOLD_ITALIC; else -> Typeface.BOLD }) }
+        color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
         setShadowLayer(4f, 0f, 2f, shadowColor)
     }
 
     val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.WHITE
-        textSize = (shortSide * 0.026f).coerceIn(22f, 54f)
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textSize = (shortSide * 0.026f * config.textSizeScale).coerceIn(16f, 72f)
+        typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", if (config.textWeight == "NORMAL") Typeface.NORMAL else Typeface.BOLD); "MONO" -> Typeface.create("monospace", if (config.textWeight == "NORMAL") Typeface.NORMAL else Typeface.BOLD); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.BOLD_ITALIC; else -> Typeface.BOLD }) }
+        color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
         setShadowLayer(6f, 0f, 2f, shadowColor)
     }
 
@@ -4769,15 +4872,17 @@ private fun savePhotoWithWatermarkTemplate(
     if (config.timeEnabled) {
         val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
-            textSize = (shortSide * 0.090f).coerceIn(64f, 184f)
-            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            textSize = (shortSide * 0.090f * config.textSizeScale).coerceIn(45f, 220f)
+            typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif-condensed", if (config.textWeight == "NORMAL") Typeface.NORMAL else Typeface.BOLD)
+            color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
             textScaleX = 0.90f
             setShadowLayer(8f, 0f, 3f, shadowColor)
         }
         val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
-            textSize = (shortSide * 0.032f).coerceIn(26f, 68f)
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize = (shortSide * 0.032f * config.textSizeScale).coerceIn(18f, 84f)
+            typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif", if (config.textWeight == "NORMAL") Typeface.NORMAL else Typeface.BOLD)
+            color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
             setShadowLayer(6f, 0f, 2f, shadowColor)
         }
         val timeFm = timePaint.fontMetrics
