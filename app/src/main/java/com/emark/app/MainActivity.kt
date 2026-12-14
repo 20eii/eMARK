@@ -4118,6 +4118,8 @@ private fun processLogoBitmap(
 ): Bitmap {
     var working = source.copy(Bitmap.Config.ARGB_8888, true)
 
+    // Hapus warna latar berdasarkan warna sudut. Pertahankan perilaku yang sudah
+    // terbukti bekerja pada foto uji; piksel transparan tetap transparan.
     if (removeBg) {
         val w = working.width
         val h = working.height
@@ -4136,54 +4138,61 @@ private fun processLogoBitmap(
             val cb = corners.map { android.graphics.Color.blue(it) }.average().roundToInt()
             for (i in pixels.indices) {
                 val p = pixels[i]
-                val r = android.graphics.Color.red(p)
-                val g = android.graphics.Color.green(p)
-                val b = android.graphics.Color.blue(p)
-                val diff = abs(r - cr) + abs(g - cg) + abs(b - cb)
-                if (diff < 75) {
-                    pixels[i] = android.graphics.Color.TRANSPARENT
-                }
+                if (android.graphics.Color.alpha(p) <= 8) continue
+                val diff = abs(android.graphics.Color.red(p) - cr) +
+                    abs(android.graphics.Color.green(p) - cg) +
+                    abs(android.graphics.Color.blue(p) - cb)
+                if (diff < 75) pixels[i] = android.graphics.Color.TRANSPARENT
             }
             working.setPixels(pixels, 0, w, 0, 0, w, h)
         }
     }
 
+    // Terapkan rounded pada alpha gambar terlebih dahulu. Outline dibuat dari
+    // alpha hasil akhir ini agar sudut outline selalu sama dengan sudut gambar.
     if (roundedCorners) {
         val rounded = Bitmap.createBitmap(working.width, working.height, Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(rounded)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         val radius = min(working.width, working.height) * 0.18f
         canvas.drawRoundRect(
             RectF(0f, 0f, working.width.toFloat(), working.height.toFloat()),
             radius,
             radius,
-            paint
+            maskPaint
         )
-        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-        canvas.drawBitmap(working, 0f, 0f, paint)
+        maskPaint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+        canvas.drawBitmap(working, 0f, 0f, maskPaint)
+        maskPaint.xfermode = null
         working.recycle()
         working = rounded
     }
 
     if (addOutline) {
-        val strokePx = max(4, (min(working.width, working.height) * 0.045f).roundToInt())
+        val strokePx = max(2, (min(working.width, working.height) * 0.035f).roundToInt())
+        val pad = strokePx + 2
         val outlined = Bitmap.createBitmap(
-            working.width + strokePx * 2,
-            working.height + strokePx * 2,
+            working.width + pad * 2,
+            working.height + pad * 2,
             Bitmap.Config.ARGB_8888
         )
         val canvas = android.graphics.Canvas(outlined)
-        val whitePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             colorFilter = PorterDuffColorFilter(android.graphics.Color.WHITE, PorterDuff.Mode.SRC_IN)
         }
-        val offsets = listOf(
-            -strokePx to 0, strokePx to 0, 0 to -strokePx, 0 to strokePx,
-            -strokePx to -strokePx, strokePx to -strokePx, -strokePx to strokePx, strokePx to strokePx
-        )
-        offsets.forEach { (dx, dy) ->
-            canvas.drawBitmap(working, (strokePx + dx).toFloat(), (strokePx + dy).toFloat(), whitePaint)
+
+        // Dilation melingkar: banyak sampel pada keliling menghasilkan kontur
+        // yang halus dan mengikuti seluruh alpha silhouette, termasuk teks.
+        val samples = 48
+        for (i in 0 until samples) {
+            val angle = (2.0 * Math.PI * i / samples)
+            val dx = (kotlin.math.cos(angle) * strokePx).toFloat()
+            val dy = (kotlin.math.sin(angle) * strokePx).toFloat()
+            canvas.drawBitmap(working, pad + dx, pad + dy, outlinePaint)
         }
-        canvas.drawBitmap(working, strokePx.toFloat(), strokePx.toFloat(), null)
+
+        // Gambar sumber terakhir agar isi logo tetap tajam di atas outline.
+        canvas.drawBitmap(working, pad.toFloat(), pad.toFloat(), null)
         working.recycle()
         working = outlined
     }
