@@ -2585,6 +2585,12 @@ private fun CanvasGlyph(
         "resolution" -> androidx.compose.material.icons.Icons.Rounded.HighQuality
         "image" -> androidx.compose.material.icons.Icons.Rounded.Image
         "text" -> androidx.compose.material.icons.Icons.Rounded.TextFields
+        "position" -> androidx.compose.material.icons.Icons.Rounded.OpenWith
+        "size" -> androidx.compose.material.icons.Icons.Rounded.AspectRatio
+        "opacity" -> androidx.compose.material.icons.Icons.Rounded.Opacity
+        "outline" -> androidx.compose.material.icons.Icons.Rounded.BorderOuter
+        "rounded" -> androidx.compose.material.icons.Icons.Rounded.RoundedCorner
+        "remove-bg" -> androidx.compose.material.icons.Icons.Rounded.LayersClear
         "watermark" -> androidx.compose.material.icons.Icons.Rounded.BrandingWatermark
         "sound" -> androidx.compose.material.icons.Icons.Rounded.VolumeUp
         "pause" -> androidx.compose.material.icons.Icons.Rounded.Pause
@@ -3782,22 +3788,22 @@ private fun LogoStudioScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        LogoToolAction("❐", "Posisi", false) { activeSubPanel = "POSITION" }
-                        LogoToolAction("⤢", "Ukuran", false) { activeSubPanel = "SIZE" }
-                        LogoToolAction("◐", "Transparansi", false) { activeSubPanel = "ALPHA" }
-                        LogoToolAction("🖼", "Ganti Logo", false) { onChangeLogo() }
+                        LogoToolAction("position", "Posisi", false) { activeSubPanel = "POSITION" }
+                        LogoToolAction("size", "Ukuran", false) { activeSubPanel = "SIZE" }
+                        LogoToolAction("opacity", "Transparansi", false) { activeSubPanel = "ALPHA" }
+                        LogoToolAction("image", "Ganti Logo", false) { onChangeLogo() }
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        LogoToolAction("▢", "Garis tepi", config.logoOutline) {
+                        LogoToolAction("outline", "Garis tepi", config.logoOutline) {
                             onUpdateConfig { it.copy(logoOutline = !it.logoOutline) }
                         }
-                        LogoToolAction("▣", "Sudut Bulat", config.logoRounded) {
+                        LogoToolAction("rounded", "Sudut Bulat", config.logoRounded) {
                             onUpdateConfig { it.copy(logoRounded = !it.logoRounded) }
                         }
-                        LogoToolAction("✂", "Hapus latar\nbelakang", config.logoRemoveBg) {
+                        LogoToolAction("remove-bg", "Hapus latar\nbelakang", config.logoRemoveBg) {
                             onUpdateConfig { it.copy(logoRemoveBg = !it.logoRemoveBg) }
                         }
                         Spacer(modifier = Modifier.width(68.dp))
@@ -3810,7 +3816,7 @@ private fun LogoStudioScreen(
 
 @Composable
 private fun LogoToolAction(
-    icon: String,
+    iconKind: String,
     label: String,
     active: Boolean,
     onClick: () -> Unit
@@ -3824,11 +3830,10 @@ private fun LogoToolAction(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(
-            text = icon,
+        CanvasGlyph(
+            kind = iconKind,
             color = if (active) BrandBlue else Color(0xFF374151),
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
+            size = 21
         )
         Text(
             text = label,
