@@ -74,6 +74,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -1467,8 +1468,7 @@ private fun CameraFoundationScreen() {
                     }
                     // 9:16 dan 3:4 berbagi anchor atas; rasio lain tetap berpusat.
                     val portraitAnchorAspect = 9f / 16f
-                    val portraitAnchorWidth = minOf(maxWidth, maxHeight * portraitAnchorAspect)
-                    val portraitAnchorHeight = portraitAnchorWidth / portraitAnchorAspect
+                    val portraitAnchorHeight = minOf(maxWidth, maxHeight * portraitAnchorAspect) / portraitAnchorAspect
                     val frameTopOffset by previewRatioTransition.animateDp(
                         transitionSpec = { tween(320, easing = FastOutSlowInEasing) },
                         label = "preview_ratio_top_anchor"
