@@ -1578,9 +1578,13 @@ private fun CameraFoundationScreen() {
                             ) {
                                 if (cameraControlsExpanded) {
                                     TopCameraIcon(
-                                        kind = "close",
-                                        active = false,
-                                        onClick = { cameraControlsExpanded = false }
+                                        kind = "settings",
+                                        active = showSettings,
+                                        onClick = {
+                                            cancelPhotoCountdown()
+                                            showRatioPopup = false
+                                            showSettings = !showSettings
+                                        }
                                     )
                                     AnimatedVisibility(
                                         modifier = Modifier.weight(1f),
@@ -1675,14 +1679,28 @@ private fun CameraFoundationScreen() {
                                                     }
                                                 }
                                             )
-                                            TopCameraIcon(
-                                                kind = "ratio",
-                                                active = showRatioPopup,
-                                                onClick = {
-                                                    showSettings = false
-                                                    showRatioPopup = !showRatioPopup
-                                                }
-                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(28.dp)
+                                                    .clip(CircleShape)
+                                                    .clickable(
+                                                        interactionSource = remember { MutableInteractionSource() },
+                                                        indication = ripple(bounded = true)
+                                                    ) {
+                                                        showSettings = false
+                                                        showRatioPopup = !showRatioPopup
+                                                    },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = photoAspectRatio,
+                                                    color = if (showRatioPopup) AccentYellow else Color.White,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
                                             TopCameraIcon(
                                                 kind = "grid",
                                                 active = gridEnabled,
@@ -1691,18 +1709,13 @@ private fun CameraFoundationScreen() {
                                                     cameraPreferences.edit().putBoolean("grid_enabled", gridEnabled).apply()
                                                 }
                                             )
-                                            TopCameraIcon(
-                                                kind = "settings",
-                                                active = showSettings,
-                                                onClick = {
-                                                    cancelPhotoCountdown()
-                                                    showRatioPopup = false
-
-                                                    showSettings = !showSettings
-                                                }
-                                            )
                                         }
                                     }
+                                    TopCameraIcon(
+                                        kind = "close",
+                                        active = false,
+                                        onClick = { cameraControlsExpanded = false }
+                                    )
                                 } else {
                                     // Pil tertutup: seluruh area ini 1 tombol (teks eMARK ikut ke-tap).
                                     Box(
