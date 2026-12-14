@@ -1642,27 +1642,41 @@ private fun CameraFoundationScreen() {
                                                     )
                                                 }
                                             }
-                                            TopCameraIcon(
-                                                kind = "flash",
-                                                active = flashMode != "OFF",
-                                                valueLabel = flashMode,
-                                                onClick = {
-                                                    if (nightModeEnabled) {
-                                                        Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
-                                                    } else if (useFrontCamera || cameraInstance?.cameraInfo?.hasFlashUnit() == false) {
-                                                        Toast.makeText(context, "Flash tidak tersedia pada kamera ini", Toast.LENGTH_SHORT).show()
-                                                    } else {
-                                                        flashMode = when (flashMode) {
-                                                            "AUTO" -> "ON"
-                                                            "ON" -> "OFF"
-                                                            else -> "AUTO"
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(if (flashMode == "AUTO") 38.dp else 32.dp)
+                                                    .height(28.dp)
+                                                    .clip(RoundedCornerShape(50))
+                                                    .clickable(
+                                                        interactionSource = remember { MutableInteractionSource() },
+                                                        indication = ripple(bounded = true)
+                                                    ) {
+                                                        if (nightModeEnabled) {
+                                                            Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
+                                                        } else if (useFrontCamera || cameraInstance?.cameraInfo?.hasFlashUnit() == false) {
+                                                            Toast.makeText(context, "Flash tidak tersedia pada kamera ini", Toast.LENGTH_SHORT).show()
+                                                        } else {
+                                                            flashMode = when (flashMode) {
+                                                                "AUTO" -> "ON"
+                                                                "ON" -> "OFF"
+                                                                else -> "AUTO"
+                                                            }
+                                                            Toast.makeText(context, "Flash: " + when (flashMode) {
+                                                                "AUTO" -> "Auto"; "ON" -> "On"; else -> "Off"
+                                                            }, Toast.LENGTH_SHORT).show()
                                                         }
-                                                        Toast.makeText(context, "Flash: " + when (flashMode) {
-                                                            "AUTO" -> "Auto"; "ON" -> "On"; else -> "Off"
-                                                        }, Toast.LENGTH_SHORT).show()
-                                                    }
-                                                }
-                                            )
+                                                    },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = flashMode,
+                                                    color = if (flashMode == "OFF") Color.White else AccentYellow,
+                                                    fontSize = if (flashMode == "AUTO") 8.sp else 9.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
                                             TopCameraIcon(
                                                 kind = "night",
                                                 active = nightModeEnabled,
