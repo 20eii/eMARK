@@ -1632,6 +1632,7 @@ private fun CameraFoundationScreen() {
                                                         showTimerPopup = !showTimerPopup
                                                     }
                                                 )
+                                            }
                                             TopCameraIcon(
                                                 kind = "flash",
                                                 active = flashMode != "OFF",
