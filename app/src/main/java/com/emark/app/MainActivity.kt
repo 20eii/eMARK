@@ -1559,6 +1559,7 @@ private fun CameraFoundationScreen() {
                                     )
                                 )
                                 .clip(RoundedCornerShape(50))
+                                .background(Color(0xFF2C2C2E), RoundedCornerShape(50))
                                 // Body kapsul hanya membuka saat tertutup; saat terbuka,
                                 // hanya tombol X yang boleh menutup kapsul.
                                 .clickable(
@@ -1572,12 +1573,6 @@ private fun CameraFoundationScreen() {
                                     }
                                 }
                         ) {
-                            // Layer kaca di belakang: blur saja, TIDAK ikut hit-test konten.
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .glassMorphSurface(shape = RoundedCornerShape(50), blurRadius = 24f)
-                            )
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -1764,11 +1759,10 @@ private fun CameraFoundationScreen() {
                             .height(44.dp)
                             .onGloballyPositioned { ratioCapsuleBoundsInRoot = it.boundsInRoot() }
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.42f), CircleShape)
+                            .background(Color(0xFF2C2C2E), CircleShape)
                             .padding(4.dp)
                     ) {
-                        Box(modifier = Modifier.matchParentSize().glassMorphSurface(shape = CircleShape, blurRadius = 24f))
-                        // Indikator kuning bergerak halus seperti kapsul PHOTO/VIDEO.
+                                                // Indikator kuning bergerak halus seperti kapsul PHOTO/VIDEO.
                         Box(
                             modifier = Modifier
                                 .offset(x = (ratioItemWidth + ratioGap) * animatedRatioIndex)
@@ -1779,7 +1773,7 @@ private fun CameraFoundationScreen() {
                                     scaleY = 1f - (0.04f * movement.coerceIn(0f, 1f))
                                 }
                                 .clip(CircleShape)
-                                .background(AccentYellow)
+                                .background(Color.Yellow)
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(ratioGap),
@@ -1790,7 +1784,7 @@ private fun CameraFoundationScreen() {
                                     modifier = Modifier
                                         .size(width = ratioItemWidth, height = 36.dp)
                                         .clip(CircleShape)
-                                        .background(if (photoAspectRatio == ratio) Color.Transparent else Color.Black.copy(alpha = 0.52f), CircleShape)
+                                        .background(Color.Transparent, CircleShape)
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = ripple(bounded = true)
@@ -1872,16 +1866,15 @@ private fun CameraFoundationScreen() {
                             .height(44.dp)
                             .onGloballyPositioned { flashCapsuleBoundsInRoot = it.boundsInRoot() }
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.42f), CircleShape)
+                            .background(Color(0xFF2C2C2E), CircleShape)
                             .padding(4.dp)
                     ) {
-                        Box(modifier = Modifier.matchParentSize().glassMorphSurface(shape = CircleShape, blurRadius = 24f))
-                        Box(
+                                                Box(
                             modifier = Modifier
                                 .offset(x = (itemWidth + gap) * animatedIndex)
                                 .size(width = itemWidth, height = 36.dp)
                                 .clip(CircleShape)
-                                .background(AccentYellow)
+                                .background(Color.Yellow)
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
                             options.forEach { option ->
@@ -1889,7 +1882,7 @@ private fun CameraFoundationScreen() {
                                     modifier = Modifier
                                         .size(width = itemWidth, height = 36.dp)
                                         .clip(CircleShape)
-                                        .background(if (flashMode == option) Color.Transparent else Color.Black.copy(alpha = 0.52f), CircleShape)
+                                        .background(Color.Transparent, CircleShape)
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = ripple(bounded = true)
@@ -1947,16 +1940,15 @@ private fun CameraFoundationScreen() {
                             .height(44.dp)
                             .onGloballyPositioned { timerCapsuleBoundsInRoot = it.boundsInRoot() }
                             .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.42f), CircleShape)
+                            .background(Color(0xFF2C2C2E), CircleShape)
                             .padding(4.dp)
                     ) {
-                        Box(modifier = Modifier.matchParentSize().glassMorphSurface(shape = CircleShape, blurRadius = 24f))
-                        Box(
+                                                Box(
                             modifier = Modifier
                                 .offset(x = (itemWidth + gap) * animatedIndex)
                                 .size(width = itemWidth, height = 36.dp)
                                 .clip(CircleShape)
-                                .background(AccentYellow)
+                                .background(Color.Yellow)
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
                             options.forEachIndexed { index, seconds ->
@@ -1964,7 +1956,7 @@ private fun CameraFoundationScreen() {
                                     modifier = Modifier
                                         .size(width = itemWidth, height = 36.dp)
                                         .clip(CircleShape)
-                                        .background(if (timerSeconds == seconds) Color.Transparent else Color.Black.copy(alpha = 0.52f), CircleShape)
+                                        .background(Color.Transparent, CircleShape)
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = ripple(bounded = true)
