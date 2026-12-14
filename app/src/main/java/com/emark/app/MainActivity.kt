@@ -33,6 +33,7 @@ import android.util.Rational
 import android.view.Surface
 import android.util.Size
 import android.widget.Toast
+import com.emark.app.data.CameraSettingsDataStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -327,6 +328,8 @@ private fun CameraFoundationScreen() {
     val cameraPreferences = remember(context) {
         context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
     }
+    val cameraSettingsStore = remember(context) { CameraSettingsDataStore(context) }
+    val persistedCameraSettings by cameraSettingsStore.settings.collectAsState(initial = null)
     var gridEnabled by remember {
         mutableStateOf(cameraPreferences.getBoolean("grid_enabled", false))
     }
@@ -352,6 +355,18 @@ private fun CameraFoundationScreen() {
                 ?.let { if (it == "4:3") "3:4" else if (it == "16:9") "9:16" else it } // FIX V3: migrasi rasio lama
                 ?.takeIf { it in listOf("3:4", "9:16", "1:1", "FULL") } ?: "3:4"
         )
+    }
+
+    // DataStore menjadi sumber pemulihan untuk pengaturan kamera inti.
+    // SharedPreferences tetap ditulis sementara agar kompatibel dengan fitur lama.
+    LaunchedEffect(persistedCameraSettings) {
+        persistedCameraSettings?.let { saved ->
+            gridEnabled = saved.gridEnabled
+            timerSeconds = saved.timerSeconds
+            shutterSoundEnabled = saved.shutterSoundEnabled
+            photoResolution = saved.photoResolution
+            photoAspectRatio = saved.photoAspectRatio
+        }
     }
 
     var wmConfig by remember {
@@ -1483,6 +1498,7 @@ private fun CameraFoundationScreen() {
                                                                         if (selectedMode != "PHOTO") selectedMode = "PHOTO"
                                                                         photoAspectRatio = choice
                                                                         cameraPreferences.edit().putString("photo_aspect_ratio", choice).apply()
+                                                                        coroutineScope.launch { cameraSettingsStore.setPhotoAspectRatio(choice) }
                                                                     }
                                                                     "flash" -> {
                                                                         if (nightModeEnabled) {
@@ -1501,6 +1517,7 @@ private fun CameraFoundationScreen() {
                                                                             else -> 0
                                                                         }
                                                                         cameraPreferences.edit().putInt("timer_seconds", timerSeconds).apply()
+                                                                        coroutineScope.launch { cameraSettingsStore.setTimerSeconds(timerSeconds) }
                                                                     }
                                                                 }
                                                             },
@@ -1675,6 +1692,7 @@ private fun CameraFoundationScreen() {
                                             cameraPreferences.edit()
                                                 .putString("photo_aspect_ratio", ratio)
                                                 .apply()
+                                            coroutineScope.launch { cameraSettingsStore.setPhotoAspectRatio(ratio) }
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1908,11 +1926,13 @@ private fun CameraFoundationScreen() {
                         onResolutionChange = { selected ->
                             photoResolution = selected
                             cameraPreferences.edit().putString("photo_resolution", selected).apply()
+                            coroutineScope.launch { cameraSettingsStore.setPhotoResolution(selected) }
                         },
                         isGridEnabled = gridEnabled,
                         onGridToggle = { enabled ->
                             gridEnabled = enabled
                             cameraPreferences.edit().putBoolean("grid_enabled", enabled).apply()
+                            coroutineScope.launch { cameraSettingsStore.setGridEnabled(enabled) }
                         },
                         isWatermarkEnabled = wmConfig.enabled,
                         onWatermarkToggle = { enabled ->
@@ -1937,6 +1957,7 @@ private fun CameraFoundationScreen() {
                         onShutterSoundToggle = { enabled ->
                             shutterSoundEnabled = enabled
                             cameraPreferences.edit().putBoolean("shutter_sound_enabled", enabled).apply()
+                            coroutineScope.launch { cameraSettingsStore.setShutterSoundEnabled(enabled) }
                         },
                         onDismiss = { showSettings = false }
                     )
