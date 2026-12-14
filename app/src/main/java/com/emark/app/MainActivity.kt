@@ -1773,7 +1773,7 @@ private fun CameraFoundationScreen() {
                                     scaleY = 1f - (0.04f * movement.coerceIn(0f, 1f))
                                 }
                                 .clip(CircleShape)
-                                .background(Color.Yellow)
+                                .softGlassYellowIndicator()
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(ratioGap),
@@ -1874,7 +1874,7 @@ private fun CameraFoundationScreen() {
                                 .offset(x = (itemWidth + gap) * animatedIndex)
                                 .size(width = itemWidth, height = 36.dp)
                                 .clip(CircleShape)
-                                .background(Color.Yellow)
+                                .softGlassYellowIndicator()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
                             options.forEach { option ->
@@ -1948,7 +1948,7 @@ private fun CameraFoundationScreen() {
                                 .offset(x = (itemWidth + gap) * animatedIndex)
                                 .size(width = itemWidth, height = 36.dp)
                                 .clip(CircleShape)
-                                .background(Color.Yellow)
+                                .softGlassYellowIndicator()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
                             options.forEachIndexed { index, seconds ->
@@ -5172,6 +5172,24 @@ private fun loadLatestMedia(context: Context): Pair<Uri, Bitmap?>? {
     }
 }
 
+private fun Modifier.softGlassYellowIndicator(): Modifier =
+    this
+        .background(
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color(0xFFFFE98A),
+                    Color(0xFFFFD21F),
+                    Color(0xFFE9AE00)
+                )
+            ),
+            CircleShape
+        )
+        .border(
+            width = 0.8.dp,
+            color = Color.White.copy(alpha = 0.38f),
+            shape = CircleShape
+        )
+
 @Composable
 private fun ZoomPresetSelector(
     zoomRatio: Float,
@@ -5295,7 +5313,7 @@ private fun ZoomPresetSelector(
                     modifier = Modifier
                         .offset(x = 28.dp * activeMainIndex)
                         .size(28.dp)
-                        .background(Color.Yellow, CircleShape)
+                        .softGlassYellowIndicator()
                 )
             }
 
@@ -5410,7 +5428,7 @@ private fun ZoomPresetSelector(
                 Box(
                     modifier = Modifier
                         .size(28.dp)
-                        .background(Color.Yellow, CircleShape),
+                        .softGlassYellowIndicator(),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -5786,7 +5804,7 @@ fun ModeSelectorLiquidGlass(
                     scaleY = 1f - (0.06f * animatedStretch)
                 }
                 .clip(CircleShape)
-                .background(AccentYellow)
+                .softGlassYellowIndicator()
         )
 
         Row(
