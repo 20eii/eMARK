@@ -1327,7 +1327,7 @@ private fun CameraFoundationScreen() {
                                             if (switchToFront != useFrontCamera) {
                                                 if (switchToFront && nightModeEnabled) nightModeEnabled = false
                                                 useFrontCamera = switchToFront
-                                                val neutralZoom = 1.0f.coerceIn(minZoom, maxZoom)
+                                                val neutralZoom = 1.0f
                                                 zoomRatio = neutralZoom
                                                 zoomRatioStateHolder.floatValue = neutralZoom
                                                 showZoomDial = false
@@ -1904,7 +1904,7 @@ private fun CameraFoundationScreen() {
                                         }
                                     }
                                     selectedMode = it
-                                    val neutralZoom = 1.0f.coerceIn(minZoom, maxZoom)
+                                    val neutralZoom = 1.0f
                                     zoomRatio = neutralZoom
                                     zoomRatioStateHolder.floatValue = neutralZoom
                                     showZoomDial = false
@@ -1926,7 +1926,7 @@ private fun CameraFoundationScreen() {
                                         Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
                                     }
                                     useFrontCamera = !useFrontCamera
-                                    val neutralZoom = 1.0f.coerceIn(minZoom, maxZoom)
+                                    val neutralZoom = 1.0f
                                     zoomRatio = neutralZoom
                                     zoomRatioStateHolder.floatValue = neutralZoom
                                     showZoomDial = false
