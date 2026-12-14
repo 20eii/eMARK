@@ -1757,7 +1757,7 @@ private fun CameraFoundationScreen() {
                             .width(ratioItemWidth * 4 + ratioGap * 3 + 8.dp)
                             .height(44.dp)
                             .onGloballyPositioned { ratioCapsuleBoundsInRoot = it.boundsInRoot() }
-                            .liquidGlassSurface(shape = CircleShape)
+                            .glassMorphSurface(shape = CircleShape, blurRadius = 24f)
                             .padding(4.dp)
                     ) {
                         // Indikator kuning bergerak halus seperti kapsul PHOTO/VIDEO.
@@ -1856,7 +1856,7 @@ private fun CameraFoundationScreen() {
                             .width(itemWidth * 3 + gap * 2 + 8.dp)
                             .height(44.dp)
                             .onGloballyPositioned { flashCapsuleBoundsInRoot = it.boundsInRoot() }
-                            .liquidGlassSurface(shape = CircleShape)
+                            .glassMorphSurface(shape = CircleShape, blurRadius = 24f)
                             .padding(4.dp)
                     ) {
                         Box(
@@ -1922,7 +1922,7 @@ private fun CameraFoundationScreen() {
                             .width(itemWidth * 4 + gap * 3 + 8.dp)
                             .height(44.dp)
                             .onGloballyPositioned { timerCapsuleBoundsInRoot = it.boundsInRoot() }
-                            .liquidGlassSurface(shape = CircleShape)
+                            .glassMorphSurface(shape = CircleShape, blurRadius = 24f)
                             .padding(4.dp)
                     ) {
                         Box(
