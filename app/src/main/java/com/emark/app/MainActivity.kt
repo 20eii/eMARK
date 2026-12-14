@@ -371,6 +371,7 @@ private fun CameraFoundationScreen() {
             shutterSoundEnabled = saved.shutterSoundEnabled
             photoResolution = saved.photoResolution
             photoAspectRatio = saved.photoAspectRatio
+            flashMode = saved.flashMode
         }
     }
 
@@ -1512,6 +1513,8 @@ private fun CameraFoundationScreen() {
                                                                             Toast.makeText(context, "Flash tidak tersedia pada kamera ini", Toast.LENGTH_SHORT).show()
                                                                         } else {
                                                                             flashMode = choice
+                                                                            cameraPreferences.edit().putString("flash_mode", choice).apply()
+                                                                            coroutineScope.launch { cameraSettingsStore.setFlashMode(choice) }
                                                                         }
                                                                     }
                                                                     "timer" -> {
