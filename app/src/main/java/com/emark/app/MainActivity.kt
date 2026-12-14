@@ -5797,42 +5797,23 @@ private fun TopCameraIcon(
     onClick: () -> Unit
 ) {
     val tint = if (active) AccentYellow else Color.White
-    val glyphKind = when (kind) {
+    val iconKind = when (kind) {
         "timer" -> if (active) "timer" else "timer-off"
         "flash" -> if (active) "flash" else "flash-off"
         else -> kind
     }
     Box(
-        modifier = Modifier
-            .size(28.dp)
-            .clip(CircleShape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true),
-                onClick = onClick
-            ),
+        modifier = Modifier.size(28.dp).clip(CircleShape).clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = ripple(bounded = true),
+            onClick = onClick
+        ),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            CanvasGlyph(
-                kind = glyphKind,
-                color = tint,
-                size = if (valueLabel == null) 16 else 15
-            )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            CanvasGlyph(kind = iconKind, color = tint, size = if (valueLabel == null) 20 else 17)
             valueLabel?.let { label ->
-                Text(
-                    text = label,
-                    color = tint,
-                    fontSize = 7.sp,
-                    lineHeight = 8.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.1.sp,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                Text(label, color = tint, fontSize = 7.sp, lineHeight = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.1.sp, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -5882,54 +5863,12 @@ private fun RoundControl(
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
-            if (symbol == "pause" || symbol == "resume") {
-                Canvas(Modifier.size(22.dp)) {
-                    val tint = Color.White
-                    val canvasSize = this.size
-                    if (symbol == "pause") {
-                        drawRoundRect(tint, topLeft = Offset(canvasSize.width * 0.25f, canvasSize.height * 0.18f), size = androidx.compose.ui.geometry.Size(canvasSize.width * 0.16f, canvasSize.height * 0.64f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
-                        drawRoundRect(tint, topLeft = Offset(canvasSize.width * 0.59f, canvasSize.height * 0.18f), size = androidx.compose.ui.geometry.Size(canvasSize.width * 0.16f, canvasSize.height * 0.64f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
-                    } else {
-                        val path = Path().apply {
-                            moveTo(canvasSize.width * 0.32f, canvasSize.height * 0.18f)
-                            lineTo(canvasSize.width * 0.78f, canvasSize.height * 0.5f)
-                            lineTo(canvasSize.width * 0.32f, canvasSize.height * 0.82f)
-                            close()
-                        }
-                        drawPath(path, tint)
-                    }
-                }
-            } else if (symbol == "switch") {
-                // Ikon alih kamera profesional dengan dua panah rotasi dan lensa di tengah.
-                Canvas(Modifier.size(24.dp)) {
-                    val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    // Qualify DrawScope.size: the enclosing composable parameter is also named size.
-                    val w = this.size.width
-                    val h = this.size.height
-                    drawArc(
-                        color = Color.White, startAngle = 205f, sweepAngle = 145f,
-                        useCenter = false, topLeft = Offset(w * 0.18f, h * 0.18f),
-                        size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.64f), style = stroke
-                    )
-                    drawArc(
-                        color = Color.White, startAngle = 25f, sweepAngle = 145f,
-                        useCenter = false, topLeft = Offset(w * 0.18f, h * 0.18f),
-                        size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.64f), style = stroke
-                    )
-                    val upperArrow = Path().apply {
-                        moveTo(w * 0.18f, h * 0.28f)
-                        lineTo(w * 0.18f, h * 0.08f)
-                        lineTo(w * 0.38f, h * 0.13f)
-                    }
-                    val lowerArrow = Path().apply {
-                        moveTo(w * 0.82f, h * 0.72f)
-                        lineTo(w * 0.82f, h * 0.92f)
-                        lineTo(w * 0.62f, h * 0.87f)
-                    }
-                    drawPath(upperArrow, Color.White, style = stroke)
-                    drawPath(lowerArrow, Color.White, style = stroke)
-                    drawCircle(Color.White, radius = w * 0.13f, center = Offset(w * 0.5f, h * 0.5f), style = stroke)
-                }
+            if (symbol == "pause" || symbol == "resume" || symbol == "switch") {
+                CanvasGlyph(
+                    kind = symbol,
+                    color = Color.White,
+                    size = if (symbol == "switch") 24 else 22
+                )
             }
         }
     }
