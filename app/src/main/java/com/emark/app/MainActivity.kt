@@ -621,7 +621,7 @@ private fun CameraFoundationScreen() {
                 }
 
                 @Suppress("DEPRECATION")
-                fun bindCamera(selector: CameraSelector) {
+                fun bindCamera(selector: CameraSelector): Boolean {
                     try {
                         // Video selalu 16:9; foto mengikuti rasio yang dipilih pengguna.
                         val ratioKey = if (selectedMode == "VIDEO") "9:16" else photoAspectRatio // FIX V3: video selalu 9:16 portrait
@@ -5494,7 +5494,7 @@ fun ModeSelectorLiquidGlass(
     val selectedIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
     val density = LocalDensity.current
 
-    val pillWidth = 78.dp
+    val pillWidth = 68.dp
     val pillHeight = 32.dp
     val gapWidth = 4.dp
     val travelPx = with(density) { (pillWidth + gapWidth).toPx() }
