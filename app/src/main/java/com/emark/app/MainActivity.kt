@@ -5887,14 +5887,15 @@ private fun RoundControl(
             if (symbol == "pause" || symbol == "resume") {
                 Canvas(Modifier.size(22.dp)) {
                     val tint = Color.White
+                    val canvasSize = this.size
                     if (symbol == "pause") {
-                        drawRoundRect(tint, topLeft = Offset(size.width * 0.25f, size.height * 0.18f), size = androidx.compose.ui.geometry.Size(size.width * 0.16f, size.height * 0.64f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
-                        drawRoundRect(tint, topLeft = Offset(size.width * 0.59f, size.height * 0.18f), size = androidx.compose.ui.geometry.Size(size.width * 0.16f, size.height * 0.64f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                        drawRoundRect(tint, topLeft = Offset(canvasSize.width * 0.25f, canvasSize.height * 0.18f), size = androidx.compose.ui.geometry.Size(canvasSize.width * 0.16f, canvasSize.height * 0.64f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                        drawRoundRect(tint, topLeft = Offset(canvasSize.width * 0.59f, canvasSize.height * 0.18f), size = androidx.compose.ui.geometry.Size(canvasSize.width * 0.16f, canvasSize.height * 0.64f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
                     } else {
                         val path = Path().apply {
-                            moveTo(size.width * 0.32f, size.height * 0.18f)
-                            lineTo(size.width * 0.78f, size.height * 0.5f)
-                            lineTo(size.width * 0.32f, size.height * 0.82f)
+                            moveTo(canvasSize.width * 0.32f, canvasSize.height * 0.18f)
+                            lineTo(canvasSize.width * 0.78f, canvasSize.height * 0.5f)
+                            lineTo(canvasSize.width * 0.32f, canvasSize.height * 0.82f)
                             close()
                         }
                         drawPath(path, tint)
