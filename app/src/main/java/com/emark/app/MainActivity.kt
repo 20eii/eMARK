@@ -2917,7 +2917,7 @@ private fun WatermarkStampOverlay(
                 Spacer(modifier = Modifier.height(2.dp))
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.65f)
+                        .fillMaxWidth(0.39f)
                         .height(1.dp)
                         .background(Color.White.copy(alpha = 0.28f))
                 )
