@@ -2883,7 +2883,7 @@ private fun CanvasGlyph(
                     )
                 }
             }
-            "moon" -> {
+            "moon", "night" -> {
                 val moon = Path().apply {
                     moveTo(w * 0.43f, h * 0.12f)
                     cubicTo(w * 0.12f, h * 0.20f, w * 0.12f, h * 0.80f, w * 0.52f, h * 0.88f)
@@ -2967,16 +2967,6 @@ private fun CanvasGlyph(
                     drawCircle(color, w * 0.10f, Offset(w * listOf(0.38f, 0.66f, 0.46f)[index], h * y), style = stroke)
                 }
             }
-            "night", "moon" -> {
-                val moon = Path().apply {
-                    moveTo(w * 0.43f, h * 0.12f)
-                    cubicTo(w * 0.12f, h * 0.20f, w * 0.12f, h * 0.80f, w * 0.52f, h * 0.88f)
-                    cubicTo(w * 0.72f, h * 0.90f, w * 0.88f, h * 0.76f, w * 0.91f, h * 0.59f)
-                    cubicTo(w * 0.62f, h * 0.70f, w * 0.36f, h * 0.45f, w * 0.43f, h * 0.12f)
-                    close()
-                }
-                drawPath(moon, color, style = stroke)
-            }
             "resolution" -> {
                 drawRoundRect(color, Offset(w * 0.08f, h * 0.14f), androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.72f), androidx.compose.ui.geometry.CornerRadius(w * 0.10f, h * 0.10f), style = stroke)
                 val mountain = Path().apply {
@@ -2999,14 +2989,7 @@ private fun CanvasGlyph(
                 drawPath(speaker, color, style = stroke)
                 drawArc(color, -45f, 90f, false, Offset(w * 0.56f, h * 0.30f), androidx.compose.ui.geometry.Size(w * 0.24f, h * 0.40f), style = stroke)
             }
-            "sun" -> {
-                val center = Offset(w * 0.5f, h * 0.5f)
-                drawCircle(color, w * 0.22f, center, style = stroke)
-                for (i in 0 until 8) {
-                    val angle = i * (Math.PI / 4.0)
-                    drawLine(color, Offset(center.x + cos(angle).toFloat() * w * 0.32f, center.y + sin(angle).toFloat() * h * 0.32f), Offset(center.x + cos(angle).toFloat() * w * 0.44f, center.y + sin(angle).toFloat() * h * 0.44f), strokeWidth = stroke.width, cap = StrokeCap.Round)
-                }
-            }
+
         }
     }
 }
