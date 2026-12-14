@@ -1526,7 +1526,7 @@ private fun CameraFoundationScreen() {
                     }
                     val capsuleWidth by animateDpAsState(if (!cameraControlsExpanded) 84.dp else optionWidth,
                         spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_width")
-                    val capsuleHeight by animateDpAsState(if (!cameraControlsExpanded) 28.dp else if (activeCapsuleOption) 44.dp else 40.dp,
+                    val capsuleHeight by animateDpAsState(if (!cameraControlsExpanded) 28.dp else 40.dp,
                         spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_height")
                     // Pusat morph dibuat tetap pada pusat slot kontrol yang sisi kanannya
                     // sejajar dengan inset preview. Lebar kapsul tumbuh/mengecil ke dua arah
