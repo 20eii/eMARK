@@ -1729,8 +1729,14 @@ private fun CameraFoundationScreen() {
                         .align(Alignment.BottomCenter)
                         .offset(y = (-201).dp)
                         .zIndex(10f),
-                    enter = fadeIn(animationSpec = tween(200)) + slideInHorizontally(initialOffsetX = { it / 6 }) + scaleIn(initialScale = 0.96f),
-                    exit = fadeOut(animationSpec = tween(140)) + slideOutHorizontally(targetOffsetX = { it / 6 }) + scaleOut(targetScale = 0.96f)
+                    enter = expandHorizontally(
+                        expandFrom = Alignment.CenterHorizontally,
+                        animationSpec = tween(260, easing = FastOutSlowInEasing)
+                    ) + fadeIn(animationSpec = tween(140)),
+                    exit = shrinkHorizontally(
+                        shrinkTowards = Alignment.CenterHorizontally,
+                        animationSpec = tween(220, easing = FastOutSlowInEasing)
+                    ) + fadeOut(animationSpec = tween(120))
                 ) {
                     val ratioOptions = listOf("3:4", "9:16", "1:1", "FULL")
                     val ratioItemWidth = 60.dp
@@ -1842,8 +1848,14 @@ private fun CameraFoundationScreen() {
                         .align(Alignment.BottomCenter)
                         .offset(y = (-201).dp)
                         .zIndex(10f),
-                    enter = fadeIn(animationSpec = tween(200)) + slideInHorizontally(initialOffsetX = { it / 6 }) + scaleIn(initialScale = 0.96f),
-                    exit = fadeOut(animationSpec = tween(140)) + slideOutHorizontally(targetOffsetX = { it / 6 }) + scaleOut(targetScale = 0.96f)
+                    enter = expandHorizontally(
+                        expandFrom = Alignment.CenterHorizontally,
+                        animationSpec = tween(260, easing = FastOutSlowInEasing)
+                    ) + fadeIn(animationSpec = tween(140)),
+                    exit = shrinkHorizontally(
+                        shrinkTowards = Alignment.CenterHorizontally,
+                        animationSpec = tween(220, easing = FastOutSlowInEasing)
+                    ) + fadeOut(animationSpec = tween(120))
                 ) {
                     val options = listOf("ON", "OFF", "AUTO")
                     val itemWidth = 56.dp
@@ -1910,8 +1922,14 @@ private fun CameraFoundationScreen() {
                         .align(Alignment.BottomCenter)
                         .offset(y = (-201).dp)
                         .zIndex(10f),
-                    enter = fadeIn(animationSpec = tween(200)) + slideInHorizontally(initialOffsetX = { it / 6 }) + scaleIn(initialScale = 0.96f),
-                    exit = fadeOut(animationSpec = tween(140)) + slideOutHorizontally(targetOffsetX = { it / 6 }) + scaleOut(targetScale = 0.96f)
+                    enter = expandHorizontally(
+                        expandFrom = Alignment.CenterHorizontally,
+                        animationSpec = tween(260, easing = FastOutSlowInEasing)
+                    ) + fadeIn(animationSpec = tween(140)),
+                    exit = shrinkHorizontally(
+                        shrinkTowards = Alignment.CenterHorizontally,
+                        animationSpec = tween(220, easing = FastOutSlowInEasing)
+                    ) + fadeOut(animationSpec = tween(120))
                 ) {
                     val options = listOf(0, 3, 5, 10)
                     val labels = listOf("OFF", "3s", "5s", "10s")
