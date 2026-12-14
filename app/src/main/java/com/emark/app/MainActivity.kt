@@ -136,6 +136,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
@@ -301,8 +302,6 @@ private data class WatermarkConfig(
     val textCase: String = "NORMAL",
     val textWeight: String = "BOLD",
     val textColorHex: Long = 0xFFFFFFFFL,
-    val textOutlineEnabled: Boolean = false,
-    val textOutlineColorHex: Long = 0xFF000000L
 )
 
 @ExperimentalCamera2Interop
@@ -1819,7 +1818,7 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .windowInsetsPadding(WindowInsets.statusBars)
-                            .padding(top = 18.dp)
+                            .padding(top = 28.dp)
                             .zIndex(11f),
                         enter = fadeIn() + scaleIn(initialScale = 0.88f),
                         exit = fadeOut() + scaleOut(targetScale = 0.9f)
@@ -2064,7 +2063,7 @@ private fun CameraFoundationScreen() {
                         .align(Alignment.TopCenter)
                         .zIndex(40f)
                         .statusBarsPadding()
-                        .padding(top = 18.dp, start = 22.dp, end = 22.dp),
+                        .padding(top = 28.dp, start = 22.dp, end = 22.dp),
                     enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(220, easing = FastOutSlowInEasing)) + expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)),
                     exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + shrinkVertically(animationSpec = tween(180))
                 ) {
@@ -2967,7 +2966,8 @@ private fun WatermarkStampOverlay(
     val brandColor = Color(config.brandColorHex)
     val watermarkTextColor = Color(config.textColorHex)
     val watermarkFontFamily = when (config.textFont) { "SERIF" -> androidx.compose.ui.text.font.FontFamily.Serif; "MONO" -> androidx.compose.ui.text.font.FontFamily.Monospace; else -> androidx.compose.ui.text.font.FontFamily.SansSerif }
-    val watermarkFontWeight = when (config.textWeight) { "NORMAL" -> FontWeight.Normal; else -> FontWeight.Bold }
+    val watermarkFontWeight = when (config.textWeight) { "NORMAL", "ITALIC" -> FontWeight.Normal; else -> FontWeight.Bold }
+    val watermarkFontStyle = if (config.textWeight == "ITALIC") androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal
     val textShadow = Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 2f), blurRadius = 6f)
 
     Box(
@@ -3145,6 +3145,18 @@ private fun WatermarkStampOverlay(
                         color = watermarkTextColor.copy(alpha = 0.85f),
                         fontSize = (10f * config.textSizeScale).sp,
                         fontWeight = watermarkFontWeight,
+                        style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
+                    )
+                }
+            }
+        }
+    }
+}
+               text = "Kode Foto: $photoCode",
+                        color = watermarkTextColor.copy(alpha = 0.85f),
+                        fontSize = (10f * config.textSizeScale).sp,
+                        fontWeight = watermarkFontWeight,
+                        fontStyle = watermarkFontStyle,
                         style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight)
                     )
                 }
@@ -3880,6 +3892,38 @@ private fun AddLogoOptionCard(
 }
 
 @Composable
+private fun ColorWheelPicker(color: Color, onColorChanged: (Color) -> Unit) {
+    val hueColors = remember { (0..360 step 30).map { Color.hsv(it.toFloat(), 1f, 1f) } }
+    fun pickAt(point: Offset, width: Float, height: Float) {
+        val cx = width / 2f
+        val cy = height / 2f
+        val dx = point.x - cx
+        val dy = point.y - cy
+        val radius = minOf(width, height) / 2f
+        val distance = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtMost(radius)
+        var hue = Math.toDegrees(kotlin.math.atan2(dy, dx).toDouble()).toFloat()
+        if (hue < 0f) hue += 360f
+        onColorChanged(Color.hsv(hue, (distance / radius).coerceIn(0f, 1f), 1f))
+    }
+    Canvas(
+        modifier = Modifier.size(232.dp)
+            .pointerInput(Unit) { detectTapGestures { pickAt(it, size.width.toFloat(), size.height.toFloat()) } }
+            .pointerInput(Unit) { detectDragGestures { change, _ -> pickAt(change.position, size.width.toFloat(), size.height.toFloat()); change.consume() } }
+    ) {
+        val radius = size.minDimension / 2f
+        val center = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(brush = Brush.sweepGradient(hueColors, center = center), radius = radius)
+        drawCircle(brush = Brush.radialGradient(listOf(Color.White, Color.Transparent), center = center, radius = radius), radius = radius)
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(color.toArgb(), hsv)
+        val angle = Math.toRadians(hsv[0].toDouble())
+        val marker = Offset(center.x + kotlin.math.cos(angle).toFloat() * radius * hsv[1], center.y + kotlin.math.sin(angle).toFloat() * radius * hsv[1])
+        drawCircle(Color.Black.copy(alpha = 0.75f), radius = 9.dp.toPx(), center = marker, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+        drawCircle(Color.White, radius = 7.dp.toPx(), center = marker, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+    }
+}
+
+@Composable
 private fun LogoStudioScreen(
     config: WatermarkConfig,
     processedLogo: Bitmap?,
@@ -3892,24 +3936,24 @@ private fun LogoStudioScreen(
 ) {
     // Sub-panel aktif: null (menu utama), "POSITION", "SIZE", "ALPHA"
     var activeSubPanel by remember { mutableStateOf<String?>(null) }
-    var customColorTarget by remember { mutableStateOf<String?>(null) }
-    var customColorInput by remember { mutableStateOf("#FFFFFFFF") }
-    if (customColorTarget != null) {
+    var showColorWheel by remember { mutableStateOf(false) }
+    var wheelColor by remember { mutableStateOf(Color(config.brandColorHex)) }
+    if (showColorWheel) {
         AlertDialog(
-            onDismissRequest = { customColorTarget = null },
-            title = { Text("Warna kustom") },
-            text = { OutlinedTextField(value = customColorInput, onValueChange = { customColorInput = it }, label = { Text("HEX (contoh #FF33AA)") }, singleLine = true) },
-            confirmButton = { TextButton(onClick = {
-                val raw = customColorInput.trim().removePrefix("#")
-                val parsed = runCatching { raw.toLong(16) }.getOrNull()
-                if (parsed != null && (raw.length == 6 || raw.length == 8)) {
-                    val color = if (raw.length == 6) (0xFF000000L or parsed) else parsed
-                    val target = customColorTarget
-                    onUpdateConfig { if (target == "TEXT") it.copy(textColorHex = color) else it.copy(textOutlineColorHex = color) }
-                    customColorTarget = null
+            onDismissRequest = { showColorWheel = false },
+            title = { Text("Pilih warna") },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ColorWheelPicker(color = wheelColor, onColorChanged = { wheelColor = it })
+                    Box(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(10.dp)).background(wheelColor))
                 }
-            }) { Text("Terapkan") } },
-            dismissButton = { TextButton(onClick = { customColorTarget = null }) { Text("Batal") } }
+            },
+            confirmButton = { TextButton(onClick = {
+                val argb = wheelColor.toArgb().toLong() and 0xFFFFFFFFL
+                onUpdateConfig { it.copy(brandColorHex = argb, textColorHex = argb) }
+                showColorWheel = false
+            }) { Text("Pilih") } },
+            dismissButton = { TextButton(onClick = { showColorWheel = false }) { Text("Batal") } }
         )
     }
 
@@ -4128,18 +4172,6 @@ private fun LogoStudioScreen(
                         listOf(0xFFFFFFFFL, 0xFFFFD54FL, 0xFF80D8FFL, 0xFFFF8A80L).forEach { hex ->
                             Box(Modifier.size(30.dp).clip(CircleShape).background(Color(hex)).border(if (config.textColorHex == hex) 2.dp else 1.dp, if (config.textColorHex == hex) BrandBlue else Color.LightGray, CircleShape).clickable { onUpdateConfig { it.copy(textColorHex = hex) } })
                         }
-                        Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0xFF374151)).clickable { customColorTarget = "TEXT" }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 20.sp) }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Garis tepi teks", color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Switch(checked = config.textOutlineEnabled, onCheckedChange = { v -> onUpdateConfig { it.copy(textOutlineEnabled = v) } })
-                    }
-                    Text("Warna garis teks", color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(0xFF000000L, 0xFFFFFFFFL, 0xFF263238L, 0xFF1565C0L).forEach { hex ->
-                            Box(Modifier.size(30.dp).clip(CircleShape).background(Color(hex)).border(if (config.textOutlineColorHex == hex) 2.dp else 1.dp, if (config.textOutlineColorHex == hex) BrandBlue else Color.LightGray, CircleShape).clickable { onUpdateConfig { it.copy(textOutlineColorHex = hex) } })
-                        }
-                        Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0xFF374151)).clickable { customColorTarget = "OUTLINE" }, contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 20.sp) }
                     }
                 }
                 else -> {
@@ -4198,6 +4230,13 @@ private fun LogoStudioScreen(
                                 }
                             }
                         }
+                        Box(
+                            modifier = Modifier.size(36.dp).clip(CircleShape)
+                                .background(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
+                                .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape)
+                                .clickable { wheelColor = Color(config.brandColorHex); showColorWheel = true },
+                            contentAlignment = Alignment.Center
+                        ) { Text("+", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                     }
 
                     // Pengaturan Logo (2 baris ikon)
@@ -4422,8 +4461,6 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         textCase = prefs.getString("wm_text_case", "NORMAL") ?: "NORMAL",
         textWeight = prefs.getString("wm_text_weight", "BOLD") ?: "BOLD",
         textColorHex = prefs.getLong("wm_text_color", 0xFFFFFFFFL),
-        textOutlineEnabled = prefs.getBoolean("wm_text_outline_enabled", false),
-        textOutlineColorHex = prefs.getLong("wm_text_outline_color", 0xFF000000L)
     )
 }
 
@@ -4457,8 +4494,6 @@ private fun saveWatermarkConfig(prefs: android.content.SharedPreferences, c: Wat
         .putString("wm_text_case", c.textCase)
         .putString("wm_text_weight", c.textWeight)
         .putLong("wm_text_color", c.textColorHex)
-        .putBoolean("wm_text_outline_enabled", c.textOutlineEnabled)
-        .putLong("wm_text_outline_color", c.textOutlineColorHex)
         .apply()
 }
 
@@ -4751,7 +4786,7 @@ private fun savePhotoWithWatermarkTemplate(
     val codePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.argb(210, 255, 255, 255)
         textSize = (shortSide * 0.021f * config.textSizeScale).coerceIn(14f, 58f)
-        typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", if (config.textWeight == "NORMAL") Typeface.NORMAL else Typeface.BOLD); "MONO" -> Typeface.create("monospace", if (config.textWeight == "NORMAL") Typeface.NORMAL else Typeface.BOLD); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.BOLD_ITALIC; else -> Typeface.BOLD }) }
+        typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); "MONO" -> Typeface.create("monospace", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }) }
         color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
         setShadowLayer(4f, 0f, 2f, shadowColor)
     }
@@ -4873,7 +4908,7 @@ private fun savePhotoWithWatermarkTemplate(
         val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
             textSize = (shortSide * 0.090f * config.textSizeScale).coerceIn(45f, 220f)
-            typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif-condensed", if (config.textWeight == "NORMAL") Typeface.NORMAL else Typeface.BOLD)
+            typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif-condensed", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
             color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
             textScaleX = 0.90f
             setShadowLayer(8f, 0f, 3f, shadowColor)
@@ -4881,7 +4916,7 @@ private fun savePhotoWithWatermarkTemplate(
         val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
             textSize = (shortSide * 0.032f * config.textSizeScale).coerceIn(18f, 84f)
-            typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif", if (config.textWeight == "NORMAL") Typeface.NORMAL else Typeface.BOLD)
+            typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
             color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
             setShadowLayer(6f, 0f, 2f, shadowColor)
         }
