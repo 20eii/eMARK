@@ -2497,17 +2497,18 @@ private fun TemplateTickerLine(config: TextTickerConfig, modifier: Modifier = Mo
 private fun TemplateTickerBrandPill(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
+            .fillMaxWidth()
             .clip(CircleShape)
-            .background(Brush.horizontalGradient(listOf(Color(0xFFFFD477), Color(0xFFE6A12B))))
-            .border(1.dp, Color(0xFFFFE7B0), CircleShape)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
+            .background(Color.White.copy(alpha = 0.09f))
+            .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = "eMARK • Capture every moment • Your identity",
-            color = Color(0xFF35220A),
+            color = Color.White.copy(alpha = 0.94f),
             fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
     }
@@ -3550,10 +3551,10 @@ private fun AddLogoScreen(
             Column(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(28.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF29251E), Color(0xFF171A20))))
+                    .background(Color.White.copy(alpha = 0.09f))
                     .border(
                         1.dp,
-                        Brush.linearGradient(listOf(Color(0xFFFFD477).copy(alpha = 0.72f), Color.White.copy(alpha = 0.12f))),
+                        Color.White.copy(alpha = 0.24f),
                         RoundedCornerShape(28.dp)
                     )
                     .clickable(
@@ -3628,12 +3629,12 @@ private fun AddLogoScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         Text(
                             "Batal",
-                            color = Color(0xFFFFE8BD),
+                            color = Color.White.copy(alpha = 0.92f),
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.10f))
-                                .border(1.dp, Color(0xFFFFD477).copy(alpha = 0.48f), CircleShape)
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
                                 .clickable(onClick = onBack)
                                 .padding(horizontal = 18.dp, vertical = 9.dp)
                         )
@@ -3655,8 +3656,8 @@ private fun AddLogoOptionCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(17.dp))
-            .background(Color.White.copy(alpha = 0.90f))
-            .border(1.dp, Color(0xFFE6C98F), RoundedCornerShape(17.dp))
+             .background(Color.White.copy(alpha = 0.10f))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(17.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -3665,20 +3666,20 @@ private fun AddLogoOptionCard(
             modifier = Modifier
                 .size(38.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFFFF0D2), Color(0xFFFFDFA0)))),
+                .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.07f)))),
             contentAlignment = Alignment.Center
         ) {
-            CanvasGlyph(kind = iconKind, color = Color(0xFF9A620C), size = 21)
+            CanvasGlyph(kind = iconKind, color = Color.White.copy(alpha = 0.92f), size = 21)
         }
         Spacer(modifier = Modifier.width(11.dp))
         Text(
             text = title,
-            color = Color(0xFF1D3555),
+            color = Color.White.copy(alpha = 0.96f),
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f)
         )
-        CanvasGlyph(kind = "chevron-right", color = Color(0xFFB87508), size = 20)
+        CanvasGlyph(kind = "chevron-right", color = Color.White.copy(alpha = 0.72f), size = 20)
     }
 }
 
