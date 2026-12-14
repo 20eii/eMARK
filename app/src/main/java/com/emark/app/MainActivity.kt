@@ -2583,6 +2583,8 @@ private fun CanvasGlyph(
         "grid" -> androidx.compose.material.icons.Icons.Rounded.GridOn
         "settings" -> androidx.compose.material.icons.Icons.Rounded.Tune
         "resolution" -> androidx.compose.material.icons.Icons.Rounded.HighQuality
+        "image" -> androidx.compose.material.icons.Icons.Rounded.Image
+        "text" -> androidx.compose.material.icons.Icons.Rounded.TextFields
         "watermark" -> androidx.compose.material.icons.Icons.Rounded.BrandingWatermark
         "sound" -> androidx.compose.material.icons.Icons.Rounded.VolumeUp
         "pause" -> androidx.compose.material.icons.Icons.Rounded.Pause
@@ -3396,70 +3398,26 @@ private fun AddLogoScreen(
     val albumLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) {
-            onLogoSelected(uri)
-        }
+        if (uri != null) onLogoSelected(uri)
     }
 
     var showTextLogoDialog by remember { mutableStateOf(false) }
     var textLogoInput by remember { mutableStateOf("eMARK") }
     var textLogoColorHex by remember { mutableStateOf(0xFFF42A41L) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFF8F9FB))
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            CanvasGlyph(kind = "chevron-left", color = Color(0xFF1F2937), size = 22)
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    AlertDialog(
+        onDismissRequest = {
+            if (showTextLogoDialog) showTextLogoDialog = false else onBack()
+        },
+        title = {
             Text(
-                text = "Tambah Template",
+                if (showTextLogoDialog) "Hasilkan Logo dengan Teks" else "Tambah Template",
                 color = Color(0xFF1D3555),
-                fontSize = 27.sp,
                 fontWeight = FontWeight.Bold
             )
-            Text(
-                text = "Pilih sumber logo untuk identitas watermark Anda",
-                color = Color(0xFF718198),
-                fontSize = 13.sp
-            )
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        AddLogoOptionCard(
-            iconBg = BrandBlue,
-            iconText = "🖼",
-            title = "Pilih dari album",
-            onClick = { albumLauncher.launch("image/*") }
-        )
-
-        AddLogoOptionCard(
-            iconBg = Color(0xFF4CAF50),
-            iconText = "T",
-            title = "Hasilkan logo dengan teks",
-            onClick = { showTextLogoDialog = true }
-        )
-    }
-
-    if (showTextLogoDialog) {
-        AlertDialog(
-            onDismissRequest = { showTextLogoDialog = false },
-            title = { Text("Buat Logo Teks", fontWeight = FontWeight.Bold) },
-            text = {
+        },
+        text = {
+            if (showTextLogoDialog) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = textLogoInput,
@@ -3484,63 +3442,85 @@ private fun AddLogoScreen(
                         }
                     }
                 }
-            },
-            confirmButton = {
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Pilih sumber logo untuk identitas watermark.",
+                        color = Color(0xFF718198),
+                        fontSize = 12.sp
+                    )
+                    AddLogoOptionCard(
+                        iconKind = "image",
+                        title = "Pilih dari album",
+                        onClick = { albumLauncher.launch("image/*") }
+                    )
+                    AddLogoOptionCard(
+                        iconKind = "text",
+                        title = "Hasilkan logo dengan teks",
+                        onClick = { showTextLogoDialog = true }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (showTextLogoDialog) {
                 TextButton(
                     onClick = {
                         val cleanText = textLogoInput.trim().ifEmpty { "eMARK" }
                         val bmp = generateTextBadgeBitmap(cleanText, Color(textLogoColorHex).toArgb())
-                        showTextLogoDialog = false
                         onTextLogoGenerated(bmp)
                     }
                 ) {
                     Text("Buat Logo", color = BrandBlue, fontWeight = FontWeight.Bold)
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTextLogoDialog = false }) {
-                    Text("Batal")
-                }
             }
-        )
-    }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    if (showTextLogoDialog) showTextLogoDialog = false else onBack()
+                }
+            ) {
+                Text(if (showTextLogoDialog) "Kembali" else "Batal")
+            }
+        }
+    )
 }
 
 @Composable
 private fun AddLogoOptionCard(
-    iconBg: Color,
-    iconText: String,
+    iconKind: String,
     title: String,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White)
-            .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(17.dp))
+            .background(Color.White.copy(alpha = 0.90f))
+            .border(1.dp, Color(0xFFD8E3F1), RoundedCornerShape(17.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 18.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(iconBg),
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFE4EEFF), Color(0xFFD4E3FA)))),
             contentAlignment = Alignment.Center
         ) {
-            Text(iconText, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            CanvasGlyph(kind = iconKind, color = Color(0xFF316CC4), size = 21)
         }
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(11.dp))
         Text(
             text = title,
-            color = Color(0xFF374151),
-            fontSize = 16.sp,
+            color = Color(0xFF1D3555),
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f)
         )
-        CanvasGlyph(kind = "chevron-right", color = Color(0xFF9CA3AF), size = 16)
+        CanvasGlyph(kind = "chevron-right", color = Color(0xFF3979D5), size = 20)
     }
 }
 
