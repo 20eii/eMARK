@@ -1294,9 +1294,6 @@ private fun CameraFoundationScreen() {
 
         granted -> {
             var headerBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-            var ratioCapsuleBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-            var flashCapsuleBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-            var timerCapsuleBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             var cameraRootPosition by remember { mutableStateOf(Offset.Zero) }
             var zoomPresetBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             Box(
@@ -1524,300 +1521,107 @@ private fun CameraFoundationScreen() {
                         animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
                         label = "header_width"
                     )
-                    AnimatedVisibility(
-                        visible = !showRatioPopup && !showFlashPopup && !showTimerPopup,
-                        enter = fadeIn(animationSpec = tween(180)) + scaleIn(initialScale = 0.96f),
-                        exit = fadeOut(animationSpec = tween(140)) + scaleOut(targetScale = 0.96f)
-                    ) {
+                    val activeCapsuleOption = showFlashPopup || showTimerPopup || showRatioPopup
+                    val optionWidth = when {
+                        showRatioPopup -> 4 * 60.dp + 3 * 2.dp + 8.dp
+                        showTimerPopup -> 4 * 52.dp + 3 * 2.dp + 8.dp
+                        showFlashPopup -> 3 * 56.dp + 2 * 2.dp + 8.dp
+                        else -> expandedHeaderWidth
+                    }
+                    val capsuleWidth by animateDpAsState(if (!cameraControlsExpanded) 84.dp else optionWidth,
+                        spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_width")
+                    val capsuleHeight by animateDpAsState(if (!cameraControlsExpanded) 28.dp else if (activeCapsuleOption) 44.dp else 40.dp,
+                        spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_height")
+                    val capsuleX by animateDpAsState(
+                        if (activeCapsuleOption && cameraControlsExpanded) frameLeftForHeader + (frameWidthForHeader - capsuleWidth) / 2f
+                        else frameLeftForHeader + frameWidthForHeader - headerHorizontalInset - capsuleWidth,
+                        spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_center")
                     Box(
-                        modifier = Modifier
-                            .offset(
-                                x = frameLeftForHeader + frameWidthForHeader - headerHorizontalInset - animatedHeaderWidth,
-                                y = maxHeight - 198.dp - (if (cameraControlsExpanded) 40.dp else 28.dp) - 5.dp
-                            )
-                            .width(animatedHeaderWidth)
-                            .zIndex(10f)
+                        modifier = Modifier.offset(x = capsuleX, y = maxHeight - 198.dp - capsuleHeight - 5.dp)
+                            .width(capsuleWidth).height(if (isRecording) 0.dp else capsuleHeight).zIndex(10f)
                             .onGloballyPositioned { headerBoundsInRoot = it.boundsInRoot() }
+                            .clip(RoundedCornerShape(50)).background(Color(0xFF2C2C2E), RoundedCornerShape(50))
                     ) {
-                        // FIX V4 — PIL eMARK, 4 bug sentuhan diperbaiki sekaligus:
-                        // (1) DULU: clickable cuma nempel di Row dalam (tinggi 28dp, lebar ngepas teks) -> area
-                        //     tap kecil banget, tap di pinggir pil tidak kehitung.
-                        // (2) DULU: glassMorphSurface (RenderEffect blur + Offscreen layer) nempel DI Row yang sama
-                        //     dengan clickable + animateContentSize -> saat pil mengembang/mengecil, hit-test
-                        //     ikut goyang & tap di tengah animasi sering hilang / ke-swalip ikon sebelah.
-                        // (3) DULU: ikon cuma 24dp, spasi 5dp -> gampang salah pencet.
-                        // (4) DULU: tidak ada ripple/feedback -> tap yang masuk terasa seperti tidak ke-tap.
-                        // SEKARANG: background kaca (blur) di Box belakang terpisah, konten + klik di Box depan
-                        // tanpa RenderEffect. Pil utuh 44dp bisa di-tap, ikon 44dp, ada ripple.
-                        Box(
-                            modifier = Modifier
-                                .offset(x = animatedHeaderOffset)
-                                .height(if (isRecording) 0.dp else if (cameraControlsExpanded) 40.dp else 28.dp)
-                                .fillMaxWidth()
-                                .clipToBounds()
-                                .animateContentSize(
-                                    animationSpec = spring(
-                                        dampingRatio = 0.88f,
-                                        stiffness = 420f
-                                    )
-                                )
-                                .clip(RoundedCornerShape(50))
-                                .background(Color(0xFF2C2C2E), RoundedCornerShape(50))
-                                // Body kapsul hanya membuka saat tertutup; saat terbuka,
-                                // hanya tombol X yang boleh menutup kapsul.
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(bounded = true)
-                                ) {
-                                    if (!cameraControlsExpanded) {
-                                        showSettings = false
-                                        showRatioPopup = false
-                                        cameraControlsExpanded = true
-                                    }
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = if (cameraControlsExpanded) 4.dp else 6.dp),
-                                horizontalArrangement = if (cameraControlsExpanded) Arrangement.SpaceEvenly else Arrangement.spacedBy(2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (cameraControlsExpanded) {
-                                    TopCameraIcon(
-                                        kind = "settings",
-                                        active = showSettings,
-                                        onClick = {
-                                            cancelPhotoCountdown()
-                                            showRatioPopup = false
-                                            showSettings = !showSettings
-                                        }
-                                    )
-                                    AnimatedVisibility(
-                                        modifier = Modifier.weight(1f),
-                                        visible = cameraControlsExpanded,
-                                        enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)),
-                                        exit = fadeOut(animationSpec = tween(160, easing = FastOutSlowInEasing))
-                                    ) {
-                                        Row(
-                                            horizontalArrangement = Arrangement.SpaceEvenly,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            TopCameraIcon(
-                                                kind = "edit",
-                                                active = showTemplateEditor,
-                                                onClick = {
-                                                    cancelPhotoCountdown()
-                                                    showRatioPopup = false
-                                                    showSettings = false
-
-                                                    templateReturnAspectRatio = photoAspectRatio
-                                                    photoAspectRatio = "FULL"
-                                                    showTemplateEditor = true
-                                                }
-                                            )
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center
-                                            ) {
-                                                TopCameraIcon(
-                                                    kind = "timer",
-                                                    active = timerSeconds > 0,
-                                                    valueLabel = timerSeconds.takeIf { it > 0 }?.let { "${it}s" },
-                                                    onClick = {
-                                                        showSettings = false
-                                                        showRatioPopup = false
-                                                        showFlashPopup = false
-                                                        showTimerPopup = !showTimerPopup
-                                                    }
-                                                )
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = when {
+                                !cameraControlsExpanded -> "BRAND"
+                                showRatioPopup -> "RATIO"
+                                showFlashPopup -> "FLASH"
+                                showTimerPopup -> "TIMER"
+                                else -> "MAIN"
+                            },
+                            transitionSpec = {
+                                (expandHorizontally(expandFrom = Alignment.CenterHorizontally, animationSpec = tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(150))) togetherWith
+                                (shrinkHorizontally(shrinkTowards = Alignment.CenterHorizontally, animationSpec = tween(190, easing = FastOutSlowInEasing)) + fadeOut(tween(110)))
+                            }, label = "unified_capsule_content"
+                        ) { contentMode ->
+                            Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                                when (contentMode) {
+                                    "BRAND" -> Text("eMARK", Modifier.fillMaxWidth(), color = Color.White, fontSize = 15.sp,
+                                        fontWeight = FontWeight.Black, letterSpacing = 0.2.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    "FLASH" -> {
+                                        val opts = listOf("ON", "OFF", "AUTO"); val iw = 56.dp; val gap = 2.dp
+                                        val idx = opts.indexOf(flashMode).coerceAtLeast(0)
+                                        val anim by animateFloatAsState(idx.toFloat(), spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow), label = "flash_idx")
+                                        Box(Modifier.fillMaxSize().padding(4.dp)) {
+                                            Box(Modifier.offset(x = (iw + gap) * anim).size(iw, 36.dp).clip(CircleShape).softGlassYellowIndicator())
+                                            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+                                                opts.forEach { opt -> Box(Modifier.size(iw,36.dp).clip(CircleShape).clickable(interactionSource=remember{MutableInteractionSource()},indication=ripple(bounded=true)){
+                                                    when { nightModeEnabled -> Toast.makeText(context,"Flash tidak tersedia dalam mode malam",Toast.LENGTH_SHORT).show()
+                                                        useFrontCamera || cameraInstance?.cameraInfo?.hasFlashUnit()==false -> Toast.makeText(context,"Flash tidak tersedia pada kamera ini",Toast.LENGTH_SHORT).show()
+                                                        else -> flashMode=opt }
+                                                },contentAlignment=Alignment.Center){ Text(opt,color=if(flashMode==opt) ScreenBlack else Color.White.copy(alpha=.88f),fontSize=11.sp,fontWeight=FontWeight.Bold) } }
                                             }
-                                            TopCameraIcon(
-                                                kind = "flash",
-                                                active = flashMode != "OFF",
-                                                valueLabel = if (flashMode == "AUTO") "A" else null,
-                                                onClick = {
-                                                    showSettings = false
-                                                    showRatioPopup = false
-                                                    showTimerPopup = false
-                                                    showFlashPopup = !showFlashPopup
-                                                }
-                                            )
-                                            TopCameraIcon(
-                                                kind = "night",
-                                                active = nightModeEnabled,
-                                                onClick = {
-                                                    when {
-                                                        selectedMode != "PHOTO" -> Toast.makeText(context, "Mode malam hanya tersedia untuk foto", Toast.LENGTH_SHORT).show()
-                                                        useFrontCamera -> Toast.makeText(context, "Mode malam hanya tersedia di kamera belakang", Toast.LENGTH_SHORT).show()
-                                                        nightExtensionAvailable == true -> {
-                                                            if (!nightModeEnabled) flashMode = "OFF"
-                                                            nightModeEnabled = !nightModeEnabled
-                                                        }
-                                                        nightExtensionAvailable == false -> Toast.makeText(context, "Mode malam tidak didukung kamera ini", Toast.LENGTH_SHORT).show()
-                                                        else -> Toast.makeText(context, "Sedang memeriksa dukungan mode malam", Toast.LENGTH_SHORT).show()
-                                                    }
-                                                }
-                                            )
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(28.dp)
-                                                    .clip(CircleShape)
-                                                    .clickable(
-                                                        interactionSource = remember { MutableInteractionSource() },
-                                                        indication = ripple(bounded = true)
-                                                    ) {
-                                                        showSettings = false
-                                                        showFlashPopup = false
-                                                        showTimerPopup = false
-                                                        showRatioPopup = !showRatioPopup
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = photoAspectRatio,
-                                                    color = AccentYellow,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
-                                            TopCameraIcon(
-                                                kind = "grid",
-                                                active = gridEnabled,
-                                                onClick = {
-                                                    gridEnabled = !gridEnabled
-                                                    cameraPreferences.edit().putBoolean("grid_enabled", gridEnabled).apply()
-                                                }
-                                            )
                                         }
                                     }
-                                    TopCameraIcon(
-                                        kind = "close",
-                                        active = false,
-                                        onClick = { cameraControlsExpanded = false }
-                                    )
-                                } else {
-                                    // Pil tertutup: seluruh area ini 1 tombol (teks eMARK ikut ke-tap).
-                                    Box(
-                                        modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "eMARK",
-                                            modifier = Modifier.fillMaxWidth(),
-                                            color = Color.White,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Black,
-                                            letterSpacing = 0.2.sp,
-                                            textAlign = TextAlign.Center,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
+                                    "TIMER" -> {
+                                        val opts=listOf(0,3,5,10); val labels=listOf("OFF","3s","5s","10s"); val iw=52.dp; val gap=2.dp
+                                        val idx=opts.indexOf(timerSeconds).coerceAtLeast(0)
+                                        val anim by animateFloatAsState(idx.toFloat(),spring(dampingRatio=.72f,stiffness=Spring.StiffnessMediumLow),label="timer_idx")
+                                        Box(Modifier.fillMaxSize().padding(4.dp)){
+                                            Box(Modifier.offset(x=(iw+gap)*anim).size(iw,36.dp).clip(CircleShape).softGlassYellowIndicator())
+                                            Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(gap),verticalAlignment=Alignment.CenterVertically){
+                                                opts.forEachIndexed{i,v->Box(Modifier.size(iw,36.dp).clip(CircleShape).clickable(interactionSource=remember{MutableInteractionSource()},indication=ripple(bounded=true)){
+                                                    timerSeconds=v;cameraPreferences.edit().putInt("timer_seconds",v).apply()
+                                                },contentAlignment=Alignment.Center){Text(labels[i],color=if(timerSeconds==v)ScreenBlack else Color.White.copy(alpha=.88f),fontSize=11.sp,fontWeight=FontWeight.Bold)}}
+                                            }
+                                        }
+                                    }
+                                    "RATIO" -> {
+                                        val opts=listOf("3:4","9:16","1:1","FULL");val iw=60.dp;val gap=2.dp
+                                        val idx=opts.indexOf(photoAspectRatio).coerceAtLeast(0)
+                                        val anim by animateFloatAsState(idx.toFloat(),spring(dampingRatio=.72f,stiffness=Spring.StiffnessMediumLow),label="ratio_idx")
+                                        Box(Modifier.fillMaxSize().padding(4.dp)){
+                                            Box(Modifier.offset(x=(iw+gap)*anim).size(iw,36.dp).clip(CircleShape).softGlassYellowIndicator())
+                                            Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(gap),verticalAlignment=Alignment.CenterVertically){
+                                                opts.forEach{v->Box(Modifier.size(iw,36.dp).clip(CircleShape).clickable(interactionSource=remember{MutableInteractionSource()},indication=ripple(bounded=true)){
+                                                    if(selectedMode=="VIDEO")selectedMode="PHOTO";photoAspectRatio=v;cameraPreferences.edit().putString("photo_aspect_ratio",v).apply()
+                                                },contentAlignment=Alignment.Center){Text(v,color=if(photoAspectRatio==v)ScreenBlack else Color.White.copy(alpha=.88f),fontSize=12.sp,fontWeight=FontWeight.Bold)}}
+                                            }
+                                        }
+                                    }
+                                    else -> Row(Modifier.fillMaxSize().padding(horizontal=4.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
+                                        TopCameraIcon("settings",showSettings){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=!showSettings}
+                                        TopCameraIcon("edit",showTemplateEditor){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=false;templateReturnAspectRatio=photoAspectRatio;photoAspectRatio="FULL";showTemplateEditor=true}
+                                        TopCameraIcon("timer",timerSeconds>0,timerSeconds.takeIf{it>0}?.let{"${it}s"}){showSettings=false;showRatioPopup=false;showFlashPopup=false;showTimerPopup=true}
+                                        TopCameraIcon("flash",flashMode!="OFF",if(flashMode=="AUTO")"A" else null){showSettings=false;showRatioPopup=false;showTimerPopup=false;showFlashPopup=true}
+                                        TopCameraIcon("night",nightModeEnabled){
+                                            when { selectedMode!="PHOTO"->Toast.makeText(context,"Mode malam hanya tersedia untuk foto",Toast.LENGTH_SHORT).show()
+                                                useFrontCamera->Toast.makeText(context,"Mode malam hanya tersedia di kamera belakang",Toast.LENGTH_SHORT).show()
+                                                nightExtensionAvailable==true->{if(!nightModeEnabled)flashMode="OFF";nightModeEnabled=!nightModeEnabled}
+                                                nightExtensionAvailable==false->Toast.makeText(context,"Mode malam tidak didukung kamera ini",Toast.LENGTH_SHORT).show()
+                                                else->Toast.makeText(context,"Sedang memeriksa dukungan mode malam",Toast.LENGTH_SHORT).show() }
+                                        }
+                                        Box(Modifier.size(28.dp).clip(CircleShape).clickable(interactionSource=remember{MutableInteractionSource()},indication=ripple(bounded=true)){
+                                            showSettings=false;showFlashPopup=false;showTimerPopup=false;showRatioPopup=true
+                                        },contentAlignment=Alignment.Center){Text(photoAspectRatio,color=AccentYellow,fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,softWrap=false)}
+                                        TopCameraIcon("grid",gridEnabled){gridEnabled=!gridEnabled;cameraPreferences.edit().putBoolean("grid_enabled",gridEnabled).apply()}
+                                        TopCameraIcon("close",false){showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;cameraControlsExpanded=false}
                                     }
                                 }
                             }
                         }
                     }
-                    }
-
-                    // Kapsul rasio menggantikan kapsul eMARK pada posisi bawah yang sama.
-                AnimatedVisibility(
-                    visible = showRatioPopup,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .offset(y = (-201).dp)
-                        .zIndex(10f),
-                    enter = expandHorizontally(
-                        expandFrom = Alignment.CenterHorizontally,
-                        animationSpec = tween(260, easing = FastOutSlowInEasing)
-                    ) + fadeIn(animationSpec = tween(140)),
-                    exit = shrinkHorizontally(
-                        shrinkTowards = Alignment.CenterHorizontally,
-                        animationSpec = tween(220, easing = FastOutSlowInEasing)
-                    ) + fadeOut(animationSpec = tween(120))
-                ) {
-                    val ratioOptions = listOf("3:4", "9:16", "1:1", "FULL")
-                    val ratioItemWidth = 60.dp
-                    val ratioGap = 2.dp
-                    val selectedRatioIndex = ratioOptions.indexOf(photoAspectRatio).coerceAtLeast(0)
-                    val animatedRatioIndex by animateFloatAsState(
-                        targetValue = selectedRatioIndex.toFloat(),
-                        animationSpec = spring(
-                            dampingRatio = 0.72f,
-                            stiffness = Spring.StiffnessMediumLow
-                        ),
-                        label = "ratio_liquid_pill_slide"
-                    )
-                    val ratioTextColors = ratioOptions.map { ratio ->
-                        animateColorAsState(
-                            targetValue = if (photoAspectRatio == ratio) ScreenBlack else Color.White.copy(alpha = 0.88f),
-                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                            label = "ratio_text_color_$ratio"
-                        ).value
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .width(ratioItemWidth * 4 + ratioGap * 3 + 8.dp)
-                            .height(44.dp)
-                            .onGloballyPositioned { ratioCapsuleBoundsInRoot = it.boundsInRoot() }
-                            .clip(CircleShape)
-                            .background(Color(0xFF2C2C2E), CircleShape)
-                            .padding(4.dp)
-                    ) {
-                        // Indikator kuning bergerak halus seperti kapsul PHOTO/VIDEO.
-                        Box(
-                            modifier = Modifier
-                                .offset(x = (ratioItemWidth + ratioGap) * animatedRatioIndex)
-                                .size(width = ratioItemWidth, height = 36.dp)
-                                .graphicsLayer {
-                                    val movement = kotlin.math.abs(animatedRatioIndex - selectedRatioIndex.toFloat())
-                                    scaleX = 1f + (0.07f * movement.coerceIn(0f, 1f))
-                                    scaleY = 1f - (0.04f * movement.coerceIn(0f, 1f))
-                                }
-                                .clip(CircleShape)
-                                .softGlassYellowIndicator()
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(ratioGap),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            ratioOptions.forEachIndexed { index, ratio ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(width = ratioItemWidth, height = 36.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.Transparent, CircleShape)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = ripple(bounded = true)
-                                        ) {
-                                            if (selectedMode == "VIDEO") selectedMode = "PHOTO"
-                                            photoAspectRatio = ratio
-                                            // Biarkan kapsul rasio terbuka agar user bisa menyesuaikan pilihan.
-                                            // Popup hanya ditutup oleh tap di luar area kapsul.
-                                            cameraPreferences.edit()
-                                                .putString("photo_aspect_ratio", ratio)
-                                                .apply()
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = ratio,
-                                        color = ratioTextColors[index],
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
 
                     // Pil REC mengikuti sudut kanan atas bingkai preview; bergeser saat menu eMARK dibuka.
                     AnimatedVisibility(
@@ -1838,150 +1642,6 @@ private fun CameraFoundationScreen() {
                             dotAlpha = if (isRecording && recordingDotVisible) 1f else 0.22f
                         )
                     }
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = showFlashPopup,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .offset(y = (-201).dp)
-                        .zIndex(10f),
-                    enter = expandHorizontally(
-                        expandFrom = Alignment.CenterHorizontally,
-                        animationSpec = tween(260, easing = FastOutSlowInEasing)
-                    ) + fadeIn(animationSpec = tween(140)),
-                    exit = shrinkHorizontally(
-                        shrinkTowards = Alignment.CenterHorizontally,
-                        animationSpec = tween(220, easing = FastOutSlowInEasing)
-                    ) + fadeOut(animationSpec = tween(120))
-                ) {
-                    val options = listOf("ON", "OFF", "AUTO")
-                    val itemWidth = 56.dp
-                    val gap = 2.dp
-                    val selectedIndex = options.indexOf(flashMode).coerceAtLeast(0)
-                    val animatedIndex by animateFloatAsState(
-                        targetValue = selectedIndex.toFloat(),
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-                        label = "flash_liquid_pill_slide"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(itemWidth * 3 + gap * 2 + 8.dp)
-                            .height(44.dp)
-                            .onGloballyPositioned { flashCapsuleBoundsInRoot = it.boundsInRoot() }
-                            .clip(CircleShape)
-                            .background(Color(0xFF2C2C2E), CircleShape)
-                            .padding(4.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .offset(x = (itemWidth + gap) * animatedIndex)
-                                .size(width = itemWidth, height = 36.dp)
-                                .clip(CircleShape)
-                                .softGlassYellowIndicator()
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
-                            options.forEach { option ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(width = itemWidth, height = 36.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.Transparent, CircleShape)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = ripple(bounded = true)
-                                        ) {
-                                            when {
-                                                nightModeEnabled -> Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
-                                                useFrontCamera || cameraInstance?.cameraInfo?.hasFlashUnit() == false -> Toast.makeText(context, "Flash tidak tersedia pada kamera ini", Toast.LENGTH_SHORT).show()
-                                                else -> flashMode = option
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = option,
-                                        color = if (flashMode == option) ScreenBlack else Color.White.copy(alpha = 0.88f),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = showTimerPopup,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .offset(y = (-201).dp)
-                        .zIndex(10f),
-                    enter = expandHorizontally(
-                        expandFrom = Alignment.CenterHorizontally,
-                        animationSpec = tween(260, easing = FastOutSlowInEasing)
-                    ) + fadeIn(animationSpec = tween(140)),
-                    exit = shrinkHorizontally(
-                        shrinkTowards = Alignment.CenterHorizontally,
-                        animationSpec = tween(220, easing = FastOutSlowInEasing)
-                    ) + fadeOut(animationSpec = tween(120))
-                ) {
-                    val options = listOf(0, 3, 5, 10)
-                    val labels = listOf("OFF", "3s", "5s", "10s")
-                    val itemWidth = 52.dp
-                    val gap = 2.dp
-                    val selectedIndex = options.indexOf(timerSeconds).coerceAtLeast(0)
-                    val animatedIndex by animateFloatAsState(
-                        targetValue = selectedIndex.toFloat(),
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-                        label = "timer_liquid_pill_slide"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(itemWidth * 4 + gap * 3 + 8.dp)
-                            .height(44.dp)
-                            .onGloballyPositioned { timerCapsuleBoundsInRoot = it.boundsInRoot() }
-                            .clip(CircleShape)
-                            .background(Color(0xFF2C2C2E), CircleShape)
-                            .padding(4.dp)
-                    ) {
-                                                Box(
-                            modifier = Modifier
-                                .offset(x = (itemWidth + gap) * animatedIndex)
-                                .size(width = itemWidth, height = 36.dp)
-                                .clip(CircleShape)
-                                .softGlassYellowIndicator()
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
-                            options.forEachIndexed { index, seconds ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(width = itemWidth, height = 36.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.Transparent, CircleShape)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = ripple(bounded = true)
-                                        ) {
-                                            timerSeconds = seconds
-                                            cameraPreferences.edit().putInt("timer_seconds", seconds).apply()
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = labels[index],
-                                        color = if (timerSeconds == seconds) ScreenBlack else Color.White.copy(alpha = 0.88f),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
 
