@@ -3039,7 +3039,7 @@ private fun WatermarkTemplateEditorOverlay(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF78A9F5), Color(0xFF356ED0)))),
+                            .background(Brush.linearGradient(listOf(Color(0xFFFFC45C), Color(0xFFE59A18)))),
                         contentAlignment = Alignment.Center
                     ) {
                         CanvasGlyph(kind = "edit", color = Color.White, size = 22)
@@ -3055,7 +3055,8 @@ private fun WatermarkTemplateEditorOverlay(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Baris Logo (dengan tombol + Tambah atau Edit)
                 TemplateToggleRow(
@@ -3172,10 +3173,10 @@ private fun WatermarkTemplateEditorOverlay(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFFE4EEFF), Color(0xFFD4E3FA)))),
+                            .background(Brush.linearGradient(listOf(Color(0xFFFFF0D2), Color(0xFFFFE2A8)))),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (isFetchingLocation) Text("…", color = Color(0xFF316CC4), fontSize = 22.sp) else CanvasGlyph(kind = "location", color = Color(0xFF316CC4), size = 21)
+                        if (isFetchingLocation) Text("…", color = Color(0xFFB87508), fontSize = 22.sp) else CanvasGlyph(kind = "location", color = Color(0xFF316CC4), size = 21)
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
@@ -3186,7 +3187,7 @@ private fun WatermarkTemplateEditorOverlay(
                         )
                         Text("Alamat, koordinat, cuaca dan ketinggian", color = Color(0xFF8493A8), fontSize = 10.sp)
                     }
-                    CanvasGlyph(kind = "refresh", color = Color(0xFF3979D5), size = 20)
+                    CanvasGlyph(kind = "refresh", color = Color(0xFFB87508), size = 20)
                 }
 
                 TemplateToggleRow(
