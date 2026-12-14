@@ -74,7 +74,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -1437,54 +1436,30 @@ private fun CameraFoundationScreen() {
                 ) {
                     val targetFrameWidth = minOf(maxWidth, maxHeight * previewAspectRatio)
                     val targetFrameHeight = targetFrameWidth / previewAspectRatio
-                    // Satu Transition menyelaraskan ukuran dan posisi bingkai pada progres yang sama.
-                    val previewRatioTransition = updateTransition(
-                        targetState = photoAspectRatio,
-                        label = "preview_ratio_transition"
-                    )
-                    val frameWidth by previewRatioTransition.animateDp(
-                        transitionSpec = { tween(320, easing = FastOutSlowInEasing) },
+                    // Ukuran dan anchor memakai spesifikasi animasi identik agar kedua tepi bergerak serempak.
+                    val frameWidth by animateDpAsState(
+                        targetValue = targetFrameWidth,
+                        animationSpec = tween(320, easing = FastOutSlowInEasing),
                         label = "preview_ratio_width"
-                    ) { ratio ->
-                        val aspect = when (ratio) {
-                            "9:16" -> 9f / 16f
-                            "3:4" -> 3f / 4f
-                            "1:1" -> 1f
-                            else -> previewAspectRatio
-                        }
-                        minOf(maxWidth, maxHeight * aspect)
-                    }
-                    val frameHeight by previewRatioTransition.animateDp(
-                        transitionSpec = { tween(320, easing = FastOutSlowInEasing) },
+                    )
+                    val frameHeight by animateDpAsState(
+                        targetValue = targetFrameHeight,
+                        animationSpec = tween(320, easing = FastOutSlowInEasing),
                         label = "preview_ratio_height"
-                    ) { ratio ->
-                        val aspect = when (ratio) {
-                            "9:16" -> 9f / 16f
-                            "3:4" -> 3f / 4f
-                            "1:1" -> 1f
-                            else -> previewAspectRatio
-                        }
-                        minOf(maxWidth, maxHeight * aspect) / aspect
-                    }
-                    // 9:16 dan 3:4 berbagi anchor atas; rasio lain tetap berpusat.
+                    )
+                    // 9:16 dan 3:4 berbagi anchor atas; 1:1 dan FULL bergerak simetris dari tengah.
                     val portraitAnchorAspect = 9f / 16f
                     val portraitAnchorHeight = minOf(maxWidth, maxHeight * portraitAnchorAspect) / portraitAnchorAspect
-                    val frameTopOffset by previewRatioTransition.animateDp(
-                        transitionSpec = { tween(320, easing = FastOutSlowInEasing) },
-                        label = "preview_ratio_top_anchor"
-                    ) { ratio ->
-                        if (ratio == "9:16" || ratio == "3:4") {
-                            (minOf(maxWidth, maxHeight * when (ratio) {
-                                "9:16" -> 9f / 16f
-                                else -> 3f / 4f
-                            }) / when (ratio) {
-                                "9:16" -> 9f / 16f
-                                else -> 3f / 4f
-                            } - portraitAnchorHeight) / 2f
-                        } else {
-                            0.dp
-                        }
+                    val targetFrameTopOffset = if (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") {
+                        (targetFrameHeight - portraitAnchorHeight) / 2f
+                    } else {
+                        0.dp
                     }
+                    val frameTopOffset by animateDpAsState(
+                        targetValue = targetFrameTopOffset,
+                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                        label = "preview_ratio_top_anchor"
+                    )
                     Box(
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
