@@ -2950,21 +2950,21 @@ private fun CanvasGlyph(
         val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         when (kind) {
             "chevron-right" -> {
-                drawLine(color, Offset(w * 0.36f, h * 0.18f), Offset(w * 0.66f, h * 0.50f), style = stroke)
-                drawLine(color, Offset(w * 0.66f, h * 0.50f), Offset(w * 0.36f, h * 0.82f), style = stroke)
+                drawLine(color, Offset(w * 0.36f, h * 0.18f), Offset(w * 0.66f, h * 0.50f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                drawLine(color, Offset(w * 0.66f, h * 0.50f), Offset(w * 0.36f, h * 0.82f), strokeWidth = stroke.width, cap = StrokeCap.Round)
             }
             "chevron-left", "back" -> {
-                drawLine(color, Offset(w * 0.64f, h * 0.18f), Offset(w * 0.34f, h * 0.50f), style = stroke)
-                drawLine(color, Offset(w * 0.34f, h * 0.50f), Offset(w * 0.64f, h * 0.82f), style = stroke)
-                if (kind == "back") drawLine(color, Offset(w * 0.36f, h * 0.50f), Offset(w * 0.86f, h * 0.50f), style = stroke)
+                drawLine(color, Offset(w * 0.64f, h * 0.18f), Offset(w * 0.34f, h * 0.50f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                drawLine(color, Offset(w * 0.34f, h * 0.50f), Offset(w * 0.64f, h * 0.82f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                if (kind == "back") drawLine(color, Offset(w * 0.36f, h * 0.50f), Offset(w * 0.86f, h * 0.50f), strokeWidth = stroke.width, cap = StrokeCap.Round)
             }
             "close" -> {
-                drawLine(color, Offset(w * 0.24f, h * 0.24f), Offset(w * 0.76f, h * 0.76f), style = stroke)
-                drawLine(color, Offset(w * 0.76f, h * 0.24f), Offset(w * 0.24f, h * 0.76f), style = stroke)
+                drawLine(color, Offset(w * 0.24f, h * 0.24f), Offset(w * 0.76f, h * 0.76f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                drawLine(color, Offset(w * 0.76f, h * 0.24f), Offset(w * 0.24f, h * 0.76f), strokeWidth = stroke.width, cap = StrokeCap.Round)
             }
             "plus" -> {
-                drawLine(color, Offset(w * 0.50f, h * 0.18f), Offset(w * 0.50f, h * 0.82f), style = stroke)
-                drawLine(color, Offset(w * 0.18f, h * 0.50f), Offset(w * 0.82f, h * 0.50f), style = stroke)
+                drawLine(color, Offset(w * 0.50f, h * 0.18f), Offset(w * 0.50f, h * 0.82f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                drawLine(color, Offset(w * 0.18f, h * 0.50f), Offset(w * 0.82f, h * 0.50f), strokeWidth = stroke.width, cap = StrokeCap.Round)
             }
         }
     }
