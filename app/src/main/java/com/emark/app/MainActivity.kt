@@ -1436,32 +1436,60 @@ private fun CameraFoundationScreen() {
                 ) {
                     val targetFrameWidth = minOf(maxWidth, maxHeight * previewAspectRatio)
                     val targetFrameHeight = targetFrameWidth / previewAspectRatio
-                    val frameWidth by animateDpAsState(
-                        targetValue = targetFrameWidth,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                    // Satu Transition menyelaraskan ukuran dan posisi bingkai pada progres yang sama.
+                    val previewRatioTransition = updateTransition(
+                        targetState = photoAspectRatio,
+                        label = "preview_ratio_transition"
+                    )
+                    val frameWidth by previewRatioTransition.animateDp(
+                        transitionSpec = { tween(320, easing = FastOutSlowInEasing) },
                         label = "preview_ratio_width"
-                    )
-                    val frameHeight by animateDpAsState(
-                        targetValue = targetFrameHeight,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                    ) { ratio ->
+                        val aspect = when (ratio) {
+                            "9:16" -> 9f / 16f
+                            "3:4" -> 3f / 4f
+                            "1:1" -> 1f
+                            else -> previewAspectRatio
+                        }
+                        minOf(maxWidth, maxHeight * aspect)
+                    }
+                    val frameHeight by previewRatioTransition.animateDp(
+                        transitionSpec = { tween(320, easing = FastOutSlowInEasing) },
                         label = "preview_ratio_height"
-                    )
-                    // 9:16 menjadi patokan atas; 3:4 memakai garis atas yang sama.
-                    // Keduanya hanya memperpanjang/memendekkan sisi bawah.
-                    // 1:1 dan FULL tetap bergerak simetris dari titik tengah.
+                    ) { ratio ->
+                        val aspect = when (ratio) {
+                            "9:16" -> 9f / 16f
+                            "3:4" -> 3f / 4f
+                            "1:1" -> 1f
+                            else -> previewAspectRatio
+                        }
+                        minOf(maxWidth, maxHeight * aspect) / aspect
+                    }
+                    // 9:16 dan 3:4 berbagi anchor atas; rasio lain tetap berpusat.
                     val portraitAnchorAspect = 9f / 16f
                     val portraitAnchorWidth = minOf(maxWidth, maxHeight * portraitAnchorAspect)
                     val portraitAnchorHeight = portraitAnchorWidth / portraitAnchorAspect
-                    val ratioAnchorOffset = if (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") {
-                        (frameHeight - portraitAnchorHeight) / 2f
-                    } else {
-                        0.dp
+                    val frameTopOffset by previewRatioTransition.animateDp(
+                        transitionSpec = { tween(320, easing = FastOutSlowInEasing) },
+                        label = "preview_ratio_top_anchor"
+                    ) { ratio ->
+                        if (ratio == "9:16" || ratio == "3:4") {
+                            (minOf(maxWidth, maxHeight * when (ratio) {
+                                "9:16" -> 9f / 16f
+                                else -> 3f / 4f
+                            }) / when (ratio) {
+                                "9:16" -> 9f / 16f
+                                else -> 3f / 4f
+                            } - portraitAnchorHeight) / 2f
+                        } else {
+                            0.dp
+                        }
                     }
                     Box(
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
                             .offset(y = -30.dp)
-                            .offset(y = ratioAnchorOffset)
+                            .offset(y = frameTopOffset)
                             .clip(RoundedCornerShape(28.dp))
                             .blur((cameraFlipBlur.value + ratioTransitionBlur.value).dp)
                             .graphicsLayer {
@@ -3958,7 +3986,7 @@ private fun LogoStudioScreen(
                         while (true) {
                             studioTitleCharacters = 0
                             while (studioTitleCharacters < "eMARK STUDIO".length) {
-                                delay(79L)
+                                delay(150L)
                                 studioTitleCharacters++
                             }
                             delay(900L)
@@ -4581,7 +4609,7 @@ private fun savePhotoWithWatermarkTemplate(
             strokeWidth = (shortSide * 0.002f).coerceAtLeast(2f)
             setShadowLayer(4f, 0f, 1.5f, shadowColor)
         }
-        canvas.drawLine(margin, cursorBottomY, margin + w * 0.55f, cursorBottomY, linePaint)
+        canvas.drawLine(margin, cursorBottomY, margin + (w - margin * 2f) * 0.39f, cursorBottomY, linePaint)
         cursorBottomY -= shortSide * 0.018f
     }
 
