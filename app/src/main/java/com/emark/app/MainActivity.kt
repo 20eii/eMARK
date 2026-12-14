@@ -2837,104 +2837,7 @@ private fun SettingsSwitchRow(
 
 @Composable
 private fun SettingsIcon(kind: String, size: Int = 18) {
-    Canvas(Modifier.size(size.dp)) {
-        val w = this.size.width
-        val h = this.size.height
-        val stroke = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val tint = Color.White
-
-        when (kind) {
-            "close" -> {
-                drawLine(tint, Offset(w * 0.2f, h * 0.2f), Offset(w * 0.8f, h * 0.8f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(tint, Offset(w * 0.8f, h * 0.2f), Offset(w * 0.2f, h * 0.8f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
-            }
-            "resolution" -> {
-                drawRoundRect(
-                    color = tint,
-                    topLeft = Offset(w * 0.08f, h * 0.14f),
-                    size = androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.72f),
-                    cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
-                    style = stroke
-                )
-                val mountain = Path().apply {
-                    moveTo(w * 0.18f, h * 0.72f)
-                    lineTo(w * 0.42f, h * 0.45f)
-                    lineTo(w * 0.58f, h * 0.62f)
-                    lineTo(w * 0.72f, h * 0.50f)
-                    lineTo(w * 0.84f, h * 0.72f)
-                }
-                drawPath(mountain, tint, style = stroke)
-            }
-            "aspect" -> {
-                val seg = w * 0.24f
-                val pad = w * 0.12f
-                // Top-left
-                drawLine(tint, Offset(pad, pad + seg), Offset(pad, pad), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(tint, Offset(pad, pad), Offset(pad + seg, pad), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
-                // Top-right
-                drawLine(tint, Offset(w - pad - seg, pad), Offset(w - pad, pad), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(tint, Offset(w - pad, pad), Offset(w - pad, pad + seg), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
-                // Bottom-left
-                drawLine(tint, Offset(pad, h - pad - seg), Offset(pad, h - pad), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(tint, Offset(pad, h - pad), Offset(pad + seg, h - pad), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
-                // Bottom-right
-                drawLine(tint, Offset(w - pad - seg, h - pad), Offset(w - pad, h - pad), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(tint, Offset(w - pad, h - pad), Offset(w - pad, h - pad - seg), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
-            }
-            "grid" -> {
-                drawLine(tint, Offset(w * 0.35f, h * 0.12f), Offset(w * 0.30f, h * 0.88f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(tint, Offset(w * 0.70f, h * 0.12f), Offset(w * 0.65f, h * 0.88f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(tint, Offset(w * 0.12f, h * 0.35f), Offset(w * 0.88f, h * 0.35f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(tint, Offset(w * 0.12f, h * 0.65f), Offset(w * 0.88f, h * 0.65f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-            }
-            "watermark" -> {
-                drawRoundRect(
-                    color = tint,
-                    topLeft = Offset(w * 0.10f, h * 0.14f),
-                    size = androidx.compose.ui.geometry.Size(w * 0.80f, h * 0.72f),
-                    cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
-                    style = stroke
-                )
-                val check = Path().apply {
-                    moveTo(w * 0.30f, h * 0.50f)
-                    lineTo(w * 0.45f, h * 0.65f)
-                    lineTo(w * 0.72f, h * 0.35f)
-                }
-                drawPath(check, tint, style = stroke)
-            }
-            "location" -> {
-                val pin = Path().apply {
-                    moveTo(w * 0.5f, h * 0.90f)
-                    cubicTo(w * 0.18f, h * 0.58f, w * 0.18f, h * 0.14f, w * 0.5f, h * 0.14f)
-                    cubicTo(w * 0.82f, h * 0.14f, w * 0.82f, h * 0.58f, w * 0.5f, h * 0.90f)
-                    close()
-                }
-                drawPath(pin, tint, style = stroke)
-                drawCircle(tint, radius = w * 0.13f, center = Offset(w * 0.5f, h * 0.40f), style = stroke)
-            }
-            "sound" -> {
-                val speaker = Path().apply {
-                    moveTo(w * 0.14f, h * 0.38f)
-                    lineTo(w * 0.34f, h * 0.38f)
-                    lineTo(w * 0.56f, h * 0.18f)
-                    lineTo(w * 0.56f, h * 0.82f)
-                    lineTo(w * 0.34f, h * 0.62f)
-                    lineTo(w * 0.14f, h * 0.62f)
-                    close()
-                }
-                drawPath(speaker, tint, style = stroke)
-                drawArc(
-                    color = tint,
-                    startAngle = -45f,
-                    sweepAngle = 90f,
-                    useCenter = false,
-                    topLeft = Offset(w * 0.56f, h * 0.30f),
-                    size = androidx.compose.ui.geometry.Size(w * 0.24f, h * 0.40f),
-                    style = stroke
-                )
-            }
-        }
-    }
+    CanvasGlyph(kind = kind, color = Color.White, size = size)
 }
 
 @Composable
@@ -2947,7 +2850,7 @@ private fun CanvasGlyph(
     Canvas(modifier.size(size.dp)) {
         val w = this.size.width
         val h = this.size.height
-        val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val stroke = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         when (kind) {
             "chevron-right" -> {
                 drawLine(color, Offset(w * 0.36f, h * 0.18f), Offset(w * 0.66f, h * 0.50f), strokeWidth = stroke.width, cap = StrokeCap.Round)
@@ -3028,6 +2931,81 @@ private fun CanvasGlyph(
                     lineTo(w * 0.84f, h * 0.26f)
                 }
                 drawPath(check, color, style = stroke)
+            }
+            "timer", "timer-off" -> {
+                drawLine(color, Offset(w * 0.40f, h * 0.10f), Offset(w * 0.60f, h * 0.10f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                drawCircle(color, w * 0.34f, Offset(w * 0.5f, h * 0.56f), style = stroke)
+                drawLine(color, Offset(w * 0.5f, h * 0.56f), Offset(w * 0.5f, h * 0.34f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                drawLine(color, Offset(w * 0.5f, h * 0.56f), Offset(w * 0.66f, h * 0.66f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                if (kind == "timer-off") drawLine(color, Offset(w * 0.14f, h * 0.18f), Offset(w * 0.86f, h * 0.82f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+            }
+            "flash", "flash-off" -> {
+                val bolt = Path().apply {
+                    moveTo(w * 0.56f, h * 0.08f); lineTo(w * 0.24f, h * 0.54f)
+                    lineTo(w * 0.48f, h * 0.54f); lineTo(w * 0.42f, h * 0.92f)
+                    lineTo(w * 0.76f, h * 0.44f); lineTo(w * 0.52f, h * 0.44f); close()
+                }
+                drawPath(bolt, color, style = stroke)
+                if (kind == "flash-off") drawLine(color, Offset(w * 0.14f, h * 0.20f), Offset(w * 0.86f, h * 0.80f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+            }
+            "ratio", "aspect" -> {
+                drawRoundRect(color, Offset(w * 0.18f, h * 0.12f), androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.76f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f, h * 0.08f), style = stroke)
+                drawLine(color, Offset(w * 0.18f, h * 0.40f), Offset(w * 0.82f, h * 0.40f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                drawLine(color, Offset(w * 0.50f, h * 0.40f), Offset(w * 0.50f, h * 0.88f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+            }
+            "grid" -> {
+                for (i in 1..2) {
+                    val p = i / 3f
+                    drawLine(color, Offset(w * p, h * 0.12f), Offset(w * p, h * 0.88f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                    drawLine(color, Offset(w * 0.12f, h * p), Offset(w * 0.88f, h * p), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                }
+                drawRoundRect(color, Offset(w * 0.12f, h * 0.12f), androidx.compose.ui.geometry.Size(w * 0.76f, h * 0.76f), androidx.compose.ui.geometry.CornerRadius(w * 0.05f, h * 0.05f), style = stroke)
+            }
+            "settings" -> {
+                listOf(0.28f, 0.50f, 0.72f).forEachIndexed { index, y ->
+                    drawLine(color, Offset(w * 0.14f, h * y), Offset(w * 0.86f, h * y), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                    drawCircle(color, w * 0.10f, Offset(w * listOf(0.38f, 0.66f, 0.46f)[index], h * y), style = stroke)
+                }
+            }
+            "night", "moon" -> {
+                val moon = Path().apply {
+                    moveTo(w * 0.43f, h * 0.12f)
+                    cubicTo(w * 0.12f, h * 0.20f, w * 0.12f, h * 0.80f, w * 0.52f, h * 0.88f)
+                    cubicTo(w * 0.72f, h * 0.90f, w * 0.88f, h * 0.76f, w * 0.91f, h * 0.59f)
+                    cubicTo(w * 0.62f, h * 0.70f, w * 0.36f, h * 0.45f, w * 0.43f, h * 0.12f)
+                    close()
+                }
+                drawPath(moon, color, style = stroke)
+            }
+            "resolution" -> {
+                drawRoundRect(color, Offset(w * 0.08f, h * 0.14f), androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.72f), androidx.compose.ui.geometry.CornerRadius(w * 0.10f, h * 0.10f), style = stroke)
+                val mountain = Path().apply {
+                    moveTo(w * 0.18f, h * 0.72f); lineTo(w * 0.42f, h * 0.45f)
+                    lineTo(w * 0.58f, h * 0.62f); lineTo(w * 0.72f, h * 0.50f); lineTo(w * 0.84f, h * 0.72f)
+                }
+                drawPath(mountain, color, style = stroke)
+            }
+            "watermark" -> {
+                drawRoundRect(color, Offset(w * 0.10f, h * 0.14f), androidx.compose.ui.geometry.Size(w * 0.80f, h * 0.72f), androidx.compose.ui.geometry.CornerRadius(w * 0.10f, h * 0.10f), style = stroke)
+                val mark = Path().apply { moveTo(w * 0.30f, h * 0.50f); lineTo(w * 0.45f, h * 0.65f); lineTo(w * 0.72f, h * 0.35f) }
+                drawPath(mark, color, style = stroke)
+            }
+            "sound" -> {
+                val speaker = Path().apply {
+                    moveTo(w * 0.14f, h * 0.38f); lineTo(w * 0.34f, h * 0.38f)
+                    lineTo(w * 0.56f, h * 0.18f); lineTo(w * 0.56f, h * 0.82f)
+                    lineTo(w * 0.34f, h * 0.62f); lineTo(w * 0.14f, h * 0.62f); close()
+                }
+                drawPath(speaker, color, style = stroke)
+                drawArc(color, -45f, 90f, false, Offset(w * 0.56f, h * 0.30f), androidx.compose.ui.geometry.Size(w * 0.24f, h * 0.40f), style = stroke)
+            }
+            "sun" -> {
+                val center = Offset(w * 0.5f, h * 0.5f)
+                drawCircle(color, w * 0.22f, center, style = stroke)
+                for (i in 0 until 8) {
+                    val angle = i * (Math.PI / 4.0)
+                    drawLine(color, Offset(center.x + cos(angle).toFloat() * w * 0.32f, center.y + sin(angle).toFloat() * h * 0.32f), Offset(center.x + cos(angle).toFloat() * w * 0.44f, center.y + sin(angle).toFloat() * h * 0.44f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                }
             }
         }
     }
@@ -5950,8 +5928,11 @@ private fun TopCameraIcon(
     onClick: () -> Unit
 ) {
     val tint = if (active) AccentYellow else Color.White
-
-    // Slot ikon 24dp agar delapan kontrol muat dalam kapsul 220x40dp.
+    val glyphKind = when (kind) {
+        "timer" -> if (active) "timer" else "timer-off"
+        "flash" -> if (active) "flash" else "flash-off"
+        else -> kind
+    }
     Box(
         modifier = Modifier
             .size(28.dp)
@@ -5967,155 +5948,26 @@ private fun TopCameraIcon(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-        Canvas(Modifier.size(if (valueLabel == null) 16.dp else 15.dp)) {
-            val w = size.width
-            val h = size.height
-            val strokeStyle = Stroke(
-                width = 1.5.dp.toPx(),
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-
-            when (kind) {
-                "close" -> {
-                    drawLine(tint, Offset(w * 0.24f, h * 0.24f), Offset(w * 0.76f, h * 0.76f), strokeWidth = 1.9.dp.toPx(), cap = StrokeCap.Round)
-                    drawLine(tint, Offset(w * 0.76f, h * 0.24f), Offset(w * 0.24f, h * 0.76f), strokeWidth = 1.9.dp.toPx(), cap = StrokeCap.Round)
-                }
-                "edit" -> {
-                    val pencil = Path().apply {
-                        moveTo(w * 0.18f, h * 0.82f)
-                        lineTo(w * 0.24f, h * 0.58f)
-                        lineTo(w * 0.68f, h * 0.14f)
-                        lineTo(w * 0.86f, h * 0.32f)
-                        lineTo(w * 0.42f, h * 0.76f)
-                        close()
-                    }
-                    drawPath(pencil, color = tint, style = strokeStyle)
-                    drawLine(tint, Offset(w * 0.58f, h * 0.24f), Offset(w * 0.76f, h * 0.42f), strokeWidth = 1.4.dp.toPx(), cap = StrokeCap.Round)
-                }
-                "timer" -> {
-                    drawLine(tint, Offset(w * 0.40f, h * 0.08f), Offset(w * 0.60f, h * 0.08f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                    drawCircle(color = tint, radius = w * 0.35f, center = Offset(w * 0.5f, h * 0.55f), style = strokeStyle)
-                    drawLine(color = tint, start = Offset(w * 0.5f, h * 0.55f), end = Offset(w * 0.5f, h * 0.34f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                    drawLine(color = tint, start = Offset(w * 0.5f, h * 0.55f), end = Offset(w * 0.67f, h * 0.65f), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
-                    if (!active) drawLine(tint, Offset(w * 0.12f, h * 0.18f), Offset(w * 0.88f, h * 0.82f), strokeWidth = 1.55.dp.toPx(), cap = StrokeCap.Round)
-                }
-                "flash" -> {
-                    val bolt = Path().apply {
-                        moveTo(w * 0.56f, h * 0.08f)
-                        lineTo(w * 0.24f, h * 0.54f)
-                        lineTo(w * 0.48f, h * 0.54f)
-                        lineTo(w * 0.42f, h * 0.92f)
-                        lineTo(w * 0.76f, h * 0.44f)
-                        lineTo(w * 0.52f, h * 0.44f)
-                        close()
-                    }
-                    drawPath(bolt, color = tint, style = strokeStyle)
-                    if (!active) {
-                        drawLine(
-                            color = tint,
-                            start = Offset(w * 0.14f, h * 0.22f),
-                            end = Offset(w * 0.86f, h * 0.78f),
-                            strokeWidth = 1.45.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                    }
-                }
-                "ratio" -> {
-                    drawRoundRect(
-                        color = tint,
-                        topLeft = Offset(w * 0.20f, h * 0.10f),
-                        size = androidx.compose.ui.geometry.Size(w * 0.60f, h * 0.80f),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.08f, h * 0.08f),
-                        style = strokeStyle
-                    )
-                    drawLine(
-                        tint,
-                        Offset(w * 0.20f, h * 0.40f),
-                        Offset(w * 0.80f, h * 0.40f),
-                        strokeWidth = 1.4.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        tint,
-                        Offset(w * 0.50f, h * 0.40f),
-                        Offset(w * 0.50f, h * 0.90f),
-                        strokeWidth = 1.4.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                }
-                "grid" -> {
-                    for (i in 1..2) {
-                        val p = i / 3f
-                        drawLine(tint, Offset(w * p, h * 0.12f), Offset(w * p, h * 0.88f), strokeWidth = 1.35.dp.toPx(), cap = StrokeCap.Round)
-                        drawLine(tint, Offset(w * 0.12f, h * p), Offset(w * 0.88f, h * p), strokeWidth = 1.35.dp.toPx(), cap = StrokeCap.Round)
-                    }
-                    drawRoundRect(color = tint, topLeft = Offset(w * 0.12f, h * 0.12f), size = androidx.compose.ui.geometry.Size(w * 0.76f, h * 0.76f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.05f, h * 0.05f), style = strokeStyle)
-                }
-                "settings" -> {
-                    val rows = listOf(0.28f, 0.50f, 0.72f)
-                    val knobs = listOf(0.38f, 0.66f, 0.46f)
-                    rows.forEachIndexed { index, y ->
-                        drawLine(
-                            tint,
-                            Offset(w * 0.14f, h * y),
-                            Offset(w * 0.86f, h * y),
-                            strokeWidth = 1.6.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                        drawCircle(
-                            color = tint,
-                            radius = w * 0.10f,
-                            center = Offset(w * knobs[index], h * y),
-                            style = Stroke(width = 1.5.dp.toPx())
-                        )
-                    }
-                }
-                "night" -> {
-                    val moon = Path().apply {
-                        moveTo(w * 0.46f, h * 0.14f)
-                        cubicTo(w * 0.14f, h * 0.20f, w * 0.14f, h * 0.82f, w * 0.54f, h * 0.86f)
-                        cubicTo(w * 0.72f, h * 0.88f, w * 0.86f, h * 0.76f, w * 0.90f, h * 0.62f)
-                        cubicTo(w * 0.62f, h * 0.72f, w * 0.36f, h * 0.46f, w * 0.46f, h * 0.14f)
-                        close()
-                    }
-                    drawPath(moon, color = tint, style = strokeStyle)
-                }
-                else -> {
-                    val center = Offset(w * 0.5f, h * 0.5f)
-                    drawCircle(color = tint, radius = w * 0.28f, center = center, style = strokeStyle)
-                    for (i in 0 until 8) {
-                        val angle = i * (Math.PI / 4.0)
-                        val inner = w * 0.35f
-                        val outer = w * 0.48f
-                        drawLine(
-                            color = tint,
-                            start = Offset(center.x + cos(angle).toFloat() * inner, center.y + sin(angle).toFloat() * inner),
-                            end = Offset(center.x + cos(angle).toFloat() * outer, center.y + sin(angle).toFloat() * outer),
-                            strokeWidth = 2.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                    }
-                    drawCircle(color = tint, radius = w * 0.10f, center = center, style = Stroke(width = 1.5.dp.toPx()))
-                }
-            }
-        }
-        valueLabel?.let { label ->
-            Text(
-                text = label,
+            CanvasGlyph(
+                kind = glyphKind,
                 color = tint,
-                fontSize = 7.sp,
-                lineHeight = 8.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.1.sp,
-                maxLines = 1,
-                softWrap = false
+                size = if (valueLabel == null) 16 else 15
             )
-        }
+            valueLabel?.let { label ->
+                Text(
+                    text = label,
+                    color = tint,
+                    fontSize = 7.sp,
+                    lineHeight = 8.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.1.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }
-
 
 @Composable
 private fun RoundControl(
