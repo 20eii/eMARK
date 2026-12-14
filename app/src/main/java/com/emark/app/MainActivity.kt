@@ -2405,7 +2405,7 @@ private fun TextTickerSettingsSection(
             )
             Text("Warna teks", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(0xFFFFFFFFL, 0xFFFFD54FL, 0xFF80DEEA L, 0xFFFF8A80L, 0xFFB39DDBL).forEach { hex ->
+                listOf(0xFFFFFFFFL, 0xFFFFD54FL, 0xFF80DEEAL, 0xFFFF8A80L, 0xFFB39DDBL).forEach { hex ->
                     Box(
                         modifier = Modifier.size(28.dp).clip(CircleShape)
                             .background(Color(hex))
