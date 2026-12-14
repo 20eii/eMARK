@@ -4118,83 +4118,75 @@ private fun processLogoBitmap(
 ): Bitmap {
     var working = source.copy(Bitmap.Config.ARGB_8888, true)
 
-    // Hapus warna latar berdasarkan warna sudut. Pertahankan perilaku yang sudah
-    // terbukti bekerja pada foto uji; piksel transparan tetap transparan.
     if (removeBg) {
         val w = working.width
         val h = working.height
         val pixels = IntArray(w * h)
         working.getPixels(pixels, 0, w, 0, 0, w, h)
-        val corners = listOf(
-            pixels[0],
-            pixels[w - 1],
-            pixels[(h - 1) * w],
-            pixels[h * w - 1]
-        ).filter { android.graphics.Color.alpha(it) > 128 }
-
+        val corners = intArrayOf(pixels[0], pixels[w - 1], pixels[(h - 1) * w], pixels[h * w - 1])
+            .filter { android.graphics.Color.alpha(it) > 128 }
         if (corners.isNotEmpty()) {
-            val cr = corners.map { android.graphics.Color.red(it) }.average().roundToInt()
-            val cg = corners.map { android.graphics.Color.green(it) }.average().roundToInt()
-            val cb = corners.map { android.graphics.Color.blue(it) }.average().roundToInt()
+            val br = corners.map { android.graphics.Color.red(it) }.average().roundToInt()
+            val bg = corners.map { android.graphics.Color.green(it) }.average().roundToInt()
+            val bb = corners.map { android.graphics.Color.blue(it) }.average().roundToInt()
             for (i in pixels.indices) {
                 val p = pixels[i]
-                if (android.graphics.Color.alpha(p) <= 8) continue
-                val diff = abs(android.graphics.Color.red(p) - cr) +
-                    abs(android.graphics.Color.green(p) - cg) +
-                    abs(android.graphics.Color.blue(p) - cb)
-                if (diff < 75) pixels[i] = android.graphics.Color.TRANSPARENT
+                if (android.graphics.Color.alpha(p) == 0) continue
+                val distance = abs(android.graphics.Color.red(p) - br) +
+                    abs(android.graphics.Color.green(p) - bg) +
+                    abs(android.graphics.Color.blue(p) - bb)
+                if (distance < 75) pixels[i] = android.graphics.Color.TRANSPARENT
             }
             working.setPixels(pixels, 0, w, 0, 0, w, h)
         }
     }
 
-    // Terapkan rounded pada alpha gambar terlebih dahulu. Outline dibuat dari
-    // alpha hasil akhir ini agar sudut outline selalu sama dengan sudut gambar.
     if (roundedCorners) {
         val rounded = Bitmap.createBitmap(working.width, working.height, Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(rounded)
-        val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val mask = Paint(Paint.ANTI_ALIAS_FLAG)
         val radius = min(working.width, working.height) * 0.18f
-        canvas.drawRoundRect(
-            RectF(0f, 0f, working.width.toFloat(), working.height.toFloat()),
-            radius,
-            radius,
-            maskPaint
-        )
-        maskPaint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-        canvas.drawBitmap(working, 0f, 0f, maskPaint)
-        maskPaint.xfermode = null
+        canvas.drawRoundRect(RectF(0f, 0f, working.width.toFloat(), working.height.toFloat()), radius, radius, mask)
+        mask.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+        canvas.drawBitmap(working, 0f, 0f, mask)
+        mask.xfermode = null
         working.recycle()
         working = rounded
     }
 
     if (addOutline) {
-        val strokePx = max(2, (min(working.width, working.height) * 0.035f).roundToInt())
-        val pad = strokePx + 2
-        val outlined = Bitmap.createBitmap(
-            working.width + pad * 2,
-            working.height + pad * 2,
-            Bitmap.Config.ARGB_8888
-        )
-        val canvas = android.graphics.Canvas(outlined)
-        val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            colorFilter = PorterDuffColorFilter(android.graphics.Color.WHITE, PorterDuff.Mode.SRC_IN)
+        val stroke = max(2, (min(working.width, working.height) * 0.035f).roundToInt())
+        val pad = stroke + 2
+        val outW = working.width + pad * 2
+        val outH = working.height + pad * 2
+        val alphaMask = Bitmap.createBitmap(outW, outH, Bitmap.Config.ALPHA_8)
+        val maskCanvas = android.graphics.Canvas(alphaMask)
+        val alphaPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            color = android.graphics.Color.WHITE
         }
 
-        // Dilation melingkar: banyak sampel pada keliling menghasilkan kontur
-        // yang halus dan mengikuti seluruh alpha silhouette, termasuk teks.
-        val samples = 48
-        for (i in 0 until samples) {
-            val angle = (2.0 * Math.PI * i / samples)
-            val dx = (kotlin.math.cos(angle) * strokePx).toFloat()
-            val dy = (kotlin.math.sin(angle) * strokePx).toFloat()
-            canvas.drawBitmap(working, pad + dx, pad + dy, outlinePaint)
+        // Build a true alpha silhouette by compositing translated copies.
+        // SRC mode preserves source alpha rather than tinting RGB pixels.
+        val offsets = 96
+        for (i in 0 until offsets) {
+            val angle = (2.0 * Math.PI * i / offsets)
+            val dx = (kotlin.math.cos(angle) * stroke).toFloat()
+            val dy = (kotlin.math.sin(angle) * stroke).toFloat()
+            maskCanvas.drawBitmap(working, pad + dx, pad + dy, alphaPaint)
         }
 
-        // Gambar sumber terakhir agar isi logo tetap tajam di atas outline.
-        canvas.drawBitmap(working, pad.toFloat(), pad.toFloat(), null)
+        val result = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        val resultCanvas = android.graphics.Canvas(result)
+        val whitePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
+        }
+        resultCanvas.drawBitmap(alphaMask, 0f, 0f, whitePaint)
+        whitePaint.xfermode = null
+        resultCanvas.drawBitmap(working, pad.toFloat(), pad.toFloat(), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        alphaMask.recycle()
         working.recycle()
-        working = outlined
+        working = result
     }
 
     return working
