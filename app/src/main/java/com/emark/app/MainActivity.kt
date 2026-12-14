@@ -1975,15 +1975,10 @@ private fun CameraFoundationScreen() {
 
                                     if (countdownIsActive) cancelPhotoCountdown()
                                     if (!useFrontCamera && nightModeEnabled) {
-                                        nightModeEnabled = false
                                         Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
                                     }
-                                    useFrontCamera = !useFrontCamera
-                                    val neutralZoom = 1.0f
-                                    zoomRatio = neutralZoom
-                                    zoomRatioStateHolder.floatValue = neutralZoom
-                                    showZoomDial = false
-                                    zoomPresetsExpanded = false
+                                    // Tombol dan gesture memakai transisi flip 3D yang sama.
+                                    flipCameraTo(!useFrontCamera)
                                 }
                             )
                         }
