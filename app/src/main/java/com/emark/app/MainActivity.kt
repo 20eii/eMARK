@@ -336,7 +336,7 @@ private fun CameraFoundationScreen() {
     val cameraFlipScale = remember { androidx.compose.animation.core.Animatable(1f) }
 
     fun flipCameraTo(targetFront: Boolean) {
-        if (isCameraFlipAnimating || isRecording || targetFront == useFrontCamera) return
+        if (isCameraFlipAnimating || targetFront == useFrontCamera) return
         coroutineScope.launch {
             isCameraFlipAnimating = true
             try {
