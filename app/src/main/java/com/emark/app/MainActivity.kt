@@ -1934,7 +1934,7 @@ private fun CameraFoundationScreen() {
                             cameraPreferences.edit().putBoolean("shutter_sound_enabled", enabled).apply()
                         },
                         tickerConfig = textTickerConfig,
-                        onTickerConfigChange = ::updateTextTicker,
+                        onTickerConfigChange = { updated -> updateTextTicker { updated } },
                         onDismiss = { showSettings = false }
                     )
                 }
@@ -3611,16 +3611,14 @@ private fun AddLogoScreen(
                         color = Color.White.copy(alpha = 0.72f),
                         fontSize = 13.sp
                     )
-                    GlassActionRow(
+                    AddLogoOptionCard(
                         title = "Pilih dari album",
-                        icon = Icons.Rounded.Image,
-                        shape = RoundedCornerShape(18.dp),
+                        iconKind = "image",
                         onClick = { albumLauncher.launch("image/*") }
                     )
-                    GlassActionRow(
+                    AddLogoOptionCard(
                         title = "Hasilkan logo dengan teks",
-                        icon = Icons.Rounded.TextFields,
-                        shape = RoundedCornerShape(18.dp),
+                        iconKind = "text",
                         onClick = { showTextLogoDialog = true }
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
