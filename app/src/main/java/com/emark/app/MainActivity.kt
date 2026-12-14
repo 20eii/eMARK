@@ -1463,11 +1463,9 @@ private fun CameraFoundationScreen() {
                     } else {
                         0.dp
                     }
-                    val previewVerticalOffset by animateDpAsState(
-                        targetValue = -30.dp + ratioAnchorOffset,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        label = "preview_vertical_anchor"
-                    )
+                    // Offset dihitung langsung dari tinggi yang sedang dianimasikan,
+                    // agar tepi atas terkunci tanpa animasi kedua yang tertinggal.
+                    val previewVerticalOffset = -30.dp + ratioAnchorOffset
                     Box(
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
