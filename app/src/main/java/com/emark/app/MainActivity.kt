@@ -1620,6 +1620,7 @@ private fun CameraFoundationScreen() {
                                                 TopCameraIcon(
                                                     kind = "timer",
                                                     active = timerSeconds > 0,
+                                                    valueLabel = timerSeconds.takeIf { it > 0 }?.let { "${it}s" },
                                                     onClick = {
                                                         showSettings = false
                                                         showRatioPopup = false
@@ -1631,6 +1632,7 @@ private fun CameraFoundationScreen() {
                                             TopCameraIcon(
                                                 kind = "flash",
                                                 active = flashMode != "OFF",
+                                                valueLabel = if (flashMode == "AUTO") "A" else null,
                                                 onClick = {
                                                     showSettings = false
                                                     showRatioPopup = false
@@ -1671,7 +1673,7 @@ private fun CameraFoundationScreen() {
                                             ) {
                                                 Text(
                                                     text = photoAspectRatio,
-                                                    color = if (showRatioPopup) AccentYellow else Color.White,
+                                                    color = AccentYellow,
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     maxLines = 1,
@@ -5874,7 +5876,7 @@ private fun TopCameraIcon(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-        Canvas(Modifier.size(if (valueLabel == null) 14.dp else 13.dp)) {
+        Canvas(Modifier.size(if (valueLabel == null) 16.dp else 15.dp)) {
             val w = size.width
             val h = size.height
             val strokeStyle = Stroke(
@@ -5904,7 +5906,8 @@ private fun TopCameraIcon(
                     drawLine(tint, Offset(w * 0.40f, h * 0.08f), Offset(w * 0.60f, h * 0.08f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
                     drawCircle(color = tint, radius = w * 0.35f, center = Offset(w * 0.5f, h * 0.55f), style = strokeStyle)
                     drawLine(color = tint, start = Offset(w * 0.5f, h * 0.55f), end = Offset(w * 0.5f, h * 0.34f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                    drawLine(color = tint, start = Offset(w * 0.5f, h * 0.55f), end = Offset(w * 0.65f, h * 0.63f), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                    drawLine(color = tint, start = Offset(w * 0.5f, h * 0.55f), end = Offset(w * 0.67f, h * 0.65f), strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round)
+                    if (!active) drawLine(tint, Offset(w * 0.12f, h * 0.18f), Offset(w * 0.88f, h * 0.82f), strokeWidth = 1.55.dp.toPx(), cap = StrokeCap.Round)
                 }
                 "flash" -> {
                     val bolt = Path().apply {
@@ -6008,11 +6011,12 @@ private fun TopCameraIcon(
         }
         valueLabel?.let { label ->
             Text(
-                text = "FLASH $label",
+                text = label,
                 color = tint,
-                fontSize = 6.sp,
-                lineHeight = 7.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 7.sp,
+                lineHeight = 8.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.1.sp,
                 maxLines = 1,
                 softWrap = false
             )
