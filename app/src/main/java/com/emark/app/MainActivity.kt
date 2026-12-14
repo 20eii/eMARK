@@ -276,6 +276,7 @@ private data class WatermarkConfig(
     val photoCodeEnabled: Boolean = true
 )
 
+@OptIn(ExperimentalCamera2Interop::class)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
