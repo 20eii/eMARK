@@ -379,15 +379,6 @@ private fun CameraFoundationScreen() {
     val cameraFlipBlur = remember { androidx.compose.animation.core.Animatable(0f) }
     val ratioTransitionBlur = remember { androidx.compose.animation.core.Animatable(0f) }
     var ratioTransitionInitialized by remember { mutableStateOf(false) }
-    LaunchedEffect(photoAspectRatio) {
-        if (!ratioTransitionInitialized) {
-            ratioTransitionInitialized = true
-        } else {
-            ratioTransitionBlur.snapTo(0f)
-            ratioTransitionBlur.animateTo(2.6f, animationSpec = tween(90, easing = FastOutSlowInEasing))
-            ratioTransitionBlur.animateTo(0f, animationSpec = tween(280, easing = FastOutSlowInEasing))
-        }
-    }
 
     val cameraPreferences = remember(context) {
         context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
@@ -444,6 +435,16 @@ private fun CameraFoundationScreen() {
                 ?.let { if (it == "4:3") "3:4" else if (it == "16:9") "9:16" else it } // FIX V3: migrasi rasio lama
                 ?.takeIf { it in listOf("3:4", "9:16", "1:1", "FULL") } ?: "3:4"
         )
+    }
+
+    LaunchedEffect(photoAspectRatio) {
+        if (!ratioTransitionInitialized) {
+            ratioTransitionInitialized = true
+        } else {
+            ratioTransitionBlur.snapTo(0f)
+            ratioTransitionBlur.animateTo(2.6f, animationSpec = tween(90, easing = FastOutSlowInEasing))
+            ratioTransitionBlur.animateTo(0f, animationSpec = tween(280, easing = FastOutSlowInEasing))
+        }
     }
 
     var wmConfig by remember {
