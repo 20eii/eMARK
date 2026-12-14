@@ -313,6 +313,7 @@ private fun CameraFoundationScreen() {
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashMode by remember { mutableStateOf("OFF") }
     var cameraControlsExpanded by remember { mutableStateOf(true) }
+    var activeHeaderControl by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showRatioPopup by remember { mutableStateOf(false) }
     var showTemplateEditor by remember { mutableStateOf(false) }
@@ -1364,9 +1365,16 @@ private fun CameraFoundationScreen() {
                     val frameTopForHeader = (maxHeight - frameHeightForHeader) / 2f
                     val headerHorizontalInset = 12.dp
                     val expandedHeaderWidth = (frameWidthForHeader - headerHorizontalInset * 2 - if (isRecording) 14.dp else 0.dp).coerceAtLeast(0.dp)
+                    val targetHeaderWidth = when {
+                        !cameraControlsExpanded -> 104.dp
+                        activeHeaderControl == "ratio" -> 286.dp
+                        activeHeaderControl == "flash" -> 218.dp
+                        activeHeaderControl == "timer" -> 238.dp
+                        else -> expandedHeaderWidth
+                    }.coerceAtMost(expandedHeaderWidth)
                     val animatedHeaderWidth by animateDpAsState(
-                        targetValue = if (cameraControlsExpanded) expandedHeaderWidth else 104.dp,
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
+                        targetValue = targetHeaderWidth,
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
                         label = "header_width"
                     )
                     Box(
@@ -1428,7 +1436,7 @@ private fun CameraFoundationScreen() {
                                     TopCameraIcon(
                                         kind = "close",
                                         active = false,
-                                        onClick = { cameraControlsExpanded = false }
+                                        onClick = { activeHeaderControl = null; cameraControlsExpanded = false }
                                     )
                                     AnimatedVisibility(
                                         modifier = Modifier.weight(1f),
@@ -1436,112 +1444,143 @@ private fun CameraFoundationScreen() {
                                         enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)),
                                         exit = fadeOut(animationSpec = tween(160, easing = FastOutSlowInEasing))
                                     ) {
-                                        Row(
-                                            horizontalArrangement = Arrangement.SpaceEvenly,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            TopCameraIcon(
-                                                kind = "edit",
-                                                active = showTemplateEditor,
-                                                onClick = {
-                                                    cancelPhotoCountdown()
-                                                    showRatioPopup = false
-                                                    showSettings = false
-
-                                                    templateReturnAspectRatio = photoAspectRatio
-                                                    photoAspectRatio = "FULL"
-                                                    showTemplateEditor = true
-                                                }
-                                            )
+                                        if (activeHeaderControl != null) {
                                             Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
+                                                Text(
+                                                    text = "‹",
+                                                    color = Color.White,
+                                                    fontSize = 25.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    modifier = Modifier.clickable { activeHeaderControl = null }
+                                                )
+                                                val choices = when (activeHeaderControl) {
+                                                    "ratio" -> listOf("3:4", "9:16", "1:1", "FULL")
+                                                    "flash" -> listOf("AUTO", "ON", "OFF")
+                                                    else -> listOf("OFF", "3s", "5s", "10s")
+                                                }
+                                                choices.forEach { choice ->
+                                                    val selected = when (activeHeaderControl) {
+                                                        "ratio" -> photoAspectRatio == choice
+                                                        "flash" -> flashMode == choice
+                                                        else -> timerSeconds.toString() == when (choice) {
+                                                            "OFF" -> "0"
+                                                            else -> choice.removeSuffix("s")
+                                                        }
+                                                    }
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .height(32.dp)
+                                                            .clip(CircleShape)
+                                                            .background(if (selected) AccentYellow else Color.White.copy(alpha = 0.10f))
+                                                            .clickable {
+                                                                when (activeHeaderControl) {
+                                                                    "ratio" -> {
+                                                                        if (selectedMode != "PHOTO") selectedMode = "PHOTO"
+                                                                        photoAspectRatio = choice
+                                                                        cameraPreferences.edit().putString("photo_aspect_ratio", choice).apply()
+                                                                    }
+                                                                    "flash" -> {
+                                                                        if (nightModeEnabled) {
+                                                                            Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
+                                                                        } else if (useFrontCamera || cameraInstance?.cameraInfo?.hasFlashUnit() == false) {
+                                                                            Toast.makeText(context, "Flash tidak tersedia pada kamera ini", Toast.LENGTH_SHORT).show()
+                                                                        } else {
+                                                                            flashMode = choice
+                                                                        }
+                                                                    }
+                                                                    "timer" -> {
+                                                                        timerSeconds = when (choice) {
+                                                                            "3s" -> 3
+                                                                            "5s" -> 5
+                                                                            "10s" -> 10
+                                                                            else -> 0
+                                                                        }
+                                                                        cameraPreferences.edit().putInt("timer_seconds", timerSeconds).apply()
+                                                                    }
+                                                                }
+                                                            },
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            text = choice,
+                                                            color = if (selected) ScreenBlack else Color.White,
+                                                            fontSize = if (choice.length > 3) 9.sp else 11.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            maxLines = 1,
+                                                            softWrap = false
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                TopCameraIcon(
+                                                    kind = "edit",
+                                                    active = showTemplateEditor,
+                                                    onClick = {
+                                                        cancelPhotoCountdown()
+                                                        showRatioPopup = false
+                                                        showSettings = false
+                                                        templateReturnAspectRatio = photoAspectRatio
+                                                        photoAspectRatio = "FULL"
+                                                        showTemplateEditor = true
+                                                    }
+                                                )
                                                 TopCameraIcon(
                                                     kind = "timer",
                                                     active = timerSeconds > 0,
+                                                    valueLabel = if (timerSeconds > 0) "${timerSeconds}s" else null,
+                                                    onClick = { activeHeaderControl = "timer" }
+                                                )
+                                                TopCameraIcon(
+                                                    kind = "flash",
+                                                    active = flashMode != "OFF",
+                                                    valueLabel = flashMode,
+                                                    onClick = { activeHeaderControl = "flash" }
+                                                )
+                                                TopCameraIcon(
+                                                    kind = "night",
+                                                    active = nightModeEnabled,
                                                     onClick = {
-                                                        timerSeconds = when (timerSeconds) {
-                                                            0 -> 3
-                                                            3 -> 5
-                                                            5 -> 10
-                                                            else -> 0
+                                                        when {
+                                                            selectedMode != "PHOTO" -> Toast.makeText(context, "Mode malam hanya tersedia untuk foto", Toast.LENGTH_SHORT).show()
+                                                            useFrontCamera -> Toast.makeText(context, "Mode malam hanya tersedia di kamera belakang", Toast.LENGTH_SHORT).show()
+                                                            nightExtensionAvailable == true -> {
+                                                                if (!nightModeEnabled) flashMode = "OFF"
+                                                                nightModeEnabled = !nightModeEnabled
+                                                            }
+                                                            nightExtensionAvailable == false -> Toast.makeText(context, "Mode malam tidak didukung kamera ini", Toast.LENGTH_SHORT).show()
+                                                            else -> Toast.makeText(context, "Sedang memeriksa dukungan mode malam", Toast.LENGTH_SHORT).show()
                                                         }
-                                                        cameraPreferences.edit()
-                                                            .putInt("timer_seconds", timerSeconds)
-                                                            .apply()
                                                     }
                                                 )
-                                                AnimatedVisibility(
-                                                    visible = timerSeconds > 0,
-                                                    enter = fadeIn() + expandHorizontally(),
-                                                    exit = fadeOut() + shrinkHorizontally()
-                                                ) {
-                                                    Text(
-                                                        text = "${timerSeconds}s",
-                                                        color = AccentYellow,
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.padding(end = 4.dp)
-                                                    )
-                                                }
+                                                TopCameraIcon(
+                                                    kind = "ratio",
+                                                    active = activeHeaderControl == "ratio",
+                                                    valueLabel = photoAspectRatio,
+                                                    onClick = { showSettings = false; showRatioPopup = false; activeHeaderControl = "ratio" }
+                                                )
+                                                TopCameraIcon(
+                                                    kind = "settings",
+                                                    active = showSettings,
+                                                    onClick = {
+                                                        cancelPhotoCountdown()
+                                                        showRatioPopup = false
+                                                        showSettings = !showSettings
+                                                    }
+                                                )
                                             }
-                                            TopCameraIcon(
-                                                kind = "flash",
-                                                active = flashMode != "OFF",
-                                                valueLabel = flashMode,
-                                                onClick = {
-                                                    if (nightModeEnabled) {
-                                                        Toast.makeText(context, "Flash tidak tersedia dalam mode malam", Toast.LENGTH_SHORT).show()
-                                                    } else if (useFrontCamera || cameraInstance?.cameraInfo?.hasFlashUnit() == false) {
-                                                        Toast.makeText(context, "Flash tidak tersedia pada kamera ini", Toast.LENGTH_SHORT).show()
-                                                    } else {
-                                                        flashMode = when (flashMode) {
-                                                            "AUTO" -> "ON"
-                                                            "ON" -> "OFF"
-                                                            else -> "AUTO"
-                                                        }
-                                                        Toast.makeText(context, "Flash: " + when (flashMode) {
-                                                            "AUTO" -> "Auto"; "ON" -> "On"; else -> "Off"
-                                                        }, Toast.LENGTH_SHORT).show()
-                                                    }
-                                                }
-                                            )
-                                            TopCameraIcon(
-                                                kind = "night",
-                                                active = nightModeEnabled,
-                                                onClick = {
-                                                    when {
-                                                        selectedMode != "PHOTO" -> Toast.makeText(context, "Mode malam hanya tersedia untuk foto", Toast.LENGTH_SHORT).show()
-                                                        useFrontCamera -> Toast.makeText(context, "Mode malam hanya tersedia di kamera belakang", Toast.LENGTH_SHORT).show()
-                                                        nightExtensionAvailable == true -> {
-                                                            if (!nightModeEnabled) flashMode = "OFF"
-                                                            nightModeEnabled = !nightModeEnabled
-                                                        }
-                                                        nightExtensionAvailable == false -> Toast.makeText(context, "Mode malam tidak didukung kamera ini", Toast.LENGTH_SHORT).show()
-                                                        else -> Toast.makeText(context, "Sedang memeriksa dukungan mode malam", Toast.LENGTH_SHORT).show()
-                                                    }
-                                                }
-                                            )
-                                            TopCameraIcon(
-                                                kind = "ratio",
-                                                active = showRatioPopup,
-                                                onClick = {
-                                                    showSettings = false
-                                                    showRatioPopup = !showRatioPopup
-                                                }
-                                            )
-                                            TopCameraIcon(
-                                                kind = "settings",
-                                                active = showSettings,
-                                                onClick = {
-                                                    cancelPhotoCountdown()
-                                                    showRatioPopup = false
-
-                                                    showSettings = !showSettings
-                                                }
-                                            )
                                         }
+                                    }
                                     }
                                 } else {
                                     // Pil tertutup: seluruh area ini 1 tombol (teks eMARK ikut ke-tap).
