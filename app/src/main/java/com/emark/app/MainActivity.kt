@@ -1569,7 +1569,9 @@ private fun CameraFoundationScreen() {
                     val capsuleX = expandedCapsuleX
                     val zoomBounds = zoomPresetBoundsInRoot
                     val capsuleY = zoomBounds?.let {
-                        (it.center.y - cameraRootPosition.y).toDp() - capsuleHeight / 2f
+                        with(LocalDensity.current) {
+                            (it.center.y - cameraRootPosition.y).toDp() - capsuleHeight / 2f
+                        }
                     } ?: (maxHeight - 198.dp - capsuleHeight - 5.dp)
                     Box(
                         modifier = Modifier.offset(x = capsuleX, y = capsuleY)
