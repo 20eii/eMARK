@@ -5685,11 +5685,11 @@ private fun TopCameraIcon(
 ) {
     val tint = if (active) AccentYellow else Color.White
 
-    // FIX V4 — PIL eMARK: ikon lama cuma 24dp, rapat 5dp, gampang salah pencet / tidak ke-tap.
-    // Target sentuh sekarang 44dp (ikon gambar tetap 17dp), jadi jari tidak perlu presisi.
+    // Ukuran ikon diselaraskan dengan kapsul preset zoom 28dp agar proporsional.
+    // Area sentuh mengikuti slot kapsul, dengan ikon gambar 14dp.
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(28.dp)
             .clip(CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -5702,7 +5702,7 @@ private fun TopCameraIcon(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-        Canvas(Modifier.size(if (valueLabel == null) 17.dp else 15.dp)) {
+        Canvas(Modifier.size(if (valueLabel == null) 14.dp else 13.dp)) {
             val w = size.width
             val h = size.height
             val strokeStyle = Stroke(
