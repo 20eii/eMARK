@@ -3883,8 +3883,23 @@ private fun LogoStudioScreen(
                 }
 
                 else -> {
-                    // Pilihan warna garis aksen dan simpan logo
-                    Text("Teks Garis Aksen", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    // Judul garis aksen dan tombol simpan di sisi kanan atas kartu
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Teks Garis Aksen", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(BrandBlue)
+                                .clickable(onClick = onSave)
+                                .padding(horizontal = 17.dp, vertical = 9.dp)
+                        ) {
+                            Text("SIMPAN", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -3904,16 +3919,6 @@ private fun LogoStudioScreen(
                                     CanvasGlyph(kind = "check", color = Color.White, size = 15)
                                 }
                             }
-                        }
-                        Spacer(modifier = Modifier.weight(1f))
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(BrandBlue)
-                                .clickable(onClick = onSave)
-                                .padding(horizontal = 17.dp, vertical = 10.dp)
-                        ) {
-                            Text("SIMPAN", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
 
