@@ -1981,6 +1981,7 @@ private fun CameraFoundationScreen() {
                                     // Menutup popup tidak ikut meruntuhkan kapsul eMARK.
                                     showRatioPopup = false
                                     showFlashPopup = false
+                                    showTimerPopup = false
                                 } else {
                                     showSettings = false
 
