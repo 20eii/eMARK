@@ -331,9 +331,10 @@ private fun CameraFoundationScreen() {
         context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
     }
     val cameraSettingsStore = remember(context) { CameraSettingsDataStore(context) }
-    val persistedCameraSettings by cameraSettingsStore.settings
-        .map<PersistedCameraSettings, PersistedCameraSettings?> { it }
-        .collectAsState(initial = null)
+    val persistedCameraSettingsFlow = remember(cameraSettingsStore) {
+        cameraSettingsStore.settings.map<PersistedCameraSettings, PersistedCameraSettings?> { it }
+    }
+    val persistedCameraSettings by persistedCameraSettingsFlow.collectAsState(initial = null)
     var gridEnabled by remember {
         mutableStateOf(cameraPreferences.getBoolean("grid_enabled", false))
     }
