@@ -436,14 +436,23 @@ private fun CameraFoundationScreen() {
                 ?.takeIf { it in listOf("3:4", "9:16", "1:1", "FULL") } ?: "3:4"
         )
     }
+    var previousPreviewRatio by remember { mutableStateOf(photoAspectRatio) }
+    var topAnchoredRatioTransition by remember { mutableStateOf(false) }
 
     LaunchedEffect(photoAspectRatio) {
         if (!ratioTransitionInitialized) {
             ratioTransitionInitialized = true
+            previousPreviewRatio = photoAspectRatio
         } else {
+            topAnchoredRatioTransition =
+                previousPreviewRatio in listOf("9:16", "3:4") &&
+                photoAspectRatio in listOf("9:16", "3:4")
+            previousPreviewRatio = photoAspectRatio
             ratioTransitionBlur.snapTo(0f)
             ratioTransitionBlur.animateTo(2.6f, animationSpec = tween(90, easing = FastOutSlowInEasing))
             ratioTransitionBlur.animateTo(0f, animationSpec = tween(280, easing = FastOutSlowInEasing))
+            delay(320L)
+            topAnchoredRatioTransition = false
         }
     }
 
@@ -1447,10 +1456,22 @@ private fun CameraFoundationScreen() {
                         animationSpec = tween(320, easing = FastOutSlowInEasing),
                         label = "preview_ratio_height"
                     )
+                    // 9:16 <-> 3:4 menjaga tepi atas tetap; kompensasi bergerak
+                    // seiring animasi tinggi. Rasio lain tetap resize dari titik tengah.
+                    val ratioAnchorOffset = if (topAnchoredRatioTransition) {
+                        (targetFrameHeight - frameHeight) / 2f
+                    } else {
+                        0.dp
+                    }
+                    val previewVerticalOffset by animateDpAsState(
+                        targetValue = -30.dp + ratioAnchorOffset,
+                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                        label = "preview_vertical_anchor"
+                    )
                     Box(
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
-                            .offset(y = -30.dp)
+                            .offset(y = previewVerticalOffset)
                             .clip(RoundedCornerShape(28.dp))
                             .blur((cameraFlipBlur.value + ratioTransitionBlur.value).dp)
                             .graphicsLayer {
