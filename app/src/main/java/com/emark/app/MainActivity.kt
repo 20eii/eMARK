@@ -37,7 +37,6 @@ import android.provider.MediaStore
 import android.util.Rational
 import android.view.Surface
 import android.util.Size
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -322,6 +321,29 @@ private fun CameraFoundationScreen() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
+    var islandNotice by remember { mutableStateOf<String?>(null) }
+    var islandNoticeKind by remember { mutableStateOf("INFO") }
+    fun showIslandNotice(message: String) {
+        islandNoticeKind = when {
+            message.contains("gagal", ignoreCase = true) ||
+                message.contains("tidak dapat", ignoreCase = true) ||
+                message.contains("izin", ignoreCase = true) ||
+                message.contains("belum tersedia", ignoreCase = true) -> "ERROR"
+            message.contains("tidak didukung", ignoreCase = true) ||
+                message.contains("tanpa suara", ignoreCase = true) ||
+                message.contains("dimatikan", ignoreCase = true) -> "WARNING"
+            message.contains("tersimpan", ignoreCase = true) ||
+                message.contains("diperbarui", ignoreCase = true) -> "SUCCESS"
+            else -> "INFO"
+        }
+        islandNotice = message
+    }
+    LaunchedEffect(islandNotice) {
+        if (islandNotice != null) {
+            delay(2600L)
+            islandNotice = null
+        }
+    }
 
     var granted by remember {
         mutableStateOf(
@@ -623,7 +645,7 @@ private fun CameraFoundationScreen() {
     ) { isGranted ->
         audioGranted = isGranted
         if (!isGranted) {
-            Toast.makeText(context, "Video akan direkam tanpa suara", Toast.LENGTH_SHORT).show()
+            showIslandNotice("Video akan direkam tanpa suara")
         }
     }
 
@@ -650,9 +672,9 @@ private fun CameraFoundationScreen() {
                             altitudeText = locationData.altitude
                         )
                     }
-                    Toast.makeText(context, "Data GPS dan watermark diperbarui", Toast.LENGTH_SHORT).show()
+                    showIslandNotice("Data GPS dan watermark diperbarui")
                 } else {
-                    Toast.makeText(context, "Lokasi belum tersedia. Aktifkan GPS dan coba lagi.", Toast.LENGTH_LONG).show()
+                    showIslandNotice("Lokasi belum tersedia. Aktifkan GPS dan coba lagi.")
                 }
             } finally {
                 isFetchingLocation = false
@@ -666,7 +688,7 @@ private fun CameraFoundationScreen() {
         if (permissions.values.any { it }) {
             loadAndApplyLocation()
         } else {
-            Toast.makeText(context, "Izin lokasi diperlukan untuk watermark GPS", Toast.LENGTH_LONG).show()
+            showIslandNotice("Izin lokasi diperlukan untuk watermark GPS")
         }
     }
 
@@ -907,7 +929,7 @@ private fun CameraFoundationScreen() {
                         return true
                     } catch (exception: Exception) {
                         cameraInstance = null
-                        Toast.makeText(context, "Kamera gagal diaktifkan: ${exception.localizedMessage}", Toast.LENGTH_LONG).show()
+                        showIslandNotice("Kamera gagal diaktifkan: ${exception.localizedMessage}")
                         return false
                     }
                 }
@@ -932,13 +954,13 @@ private fun CameraFoundationScreen() {
                             }
                             if (!portraitBokehActive) {
                                 bindCamera(baseSelector)
-                                Toast.makeText(context, "Bokeh tidak didukung kamera ini. Portrait memakai kamera standar.", Toast.LENGTH_SHORT).show()
+                                showIslandNotice("Bokeh tidak didukung kamera ini. Portrait memakai kamera standar.")
                             }
                         } catch (_: Exception) {
                             portraitBokehAvailable = false
                             portraitBokehActive = false
                             bindCamera(baseSelector)
-                            Toast.makeText(context, "Efek bokeh tidak tersedia. Portrait memakai kamera standar.", Toast.LENGTH_SHORT).show()
+                            showIslandNotice("Efek bokeh tidak tersedia. Portrait memakai kamera standar.")
                         }
                     }, mainExecutor)
                 } else if (selectedMode == "PHOTO" && !useFrontCamera) {
@@ -957,7 +979,7 @@ private fun CameraFoundationScreen() {
                             } else {
                                 if (nightModeEnabled && !available) {
                                     nightModeEnabled = false
-                                    Toast.makeText(context, "Mode malam tidak didukung kamera ini", Toast.LENGTH_SHORT).show()
+                                    showIslandNotice("Mode malam tidak didukung kamera ini")
                                 }
                                 bindCamera(baseSelector)
                             }
@@ -965,7 +987,7 @@ private fun CameraFoundationScreen() {
                             nightExtensionAvailable = false
                             if (nightModeEnabled) {
                                 nightModeEnabled = false
-                                Toast.makeText(context, "Mode malam tidak tersedia: ${exception.localizedMessage}", Toast.LENGTH_SHORT).show()
+                                showIslandNotice("Mode malam tidak tersedia: ${exception.localizedMessage}")
                             }
                             bindCamera(baseSelector)
                         }
@@ -978,7 +1000,7 @@ private fun CameraFoundationScreen() {
                 }
             } catch (exception: Exception) {
                 cameraInstance = null
-                Toast.makeText(context, "Kamera gagal diinisialisasi: ${exception.localizedMessage}", Toast.LENGTH_LONG).show()
+                showIslandNotice("Kamera gagal diinisialisasi: ${exception.localizedMessage}")
             }
         }, mainExecutor)
     }
@@ -1079,11 +1101,11 @@ private fun CameraFoundationScreen() {
                                 coroutineScope.launch {
                                     latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
                                 }
-                                Toast.makeText(context, "Foto tersimpan", Toast.LENGTH_SHORT).show()
+                                showIslandNotice("Foto tersimpan")
                             }
                             override fun onError(exception: ImageCaptureException) {
                                 isCapturingPhoto = false
-                                Toast.makeText(context, "Gagal mengambil foto", Toast.LENGTH_SHORT).show()
+                                showIslandNotice("Gagal mengambil foto")
                             }
                         }
                     )
@@ -1121,9 +1143,9 @@ private fun CameraFoundationScreen() {
                                     if (savedUri != null) {
                                         latestMediaUri = savedUri
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
-                                        Toast.makeText(context, "Foto dengan watermark tersimpan", Toast.LENGTH_SHORT).show()
+                                        showIslandNotice("Foto dengan watermark tersimpan")
                                     } else {
-                                        Toast.makeText(context, "Gagal menyimpan foto watermark", Toast.LENGTH_SHORT).show()
+                                        showIslandNotice("Gagal menyimpan foto watermark")
                                     }
                                 } finally {
                                     isCapturingPhoto = false
@@ -1133,13 +1155,13 @@ private fun CameraFoundationScreen() {
                         override fun onError(exception: ImageCaptureException) {
                             tempFile.delete()
                             isCapturingPhoto = false
-                            Toast.makeText(context, "Gagal mengambil foto", Toast.LENGTH_SHORT).show()
+                            showIslandNotice("Gagal mengambil foto")
                         }
                     }
                 )
             } catch (exception: Exception) {
                 isCapturingPhoto = false
-                Toast.makeText(context, "Gagal menyiapkan foto: ${exception.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
+                showIslandNotice("Gagal menyiapkan foto: ${exception.localizedMessage ?: "unknown error"}")
             }
         }
     }
@@ -1191,7 +1213,7 @@ private fun CameraFoundationScreen() {
         if (isPreparingVideo) return
         val vidCap = videoCapture
         if (vidCap == null) {
-            Toast.makeText(context, "Kamera video sedang disiapkan. Coba lagi.", Toast.LENGTH_SHORT).show()
+            showIslandNotice("Kamera video sedang disiapkan. Coba lagi.")
             return
         }
         isPreparingVideo = true
@@ -1230,13 +1252,9 @@ private fun CameraFoundationScreen() {
                                         }
                                         latestMediaUri = savedUri
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
-                                        Toast.makeText(context, "Video tersimpan", Toast.LENGTH_LONG).show()
+                                        showIslandNotice("Video tersimpan")
                                     } catch (exception: Exception) {
-                                        Toast.makeText(
-                                            context,
-                                            "Gagal menyimpan video: ${exception.localizedMessage ?: exception.javaClass.simpleName}",
-                                            Toast.LENGTH_LONG
-                                        ).show()
+                                        showIslandNotice("Gagal menyimpan video: ${exception.localizedMessage ?: exception.javaClass.simpleName}")
                                     } finally {
                                         file.delete()
                                     }
@@ -1244,7 +1262,7 @@ private fun CameraFoundationScreen() {
                             } else {
                                 file.delete()
                                 val reason = event.cause?.localizedMessage ?: "kode ${event.error}"
-                                Toast.makeText(context, "Perekaman gagal: $reason", Toast.LENGTH_LONG).show()
+                                showIslandNotice("Perekaman gagal: $reason")
                             }
                         }
                     }
@@ -1255,7 +1273,7 @@ private fun CameraFoundationScreen() {
                 isRecording = false
                 isRecordingPaused = false
                 isPreparingVideo = false
-                Toast.makeText(context, "Tidak dapat memulai video: ${exception.localizedMessage ?: "kamera tidak siap"}", Toast.LENGTH_LONG).show()
+                showIslandNotice("Tidak dapat memulai video: ${exception.localizedMessage ?: "kamera tidak siap"}")
             }
         }
     }
@@ -1282,14 +1300,14 @@ private fun CameraFoundationScreen() {
         try {
             context.startActivity(intent)
         } catch (_: Exception) {
-            Toast.makeText(context, "Tidak ada aplikasi galeri yang tersedia", Toast.LENGTH_SHORT).show()
+            showIslandNotice("Tidak ada aplikasi galeri yang tersedia")
         }
     }
 
     fun editLatestMedia() {
         val uri = latestMediaUri
         if (uri == null) {
-            Toast.makeText(context, "Belum ada media untuk diedit", Toast.LENGTH_SHORT).show()
+            showIslandNotice("Belum ada media untuk diedit")
             return
         }
 
@@ -1303,7 +1321,7 @@ private fun CameraFoundationScreen() {
         try {
             context.startActivity(Intent.createChooser(editIntent, "Edit media eMARK"))
         } catch (_: Exception) {
-            Toast.makeText(context, "Aplikasi editor eksternal tidak tersedia. Membuka media untuk ditinjau.", Toast.LENGTH_SHORT).show()
+            showIslandNotice("Aplikasi editor eksternal tidak tersedia. Membuka media untuk ditinjau.")
             openGallery()
         }
     }
@@ -1342,7 +1360,7 @@ private fun CameraFoundationScreen() {
                             showAddLogoScreen = false
                             showLogoStudio = true
                         } else {
-                            Toast.makeText(context, "Gagal memuat gambar logo", Toast.LENGTH_SHORT).show()
+                            showIslandNotice("Gagal memuat gambar logo")
                         }
                     }
                 },
@@ -1493,7 +1511,7 @@ private fun CameraFoundationScreen() {
                                                 if (!isRecording) {
                                                     val modes = listOf("VIDEO", "PHOTO", "PORTRAIT")
                                                     val currentIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
-                                                    val nextIndex = (currentIndex + if (horizontalDistance < 0f) 1 else -1)
+                                                    val nextIndex = (currentIndex + if (horizontalDistance > 0f) 1 else -1)
                                                         .coerceIn(0, modes.lastIndex)
                                                     val nextMode = modes[nextIndex]
                                                     if (nextMode != selectedMode) {
@@ -1502,7 +1520,7 @@ private fun CameraFoundationScreen() {
                                                             showRatioPopup = false
                                                             if (nightModeEnabled) {
                                                                 nightModeEnabled = false
-                                                                Toast.makeText(context, "Mode malam dimatikan", Toast.LENGTH_SHORT).show()
+                                                                showIslandNotice("Mode malam dimatikan")
                                                             }
                                                         }
                                                         selectedMode = nextMode
@@ -1713,8 +1731,8 @@ private fun CameraFoundationScreen() {
                                             Box(Modifier.offset(x = (iw + gap) * anim).size(iw, 36.dp).clip(CircleShape).softGlassYellowIndicator())
                                             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
                                                 opts.forEach { opt -> Box(Modifier.size(iw,36.dp).clip(CircleShape).clickable(interactionSource=remember{MutableInteractionSource()},indication=ripple(bounded=true)){
-                                                    when { nightModeEnabled -> Toast.makeText(context,"Flash tidak tersedia dalam mode malam",Toast.LENGTH_SHORT).show()
-                                                        useFrontCamera || cameraInstance?.cameraInfo?.hasFlashUnit()==false -> Toast.makeText(context,"Flash tidak tersedia pada kamera ini",Toast.LENGTH_SHORT).show()
+                                                    when { nightModeEnabled -> showIslandNotice("Flash tidak tersedia dalam mode malam")
+                                                        useFrontCamera || cameraInstance?.cameraInfo?.hasFlashUnit()==false -> showIslandNotice("Flash tidak tersedia pada kamera ini")
                                                         else -> flashMode=opt }
                                                 },contentAlignment=Alignment.Center){ Text(opt,color=if(flashMode==opt) ScreenBlack else Color.White.copy(alpha=.88f),fontSize=11.sp,fontWeight=FontWeight.Bold) } }
                                             }
@@ -1752,11 +1770,11 @@ private fun CameraFoundationScreen() {
                                         TopCameraIcon("timer",timerSeconds>0,timerSeconds.takeIf{it>0}?.let{"${it}s"}){showSettings=false;showRatioPopup=false;showFlashPopup=false;showTimerPopup=true}
                                         TopCameraIcon("flash",flashMode!="OFF",if(flashMode=="AUTO")"AUTO" else if(flashMode=="ON")"ON" else null){showSettings=false;showRatioPopup=false;showTimerPopup=false;showFlashPopup=true}
                                         TopCameraIcon("night",nightModeEnabled){
-                                            when { selectedMode!="PHOTO"->Toast.makeText(context,"Mode malam hanya tersedia untuk foto",Toast.LENGTH_SHORT).show()
-                                                useFrontCamera->Toast.makeText(context,"Mode malam hanya tersedia di kamera belakang",Toast.LENGTH_SHORT).show()
+                                            when { selectedMode!="PHOTO"->showIslandNotice("Mode malam hanya tersedia untuk foto")
+                                                useFrontCamera->showIslandNotice("Mode malam hanya tersedia di kamera belakang")
                                                 nightExtensionAvailable==true->{if(!nightModeEnabled)flashMode="OFF";nightModeEnabled=!nightModeEnabled}
-                                                nightExtensionAvailable==false->Toast.makeText(context,"Mode malam tidak didukung kamera ini",Toast.LENGTH_SHORT).show()
-                                                else->Toast.makeText(context,"Sedang memeriksa dukungan mode malam",Toast.LENGTH_SHORT).show() }
+                                                nightExtensionAvailable==false->showIslandNotice("Mode malam tidak didukung kamera ini")
+                                                else->showIslandNotice("Sedang memeriksa dukungan mode malam") }
                                         }
                                         Box(Modifier.size(28.dp).clip(CircleShape).clickable(interactionSource=remember{MutableInteractionSource()},indication=ripple(bounded=true)){
                                             showSettings=false;showFlashPopup=false;showTimerPopup=false;showRatioPopup=true
@@ -1897,13 +1915,13 @@ private fun CameraFoundationScreen() {
                                 ModeSelectorLiquidGlass(
                                     selectedMode = selectedMode,
                                     onModeSelected = {
-                                        if (isRecording) { Toast.makeText(context, "Hentikan rekaman dulu sebelum ganti mode", Toast.LENGTH_SHORT).show(); return@ModeSelectorLiquidGlass }
+                                        if (isRecording) { showIslandNotice("Hentikan rekaman dulu sebelum ganti mode"); return@ModeSelectorLiquidGlass }
                                         if (countdownIsActive) cancelPhotoCountdown()
                                         if (it != "PHOTO") {
                                             showRatioPopup = false
                                             if (nightModeEnabled) {
                                                 nightModeEnabled = false
-                                                Toast.makeText(context, "Mode malam dimatikan", Toast.LENGTH_SHORT).show()
+                                                showIslandNotice("Mode malam dimatikan")
                                             }
                                         }
                                         selectedMode = it
@@ -1954,7 +1972,7 @@ private fun CameraFoundationScreen() {
                                 onClick = {
                                     if (countdownIsActive) cancelPhotoCountdown()
                                     if (!useFrontCamera && nightModeEnabled) {
-                                        Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
+                                        showIslandNotice("Mode malam dimatikan untuk kamera depan")
                                     }
                                     flipCameraTo(!useFrontCamera)
                                 }
@@ -2013,6 +2031,50 @@ private fun CameraFoundationScreen() {
                 }
 
                 // Overlay Editor Template Watermark (seperti layar "Edit template" dengan pratinjau di atas)
+                AnimatedVisibility(
+                    visible = islandNotice != null,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(40f)
+                        .statusBarsPadding()
+                        .padding(top = 8.dp, start = 22.dp, end = 22.dp),
+                    enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(220, easing = FastOutSlowInEasing)) + expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + shrinkVertically(animationSpec = tween(180))
+                ) {
+                    val noticeColor = when (islandNoticeKind) {
+                        "SUCCESS" -> Color(0xFF35C879)
+                        "WARNING" -> Color(0xFFFFC247)
+                        "ERROR" -> Color(0xFFFF5A62)
+                        else -> Color(0xFF70B7FF)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .widthIn(min = 150.dp, max = 320.dp)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(Color(0xF0181A1F))
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp))
+                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(noticeColor)
+                        )
+                        Text(
+                            text = islandNotice.orEmpty(),
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
                 AnimatedVisibility(
                     visible = showTemplateEditor,
                     modifier = Modifier.fillMaxSize().zIndex(15f),
