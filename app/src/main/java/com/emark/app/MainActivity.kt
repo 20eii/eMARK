@@ -1536,6 +1536,11 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier.offset(x = capsuleX, y = maxHeight - 198.dp - capsuleHeight - 5.dp)
                             .width(capsuleWidth).height(if (isRecording) 0.dp else capsuleHeight).zIndex(10f)
                             .onGloballyPositioned { headerBoundsInRoot = it.boundsInRoot() }
+                            .clickable(
+                                enabled = !cameraControlsExpanded,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(bounded = true)
+                            ) { cameraControlsExpanded = true }
                             .clip(RoundedCornerShape(50)).background(Color(0xFF2C2C2E), RoundedCornerShape(50))
                     ) {
                         androidx.compose.animation.AnimatedContent(
