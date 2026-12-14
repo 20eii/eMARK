@@ -1506,13 +1506,13 @@ private fun CameraFoundationScreen() {
                     val headerHorizontalInset = 12.dp
                     val expandedHeaderWidth = (frameWidthForHeader - headerHorizontalInset * 2 - if (isRecording) 14.dp else 0.dp).coerceAtLeast(0.dp)
                     val animatedHeaderWidth by animateDpAsState(
-                        targetValue = if (cameraControlsExpanded) expandedHeaderWidth else 104.dp,
+                        targetValue = if (cameraControlsExpanded) expandedHeaderWidth else 84.dp,
                         animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
                         label = "header_width"
                     )
                     Box(
                         modifier = Modifier
-                            .offset(x = frameLeftForHeader + headerHorizontalInset, y = frameTopForHeader + 12.dp)
+                            .offset(x = frameLeftForHeader + headerHorizontalInset, y = maxHeight - 198.dp - 28.dp)
                             .width(animatedHeaderWidth)
                             .zIndex(10f)
                             .onGloballyPositioned { headerBoundsInRoot = it.boundsInRoot() }
@@ -1530,7 +1530,7 @@ private fun CameraFoundationScreen() {
                         Box(
                             modifier = Modifier
                                 .offset(x = animatedHeaderOffset)
-                                .height(if (isRecording) 0.dp else 44.dp)
+                                .height(if (isRecording) 0.dp else 28.dp)
                                 .fillMaxWidth()
                                 .clipToBounds()
                                 .animateContentSize(
@@ -1703,7 +1703,7 @@ private fun CameraFoundationScreen() {
                                             text = "eMARK",
                                             modifier = Modifier.fillMaxWidth(),
                                             color = Color.White,
-                                            fontSize = 23.sp,
+                                            fontSize = 15.sp,
                                             fontWeight = FontWeight.Black,
                                             letterSpacing = 0.2.sp,
                                             textAlign = TextAlign.Center,
@@ -1878,7 +1878,7 @@ private fun CameraFoundationScreen() {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             AnimatedVisibility(
-                                visible = showZoomDial,
+                                visible = showZoomDial && !cameraControlsExpanded,
                                 enter = fadeIn() + scaleIn(initialScale = 0.92f),
                                 exit = fadeOut() + scaleOut(targetScale = 0.92f)
                             ) {
@@ -1894,23 +1894,29 @@ private fun CameraFoundationScreen() {
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
-                            ZoomPresetSelector(
-                                zoomRatio = zoomRatio,
-                                minZoom = minZoom,
-                                maxZoom = maxZoom,
-                                expanded = zoomPresetsExpanded,
-                                onExpandedChange = { zoomPresetsExpanded = it },
-                                onPresetSelected = { zoomRatio = it.coerceIn(minZoom, maxZoom) },
-                                onZoomDrag = { dragAmount ->
-                                    val range = (maxZoom - minZoom).coerceAtLeast(0.1f)
-                                    zoomRatio = (zoomRatio + (dragAmount / 220f) * range).coerceIn(minZoom, maxZoom)
-                                },
-                                onOpenDial = { showZoomDial = true },
-                                onCloseDial = { showZoomDial = false },
-                                modifier = Modifier
-                                    .padding(bottom = 2.dp)
-                                    .onGloballyPositioned { zoomPresetBoundsInRoot = it.boundsInRoot() }
-                            )
+                            AnimatedVisibility(
+                                visible = !cameraControlsExpanded,
+                                enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.96f),
+                                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.96f)
+                            ) {
+                                ZoomPresetSelector(
+                                    zoomRatio = zoomRatio,
+                                    minZoom = minZoom,
+                                    maxZoom = maxZoom,
+                                    expanded = zoomPresetsExpanded,
+                                    onExpandedChange = { zoomPresetsExpanded = it },
+                                    onPresetSelected = { zoomRatio = it.coerceIn(minZoom, maxZoom) },
+                                    onZoomDrag = { dragAmount ->
+                                        val range = (maxZoom - minZoom).coerceAtLeast(0.1f)
+                                        zoomRatio = (zoomRatio + (dragAmount / 220f) * range).coerceIn(minZoom, maxZoom)
+                                    },
+                                    onOpenDial = { showZoomDial = true },
+                                    onCloseDial = { showZoomDial = false },
+                                    modifier = Modifier
+                                        .padding(bottom = 2.dp)
+                                        .onGloballyPositioned { zoomPresetBoundsInRoot = it.boundsInRoot() }
+                                )
+                            }
                         }
 
                         Column(
