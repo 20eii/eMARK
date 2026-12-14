@@ -1581,7 +1581,6 @@ private fun CameraFoundationScreen() {
                                             }
                                         }
                                     }
-                                    }
                                 } else {
                                     // Pil tertutup: seluruh area ini 1 tombol (teks eMARK ikut ke-tap).
                                     Box(
