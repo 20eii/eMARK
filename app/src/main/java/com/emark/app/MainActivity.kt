@@ -4737,9 +4737,14 @@ private fun savePhotoWithWatermarkTemplate(
     canvas.drawRect(0f, h * 0.74f, w, h, scrimPaint)
 
     val localeId = Locale("id", "ID")
-    val timeStr = SimpleDateFormat("HH:mm", localeId).format(captureDate)
-    val dateStr = SimpleDateFormat("dd MMMM yyyy", localeId).format(captureDate)
-    val dayStr = SimpleDateFormat("EEEE", localeId).format(captureDate)
+    fun formatWatermarkText(value: String): String = when (config.textCase) {
+        "UPPER" -> value.uppercase(localeId)
+        "LOWER" -> value.lowercase(localeId)
+        else -> value
+    }
+    val timeStr = formatWatermarkText(SimpleDateFormat("HH:mm", localeId).format(captureDate))
+    val dateStr = formatWatermarkText(SimpleDateFormat("dd MMMM yyyy", localeId).format(captureDate))
+    val dayStr = formatWatermarkText(SimpleDateFormat("EEEE", localeId).format(captureDate))
 
     // Siapkan logo jika aktif
     var scaledLogo: Bitmap? = null
@@ -4782,7 +4787,7 @@ private fun savePhotoWithWatermarkTemplate(
     val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.WHITE
         textSize = (shortSide * 0.026f * config.textSizeScale).coerceIn(16f, 72f)
-        typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", if (config.textWeight == "NORMAL") Typeface.NORMAL else Typeface.BOLD); "MONO" -> Typeface.create("monospace", if (config.textWeight == "NORMAL") Typeface.NORMAL else Typeface.BOLD); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.BOLD_ITALIC; else -> Typeface.BOLD }) }
+        typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); "MONO" -> Typeface.create("monospace", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }) }
         color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
         setShadowLayer(6f, 0f, 2f, shadowColor)
     }
@@ -4826,7 +4831,7 @@ private fun savePhotoWithWatermarkTemplate(
         }
         canvas.drawPath(checkPath, shieldPaint)
 
-        canvas.drawText("Kode Foto: $photoCode", margin + iconSize + shortSide * 0.012f, textY, codePaint)
+        canvas.drawText(formatWatermarkText("Kode Foto: $photoCode"), margin + iconSize + shortSide * 0.012f, textY, codePaint)
         cursorBottomY -= textH + shortSide * 0.014f
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.argb(140, 255, 255, 255)
@@ -4873,23 +4878,23 @@ private fun savePhotoWithWatermarkTemplate(
             config.weatherText.takeIf { config.weatherEnabled && it.isNotBlank() },
             config.altitudeText.takeIf { config.altitudeEnabled && it.isNotBlank() }?.let { "Alt: $it" }
         ).joinToString(" • ")
-        drawWrappedLine(extra, codePaint)
+        drawWrappedLine(formatWatermarkText(extra), codePaint)
     }
 
     if (config.coordEnabled) {
-        drawWrappedLine("Koordinat: ${config.coordText}", codePaint)
+        drawWrappedLine(formatWatermarkText("Koordinat: ${config.coordText}"), codePaint)
     }
 
     if (config.addressEnabled) {
-        drawWrappedLine(config.addressText, bodyPaint)
+        drawWrappedLine(formatWatermarkText(config.addressText), bodyPaint)
     }
 
     if (config.nameEnabled) {
-        drawWrappedLine(config.nameText, bodyPaint)
+        drawWrappedLine(formatWatermarkText(config.nameText), bodyPaint)
     }
 
     if (config.companyEnabled) {
-        drawWrappedLine(config.companyText, bodyPaint)
+        drawWrappedLine(formatWatermarkText(config.companyText), bodyPaint)
     }
 
     if (config.timeEnabled) {
