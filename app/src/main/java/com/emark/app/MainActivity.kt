@@ -120,6 +120,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -334,6 +335,7 @@ private fun CameraFoundationScreen() {
     var isCameraFlipAnimating by remember { mutableStateOf(false) }
     val cameraFlipRotation = remember { androidx.compose.animation.core.Animatable(0f) }
     val cameraFlipScale = remember { androidx.compose.animation.core.Animatable(1f) }
+    val cameraFlipBlur = remember { androidx.compose.animation.core.Animatable(0f) }
 
     val cameraPreferences = remember(context) {
         context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
@@ -464,6 +466,11 @@ private fun CameraFoundationScreen() {
             try {
                 cameraFlipRotation.snapTo(0f)
                 cameraFlipScale.snapTo(1f)
+                cameraFlipBlur.snapTo(0f)
+                coroutineScope.launch {
+                    cameraFlipBlur.animateTo(6f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                    cameraFlipBlur.animateTo(0f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                }
                 cameraFlipScale.animateTo(0.88f, animationSpec = tween(180, easing = FastOutSlowInEasing))
                 cameraFlipRotation.animateTo(90f, animationSpec = tween(180, easing = FastOutSlowInEasing))
                 if (targetFront && nightModeEnabled) nightModeEnabled = false
@@ -480,6 +487,7 @@ private fun CameraFoundationScreen() {
             } finally {
                 cameraFlipRotation.snapTo(0f)
                 cameraFlipScale.snapTo(1f)
+                cameraFlipBlur.snapTo(0f)
                 isCameraFlipAnimating = false
             }
         }
@@ -1359,8 +1367,9 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
                             .clip(RoundedCornerShape(28.dp))
+                            .blur(cameraFlipBlur.value.dp)
                             .graphicsLayer {
-                                rotationY = cameraFlipRotation.value
+                                rotationX = cameraFlipRotation.value
                                 val density = this.density
                                 cameraDistance = 12f * density
                                 scaleX = cameraFlipScale.value
