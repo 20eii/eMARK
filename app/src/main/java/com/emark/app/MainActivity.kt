@@ -96,6 +96,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
@@ -327,6 +328,8 @@ private fun CameraFoundationScreen() {
     var showLogoStudio by remember { mutableStateOf(false) }
     var nightModeEnabled by remember { mutableStateOf(false) }
     var nightExtensionAvailable by remember { mutableStateOf<Boolean?>(null) }
+    var portraitBokehAvailable by remember { mutableStateOf<Boolean?>(null) }
+    var portraitBokehActive by remember { mutableStateOf(false) }
     var useFrontCamera by remember { mutableStateOf(false) }
 
     val cameraPreferences = remember(context) {
@@ -783,13 +786,46 @@ private fun CameraFoundationScreen() {
                             )
                         } catch (_: Exception) {
                         }
+                        return true
                     } catch (exception: Exception) {
                         cameraInstance = null
                         Toast.makeText(context, "Kamera gagal diaktifkan: ${exception.localizedMessage}", Toast.LENGTH_LONG).show()
+                        return false
                     }
                 }
 
-                if (selectedMode == "PHOTO" && !useFrontCamera) {
+                if (selectedMode == "PORTRAIT") {
+                    // Bokeh hanya dipakai bila CameraX Extensions menyatakan dukungan
+                    // untuk kamera aktif. Jika tidak tersedia/gagal bind, gunakan kamera biasa.
+                    nightModeEnabled = false
+                    nightExtensionAvailable = false
+                    portraitBokehAvailable = null
+                    portraitBokehActive = false
+                    val extensionsFuture = ExtensionsManager.getInstanceAsync(context, cameraProvider)
+                    extensionsFuture.addListener(portraitExtensionsListener@{
+                        if (bindVersion != cameraBindVersion) return@portraitExtensionsListener
+                        try {
+                            val extensionsManager = extensionsFuture.get()
+                            val available = extensionsManager.isExtensionAvailable(baseSelector, ExtensionMode.BOKEH)
+                            portraitBokehAvailable = available
+                            if (available) {
+                                val bokehSelector = extensionsManager.getExtensionEnabledCameraSelector(baseSelector, ExtensionMode.BOKEH)
+                                portraitBokehActive = bindCamera(bokehSelector)
+                            }
+                            if (!portraitBokehActive) {
+                                bindCamera(baseSelector)
+                                Toast.makeText(context, "Bokeh tidak didukung kamera ini. Portrait memakai kamera standar.", Toast.LENGTH_SHORT).show()
+                            }
+                        } catch (_: Exception) {
+                            portraitBokehAvailable = false
+                            portraitBokehActive = false
+                            bindCamera(baseSelector)
+                            Toast.makeText(context, "Efek bokeh tidak tersedia. Portrait memakai kamera standar.", Toast.LENGTH_SHORT).show()
+                        }
+                    }, mainExecutor)
+                } else if (selectedMode == "PHOTO" && !useFrontCamera) {
+                    portraitBokehAvailable = null
+                    portraitBokehActive = false
                     nightExtensionAvailable = null
                     val extensionsFuture = ExtensionsManager.getInstanceAsync(context, cameraProvider)
                     extensionsFuture.addListener(extensionsListener@{
@@ -818,6 +854,8 @@ private fun CameraFoundationScreen() {
                     }, mainExecutor)
                 } else {
                     nightExtensionAvailable = false
+                    portraitBokehAvailable = null
+                    portraitBokehActive = false
                     bindCamera(baseSelector)
                 }
             } catch (exception: Exception) {
@@ -1276,6 +1314,31 @@ private fun CameraFoundationScreen() {
                             .size(width = frameWidth, height = frameHeight)
                             .clip(RoundedCornerShape(28.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
+                            .pointerInput(isRecording, useFrontCamera, minZoom, maxZoom) {
+                                var verticalDistance = 0f
+                                detectVerticalDragGestures(
+                                    onVerticalDrag = { change, dragAmount ->
+                                        verticalDistance += dragAmount
+                                        change.consume()
+                                    },
+                                    onDragEnd = {
+                                        if (kotlin.math.abs(verticalDistance) >= 55f && !isRecording) {
+                                            val switchToFront = verticalDistance < 0f
+                                            if (switchToFront != useFrontCamera) {
+                                                if (switchToFront && nightModeEnabled) nightModeEnabled = false
+                                                useFrontCamera = switchToFront
+                                                val neutralZoom = 1.0f.coerceIn(minZoom, maxZoom)
+                                                zoomRatio = neutralZoom
+                                                zoomRatioStateHolder.floatValue = neutralZoom
+                                                showZoomDial = false
+                                                zoomPresetsExpanded = false
+                                            }
+                                        }
+                                        verticalDistance = 0f
+                                    },
+                                    onDragCancel = { verticalDistance = 0f }
+                                )
+                            }
                     ) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
@@ -1304,7 +1367,7 @@ private fun CameraFoundationScreen() {
                     }
 
                     // Pratinjau Watermark Timemark-style langsung di layar kamera
-                    if (wmConfig.enabled && selectedMode == "PHOTO" && !showTemplateEditor) {
+                    if (wmConfig.enabled && selectedMode in listOf("PHOTO", "PORTRAIT") && !showTemplateEditor) {
                         WatermarkStampOverlay(
                             config = wmConfig,
                             logoBitmap = processedLogoBitmap,
@@ -1833,14 +1896,19 @@ private fun CameraFoundationScreen() {
                                     if (isRecording) { Toast.makeText(context, "Hentikan rekaman dulu sebelum ganti mode", Toast.LENGTH_SHORT).show(); return@ModeSelectorLiquidGlass }
 
                                     if (countdownIsActive) cancelPhotoCountdown()
-                                    if (it == "VIDEO") {
+                                    if (it != "PHOTO") {
                                         showRatioPopup = false
                                         if (nightModeEnabled) {
                                             nightModeEnabled = false
-                                            Toast.makeText(context, "Mode malam dimatikan untuk perekaman video", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Mode malam dimatikan", Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                     selectedMode = it
+                                    val neutralZoom = 1.0f.coerceIn(minZoom, maxZoom)
+                                    zoomRatio = neutralZoom
+                                    zoomRatioStateHolder.floatValue = neutralZoom
+                                    showZoomDial = false
+                                    zoomPresetsExpanded = false
                                 }
                             )
 
@@ -1858,7 +1926,11 @@ private fun CameraFoundationScreen() {
                                         Toast.makeText(context, "Mode malam dimatikan untuk kamera depan", Toast.LENGTH_SHORT).show()
                                     }
                                     useFrontCamera = !useFrontCamera
+                                    val neutralZoom = 1.0f.coerceIn(minZoom, maxZoom)
+                                    zoomRatio = neutralZoom
+                                    zoomRatioStateHolder.floatValue = neutralZoom
                                     showZoomDial = false
+                                    zoomPresetsExpanded = false
                                 }
                             )
                         }
@@ -5418,7 +5490,7 @@ fun ModeSelectorLiquidGlass(
     onModeSelected: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val modes = listOf("VIDEO", "PHOTO")
+    val modes = listOf("VIDEO", "PHOTO", "PORTRAIT")
     val selectedIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
     val density = LocalDensity.current
 
@@ -5466,22 +5538,22 @@ fun ModeSelectorLiquidGlass(
                 detectHorizontalDragGestures(
                     onDragStart = {
                         isDragging = true
-                        dragProgress = if (currentModeState == "PHOTO") 1f else 0f
+                        dragProgress = modes.indexOf(currentModeState).coerceAtLeast(0).toFloat()
                         dragVelocityBoost = 0.25f
                     },
                     onHorizontalDrag = { change, dragAmount ->
                         change.consume()
-                        val nextProgress = (dragProgress + dragAmount / travelPx).coerceIn(0f, 1f)
+                        val nextProgress = (dragProgress + dragAmount / travelPx).coerceIn(0f, 2f)
                         dragProgress = nextProgress
                         dragVelocityBoost = (abs(dragAmount) / 18f).coerceIn(0.2f, 1f)
-                        if (nextProgress >= 0.55f && currentModeState != "PHOTO") {
-                            onModeSelected("PHOTO")
-                        } else if (nextProgress <= 0.45f && currentModeState != "VIDEO") {
-                            onModeSelected("VIDEO")
+                        val crossedIndex = nextProgress.roundToInt().coerceIn(0, 2)
+                        val crossedMode = modes[crossedIndex]
+                        if (crossedMode != currentModeState && abs(nextProgress - crossedIndex) <= 0.48f) {
+                            onModeSelected(crossedMode)
                         }
                     },
                     onDragEnd = {
-                        val finalMode = if (dragProgress >= 0.5f) "PHOTO" else "VIDEO"
+                        val finalMode = modes[dragProgress.roundToInt().coerceIn(0, 2)]
                         if (finalMode != currentModeState) {
                             onModeSelected(finalMode)
                         }
