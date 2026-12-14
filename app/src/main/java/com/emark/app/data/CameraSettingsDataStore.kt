@@ -27,6 +27,7 @@ data class PersistedCameraSettings(
     val photoAspectRatio: String = "3:4"
 )
 
+// Camera capture preferences are migrated once from the legacy camera_preferences file.
 class CameraSettingsDataStore(context: Context) {
     private val store: DataStore<Preferences> = context.applicationContext.cameraSettingsDataStore
 
