@@ -436,23 +436,13 @@ private fun CameraFoundationScreen() {
                 ?.takeIf { it in listOf("3:4", "9:16", "1:1", "FULL") } ?: "3:4"
         )
     }
-    var previousPreviewRatio by remember { mutableStateOf(photoAspectRatio) }
-    var topAnchoredRatioTransition by remember { mutableStateOf(false) }
-
     LaunchedEffect(photoAspectRatio) {
         if (!ratioTransitionInitialized) {
             ratioTransitionInitialized = true
-            previousPreviewRatio = photoAspectRatio
         } else {
-            topAnchoredRatioTransition =
-                previousPreviewRatio in listOf("9:16", "3:4") &&
-                photoAspectRatio in listOf("9:16", "3:4")
-            previousPreviewRatio = photoAspectRatio
             ratioTransitionBlur.snapTo(0f)
             ratioTransitionBlur.animateTo(2.6f, animationSpec = tween(90, easing = FastOutSlowInEasing))
             ratioTransitionBlur.animateTo(0f, animationSpec = tween(280, easing = FastOutSlowInEasing))
-            delay(320L)
-            topAnchoredRatioTransition = false
         }
     }
 
@@ -1456,20 +1446,22 @@ private fun CameraFoundationScreen() {
                         animationSpec = tween(320, easing = FastOutSlowInEasing),
                         label = "preview_ratio_height"
                     )
-                    // 9:16 <-> 3:4 menjaga tepi atas tetap; kompensasi bergerak
-                    // seiring animasi tinggi. Rasio lain tetap resize dari titik tengah.
-                    val ratioAnchorOffset = if (topAnchoredRatioTransition) {
-                        (targetFrameHeight - frameHeight) / 2f
+                    // 9:16 menjadi patokan atas; 3:4 memakai garis atas yang sama.
+                    // Keduanya hanya memperpanjang/memendekkan sisi bawah.
+                    // 1:1 dan FULL tetap bergerak simetris dari titik tengah.
+                    val portraitAnchorAspect = 9f / 16f
+                    val portraitAnchorWidth = minOf(maxWidth, maxHeight * portraitAnchorAspect)
+                    val portraitAnchorHeight = portraitAnchorWidth / portraitAnchorAspect
+                    val ratioAnchorOffset = if (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") {
+                        (frameHeight - portraitAnchorHeight) / 2f
                     } else {
                         0.dp
                     }
-                    // Offset dihitung langsung dari tinggi yang sedang dianimasikan,
-                    // agar tepi atas terkunci tanpa animasi kedua yang tertinggal.
-                    val previewVerticalOffset = -30.dp + ratioAnchorOffset
                     Box(
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
-                            .offset(y = previewVerticalOffset)
+                            .offset(y = -30.dp)
+                            .offset(y = ratioAnchorOffset)
                             .clip(RoundedCornerShape(28.dp))
                             .blur((cameraFlipBlur.value + ratioTransitionBlur.value).dp)
                             .graphicsLayer {
