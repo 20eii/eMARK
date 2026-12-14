@@ -343,7 +343,9 @@ private fun CameraFoundationScreen() {
             capsuleMotionPhase = "OPEN"
         } else {
             capsuleMotionPhase = "CLOSING_CONTROLS"
-            delay(210L)
+            delay(230L)
+            capsuleMotionPhase = "CLOSING_BRAND"
+            delay(250L)
             capsuleMotionPhase = "CLOSED_BRAND"
         }
     }
@@ -1548,17 +1550,17 @@ private fun CameraFoundationScreen() {
                         capsuleMotionPhase == "CLOSING_CONTROLS" ||
                         capsuleMotionPhase == "OPENING_CONTROLS"
                     val capsuleWidth by animateDpAsState(if (capsuleExpandedForLayout) optionWidth else 84.dp,
-                        spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_width")
+                        spring(dampingRatio = 0.92f, stiffness = 220f), label = "unified_capsule_width")
                     val capsuleHeight by animateDpAsState(if (capsuleExpandedForLayout) 40.dp else 28.dp,
-                        spring(dampingRatio = 0.82f, stiffness = 360f), label = "unified_capsule_height")
+                        spring(dampingRatio = 0.92f, stiffness = 220f), label = "unified_capsule_height")
                     val controlsMorphScale by animateFloatAsState(
                         if (capsuleMotionPhase == "OPEN" || capsuleMotionPhase == "OPENING_CONTROLS") 1f else 0f,
-                        animationSpec = tween(190, easing = FastOutSlowInEasing),
+                        animationSpec = spring(dampingRatio = 0.92f, stiffness = 260f),
                         label = "capsule_controls_morph"
                     )
                     val brandMorphScale by animateFloatAsState(
-                        if (capsuleMotionPhase == "CLOSED_BRAND") 1f else 0f,
-                        animationSpec = tween(190, easing = FastOutSlowInEasing),
+                        if (capsuleMotionPhase == "CLOSED_BRAND" || capsuleMotionPhase == "CLOSING_BRAND") 1f else 0f,
+                        animationSpec = spring(dampingRatio = 0.92f, stiffness = 260f),
                         label = "capsule_brand_morph"
                     )
                     // Pil zoom tetap di tengah (tidak disentuh/bergeser).
@@ -1586,7 +1588,7 @@ private fun CameraFoundationScreen() {
                     ) {
                         androidx.compose.animation.AnimatedContent(
                             targetState = when {
-                                capsuleMotionPhase == "CLOSED_BRAND" || capsuleMotionPhase == "OPENING_BRAND" -> "BRAND"
+                                capsuleMotionPhase == "CLOSED_BRAND" || capsuleMotionPhase == "CLOSING_BRAND" || capsuleMotionPhase == "OPENING_BRAND" -> "BRAND"
                                 showRatioPopup -> "RATIO"
                                 showFlashPopup -> "FLASH"
                                 showTimerPopup -> "TIMER"
