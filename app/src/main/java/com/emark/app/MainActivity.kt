@@ -3704,38 +3704,6 @@ private fun LogoStudioScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // Top Bar Pratinjau
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.White)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onBack),
-                contentAlignment = Alignment.Center
-            ) {
-                CanvasGlyph(kind = "chevron-left", color = Color(0xFF1F2937), size = 20)
-            }
-            Text(
-                text = "Pratinjau",
-                color = Color(0xFF111827),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(BrandBlue)
-                    .clickable(onClick = onSave)
-                    .padding(horizontal = 16.dp, vertical = 7.dp)
-            ) {
-                Text("Simpan", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-
         // Area Pratinjau Watermark
         Box(
             modifier = Modifier
@@ -3915,23 +3883,37 @@ private fun LogoStudioScreen(
                 }
 
                 else -> {
-                    // Warna Merek
-                    Text("Warna Merek", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        listOf(0xFFF7B500L, 0xFFF42A41L, 0xFF0088FFL).forEach { hex ->
+                    // Pilihan warna garis aksen dan simpan logo
+                    Text("Teks Garis Aksen", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf(0xFFF7B500L, 0xFFF42A41L, 0xFF0088FFL, 0xFF22C55EL).forEach { hex ->
                             val selected = config.brandColorHex == hex
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
                                     .background(Color(hex))
                                     .clickable { onUpdateConfig { it.copy(brandColorHex = hex) } },
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (selected) {
-                                    CanvasGlyph(kind = "check", color = Color.White, size = 16)
+                                    CanvasGlyph(kind = "check", color = Color.White, size = 15)
                                 }
                             }
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(BrandBlue)
+                                .clickable(onClick = onSave)
+                                .padding(horizontal = 17.dp, vertical = 10.dp)
+                        ) {
+                            Text("SIMPAN", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
 
