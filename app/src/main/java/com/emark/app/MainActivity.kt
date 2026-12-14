@@ -1312,9 +1312,7 @@ private fun CameraFoundationScreen() {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                     if (event.changes.any { (it.position - down.position).getDistance() > 12f }) moved = true
                                 } while (event.changes.any { it.pressed })
-                                if (!moved &&
-                                    headerBoundsInRoot?.contains(start) != true &&
-                                ) {
+                                if (!moved && headerBoundsInRoot?.contains(start) != true) {
                                     if (showRatioPopup || showFlashPopup || showTimerPopup) {
                                         showRatioPopup = false
                                         showFlashPopup = false
