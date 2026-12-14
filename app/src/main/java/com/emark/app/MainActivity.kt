@@ -440,6 +440,7 @@ private fun CameraFoundationScreen() {
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var isRecording by remember { mutableStateOf(false) }
+    var isRecordingPaused by remember { mutableStateOf(false) }
     var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
     var recordingDotVisible by remember { mutableStateOf(true) }
     var isPreparingVideo by remember { mutableStateOf(false) }
@@ -485,23 +486,21 @@ private fun CameraFoundationScreen() {
     }
 
 
-    LaunchedEffect(isRecording) {
-        if (isRecording) {
-            recordingElapsedSeconds = 0
-            recordingDotVisible = true
-            while (isRecording) {
+    LaunchedEffect(isRecording, isRecordingPaused) {
+        if (isRecording && !isRecordingPaused) {
+            while (isRecording && !isRecordingPaused) {
                 delay(1_000L)
-                recordingElapsedSeconds += 1
+                if (isRecording && !isRecordingPaused) recordingElapsedSeconds += 1
             }
-        } else {
+        } else if (!isRecording) {
             recordingElapsedSeconds = 0
             recordingDotVisible = true
         }
     }
 
-    LaunchedEffect(isRecording) {
-        if (isRecording) {
-            while (isRecording) {
+    LaunchedEffect(isRecording, isRecordingPaused) {
+        if (isRecording && !isRecordingPaused) {
+            while (isRecording && !isRecordingPaused) {
                 recordingDotVisible = !recordingDotVisible
                 delay(480L)
             }
@@ -1084,6 +1083,18 @@ private fun CameraFoundationScreen() {
         countdownRemaining = 0
     }
 
+    fun toggleVideoPause() {
+        val recording = activeRecording ?: return
+        if (!isRecording) return
+        if (isRecordingPaused) {
+            recording.resume()
+            isRecordingPaused = false
+        } else {
+            recording.pause()
+            isRecordingPaused = true
+        }
+    }
+
     fun toggleVideoRecording() {
         val currentRec = activeRecording
         if (currentRec != null && isRecording) {
@@ -1117,9 +1128,11 @@ private fun CameraFoundationScreen() {
                             isPreparingVideo = false
                             recordingElapsedSeconds = 0
                             isRecording = true
+                            isRecordingPaused = false
                         }
                         is VideoRecordEvent.Finalize -> {
                             isRecording = false
+                            isRecordingPaused = false
                             isPreparingVideo = false
                             activeRecording = null
                             if (!event.hasError() && file.exists() && file.length() > 0L) {
@@ -1153,6 +1166,7 @@ private fun CameraFoundationScreen() {
                 outputFile?.delete()
                 activeRecording = null
                 isRecording = false
+                isRecordingPaused = false
                 isPreparingVideo = false
                 Toast.makeText(context, "Tidak dapat memulai video: ${exception.localizedMessage ?: "kamera tidak siap"}", Toast.LENGTH_LONG).show()
             }
@@ -1507,8 +1521,9 @@ private fun CameraFoundationScreen() {
                         Box(
                             modifier = Modifier
                                 .offset(x = animatedHeaderOffset)
-                                .height(44.dp)
+                                .height(if (isRecording) 0.dp else 44.dp)
                                 .fillMaxWidth()
+                                .clipToBounds()
                                 .animateContentSize(
                                     animationSpec = spring(
                                         dampingRatio = 0.88f,
@@ -1905,22 +1920,20 @@ private fun CameraFoundationScreen() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RoundControl(
-                                symbol = "gallery",
+                                symbol = if (isRecordingPaused) "resume" else "pause",
                                 active = false,
                                 size = 46,
                                 onClick = {
-
-                                    openGallery()
+                                    if (isRecording) toggleVideoPause() else openGallery()
                                 },
                                 onLongClick = {
-
-                                    editLatestMedia()
+                                    if (!isRecording) editLatestMedia()
                                 },
-                                gallery = true,
+                                gallery = !isRecording,
                                 thumbnail = latestThumbBitmap
                             )
 
-                            ModeSelectorLiquidGlass(
+                            if (!isRecording) ModeSelectorLiquidGlass(
                                 selectedMode = selectedMode,
                                 onModeSelected = {
                                     // FIX P1-11: ganti mode saat recording = rebind = stop() mendadak + video terpotong.
@@ -1943,7 +1956,7 @@ private fun CameraFoundationScreen() {
                                 }
                             )
 
-                            RoundControl(
+                            if (!isRecording) RoundControl(
                                 symbol = "switch",
                                 active = false,
                                 size = 46,
@@ -1975,7 +1988,7 @@ private fun CameraFoundationScreen() {
                                 .clip(CircleShape)
                                 .border(2.5.dp, Color.White, CircleShape)
                                 .padding(5.dp)
-                                .clip(if (isRecording) RoundedCornerShape(22.dp) else CircleShape)
+                                .clip(CircleShape)
                                 .background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
                                 .clickable {
 
@@ -5871,7 +5884,23 @@ private fun RoundControl(
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
-            if (symbol == "switch") {
+            if (symbol == "pause" || symbol == "resume") {
+                Canvas(Modifier.size(22.dp)) {
+                    val tint = Color.White
+                    if (symbol == "pause") {
+                        drawRoundRect(tint, topLeft = Offset(size.width * 0.25f, size.height * 0.18f), size = androidx.compose.ui.geometry.Size(size.width * 0.16f, size.height * 0.64f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                        drawRoundRect(tint, topLeft = Offset(size.width * 0.59f, size.height * 0.18f), size = androidx.compose.ui.geometry.Size(size.width * 0.16f, size.height * 0.64f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                    } else {
+                        val path = Path().apply {
+                            moveTo(size.width * 0.32f, size.height * 0.18f)
+                            lineTo(size.width * 0.78f, size.height * 0.5f)
+                            lineTo(size.width * 0.32f, size.height * 0.82f)
+                            close()
+                        }
+                        drawPath(path, tint)
+                    }
+                }
+            } else if (symbol == "switch") {
                 // Ikon alih kamera profesional dengan dua panah rotasi dan lensa di tengah.
                 Canvas(Modifier.size(24.dp)) {
                     val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
