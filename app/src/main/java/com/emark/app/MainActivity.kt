@@ -80,6 +80,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
@@ -1301,7 +1302,7 @@ private fun CameraFoundationScreen() {
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.80f))
                     .onGloballyPositioned { cameraRootPosition = it.positionInRoot() }
-                    .pointerInput(cameraControlsExpanded, showRatioPopup, showFlashPopup, showTimerPopup, headerBoundsInRoot, ratioCapsuleBoundsInRoot, flashCapsuleBoundsInRoot, timerCapsuleBoundsInRoot, cameraRootPosition) {
+                    .pointerInput(cameraControlsExpanded, showRatioPopup, showFlashPopup, showTimerPopup, headerBoundsInRoot, cameraRootPosition) {
                         if (cameraControlsExpanded) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -1313,9 +1314,6 @@ private fun CameraFoundationScreen() {
                                 } while (event.changes.any { it.pressed })
                                 if (!moved &&
                                     headerBoundsInRoot?.contains(start) != true &&
-                                    ratioCapsuleBoundsInRoot?.contains(start) != true &&
-                                    flashCapsuleBoundsInRoot?.contains(start) != true &&
-                                    timerCapsuleBoundsInRoot?.contains(start) != true
                                 ) {
                                     if (showRatioPopup || showFlashPopup || showTimerPopup) {
                                         showRatioPopup = false
@@ -1523,9 +1521,9 @@ private fun CameraFoundationScreen() {
                     )
                     val activeCapsuleOption = showFlashPopup || showTimerPopup || showRatioPopup
                     val optionWidth = when {
-                        showRatioPopup -> 4 * 60.dp + 3 * 2.dp + 8.dp
-                        showTimerPopup -> 4 * 52.dp + 3 * 2.dp + 8.dp
-                        showFlashPopup -> 3 * 56.dp + 2 * 2.dp + 8.dp
+                        showRatioPopup -> 60.dp * 4f + 2.dp * 3f + 8.dp
+                        showTimerPopup -> 52.dp * 4f + 2.dp * 3f + 8.dp
+                        showFlashPopup -> 56.dp * 3f + 2.dp * 2f + 8.dp
                         else -> expandedHeaderWidth
                     }
                     val capsuleWidth by animateDpAsState(if (!cameraControlsExpanded) 84.dp else optionWidth,
