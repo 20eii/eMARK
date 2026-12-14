@@ -1510,17 +1510,6 @@ private fun CameraFoundationScreen() {
                 }
 
                 // Header Liquid Glass: enam aksi selalu tersedia saat pil dibuka.
-                val animatedHeaderOffset by animateDpAsState(
-                    targetValue = if (isRecording && cameraControlsExpanded) 14.dp else 0.dp,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
-                    label = "header_recording_offset"
-                )
-                val animatedRecOffset by animateDpAsState(
-                    targetValue = if (cameraControlsExpanded) (-35).dp else 0.dp,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
-                    label = "rec_header_offset"
-                )
-
                 if (!showTemplateEditor) {
                     BoxWithConstraints(
                         modifier = Modifier
@@ -1533,7 +1522,7 @@ private fun CameraFoundationScreen() {
                     val frameLeftForHeader = (maxWidth - frameWidthForHeader) / 2f
                     val frameTopForHeader = (maxHeight - frameHeightForHeader) / 2f
                     val headerHorizontalInset = 12.dp
-                    val expandedHeaderWidth = (frameWidthForHeader - headerHorizontalInset * 2 - if (isRecording) 14.dp else 0.dp).coerceAtLeast(0.dp)
+                    val expandedHeaderWidth = (frameWidthForHeader - headerHorizontalInset * 2).coerceAtLeast(0.dp)
                     val animatedHeaderWidth by animateDpAsState(
                         targetValue = if (cameraControlsExpanded) expandedHeaderWidth else 84.dp,
                         animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
@@ -1676,15 +1665,12 @@ private fun CameraFoundationScreen() {
                         }
                     }
 
-                    // Pil REC mengikuti sudut kanan atas bingkai preview; bergeser saat menu eMARK dibuka.
+                    // Pil REC berdiri sendiri di tengah atas preview; tidak terikat ke kapsul eMARK.
                     AnimatedVisibility(
                         visible = selectedMode == "VIDEO",
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .offset(
-                                x = 0.dp,
-                                y = frameTopForHeader + 12.dp + animatedRecOffset
-                            )
+                            .offset(x = 0.dp, y = frameTopForHeader + 12.dp)
                             .zIndex(11f),
                         enter = fadeIn() + scaleIn(initialScale = 0.88f),
                         exit = fadeOut() + scaleOut(targetScale = 0.9f)
@@ -1983,37 +1969,27 @@ private fun RecordingStatusPill(
 
     Row(
         modifier = Modifier
-            .height(28.dp)
-            .liquidGlassSurface(
-                shape = RoundedCornerShape(50),
-                topColor = Color(0xCC26282D),
-                bottomColor = Color(0xB816181C)
-            )
-            .padding(horizontal = 12.dp),
+            .height(30.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xE6000000))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(50))
+            .padding(horizontal = if (isRecording) 11.dp else 14.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(8.dp)
-                .alpha(dotAlpha)
+                .size(if (isRecording) 8.dp else 7.dp)
+                .alpha(if (isRecording) dotAlpha else 0.9f)
                 .background(BrandRed, CircleShape)
         )
         Text(
-            text = if (isRecording) "REC" else "RECORD",
-            color = BrandRed,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 0.5.sp
+            text = if (isRecording) timerLabel else "REC",
+            color = if (isRecording) Color.White else BrandRed,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.35.sp
         )
-        if (isRecording) {
-            Text(
-                text = timerLabel,
-                color = Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
     }
 }
 
