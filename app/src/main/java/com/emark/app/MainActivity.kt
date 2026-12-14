@@ -2938,6 +2938,39 @@ private fun SettingsIcon(kind: String, size: Int = 18) {
 }
 
 @Composable
+private fun CanvasGlyph(
+    kind: String,
+    color: Color,
+    size: Int = 18,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier.size(size.dp)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        when (kind) {
+            "chevron-right" -> {
+                drawLine(color, Offset(w * 0.36f, h * 0.18f), Offset(w * 0.66f, h * 0.50f), style = stroke)
+                drawLine(color, Offset(w * 0.66f, h * 0.50f), Offset(w * 0.36f, h * 0.82f), style = stroke)
+            }
+            "chevron-left", "back" -> {
+                drawLine(color, Offset(w * 0.64f, h * 0.18f), Offset(w * 0.34f, h * 0.50f), style = stroke)
+                drawLine(color, Offset(w * 0.34f, h * 0.50f), Offset(w * 0.64f, h * 0.82f), style = stroke)
+                if (kind == "back") drawLine(color, Offset(w * 0.36f, h * 0.50f), Offset(w * 0.86f, h * 0.50f), style = stroke)
+            }
+            "close" -> {
+                drawLine(color, Offset(w * 0.24f, h * 0.24f), Offset(w * 0.76f, h * 0.76f), style = stroke)
+                drawLine(color, Offset(w * 0.76f, h * 0.24f), Offset(w * 0.24f, h * 0.76f), style = stroke)
+            }
+            "plus" -> {
+                drawLine(color, Offset(w * 0.50f, h * 0.18f), Offset(w * 0.50f, h * 0.82f), style = stroke)
+                drawLine(color, Offset(w * 0.18f, h * 0.50f), Offset(w * 0.82f, h * 0.50f), style = stroke)
+            }
+        }
+    }
+}
+
+@Composable
 private fun WatermarkStampOverlay(
     config: WatermarkConfig,
     logoBitmap: Bitmap?,
@@ -3317,7 +3350,7 @@ private fun WatermarkTemplateEditorOverlay(
                                         .background(BrandBlue),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("+", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    CanvasGlyph(kind = "plus", color = Color.White, size = 11)
                                 }
                                 Text(
                                     text = "Tambah",
@@ -3879,7 +3912,7 @@ private fun AddLogoOptionCard(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f)
         )
-        Text("›", color = Color(0xFF9CA3AF), fontSize = 22.sp)
+        CanvasGlyph(kind = "chevron-right", color = Color(0xFF9CA3AF), size = 16)
     }
 }
 
@@ -3975,12 +4008,12 @@ private fun LogoStudioScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "✕",
-                            color = Color(0xFF1F2937),
-                            fontSize = 18.sp,
-                            modifier = Modifier.clickable { activeSubPanel = null }
-                        )
+                        Box(
+                            modifier = Modifier.size(28.dp).clip(CircleShape).clickable { activeSubPanel = null },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CanvasGlyph(kind = "close", color = Color(0xFF1F2937), size = 16)
+                        }
                         Text("Posisi", color = Color(0xFF111827), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Text(
                             text = "Selesai",
