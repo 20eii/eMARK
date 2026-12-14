@@ -3057,33 +3057,6 @@ private fun WatermarkTemplateEditorOverlay(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
             ) {
-                // Kartu aksi Tambah Template: membuka alur tambah logo yang sudah ada.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White.copy(alpha = 0.78f))
-                        .border(1.dp, Color(0xFFD5E1F0), RoundedCornerShape(18.dp))
-                        .clickable(onClick = onOpenAddLogo)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF6EA6FF), Color(0xFF2869D8)))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CanvasGlyph(kind = "plus", color = Color.White, size = 22)
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Tambah Template", color = Color(0xFF1D3555), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text("Tambahkan logo atau identitas watermark", color = Color(0xFF718198), fontSize = 11.sp)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
                 // Baris Logo (dengan tombol + Tambah atau Edit)
                 TemplateToggleRow(
                     checked = config.logoEnabled,
