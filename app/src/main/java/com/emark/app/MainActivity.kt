@@ -326,6 +326,7 @@ private fun CameraFoundationScreen() {
     var showSettings by remember { mutableStateOf(false) }
     var showRatioPopup by remember { mutableStateOf(false) }
     var showFlashPopup by remember { mutableStateOf(false) }
+    var showTimerPopup by remember { mutableStateOf(false) }
     var showTemplateEditor by remember { mutableStateOf(false) }
     var templateReturnAspectRatio by remember { mutableStateOf<String?>(null) }
     var showAddLogoScreen by remember { mutableStateOf(false) }
@@ -430,14 +431,15 @@ private fun CameraFoundationScreen() {
     BackHandler(enabled = showSettings && !showTemplateEditor && !showAddLogoScreen && !showLogoStudio) {
         showSettings = false
     }
-    BackHandler(enabled = (showRatioPopup || showFlashPopup) && !showSettings && !showTemplateEditor) {
+    BackHandler(enabled = (showRatioPopup || showFlashPopup || showTimerPopup) && !showSettings && !showTemplateEditor) {
         showRatioPopup = false
         showFlashPopup = false
+        showTimerPopup = false
     }
 
     // Kapsul rasio otomatis ikut tertutup saat kapsul eMARK ditutup.
     LaunchedEffect(cameraControlsExpanded) {
-        if (!cameraControlsExpanded) { showRatioPopup = false; showFlashPopup = false }
+        if (!cameraControlsExpanded) { showRatioPopup = false; showFlashPopup = false; showTimerPopup = false }
     }
 
     var cameraInstance by remember { mutableStateOf<Camera?>(null) }
@@ -1291,6 +1293,7 @@ private fun CameraFoundationScreen() {
             var headerBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             var ratioCapsuleBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             var flashCapsuleBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+            var timerCapsuleBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             var cameraRootPosition by remember { mutableStateOf(Offset.Zero) }
             var zoomPresetBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             Box(
@@ -1298,7 +1301,7 @@ private fun CameraFoundationScreen() {
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.80f))
                     .onGloballyPositioned { cameraRootPosition = it.positionInRoot() }
-                    .pointerInput(cameraControlsExpanded, showRatioPopup, showFlashPopup, headerBoundsInRoot, ratioCapsuleBoundsInRoot, flashCapsuleBoundsInRoot, cameraRootPosition) {
+                    .pointerInput(cameraControlsExpanded, showRatioPopup, showFlashPopup, showTimerPopup, headerBoundsInRoot, ratioCapsuleBoundsInRoot, flashCapsuleBoundsInRoot, timerCapsuleBoundsInRoot, cameraRootPosition) {
                         if (cameraControlsExpanded) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -1311,11 +1314,13 @@ private fun CameraFoundationScreen() {
                                 if (!moved &&
                                     headerBoundsInRoot?.contains(start) != true &&
                                     ratioCapsuleBoundsInRoot?.contains(start) != true &&
-                                    flashCapsuleBoundsInRoot?.contains(start) != true
+                                    flashCapsuleBoundsInRoot?.contains(start) != true &&
+                                    timerCapsuleBoundsInRoot?.contains(start) != true
                                 ) {
-                                    if (showRatioPopup || showFlashPopup) {
+                                    if (showRatioPopup || showFlashPopup || showTimerPopup) {
                                         showRatioPopup = false
                                         showFlashPopup = false
+                                        showTimerPopup = false
                                     } else {
                                         cameraControlsExpanded = false
                                     }
@@ -1503,7 +1508,7 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .fillMaxSize()
                             // Parent kontrol harus berada di atas scrim luar agar opsi rasio menerima tap.
-                            .zIndex(if (showRatioPopup || showFlashPopup) 10f else 0f)
+                            .zIndex(if (showRatioPopup || showFlashPopup || showTimerPopup) 10f else 0f)
                     ) {
                     val frameWidthForHeader = minOf(maxWidth, maxHeight * previewAspectRatio)
                     val frameHeightForHeader = frameWidthForHeader / previewAspectRatio
@@ -1517,7 +1522,7 @@ private fun CameraFoundationScreen() {
                         label = "header_width"
                     )
                     AnimatedVisibility(
-                        visible = !showRatioPopup && !showFlashPopup,
+                        visible = !showRatioPopup && !showFlashPopup && !showTimerPopup,
                         enter = fadeIn(animationSpec = tween(180)) + scaleIn(initialScale = 0.96f),
                         exit = fadeOut(animationSpec = tween(140)) + scaleOut(targetScale = 0.96f)
                     ) {
@@ -1621,40 +1626,12 @@ private fun CameraFoundationScreen() {
                                                     kind = "timer",
                                                     active = timerSeconds > 0,
                                                     onClick = {
-                                                        timerSeconds = when (timerSeconds) {
-                                                            0 -> 3
-                                                            3 -> 5
-                                                            5 -> 10
-                                                            else -> 0
-                                                        }
-                                                        cameraPreferences.edit()
-                                                            .putInt("timer_seconds", timerSeconds)
-                                                            .apply()
+                                                        showSettings = false
+                                                        showRatioPopup = false
+                                                        showFlashPopup = false
+                                                        showTimerPopup = !showTimerPopup
                                                     }
                                                 )
-                                                AnimatedVisibility(
-                                                    visible = timerSeconds > 0,
-                                                    enter = fadeIn() + expandHorizontally(),
-                                                    exit = fadeOut() + shrinkHorizontally()
-                                                ) {
-                                                    Text(
-                                                        text = "${timerSeconds}s",
-                                                        color = AccentYellow,
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.padding(end = 4.dp)
-                                                    )
-                                                }
-                                            }
-                                            TopCameraIcon(
-                                                kind = "flash",
-                                                active = flashMode != "OFF",
-                                                onClick = {
-                                                    showSettings = false
-                                                    showRatioPopup = false
-                                                    showFlashPopup = !showFlashPopup
-                                                }
-                                            )
                                             TopCameraIcon(
                                                 kind = "night",
                                                 active = nightModeEnabled,
@@ -1913,8 +1890,73 @@ private fun CameraFoundationScreen() {
                     }
                 }
 
+                AnimatedVisibility(
+                    visible = showTimerPopup,
+                    modifier = Modifier
+                        .offset(
+                            x = frameLeftForHeader + frameWidthForHeader - headerHorizontalInset - (52.dp * 4 + 2.dp * 3 + 8.dp),
+                            y = maxHeight - 198.dp - 44.dp - 5.dp
+                        )
+                        .zIndex(10f),
+                    enter = fadeIn(animationSpec = tween(200)) + slideInHorizontally(initialOffsetX = { it / 6 }) + scaleIn(initialScale = 0.96f),
+                    exit = fadeOut(animationSpec = tween(140)) + slideOutHorizontally(targetOffsetX = { it / 6 }) + scaleOut(targetScale = 0.96f)
+                ) {
+                    val options = listOf(0, 3, 5, 10)
+                    val labels = listOf("OFF", "3s", "5s", "10s")
+                    val itemWidth = 52.dp
+                    val gap = 2.dp
+                    val selectedIndex = options.indexOf(timerSeconds).coerceAtLeast(0)
+                    val animatedIndex by animateFloatAsState(
+                        targetValue = selectedIndex.toFloat(),
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+                        label = "timer_liquid_pill_slide"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(itemWidth * 4 + gap * 3 + 8.dp)
+                            .height(44.dp)
+                            .onGloballyPositioned { timerCapsuleBoundsInRoot = it.boundsInRoot() }
+                            .liquidGlassSurface(shape = CircleShape)
+                            .padding(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .offset(x = (itemWidth + gap) * animatedIndex)
+                                .size(width = itemWidth, height = 36.dp)
+                                .clip(CircleShape)
+                                .background(AccentYellow)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+                            options.forEachIndexed { index, seconds ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = itemWidth, height = 36.dp)
+                                        .clip(CircleShape)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = ripple(bounded = true)
+                                        ) {
+                                            timerSeconds = seconds
+                                            cameraPreferences.edit().putInt("timer_seconds", seconds).apply()
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = labels[index],
+                                        color = if (timerSeconds == seconds) ScreenBlack else Color.White.copy(alpha = 0.88f),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Ketukan di luar kapsul menutup popup rasio, flash, atau Settings.
-                if (showRatioPopup || showFlashPopup || showSettings) {
+                if (showRatioPopup || showFlashPopup || showTimerPopup || showSettings) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1924,7 +1966,7 @@ private fun CameraFoundationScreen() {
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) {
-                                if (showRatioPopup || showFlashPopup) {
+                                if (showRatioPopup || showFlashPopup || showTimerPopup) {
                                     // Menutup popup tidak ikut meruntuhkan kapsul eMARK.
                                     showRatioPopup = false
                                     showFlashPopup = false
