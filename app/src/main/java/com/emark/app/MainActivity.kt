@@ -5700,7 +5700,7 @@ private fun TopCameraIcon(
     // Slot ikon 24dp agar delapan kontrol muat dalam kapsul 220x40dp.
     Box(
         modifier = Modifier
-            .size(24.dp)
+            .size(28.dp)
             .clip(CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -5713,7 +5713,7 @@ private fun TopCameraIcon(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-        Canvas(Modifier.size(if (valueLabel == null) 13.dp else 12.dp)) {
+        Canvas(Modifier.size(if (valueLabel == null) 14.dp else 13.dp)) {
             val w = size.width
             val h = size.height
             val strokeStyle = Stroke(
