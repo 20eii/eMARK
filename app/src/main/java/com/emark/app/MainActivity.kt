@@ -377,6 +377,17 @@ private fun CameraFoundationScreen() {
     val cameraFlipRotation = remember { androidx.compose.animation.core.Animatable(0f) }
     val cameraFlipScale = remember { androidx.compose.animation.core.Animatable(1f) }
     val cameraFlipBlur = remember { androidx.compose.animation.core.Animatable(0f) }
+    val ratioTransitionBlur = remember { androidx.compose.animation.core.Animatable(0f) }
+    var ratioTransitionInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(photoAspectRatio) {
+        if (!ratioTransitionInitialized) {
+            ratioTransitionInitialized = true
+        } else {
+            ratioTransitionBlur.snapTo(0f)
+            ratioTransitionBlur.animateTo(2.6f, animationSpec = tween(90, easing = FastOutSlowInEasing))
+            ratioTransitionBlur.animateTo(0f, animationSpec = tween(280, easing = FastOutSlowInEasing))
+        }
+    }
 
     val cameraPreferences = remember(context) {
         context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
@@ -1430,13 +1441,23 @@ private fun CameraFoundationScreen() {
                         Alignment.Center
                     }
                 ) {
-                    val frameWidth = minOf(maxWidth, maxHeight * previewAspectRatio)
-                    val frameHeight = frameWidth / previewAspectRatio
+                    val targetFrameWidth = minOf(maxWidth, maxHeight * previewAspectRatio)
+                    val targetFrameHeight = targetFrameWidth / previewAspectRatio
+                    val frameWidth by animateDpAsState(
+                        targetValue = targetFrameWidth,
+                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                        label = "preview_ratio_width"
+                    )
+                    val frameHeight by animateDpAsState(
+                        targetValue = targetFrameHeight,
+                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                        label = "preview_ratio_height"
+                    )
                     Box(
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
                             .clip(RoundedCornerShape(28.dp))
-                            .blur(cameraFlipBlur.value.dp)
+                            .blur((cameraFlipBlur.value + ratioTransitionBlur.value).dp)
                             .graphicsLayer {
                                 rotationX = cameraFlipRotation.value
                                 val density = this.density
