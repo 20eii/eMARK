@@ -1762,7 +1762,7 @@ private fun CameraFoundationScreen() {
                             .background(Color(0xFF2C2C2E), CircleShape)
                             .padding(4.dp)
                     ) {
-                                                // Indikator kuning bergerak halus seperti kapsul PHOTO/VIDEO.
+                        // Indikator kuning bergerak halus seperti kapsul PHOTO/VIDEO.
                         Box(
                             modifier = Modifier
                                 .offset(x = (ratioItemWidth + ratioGap) * animatedRatioIndex)
@@ -1869,7 +1869,7 @@ private fun CameraFoundationScreen() {
                             .background(Color(0xFF2C2C2E), CircleShape)
                             .padding(4.dp)
                     ) {
-                                                Box(
+                        Box(
                             modifier = Modifier
                                 .offset(x = (itemWidth + gap) * animatedIndex)
                                 .size(width = itemWidth, height = 36.dp)
