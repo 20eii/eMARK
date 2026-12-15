@@ -2261,50 +2261,38 @@ private fun CameraFoundationScreen() {
                                     }
                                 }
 
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                AnimatedVisibility(
+                                    visible = filterAdjustmentExpanded,
+                                    enter = fadeIn(tween(130)) + expandVertically(tween(170)),
+                                    exit = fadeOut(tween(100)) + shrinkVertically(tween(150))
                                 ) {
-                                    listOf("Intensitas", "Suhu", "Warna", "Kontras", "Saturasi").forEach { type ->
-                                        val selected = selectedFilterAdjustment == type
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(horizontal = 1.dp)
-                                                .clip(RoundedCornerShape(50))
-                                                .background(if (selected) AccentYellow else Color.Transparent)
-                                                .clickable {
-
-                                                    if (selected && filterAdjustmentExpanded) {
-                                                        filterAdjustmentExpanded = false
-                                                    } else {
-                                                        selectedFilterAdjustment = type
-                                                        filterAdjustmentExpanded = true
-                                                    }
-                                                }
-                                                .padding(horizontal = 1.dp, vertical = 7.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                type,
-                                                color = if (selected) Color.Black else Color.White.copy(alpha = 0.78f),
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1
-                                            )
+                                    Row(
+                                        Modifier.fillMaxWidth().height(24.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        listOf("Intensitas", "Suhu", "Warna", "Kontras", "Saturasi").forEach { type ->
+                                            val selected = selectedFilterAdjustment == type
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .padding(horizontal = 1.dp)
+                                                    .height(24.dp)
+                                                    .clip(RoundedCornerShape(50))
+                                                    .then(if (selected) Modifier.border(1.dp, AccentYellow, RoundedCornerShape(50)) else Modifier)
+                                                    .clickable { selectedFilterAdjustment = type },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    type,
+                                                    color = if (selected) AccentYellow else Color.White.copy(alpha = 0.78f),
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
                                     }
-                                }
-
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(selectedFilterAdjustment, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
-                                    val shownValue = if (selectedFilterAdjustment == "Intensitas") {
-                                        String.format(Locale.US, "%.0f%%", adjustmentValue * 100f)
-                                    } else {
-                                        String.format(Locale.US, "%.2f", adjustmentValue)
-                                    }
-                                    Text(shownValue, color = AccentYellow, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
                                 val latestApplyRulerValue by rememberUpdatedState(applyRulerValue)
                                 Canvas(
@@ -2313,12 +2301,14 @@ private fun CameraFoundationScreen() {
                                         .height(if (filterAdjustmentExpanded) 48.dp else 30.dp)
                                         .pointerInput(selectedFilterAdjustment, adjustmentRange) {
                                             detectTapGestures { position ->
-                                                latestApplyRulerValue(position.x / size.width.toFloat())
+                                                if (!filterAdjustmentExpanded) filterAdjustmentExpanded = true
+                                                else latestApplyRulerValue(position.x / size.width.toFloat())
                                             }
                                         }
                                         .pointerInput(selectedFilterAdjustment, adjustmentRange) {
                                             detectDragGestures(
                                                 onDragStart = { position ->
+                                                    if (!filterAdjustmentExpanded) filterAdjustmentExpanded = true
                                                     latestApplyRulerValue(position.x / size.width.toFloat())
                                                 },
                                                 onDrag = { change, _ ->
