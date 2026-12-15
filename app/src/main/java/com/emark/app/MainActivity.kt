@@ -283,6 +283,7 @@ private data class LmcImportResult(
     val totalParameters: Int,
     val recognized: Int,
     val skipped: Int,
+    val categorySummary: String,
     val originalFile: String,
     val archiveFile: String
 )
@@ -301,10 +302,7 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
     val recognizedKeys = mutableSetOf<String>()
     fun apply(keys: Array<out String>, transform: (Float) -> CameraFilterConfig) {
         val pair = values.entries.firstOrNull { entry ->
-            keys.any { alias ->
-                entry.key.equals(alias, ignoreCase = true) ||
-                    (alias.startsWith("lib_") && entry.key.contains(alias, ignoreCase = true))
-            }
+            entry.key.equals(alias, ignoreCase = true)
         }?.let { entry ->
             entry.value.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.let { entry.key to it }
         }
@@ -334,6 +332,7 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
         totalParameters = archive.parameters.size,
         recognized = recognized,
         skipped = skipped,
+        categorySummary = LmcParameterMapper.summarize(archive.parameters),
         originalFile = archive.originalFile,
         archiveFile = archive.archiveFile
     )
@@ -3547,7 +3546,7 @@ private fun CameraQuickSettingsCard(
             try {
                 val imported = importLmcXml(context, uri)
                 if (imported.recognized > 0) onCameraFilterChange(imported.config)
-                lmcImportStatus = "Disimpan: ${imported.totalParameters} • Diterapkan: ${imported.recognized} • Belum dipetakan: ${imported.skipped} • XML & arsip aman"
+                lmcImportStatus = "Disimpan: ${imported.totalParameters} • Diterapkan: ${imported.recognized} • Belum dipetakan: ${imported.skipped} • ${imported.categorySummary} • XML & arsip aman"
             } catch (error: Exception) {
                 lmcImportStatus = "Import gagal: ${error.message ?: "XML tidak valid"}"
             }
