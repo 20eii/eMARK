@@ -417,6 +417,8 @@ private fun CameraFoundationScreen() {
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashMode by remember { mutableStateOf("OFF") }
     var showVideoResolutionPopup by remember { mutableStateOf(false) }
+    var draftVideoResolution by remember { mutableStateOf("FHD") }
+    var draftVideoFps by remember { mutableIntStateOf(30) }
     var videoPopupInteractionTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(showVideoResolutionPopup, videoPopupInteractionTick) {
         if (showVideoResolutionPopup) { delay(6_000L); showVideoResolutionPopup = false }
@@ -1770,7 +1772,7 @@ private fun CameraFoundationScreen() {
                                 cameraPreferences.edit().putBoolean("video_super_steady", superSteadyEnabled).apply()
                             }
                             TopCameraIcon("resolution", false, videoResolution, enabled = !superSteadyEnabled) {
-                                if (!superSteadyEnabled) { showVideoResolutionPopup = true; videoPopupInteractionTick++ }
+                                if (!superSteadyEnabled) { draftVideoResolution = videoResolution; draftVideoFps = if (videoResolution == "HD") 30 else videoFps; showVideoResolutionPopup = true; videoPopupInteractionTick++ }
                             }
                         } else {
                             if (selectedMode == "PHOTO") TopCameraIcon("filter",cameraFilter.preset!="ORIGINAL" || showFilterPanel) {
@@ -1962,49 +1964,100 @@ private fun CameraFoundationScreen() {
                 }
 
                 if (showVideoResolutionPopup && selectedMode == "VIDEO") {
-                    Box(modifier = Modifier.align(Alignment.TopCenter).padding(top = 88.dp).zIndex(30f)) {
-                        Column(
-                            modifier = Modifier.width(286.dp).clip(RoundedCornerShape(22.dp))
-                                .background(Color(0xF21A1C20)).border(1.dp, Color.White.copy(alpha = .20f), RoundedCornerShape(22.dp)).padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text("Resolusi Video", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                listOf("UHD", "FHD", "HD").forEach { option ->
-                                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                        .background(if (videoResolution == option) AccentYellow else Color.White.copy(alpha = .08f))
+                    Box(
+                        modifier = Modifier.fillMaxSize().zIndex(29f)
+                            .background(Color.Black.copy(alpha = 0.38f))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { showVideoResolutionPopup = false }
+                    )
+                    Column(
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                            .fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 22.dp)
+                            .zIndex(30f)
+                            .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 22.dp, bottomEnd = 22.dp))
+                            .background(Color(0xF21A1C20))
+                            .border(1.dp, Color.White.copy(alpha = .18f), RoundedCornerShape(26.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { videoPopupInteractionTick++ }
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(15.dp)
+                    ) {
+                        Box(Modifier.width(38.dp).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = .30f)).align(Alignment.CenterHorizontally))
+                        Text("Resolusi Video", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            listOf("UHD", "FHD", "HD").forEach { option ->
+                                val selected = draftVideoResolution == option
+                                Column(
+                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
+                                        .background(if (selected) AccentYellow.copy(alpha = .16f) else Color.White.copy(alpha = .06f))
+                                        .border(1.dp, if (selected) AccentYellow else Color.White.copy(alpha = .12f), RoundedCornerShape(15.dp))
                                         .clickable {
-                                            videoResolution = option
-                                            if (option == "HD") videoFps = 30
-                                            cameraPreferences.edit().putString("video_resolution", option).putInt("video_fps", videoFps).apply()
+                                            draftVideoResolution = option
+                                            if (option == "HD") draftVideoFps = 30
                                             videoPopupInteractionTick++
-                                        }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                                        Text(option, color = if (videoResolution == option) Color.Black else Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    }
+                                        }.padding(vertical = 14.dp, horizontal = 5.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(option, color = if (selected) AccentYellow else Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(when (option) {
+                                        "UHD" -> "Ultra HD"
+                                        "HD" -> "Hemat ruang"
+                                        else -> "Full HD"
+                                    }, color = Color.White.copy(alpha = .62f), fontSize = 9.sp, maxLines = 1)
                                 }
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Frame rate", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf(60, 30).forEach { fps ->
-                                        val enabled = videoResolution != "HD"
-                                        Box(Modifier.clip(RoundedCornerShape(10.dp))
-                                            .background(if (videoFps == fps) AccentYellow else Color.White.copy(alpha = .08f))
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Frame rate", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (draftVideoResolution == "HD") "HD menggunakan 30 FPS" else "Pilih kelancaran video", color = Color.White.copy(alpha = .55f), fontSize = 10.sp)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                listOf(60, 30).forEach { fps ->
+                                    val enabled = draftVideoResolution != "HD"
+                                    val selected = draftVideoFps == fps
+                                    Box(
+                                        Modifier.clip(RoundedCornerShape(11.dp))
+                                            .background(if (selected) AccentYellow else Color.White.copy(alpha = if (enabled) .08f else .035f))
                                             .clickable(enabled = enabled) {
-                                                videoFps = fps
-                                                cameraPreferences.edit().putInt("video_fps", fps).apply()
+                                                draftVideoFps = fps
                                                 videoPopupInteractionTick++
-                                            }.padding(horizontal = 13.dp, vertical = 8.dp)) {
-                                            Text("$fps FPS", color = if (videoFps == fps) Color.Black else if (enabled) Color.White else Color.Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        }
+                                            }.padding(horizontal = 15.dp, vertical = 10.dp)
+                                    ) {
+                                        Text("$fps FPS", color = if (selected) Color.Black else if (enabled) Color.White else Color.Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
-                            Text(when (videoResolution) {
-                                "UHD" -> "Ultra HD • FPS dapat dipilih"
-                                "HD" -> "Resolusi rendah • hemat penyimpanan • FPS terkunci 30"
-                                else -> "Full HD • FPS dapat dipilih"
-                            }, color = Color.White.copy(alpha = .62f), fontSize = 10.sp)
+                        }
+                        Text(
+                            when (draftVideoResolution) {
+                                "UHD" -> "Ultra HD • Frame rate mengikuti dukungan kamera perangkat."
+                                "HD" -> "Resolusi lebih rendah untuk menghemat penyimpanan • 30 FPS."
+                                else -> "Full HD • Frame rate mengikuti dukungan kamera perangkat."
+                            },
+                            color = Color.White.copy(alpha = .62f), fontSize = 10.sp
+                        )
+                        Box(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                .background(AccentYellow)
+                                .clickable {
+                                    videoResolution = draftVideoResolution
+                                    videoFps = if (draftVideoResolution == "HD") 30 else draftVideoFps
+                                    cameraPreferences.edit()
+                                        .putString("video_resolution", videoResolution)
+                                        .putInt("video_fps", videoFps)
+                                        .apply()
+                                    showVideoResolutionPopup = false
+                                    showIslandNotice("Pengaturan video diterapkan")
+                                }.padding(vertical = 13.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Selesai", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
