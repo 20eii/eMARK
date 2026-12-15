@@ -456,8 +456,6 @@ private fun CameraFoundationScreen() {
     var showFlashPopup by remember { mutableStateOf(false) }
     var showTimerPopup by remember { mutableStateOf(false) }
     var showFilterPanel by remember { mutableStateOf(false) }
-    var filterPanelActivityTick by remember { mutableIntStateOf(0) }
-    var filterPanelTouching by remember { mutableStateOf(false) }
     var filterAdjustmentExpanded by remember { mutableStateOf(false) }
     var selectedFilterAdjustment by remember { mutableStateOf("Intensitas") }
     var isComparingOriginal by remember { mutableStateOf(false) }
@@ -705,14 +703,6 @@ private fun CameraFoundationScreen() {
 
     val previewView = remember {
         PreviewView(context).apply { scaleType=PreviewView.ScaleType.FILL_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE }
-    }
-    LaunchedEffect(showFilterPanel, filterPanelActivityTick, filterPanelTouching) {
-        if (showFilterPanel && !filterPanelTouching) {
-            delay(3_000L)
-            showFilterPanel = false
-            filterAdjustmentExpanded = false
-            isComparingOriginal = false
-        }
     }
     LaunchedEffect(cameraFilter, isComparingOriginal) {
         if(isComparingOriginal || cameraFilter.isOriginal) previewView.setLayerType(android.view.View.LAYER_TYPE_NONE,null)
@@ -1792,7 +1782,7 @@ private fun CameraFoundationScreen() {
                             if (selectedMode == "PHOTO") TopCameraIcon("filter",cameraFilter.preset!="ORIGINAL" || showFilterPanel) {
                                 if (!showFilterPanel) {
                                     filterAdjustmentExpanded = false
-                                    filterPanelActivityTick++
+
                                 }
                                 showFilterPanel = !showFilterPanel
                                 showZoomDial = false
@@ -2227,7 +2217,7 @@ private fun CameraFoundationScreen() {
                                     "Saturasi" -> updateCameraFilter(cameraFilter.copy(saturation = v))
                                     else -> updateCameraFilter(cameraFilter.copy(intensity = v))
                                 }
-                                filterPanelActivityTick++
+
                             }
                             Column(
                                 modifier = Modifier.fillMaxWidth()
@@ -2235,21 +2225,6 @@ private fun CameraFoundationScreen() {
                                     .background(Color(0xF2171A20))
                                     .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(22.dp))
                                     .onGloballyPositioned { filterPanelBoundsInRoot = it.boundsInRoot() }
-                                    .pointerInput(showFilterPanel) {
-                                        awaitEachGesture {
-                                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                            filterPanelTouching = true
-                                            filterPanelActivityTick++
-                                            try {
-                                                do {
-                                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                                } while (event.changes.any { it.pressed })
-                                            } finally {
-                                                filterPanelTouching = false
-                                                filterPanelActivityTick++
-                                            }
-                                        }
-                                    }
                                     .animateContentSize(tween(190))
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2300,7 +2275,7 @@ private fun CameraFoundationScreen() {
                                                 .clip(RoundedCornerShape(50))
                                                 .background(if (selected) AccentYellow else Color.Transparent)
                                                 .clickable {
-                                                    filterPanelActivityTick++
+
                                                     if (selected && filterAdjustmentExpanded) {
                                                         filterAdjustmentExpanded = false
                                                     } else {
@@ -2414,7 +2389,7 @@ private fun CameraFoundationScreen() {
                                                         ) else Modifier
                                                     )
                                                     .clickable {
-                                                        filterPanelActivityTick++
+
                                                         updateCameraFilter(cameraFilter.copy(preset = item.first))
                                                     }
                                                     .padding(horizontal = 11.dp, vertical = 7.dp),
