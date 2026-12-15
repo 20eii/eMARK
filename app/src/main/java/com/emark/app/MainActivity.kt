@@ -1667,56 +1667,56 @@ private fun CameraFoundationScreen() {
                                 scaleY = cameraFlipScale.value
                             }
                             .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
-                            .pointerInput(isRecording, useFrontCamera, isCameraFlipAnimating, selectedMode) {
-                                var horizontalDistance = 0f
-                                var verticalDistance = 0f
-                                detectDragGestures(
-                                    onDrag = { change, dragAmount ->
-                                        change.consume()
-                                        horizontalDistance += dragAmount.x
-                                        verticalDistance += dragAmount.y
-                                    },
-                                    onDragEnd = {
-                                        val horizontal = kotlin.math.abs(horizontalDistance)
-                                        val vertical = kotlin.math.abs(verticalDistance)
-                                        if (maxOf(horizontal, vertical) >= 55f) {
-                                            if (horizontal > vertical) {
-                                                // Swipe kiri/kanan berpindah satu mode; tidak pernah melingkar.
-                                                if (!isRecording) {
-                                                    val modes = listOf("VIDEO", "PHOTO", "PORTRAIT")
-                                                    val currentIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
-                                                    val nextIndex = (currentIndex + if (horizontalDistance > 0f) 1 else -1)
-                                                        .coerceIn(0, modes.lastIndex)
-                                                    val nextMode = modes[nextIndex]
-                                                    if (nextMode != selectedMode) {
-                                                        if (countdownIsActive) cancelPhotoCountdown()
-                                                        if (nextMode != "PHOTO") {
-                                                            showRatioPopup = false
-                                                            if (nightModeEnabled) {
-                                                                nightModeEnabled = false
-                                                                showIslandNotice("Mode malam dimatikan")
+                            .pointerInput(isRecording, useFrontCamera, isCameraFlipAnimating, selectedMode, showFilterPanel) {
+                                if (!showFilterPanel) {
+                                    var horizontalDistance = 0f
+                                    var verticalDistance = 0f
+                                    detectDragGestures(
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            horizontalDistance += dragAmount.x
+                                            verticalDistance += dragAmount.y
+                                        },
+                                        onDragEnd = {
+                                            val horizontal = kotlin.math.abs(horizontalDistance)
+                                            val vertical = kotlin.math.abs(verticalDistance)
+                                            if (maxOf(horizontal, vertical) >= 55f) {
+                                                if (horizontal > vertical) {
+                                                    if (!isRecording) {
+                                                        val modes = listOf("VIDEO", "PHOTO", "PORTRAIT")
+                                                        val currentIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
+                                                        val nextIndex = (currentIndex + if (horizontalDistance > 0f) 1 else -1)
+                                                            .coerceIn(0, modes.lastIndex)
+                                                        val nextMode = modes[nextIndex]
+                                                        if (nextMode != selectedMode) {
+                                                            if (countdownIsActive) cancelPhotoCountdown()
+                                                            if (nextMode != "PHOTO") {
+                                                                showRatioPopup = false
+                                                                if (nightModeEnabled) {
+                                                                    nightModeEnabled = false
+                                                                    showIslandNotice("Mode malam dimatikan")
+                                                                }
                                                             }
+                                                            selectedMode = nextMode
+                                                            zoomRatio = 1.0f
+                                                            zoomRatioStateHolder.floatValue = 1.0f
+                                                            showZoomDial = false
+                                                            zoomPresetsExpanded = false
                                                         }
-                                                        selectedMode = nextMode
-                                                        zoomRatio = 1.0f
-                                                        zoomRatioStateHolder.floatValue = 1.0f
-                                                        showZoomDial = false
-                                                        zoomPresetsExpanded = false
                                                     }
+                                                } else if (!isRecording && !isCameraFlipAnimating) {
+                                                    flipCameraTo(verticalDistance < 0f)
                                                 }
-                                            } else if (!isRecording && !isCameraFlipAnimating) {
-                                                // Swipe vertikal mempertahankan perilaku alih kamera yang sudah ada.
-                                                flipCameraTo(verticalDistance < 0f)
                                             }
+                                            horizontalDistance = 0f
+                                            verticalDistance = 0f
+                                        },
+                                        onDragCancel = {
+                                            horizontalDistance = 0f
+                                            verticalDistance = 0f
                                         }
-                                        horizontalDistance = 0f
-                                        verticalDistance = 0f
-                                    },
-                                    onDragCancel = {
-                                        horizontalDistance = 0f
-                                        verticalDistance = 0f
-                                    }
-                                )
+                                    )
+                                }
                             }
                     ) {
                     AndroidView(modifier=Modifier.fillMaxSize(),factory={previewView})
@@ -2243,8 +2243,8 @@ private fun CameraFoundationScreen() {
 
                         AnimatedVisibility(
                             visible = showFilterPanel && selectedMode == "PHOTO" && !isRecording,
-                            enter = fadeIn(tween(160)) + expandVertically(tween(220)),
-                            exit = fadeOut(tween(120)) + shrinkVertically(tween(180))
+                            enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) + expandVertically(spring(dampingRatio = 0.86f, stiffness = 230f)) + scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.86f, stiffness = 230f)),
+                            exit = fadeOut(tween(170, easing = FastOutSlowInEasing)) + shrinkVertically(spring(dampingRatio = 0.92f, stiffness = 280f)) + scaleOut(targetScale = 0.98f, animationSpec = tween(170, easing = FastOutSlowInEasing))
                         ) {
                             val filterName = when (cameraFilter.preset) {
                                 "VIVID" -> "Vivid"
@@ -2292,7 +2292,7 @@ private fun CameraFoundationScreen() {
                                     .background(Color(0xF2171A20))
                                     .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(22.dp))
                                     .onGloballyPositioned { filterPanelBoundsInRoot = it.boundsInRoot() }
-                                    .animateContentSize(tween(190))
+                                    .animateContentSize(spring(dampingRatio = 0.88f, stiffness = 260f))
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -2361,40 +2361,51 @@ private fun CameraFoundationScreen() {
                                         }
                                     }
                                 }
+                                val adjustmentSpan = (adjustmentRange.endInclusive - adjustmentRange.start).coerceAtLeast(0.0001f)
+                                val adjustmentFraction = ((adjustmentValue - adjustmentRange.start) / adjustmentSpan).coerceIn(0f, 1f)
+                                val latestAdjustmentFraction by rememberUpdatedState(adjustmentFraction)
                                 val latestApplyRulerValue by rememberUpdatedState(applyRulerValue)
                                 Canvas(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(if (filterAdjustmentExpanded) 48.dp else 24.dp)
-                                        .pointerInput(selectedFilterAdjustment, adjustmentRange, filterAdjustmentExpanded) {
+                                        .pointerInput(selectedFilterAdjustment, filterAdjustmentExpanded) {
                                             detectTapGestures { position ->
-                                                if (!filterAdjustmentExpanded) filterAdjustmentExpanded = true
-                                                else latestApplyRulerValue(position.x / size.width.toFloat())
+                                                if (!filterAdjustmentExpanded) {
+                                                    filterAdjustmentExpanded = true
+                                                } else {
+                                                    val fraction = (latestAdjustmentFraction +
+                                                        (position.x - size.width / 2f) / (size.width * 1.6f)).coerceIn(0f, 1f)
+                                                    latestApplyRulerValue(fraction)
+                                                }
                                             }
                                         }
-                                        .pointerInput(selectedFilterAdjustment, adjustmentRange) {
-                                            detectDragGestures(
-                                                onDragStart = { position ->
+                                        .pointerInput(selectedFilterAdjustment, filterAdjustmentExpanded) {
+                                            detectHorizontalDragGestures(
+                                                onDragStart = {
                                                     if (!filterAdjustmentExpanded) filterAdjustmentExpanded = true
-                                                    latestApplyRulerValue(position.x / size.width.toFloat())
                                                 },
-                                                onDrag = { change, _ ->
+                                                onHorizontalDrag = { change, dragAmount ->
                                                     change.consume()
-                                                    latestApplyRulerValue(change.position.x / size.width.toFloat())
+                                                    val fraction = (latestAdjustmentFraction -
+                                                        dragAmount / (size.width * 1.6f)).coerceIn(0f, 1f)
+                                                    latestApplyRulerValue(fraction)
                                                 }
                                             )
                                         }
                                 ) {
                                     val centerY = size.height * 0.52f
-                                    val tickCount = 61
-                                    for (index in 0 until tickCount) {
-                                        val fraction = index.toFloat() / (tickCount - 1)
-                                        val x = fraction * size.width
+                                    val tickSpacing = 8.dp.toPx()
+                                    val centerIndex = adjustmentFraction * 120f
+                                    val firstTick = kotlin.math.floor(centerIndex - size.width / (2f * tickSpacing)).toInt() - 1
+                                    val lastTick = kotlin.math.ceil(centerIndex + size.width / (2f * tickSpacing)).toInt() + 1
+                                    for (index in firstTick..lastTick) {
+                                        val x = size.width / 2f + (index - centerIndex) * tickSpacing
+                                        if (x < -tickSpacing || x > size.width + tickSpacing) continue
                                         val major = index % 5 == 0
-                                        val center = index == 30
+                                        val center = kotlin.math.abs(index - centerIndex) < 0.18f
                                         val tickHeight = when {
-                                            center -> size.height * 0.98f
-                                            major -> size.height * 0.70f
+                                            major -> size.height * 0.78f
                                             else -> size.height * 0.38f
                                         }
                                         drawLine(
@@ -2404,12 +2415,10 @@ private fun CameraFoundationScreen() {
                                             strokeWidth = if (center) 3.5f else if (major) 2.2f else 1.35f
                                         )
                                     }
-                                    val marker = ((adjustmentValue - adjustmentRange.start) /
-                                        (adjustmentRange.endInclusive - adjustmentRange.start) * size.width).coerceIn(0f, size.width)
                                     drawLine(
                                         color = Color.White,
-                                        start = Offset(marker, 0f),
-                                        end = Offset(marker, size.height),
+                                        start = Offset(size.width / 2f, 0f),
+                                        end = Offset(size.width / 2f, size.height),
                                         strokeWidth = 2.5f
                                     )
                                 }
