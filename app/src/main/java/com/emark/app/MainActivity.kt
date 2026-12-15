@@ -1110,11 +1110,7 @@ private fun CameraFoundationScreen() {
                 shutterFlashAlpha = 0.55f
 
                 if (!configSnapshot.enabled) {
-                    if (config.miniMapEnabled) {
-        drawMiniMapStamp(canvas, w, h, config)
-    }
-
-    val contentValues = ContentValues().apply {
+                    val contentValues = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_$name")
                         put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
