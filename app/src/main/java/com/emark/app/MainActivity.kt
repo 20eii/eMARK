@@ -1799,14 +1799,11 @@ private fun CameraFoundationScreen() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (selectedMode == "VIDEO") {
-                            TopCameraIcon("flash", flashMode == "ON" && !superSteadyEnabled) {
+                            TopCameraIcon("flash", flashMode == "ON", enabled = !superSteadyEnabled) {
                                 if (!superSteadyEnabled) {
                                     flashMode = if (flashMode == "ON") "OFF" else "ON"
                                     cameraInstance?.cameraControl?.enableTorch(flashMode == "ON" && !useFrontCamera)
                                 }
-                            }
-                            TopCameraIcon("resolution", false, videoResolution) {
-                                if (!superSteadyEnabled) { showVideoResolutionPopup = true; videoPopupInteractionTick++ }
                             }
                             TopCameraIcon("resolution", superSteadyEnabled, "SS") {
                                 superSteadyEnabled = !superSteadyEnabled
@@ -1816,6 +1813,9 @@ private fun CameraFoundationScreen() {
                                     showIslandNotice("Super Steady aktif")
                                 }
                                 cameraPreferences.edit().putBoolean("video_super_steady", superSteadyEnabled).apply()
+                            }
+                            TopCameraIcon("resolution", false, videoResolution, enabled = !superSteadyEnabled) {
+                                if (!superSteadyEnabled) { showVideoResolutionPopup = true; videoPopupInteractionTick++ }
                             }
                         } else {
                             TopCameraIcon("filter",cameraFilter.preset!="ORIGINAL") { showFilterPanel=true }
@@ -6499,9 +6499,10 @@ private fun TopCameraIcon(
     kind: String,
     active: Boolean,
     valueLabel: String? = null,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    val tint = if (active) AccentYellow else Color.White
+    val tint = if (!enabled) Color.Gray else if (active) AccentYellow else Color.White
     val iconKind = when (kind) {
         "timer" -> if (active) "timer" else "timer-off"
         "flash" -> if (active) "flash" else "flash-off"
@@ -6513,6 +6514,7 @@ private fun TopCameraIcon(
             .height(28.dp)
             .clip(CircleShape)
             .clickable(
+                enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(bounded = true),
                 onClick = onClick
