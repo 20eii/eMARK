@@ -66,51 +66,59 @@ internal object LmcParameterMapper {
      * an equivalent eMARK image operation. This is diagnostic only.
      */
     fun encodingDiagnostics(parameters: List<LmcXmlParameter>): String {
-        val blackContrastCandidates = parameters.count { parameter ->
-            parameter.key.matches(Regex("lib_contrastblack_key(?:_[23])?", RegexOption.IGNORE_CASE)) &&
-                parameter.value.trim().matches(Regex("[0-9A-Fa-f]{8}")) &&
-                runCatching {
-                    val bytes = parameter.value.trim().chunked(2)
-                        .map { it.toInt(16).toByte() }.toByteArray()
-                    val value = java.nio.ByteBuffer.wrap(bytes)
-                        .order(java.nio.ByteOrder.LITTLE_ENDIAN).float
-                    value.isFinite() && value in 0.5f..2.0f
-                }.getOrDefault(false)
-        }
-        val saturationHexValues = parameters.count { parameter ->
-            parameter.key.contains("saturation", ignoreCase = true) &&
-                parameter.value.trim().matches(Regex("[0-9A-Fa-f]{8}"))
-        }
-        val curveNumericValues = parameters.count { parameter ->
+        val saturationPayloads = parameters.filter { parameter ->
             parameter.key.matches(
-                Regex("lib_curve_(?:darks|whites|pdarks|pwhites)_key(?:_front|_[2345])?", RegexOption.IGNORE_CASE)
-            ) && parameter.value.trim().toFloatOrNull()?.isFinite() == true
+                Regex("lib_saturation(?:2|3)?_key(?:_front|_[2-5])?", RegexOption.IGNORE_CASE)
+            ) && parameter.value.trim().matches(Regex("[0-9A-Fa-f]{8}"))
         }
+        val lumaDenoisePayloads = parameters.filter { parameter ->
+            parameter.key.matches(
+                Regex("lib_lumadenoise_key(?:_front|_[2-5])?", RegexOption.IGNORE_CASE)
+            ) && parameter.value.trim().matches(Regex("[0-9A-Fa-f]{8}"))
+        }
+
+        // These fields are unpacked as bytes only. No channel order, signedness,
+        // fixed-point scale, or proprietary LMC meaning is assumed.
+        fun bytePayloadReport(label: String, payloads: List<LmcXmlParameter>): String? {
+            if (payloads.isEmpty()) return null
+            val decoded = payloads.map { parameter ->
+                val bytes = parameter.value.trim().chunked(2).map { it.toInt(16) }
+                "${parameter.key}=${bytes.joinToString(" ") { it.toString(16).uppercase(Locale.ROOT).padStart(2, '0') }} [${bytes.joinToString(",")}]"
+            }
+            return "$label: ${payloads.size} payload 4-byte; ${decoded.joinToString("; ")} (urutan byte sesuai teks hex, makna internal belum tervalidasi)"
+        }
+
+        val curveKeys = listOf("darks", "whites", "pdarks", "pwhites")
+        val curveRanges = curveKeys.mapNotNull { field ->
+            val values = parameters.mapNotNull { parameter ->
+                val matchesKey = parameter.key.matches(
+                    Regex("lib_curve_${field}_key(?:_front|_[2-5])?", RegexOption.IGNORE_CASE)
+                )
+                if (!matchesKey) null else parameter.value.trim().toFloatOrNull()
+                    ?.takeIf { it.isFinite() }
+            }
+            if (values.isEmpty()) null else {
+                val min = values.minOrNull()!!
+                val max = values.maxOrNull()!!
+                "$field ${min}..${max} (${values.size})"
+            }
+        }
+
         val highlightShadowActiveValues = parameters.count { parameter ->
             parameter.key.matches(
-                Regex("lib_(?:high?light2|shadowtuning|shadow_compensation)_key(?:_front|_[2345])?", RegexOption.IGNORE_CASE)
+                Regex("lib_(?:high?light2|shadowtuning|shadow_compensation)_key(?:_front|_[2-5])?", RegexOption.IGNORE_CASE)
             ) && parameter.value.trim().toFloatOrNull()?.let { it.isFinite() && it != 0f } == true
         }
-        val lumaDenoiseHexValues = parameters.count { parameter ->
-            parameter.key.matches(Regex("lib_lumadenoise_key(?:_front|_[2345])?", RegexOption.IGNORE_CASE)) &&
-                parameter.value.trim().matches(Regex("[0-9A-Fa-f]{8}"))
-        }
+
         return buildList {
-            if (blackContrastCandidates > 0) {
-                add("Contrast black: $blackContrastCandidates kandidat Float32 (belum diterapkan)")
-            }
-            if (saturationHexValues > 0) {
-                add("Saturasi: $saturationHexValues nilai hex non-skalar (perlu decoder)")
-            }
-            if (curveNumericValues > 0) {
-                add("Tone curve: $curveNumericValues nilai numerik (skala belum tervalidasi)")
+            addNotNull(bytePayloadReport("Saturasi", saturationPayloads))
+            if (curveRanges.isNotEmpty()) {
+                add("Tone curve: ${curveRanges.joinToString(", ")}; skala dan interpretasi kurva belum tervalidasi")
             }
             if (highlightShadowActiveValues == 0) {
                 add("Highlight/shadow: nilai kontrol utama 0 pada XML ini")
             }
-            if (lumaDenoiseHexValues > 0) {
-                add("Luma denoise: $lumaDenoiseHexValues nilai hex (format internal belum diketahui)")
-            }
+            addNotNull(bytePayloadReport("Luma denoise", lumaDenoisePayloads))
         }.joinToString(" · ")
     }
 
