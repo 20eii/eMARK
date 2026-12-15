@@ -277,7 +277,7 @@ private data class CameraFilterConfig(val preset:String="ORIGINAL",val intensity
     val isOriginal:Boolean get()=preset=="ORIGINAL" && intensity==1f && warmth==0f && tint==0f && contrast==1f && saturation==1f
 }
 private data class LmcImportResult(val config: CameraFilterConfig, val recognized: Int, val skipped: Int, val originalFile: String)
-private fun importLmcXml(context: Context, uri: Uri, current: CameraFilterConfig): LmcImportResult {
+private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
     val dir = File(context.filesDir, "emark_lmc_imports").apply { mkdirs() }
     val sourceFile = File(dir, "lmc_${System.currentTimeMillis()}.xml")
     context.contentResolver.openInputStream(uri)?.use { input -> sourceFile.outputStream().use { output -> input.copyTo(output) } }
@@ -308,7 +308,7 @@ private fun importLmcXml(context: Context, uri: Uri, current: CameraFilterConfig
         }
         event = parser.next()
     }
-    var result = current
+    var result = CameraFilterConfig()
     var recognized = 0
     val recognizedKeys = mutableSetOf<String>()
     fun apply(keys: Array<out String>, transform: (Float) -> CameraFilterConfig) {
@@ -3532,7 +3532,7 @@ private fun CameraQuickSettingsCard(
     val lmcXmlLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
-                val imported = importLmcXml(context, uri, cameraFilter)
+                val imported = importLmcXml(context, uri)
                 onCameraFilterChange(imported.config)
                 lmcImportStatus = "Terbaca: ${imported.recognized} • Dilewati: ${imported.skipped} • XML asli: tersimpan"
             } catch (error: Exception) {
