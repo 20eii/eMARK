@@ -78,7 +78,7 @@ internal object LmcProfileResolver {
         availableKeys: Set<String>
     ): String? {
         val candidate = baseKey + profile.suffix
-        return candidate.takeIf { it.lowercase(java.util.Locale.ROOT) in availableKeys }
+        return availableKeys.firstOrNull { it.equals(candidate, ignoreCase = true) }
     }
 
     fun diagnostics(parameters: List<LmcXmlParameter>): String {
