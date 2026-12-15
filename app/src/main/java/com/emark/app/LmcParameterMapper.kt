@@ -152,6 +152,21 @@ internal object LmcParameterMapper {
         }
         val backSlots = readCameraSlots("back")
         val frontSlots = readCameraSlots("front")
+        // Numbered parameter suffixes align with named logical rear-camera slots
+        // in this XML. They are not Camera2 IDs; the slot may point to a repeated ID.
+        val numberedProfiles = linkedMapOf<String, MutableMap<Int, String>>()
+        parameters.forEach { parameter ->
+            val match = Regex("^(.+)_key_([2-5])$", RegexOption.IGNORE_CASE)
+                .matchEntire(parameter.key) ?: return@forEach
+            val profileIndex = match.groupValues[2].toInt()
+            numberedProfiles.getOrPut(match.groupValues[1].lowercase(java.util.Locale.ROOT)) {
+                linkedMapOf()
+            }.putIfAbsent(profileIndex, parameter.value.trim())
+        }
+        val completeNumberedProfiles = numberedProfiles.values.filter { it.size == 4 }
+        val distinctNumberedProfiles = completeNumberedProfiles.count { profile ->
+            listOf(2, 3, 4, 5).mapNotNull(profile::get).distinct().size > 1
+        }
         val defaultCameraId = values["pref_manual_cameraid_key"]?.toIntOrNull()
         val backReport = backSlots.map { (slot, id, label) ->
             val name = label?.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
@@ -170,7 +185,11 @@ internal object LmcParameterMapper {
             defaultCameraId?.let { add("ID kamera default XML: ${it}") }
             if (backReport.isNotEmpty()) add("slot kamera belakang: ${backReport.joinToString(", ")}")
             if (frontReport.isNotEmpty()) add("slot kamera depan: ${frontReport.joinToString(", ")}")
-            add("suffix matriks dan ID slot kamera adalah kelompok parameter terpisah; pemetaannya belum terbukti")
+            if (completeNumberedProfiles.isNotEmpty()) {
+                add("profil parameter suffix _2–_5: ${completeNumberedProfiles.size} kelompok lengkap, ${distinctNumberedProfiles} memiliki nilai berbeda")
+            }
+            add("indikasi: suffix parameter _2–_5 selaras dengan indeks slot kamera belakang, bukan ID Camera2")
+            add("suffix matriks RGB _0–_5 belum terbukti terhubung ke slot kamera atau ID Camera2")
         }
         return parts.joinToString(" · ")
     }
