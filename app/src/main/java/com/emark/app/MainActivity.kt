@@ -707,6 +707,8 @@ private fun CameraFoundationScreen() {
         PreviewView(context).apply { scaleType=PreviewView.ScaleType.FILL_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE }
     }
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val latestCameraFilter by rememberUpdatedState(cameraFilter)
+    val latestCompareOriginal by rememberUpdatedState(isComparingOriginal)
     LaunchedEffect(showFilterPanel, filterPanelActivityTick, filterPanelTouching) {
         if (showFilterPanel && !filterPanelTouching) {
             delay(3_000L)
@@ -717,24 +719,44 @@ private fun CameraFoundationScreen() {
     }
     LaunchedEffect(showFilterPanel) {
         if (showFilterPanel) {
-            delay(350L)
+            delay(250L)
             while (true) {
-                val source = runCatching { previewView.bitmap }.getOrNull()
-                if (source != null && !source.isRecycled) {
-                    val thumbnail = runCatching {
-                        Bitmap.createScaledBitmap(source, 144, 192, true)
-                    }.getOrNull()
-                    if (thumbnail != null) {
-                        if (thumbnail !== source) source.recycle()
-                        val previous = filterPreviewBitmap
-                        filterPreviewBitmap = thumbnail
-                        delay(100L)
-                        if (previous != null && previous !== thumbnail && !previous.isRecycled) previous.recycle()
-                    } else if (!source.isRecycled) {
-                        source.recycle()
+                // Ambil frame bersih tanpa filter aktif agar setiap kartu dapat merender
+                // preset-nya sendiri, bukan menumpuk filter yang sedang dipilih.
+                val restoreFilter = latestCameraFilter
+                previewView.setLayerType(android.view.View.LAYER_TYPE_NONE, null)
+                val source = try {
+                    runCatching { previewView.bitmap }.getOrNull()
+                } finally {
+                    if (!latestCompareOriginal && !restoreFilter.isOriginal) {
+                        previewView.setLayerType(
+                            android.view.View.LAYER_TYPE_HARDWARE,
+                            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                colorFilter = android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(restoreFilter))
+                            }
+                        )
                     }
                 }
-                delay(900L)
+                if (source != null && !source.isRecycled) {
+                    val thumbnail = try {
+                        withContext(Dispatchers.Default) {
+                            Bitmap.createScaledBitmap(source, 144, 192, true)
+                        }
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        if (!source.isRecycled) source.recycle()
+                    }
+                    if (thumbnail != null) {
+                        val previous = filterPreviewBitmap
+                        filterPreviewBitmap = thumbnail
+                        // Beri Compose waktu mengganti referensi bitmap sebelum bitmap lama dilepas.
+                        delay(500L)
+                        if (previous != null && previous !== thumbnail && !previous.isRecycled) previous.recycle()
+                    }
+                }
+                // ~2 frame/detik cukup terasa live, tanpa membebani pipeline kamera.
+                delay(450L)
             }
         } else {
             filterPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
@@ -2448,14 +2470,10 @@ private fun CameraFoundationScreen() {
                                                 Box(Modifier.fillMaxWidth().height(55.dp).clip(RoundedCornerShape(7.dp)).background(item.third)) {
                                                     val sample = filterPreviewBitmap
                                                     if (sample != null && !sample.isRecycled) {
-                                                        val miniMatrix = when (item.first) {
-                                                            "WARM" -> floatArrayOf(1.12f,0f,0f,0f,8f, 0f,1f,0f,0f,0f, 0f,0f,0.88f,0f,0f, 0f,0f,0f,1f,0f)
-                                                            "COOL" -> floatArrayOf(0.88f,0f,0f,0f,0f, 0f,1f,0f,0f,0f, 0f,0f,1.12f,0f,8f, 0f,0f,0f,1f,0f)
-                                                            "VIVID" -> floatArrayOf(1.18f,0f,0f,0f,0f, 0f,1.18f,0f,0f,0f, 0f,0f,1.18f,0f,0f, 0f,0f,0f,1f,0f)
-                                                            "MONO" -> floatArrayOf(0.213f,0.715f,0.072f,0f,0f, 0.213f,0.715f,0.072f,0f,0f, 0.213f,0.715f,0.072f,0f,0f, 0f,0f,0f,1f,0f)
-                                                            "FILM" -> floatArrayOf(0.94f,0f,0f,0f,5f, 0f,0.94f,0f,0f,2f, 0f,0f,0.86f,0f,0f, 0f,0f,0f,1f,0f)
-                                                            else -> floatArrayOf(1f,0f,0f,0f,0f, 0f,1f,0f,0f,0f, 0f,0f,1f,0f,0f, 0f,0f,0f,1f,0f)
-                                                        }
+                                                        // Gunakan matriks filter yang sama dengan preview utama dan hasil foto.
+                                                        val miniMatrix = cameraFilterMatrix(
+                                                            CameraFilterConfig(preset = item.first)
+                                                        ).array
                                                         Image(
                                                             bitmap = sample.asImageBitmap(),
                                                             contentDescription = "Pratinjau filter " + item.second,
