@@ -3302,7 +3302,6 @@ private fun TemplateTickerBrandPill(modifier: Modifier = Modifier) {
 }
 
 @Composable
-@Composable
 private fun ExperimentalSettingsContent() {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -3376,6 +3375,7 @@ private fun ExperimentalFeatureRow(
     }
 }
 
+@Composable
 private fun CameraQuickSettingsCard(
     resolution: String,
     availableResolutions: List<String>,
