@@ -83,7 +83,7 @@ internal object LmcParameterMapper {
             if (payloads.isEmpty()) return null
             val decoded = payloads.map { parameter ->
                 val bytes = parameter.value.trim().chunked(2).map { it.toInt(16) }
-                "${parameter.key}=${bytes.joinToString(" ") { it.toString(16).uppercase(Locale.ROOT).padStart(2, '0') }} [${bytes.joinToString(",")}]"
+                "${parameter.key}=${bytes.joinToString(" ") { it.toString(16).uppercase(java.util.Locale.ROOT).padStart(2, '0') }} [${bytes.joinToString(",")}]"
             }
             return "$label: ${payloads.size} payload 4-byte; ${decoded.joinToString("; ")} (urutan byte sesuai teks hex, makna internal belum tervalidasi)"
         }
@@ -111,14 +111,14 @@ internal object LmcParameterMapper {
         }
 
         return buildList {
-            bytePayloadReport("Saturasi", saturationPayloads)?.let(::add)
+            bytePayloadReport("Saturasi", saturationPayloads)?.let { add(it) }
             if (curveRanges.isNotEmpty()) {
                 add("Tone curve: ${curveRanges.joinToString(", ")}; skala dan interpretasi kurva belum tervalidasi")
             }
             if (highlightShadowActiveValues == 0) {
                 add("Highlight/shadow: nilai kontrol utama 0 pada XML ini")
             }
-            bytePayloadReport("Luma denoise", lumaDenoisePayloads)?.let(::add)
+            bytePayloadReport("Luma denoise", lumaDenoisePayloads)?.let { add(it) }
         }.joinToString(" · ")
     }
 
