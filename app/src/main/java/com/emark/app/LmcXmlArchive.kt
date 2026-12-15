@@ -17,7 +17,8 @@ import java.util.Locale
 internal data class LmcXmlParameter(
     val key: String,
     val type: String,
-    val value: String
+    val value: String,
+    val items: List<String> = emptyList()
 )
 
 internal data class LmcXmlArchiveResult(
@@ -34,7 +35,8 @@ internal object LmcXmlArchive {
         val key: String?,
         val type: String,
         val text: StringBuilder = StringBuilder(),
-        val attributeValue: String? = null
+        val attributeValue: String? = null,
+        val children: MutableList<String> = mutableListOf()
     )
 
     fun import(context: Context, uri: Uri): LmcXmlArchiveResult {
@@ -92,11 +94,17 @@ internal object LmcXmlArchive {
                         val textValue = frame.text.toString()
                         if (frame.key != null) {
                             if (frame.attributeValue == null) {
-                                parameters.add(LmcXmlParameter(frame.key, frame.type, textValue))
+                                parameters.add(LmcXmlParameter(frame.key, frame.type, textValue, frame.children.toList()))
                             }
                         } else if (textValue.isNotEmpty()) {
-                            // Supports nested forms such as <entry key="x"><value>...</value></entry>.
-                            stack.lastOrNull()?.text?.append(textValue)
+                            // Android SharedPreferences <set> values are separate strings, not one concatenated value.
+                            val parent = stack.lastOrNull()
+                            if (parent?.type.equals("set", ignoreCase = true)) {
+                                parent?.children?.add(textValue)
+                            } else {
+                                // Supports nested forms such as <entry key="x"><value>...</value></entry>.
+                                parent?.text?.append(textValue)
+                            }
                         }
                         if (parameters.size > MAX_PARAMETERS) {
                             throw IllegalArgumentException("Jumlah parameter XML melebihi batas")
@@ -116,6 +124,7 @@ internal object LmcXmlArchive {
                     .put("key", parameter.key)
                     .put("type", parameter.type)
                     .put("value", parameter.value)
+                    .put("items", JSONArray(parameter.items))
             )
         }
         val snapshot = JSONObject()
