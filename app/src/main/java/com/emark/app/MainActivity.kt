@@ -5109,9 +5109,9 @@ private fun savePhotoWithWatermarkTemplate(
     filter: CameraFilterConfig = CameraFilterConfig()
 ): Uri? {
     val baseBitmap = decodeRotatedBitmap(sourceFile) ?: return null
-    val filteredBitmap = if (baseBitmap.isMutable && baseBitmap.config == Bitmap.Config.ARGB_8888) baseBitmap else baseBitmap.copy(Bitmap.Config.ARGB_8888,true).also{baseBitmap.recycle()} ?: return null
-    val filteredBitmap=applyCameraFilterBitmap(filteredBitmap,filter)
-    if(filteredBitmap!==filteredBitmap)filteredBitmap.recycle()
+    val mutableBitmap = if (baseBitmap.isMutable && baseBitmap.config == Bitmap.Config.ARGB_8888) baseBitmap else baseBitmap.copy(Bitmap.Config.ARGB_8888,true).also{baseBitmap.recycle()} ?: return null
+    val filteredBitmap = applyCameraFilterBitmap(mutableBitmap,filter)
+    if(filteredBitmap !== mutableBitmap) mutableBitmap.recycle()
     val canvas=android.graphics.Canvas(filteredBitmap)
     val w=filteredBitmap.width.toFloat()
     val h=filteredBitmap.height.toFloat()
