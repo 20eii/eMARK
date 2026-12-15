@@ -3082,6 +3082,12 @@ private fun CameraQuickSettingsCard(
     onTickerConfigChange: (TextTickerConfig) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val resolutionDescriptions = mapOf(
+        "8MP" to "Hemat memori",
+        "12MP" to "Seimbang",
+        "48MP" to "Paling detail"
+    )
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -3094,20 +3100,36 @@ private fun CameraQuickSettingsCard(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {}
+            .heightIn(max = 620.dp)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 16.dp)
     ) {
+        // Header: tombol kembali dan tutup sama-sama menutup kartu, tanpa membuat layar baru.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Pengaturan",
-                color = Color.White,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    SettingsIcon(kind = "back", size = 18)
+                }
+                Text(
+                    text = "Pengaturan",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
             Box(
                 modifier = Modifier
                     .size(32.dp)
@@ -3119,21 +3141,66 @@ private fun CameraQuickSettingsCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-        SettingsPillRow(
-            iconKind = "resolution",
-            label = "Resolusi Foto",
-            options = availableResolutions,
-            selectedOption = resolution,
-            onSelect = onResolutionChange
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "Resolusi Foto",
+            color = Color.White.copy(alpha = 0.72f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
         )
+        Spacer(modifier = Modifier.height(9.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            availableResolutions.forEach { option ->
+                val selected = option == resolution
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (selected) AccentYellow.copy(alpha = 0.14f)
+                            else Color.White.copy(alpha = 0.055f)
+                        )
+                        .border(
+                            width = if (selected) 1.3.dp else 1.dp,
+                            color = if (selected) AccentYellow else Color.White.copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .clickable { onResolutionChange(option) }
+                        .padding(horizontal = 4.dp, vertical = 13.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = option,
+                        color = if (selected) AccentYellow else Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = resolutionDescriptions[option] ?: "Resolusi foto",
+                        color = if (selected) AccentYellow.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.48f),
+                        fontSize = 9.sp,
+                        maxLines = 1
+                    )
+                    if (selected) {
+                        SettingsIcon(kind = "check", size = 13)
+                    } else {
+                        Spacer(modifier = Modifier.height(13.dp))
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
         SettingsRowDivider()
         SettingsSwitchRow(
             iconKind = "watermark",
             label = "Watermark eMARK",
             checked = isWatermarkEnabled,
-            onCheckedChange = onWatermarkToggle,
-            onRowClick = onOpenWatermarkEditor
+            onCheckedChange = onWatermarkToggle
         )
         SettingsRowDivider()
         SettingsSwitchRow(
@@ -3154,6 +3221,49 @@ private fun CameraQuickSettingsCard(
             config = tickerConfig,
             onConfigChange = onTickerConfigChange
         )
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.07f))
+                .clickable(onClick = onOpenWatermarkEditor)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SettingsIcon(kind = "edit", size = 20)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Edit Watermark",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Ubah nama, alamat, logo, dan template",
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 11.sp
+                )
+            }
+            SettingsIcon(kind = "chevron-right", size = 20)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = AccentYellow)
+        ) {
+            Text(
+                text = "Selesai",
+                color = ScreenBlack,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
