@@ -61,6 +61,58 @@ class LmcProfileResolverTest {
         )
     }
 
+
+    @Test
+    fun profileParameterSetsNeverMixValuesAcrossLenses() {
+        val imported = listOf(
+            parameter("lib_contrast_key", "main-value"),
+            parameter("lib_contrast_key_2", "aux1-value"),
+            parameter("lib_contrast_key_3", "aux2-value"),
+            parameter("lib_contrast_key_4", "aux3-value"),
+            parameter("lib_contrast_key_5", "aux4-value"),
+            parameter("lib_contrast_key_front", "front-value"),
+            parameter("lib_contrast_key_tele", "tele-value"),
+            parameter("lib_contrast_key_wide", "wide-value"),
+            parameter("lib_contrast_key_id4", "id4-value"),
+            parameter("lib_contrast_key_id5", "id5-value")
+        )
+
+        val expected = mapOf(
+            LmcCameraProfile.MAIN to "main-value",
+            LmcCameraProfile.AUX_1 to "aux1-value",
+            LmcCameraProfile.AUX_2 to "aux2-value",
+            LmcCameraProfile.AUX_3 to "aux3-value",
+            LmcCameraProfile.AUX_4 to "aux4-value",
+            LmcCameraProfile.FRONT to "front-value",
+            LmcCameraProfile.TELE to "tele-value",
+            LmcCameraProfile.WIDE to "wide-value",
+            LmcCameraProfile.ID4 to "id4-value",
+            LmcCameraProfile.ID5 to "id5-value"
+        )
+
+        expected.forEach { (profile, expectedValue) ->
+            val resolved = LmcProfileResolver.resolveProfileParameters(imported, profile)
+            assertEquals(listOf(expectedValue), resolved.map { it.value })
+        }
+    }
+
+    @Test
+    fun profileParameterSetDoesNotBorrowMainOrOtherLensWhenMissing() {
+        val imported = listOf(
+            parameter("lib_contrast_key", "main-value"),
+            parameter("lib_contrast_key_3", "aux2-value")
+        )
+
+        assertEquals(
+            emptyList<LmcXmlParameter>(),
+            LmcProfileResolver.resolveProfileParameters(imported, LmcCameraProfile.AUX_1)
+        )
+        assertEquals(
+            listOf("main-value"),
+            LmcProfileResolver.resolveProfileParameters(imported, LmcCameraProfile.MAIN).map { it.value }
+        )
+    }
+
     @Test
     fun detectsLmcAgcAndUnknownSchemas() {
         assertEquals(
