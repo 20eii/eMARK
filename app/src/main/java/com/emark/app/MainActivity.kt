@@ -2244,7 +2244,7 @@ private fun CameraFoundationScreen() {
                         AnimatedVisibility(
                             visible = showFilterPanel && selectedMode == "PHOTO" && !isRecording,
                             enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) + expandVertically(spring(dampingRatio = 0.86f, stiffness = 230f)) + scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.86f, stiffness = 230f)),
-                            exit = fadeOut(tween(170, easing = FastOutSlowInEasing)) + shrinkVertically(spring(dampingRatio = 0.92f, stiffness = 280f)) + scaleOut(targetScale = 0.98f, animationSpec = tween(170, easing = FastOutSlowInEasing))
+                            exit = fadeOut(tween(210, easing = FastOutSlowInEasing)) + shrinkVertically(spring(dampingRatio = 0.88f, stiffness = 220f))
                         ) {
                             val filterName = when (cameraFilter.preset) {
                                 "VIVID" -> "Vivid"
@@ -2369,26 +2369,25 @@ private fun CameraFoundationScreen() {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(if (filterAdjustmentExpanded) 48.dp else 24.dp)
-                                        .pointerInput(selectedFilterAdjustment, filterAdjustmentExpanded) {
-                                            detectTapGestures { position ->
-                                                if (!filterAdjustmentExpanded) {
-                                                    filterAdjustmentExpanded = true
-                                                } else {
-                                                    val fraction = (latestAdjustmentFraction +
-                                                        (position.x - size.width / 2f) / (size.width * 1.6f)).coerceIn(0f, 1f)
-                                                    latestApplyRulerValue(fraction)
-                                                }
-                                            }
+                                        .clickable(enabled = !filterAdjustmentExpanded) {
+                                            filterAdjustmentExpanded = true
                                         }
                                         .pointerInput(selectedFilterAdjustment, filterAdjustmentExpanded) {
+                                            var dragStartFraction = latestAdjustmentFraction
+                                            var totalDrag = 0f
                                             detectHorizontalDragGestures(
                                                 onDragStart = {
+                                                    dragStartFraction = latestAdjustmentFraction
+                                                    totalDrag = 0f
                                                     if (!filterAdjustmentExpanded) filterAdjustmentExpanded = true
                                                 },
                                                 onHorizontalDrag = { change, dragAmount ->
                                                     change.consume()
-                                                    val fraction = (latestAdjustmentFraction -
-                                                        dragAmount / (size.width * 1.6f)).coerceIn(0f, 1f)
+                                                    totalDrag += dragAmount
+                                                    // Dial bergerak relatif terhadap titik awal gesture,
+                                                    // sehingga tick terus mengalir di bawah indikator tengah.
+                                                    val fraction = (dragStartFraction +
+                                                        totalDrag / (size.width * 0.8f)).coerceIn(0f, 1f)
                                                     latestApplyRulerValue(fraction)
                                                 }
                                             )
