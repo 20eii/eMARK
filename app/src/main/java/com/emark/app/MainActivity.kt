@@ -42,6 +42,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import android.hardware.camera2.CaptureRequest
+import android.util.Range
+import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.AspectRatio
@@ -413,6 +416,14 @@ private fun CameraFoundationScreen() {
 
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashMode by remember { mutableStateOf("OFF") }
+    var videoResolution by remember { mutableStateOf(cameraPreferences.getString("video_resolution", "FHD") ?: "FHD") }
+    var videoFps by remember { mutableIntStateOf(cameraPreferences.getInt("video_fps", 30).let { if (it == 60) 60 else 30 }) }
+    var superSteadyEnabled by remember { mutableStateOf(cameraPreferences.getBoolean("video_super_steady", false)) }
+    var showVideoResolutionPopup by remember { mutableStateOf(false) }
+    var videoPopupInteractionTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(showVideoResolutionPopup, videoPopupInteractionTick) {
+        if (showVideoResolutionPopup) { delay(6_000L); showVideoResolutionPopup = false }
+    }
     var cameraControlsExpanded by remember { mutableStateOf(true) }
     var capsuleMotionPhase by remember { mutableStateOf("OPEN") }
     var capsuleMotionInitialized by remember { mutableStateOf(false) }
@@ -798,7 +809,7 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, photoResolution, photo48MpSize, fullPreviewSize, isRecording) {
+    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, photoResolution, photo48MpSize, fullPreviewSize, isRecording, videoResolution, videoFps, superSteadyEnabled) {
         // FIX P1-10/11: jangan rebind (dan jangan stop recording) di tengah rekaman.
         // Mode/kamera sudah diblokir di UI saat recording, jadi ini jaring pengaman terakhir.
         if (isRecording) return@LaunchedEffect
@@ -861,11 +872,15 @@ private fun CameraFoundationScreen() {
                         }
 
                         fun createPreviewUseCase(): Preview {
-                            return Preview.Builder()
+                            val builder = Preview.Builder()
                                 .setTargetAspectRatio(targetAspect)
-                                .setTargetRotation(targetRotation) // FIX P1: was missing — rotation relied on ViewPort only
-                                .build()
-                                .also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                                .setTargetRotation(targetRotation)
+                            if (selectedMode == "VIDEO") runCatching {
+                                Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(videoFps, videoFps))
+                                Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                                    if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
+                            }
+                            return builder.build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                         }
 
                         fun createUseCaseGroup(previewUseCase: Preview, captureUseCase: UseCase): UseCaseGroup {
@@ -907,10 +922,21 @@ private fun CameraFoundationScreen() {
                                 if (viewPort == null && cropRatio != null) setCropAspectRatio(cropRatio)
                             }
 
+                        val requestedQuality = when (videoResolution) {
+                            "UHD" -> Quality.UHD
+                            "HD" -> Quality.HD
+                            else -> Quality.FHD
+                        }
                         val recorder = Recorder.Builder()
-                            .setQualitySelector(QualitySelector.from(Quality.FHD, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
+                            .setQualitySelector(QualitySelector.from(requestedQuality, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
                             .build()
-                        val builtVideoCapture = VideoCapture.withOutput(recorder)
+                        val videoBuilder = VideoCapture.Builder(recorder)
+                        runCatching {
+                            Camera2Interop.Extender(videoBuilder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(videoFps, videoFps))
+                            Camera2Interop.Extender(videoBuilder).setCaptureRequestOption(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                                if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
+                        }
+                        val builtVideoCapture = videoBuilder.build()
 
                         cameraProvider.unbindAll()
                         val binding = if (selectedMode == "VIDEO") {
@@ -1772,29 +1798,40 @@ private fun CameraFoundationScreen() {
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TopCameraIcon("filter",cameraFilter.preset!="ORIGINAL") { if(selectedMode=="PHOTO")showFilterPanel=true else showIslandNotice("Filter hanya tersedia dalam mode PHOTO") }
-                        TopCameraIcon("flash", flashMode != "OFF") {
-                            showSettings = false
-                            showRatioPopup = false
-                            showTimerPopup = false
-                            showFlashPopup = true
-                            cameraControlsExpanded = true
-                        }
-                        TopCameraIcon(
-                            "camera",
-                            false,
-                            photoResolution.removeSuffix("MP") + "M"
-                        ) {
-                            val available = if (photo48MpSize != null) {
-                                listOf("8MP", "12MP", "48MP")
-                            } else {
-                                listOf("8MP", "12MP")
+                        if (selectedMode == "VIDEO") {
+                            TopCameraIcon("flash", flashMode == "ON" && !superSteadyEnabled) {
+                                if (!superSteadyEnabled) {
+                                    flashMode = if (flashMode == "ON") "OFF" else "ON"
+                                    cameraInstance?.cameraControl?.enableTorch(flashMode == "ON" && !useFrontCamera)
+                                }
                             }
-                            val currentIndex = available.indexOf(photoResolution).coerceAtLeast(0)
-                            photoResolution = available[(currentIndex + 1) % available.size]
-                            cameraPreferences.edit()
-                                .putString("photo_resolution", photoResolution)
-                                .apply()
+                            TopCameraIcon("resolution", false, videoResolution) {
+                                if (!superSteadyEnabled) { showVideoResolutionPopup = true; videoPopupInteractionTick++ }
+                            }
+                            TopCameraIcon("resolution", superSteadyEnabled, "SS") {
+                                superSteadyEnabled = !superSteadyEnabled
+                                if (superSteadyEnabled) {
+                                    flashMode = "OFF"
+                                    cameraInstance?.cameraControl?.enableTorch(false)
+                                    showIslandNotice("Super Steady aktif")
+                                }
+                                cameraPreferences.edit().putBoolean("video_super_steady", superSteadyEnabled).apply()
+                            }
+                        } else {
+                            TopCameraIcon("filter",cameraFilter.preset!="ORIGINAL") { showFilterPanel=true }
+                            TopCameraIcon("flash", flashMode != "OFF") {
+                                showSettings = false
+                                showRatioPopup = false
+                                showTimerPopup = false
+                                showFlashPopup = true
+                                cameraControlsExpanded = true
+                            }
+                            TopCameraIcon("camera", false, photoResolution.removeSuffix("MP") + "M") {
+                                val available = if (photo48MpSize != null) listOf("8MP", "12MP", "48MP") else listOf("8MP", "12MP")
+                                val currentIndex = available.indexOf(photoResolution).coerceAtLeast(0)
+                                photoResolution = available[(currentIndex + 1) % available.size]
+                                cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
+                            }
                         }
                     }
 
@@ -1959,6 +1996,54 @@ private fun CameraFoundationScreen() {
                             dotAlpha = if (isRecording && recordingDotVisible) 1f else 0.22f
                         )
                     }
+                    }
+                }
+
+                if (showVideoResolutionPopup && selectedMode == "VIDEO") {
+                    Box(modifier = Modifier.align(Alignment.TopCenter).padding(top = 88.dp).zIndex(30f)) {
+                        Column(
+                            modifier = Modifier.width(286.dp).clip(RoundedCornerShape(22.dp))
+                                .background(Color(0xF21A1C20)).border(1.dp, Color.White.copy(alpha = .20f), RoundedCornerShape(22.dp)).padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("Resolusi Video", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                listOf("UHD", "FHD", "HD").forEach { option ->
+                                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                        .background(if (videoResolution == option) AccentYellow else Color.White.copy(alpha = .08f))
+                                        .clickable {
+                                            videoResolution = option
+                                            if (option == "HD") videoFps = 30
+                                            cameraPreferences.edit().putString("video_resolution", option).putInt("video_fps", videoFps).apply()
+                                            videoPopupInteractionTick++
+                                        }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                                        Text(option, color = if (videoResolution == option) Color.Black else Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Frame rate", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(60, 30).forEach { fps ->
+                                        val enabled = videoResolution != "HD"
+                                        Box(Modifier.clip(RoundedCornerShape(10.dp))
+                                            .background(if (videoFps == fps) AccentYellow else Color.White.copy(alpha = .08f))
+                                            .clickable(enabled = enabled) {
+                                                videoFps = fps
+                                                cameraPreferences.edit().putInt("video_fps", fps).apply()
+                                                videoPopupInteractionTick++
+                                            }.padding(horizontal = 13.dp, vertical = 8.dp)) {
+                                            Text("$fps FPS", color = if (videoFps == fps) Color.Black else if (enabled) Color.White else Color.Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                            Text(when (videoResolution) {
+                                "UHD" -> "Ultra HD • FPS dapat dipilih"
+                                "HD" -> "Resolusi rendah • hemat penyimpanan • FPS terkunci 30"
+                                else -> "Full HD • FPS dapat dipilih"
+                            }, color = Color.White.copy(alpha = .62f), fontSize = 10.sp)
+                        }
                     }
                 }
 
