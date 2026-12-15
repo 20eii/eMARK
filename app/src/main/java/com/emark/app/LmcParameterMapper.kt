@@ -61,6 +61,36 @@ internal object LmcParameterMapper {
         }
     }
 
+    /**
+     * Reports values that can be decoded numerically but are not yet mapped to
+     * an equivalent eMARK image operation. This is diagnostic only.
+     */
+    fun encodingDiagnostics(parameters: List<LmcXmlParameter>): String {
+        val blackContrastCandidates = parameters.count { parameter ->
+            parameter.key.matches(Regex("lib_contrastblack_key(?:_[23])?", RegexOption.IGNORE_CASE)) &&
+                parameter.value.trim().matches(Regex("[0-9A-Fa-f]{8}")) &&
+                runCatching {
+                    val bytes = parameter.value.trim().chunked(2)
+                        .map { it.toInt(16).toByte() }.toByteArray()
+                    val value = java.nio.ByteBuffer.wrap(bytes)
+                        .order(java.nio.ByteOrder.LITTLE_ENDIAN).float
+                    value.isFinite() && value in 0.5f..2.0f
+                }.getOrDefault(false)
+        }
+        val saturationHexValues = parameters.count { parameter ->
+            parameter.key.contains("saturation", ignoreCase = true) &&
+                parameter.value.trim().matches(Regex("[0-9A-Fa-f]{8}"))
+        }
+        return buildList {
+            if (blackContrastCandidates > 0) {
+                add("Contrast black: $blackContrastCandidates kandidat Float32 (belum diterapkan)")
+            }
+            if (saturationHexValues > 0) {
+                add("Saturasi: $saturationHexValues nilai hex non-skalar (perlu decoder)")
+            }
+        }.joinToString(" · ")
+    }
+
     fun summarize(parameters: List<LmcXmlParameter>): String {
         val counts = parameters.groupingBy(::classify).eachCount()
         return LmcParameterGroup.entries
