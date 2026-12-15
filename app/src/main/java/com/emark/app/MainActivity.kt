@@ -282,12 +282,24 @@ private data class CameraFilterConfig(
     val saturation:Float=1f,
     val redGain:Float=1f,
     val greenGain:Float=1f,
-    val blueGain:Float=1f
+    val blueGain:Float=1f,
+    val colorRr:Float=1f,
+    val colorRg:Float=0f,
+    val colorRb:Float=0f,
+    val colorGr:Float=0f,
+    val colorGg:Float=1f,
+    val colorGb:Float=0f,
+    val colorBr:Float=0f,
+    val colorBg:Float=0f,
+    val colorBb:Float=1f
 ) {
     // Intensity scales every filter adjustment; at zero the preview and saved photo are unfiltered.
     val isOriginal:Boolean get()=intensity<=0.0001f ||
         (preset=="ORIGINAL" && warmth==0f && tint==0f && contrast==1f && saturation==1f &&
-            redGain==1f && greenGain==1f && blueGain==1f)
+            redGain==1f && greenGain==1f && blueGain==1f &&
+            colorRr==1f && colorRg==0f && colorRb==0f &&
+            colorGr==0f && colorGg==1f && colorGb==0f &&
+            colorBr==0f && colorBg==0f && colorBb==1f)
 }
 private data class LmcImportResult(
     val config: CameraFilterConfig,
@@ -366,6 +378,17 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
     apply(arrayOf("blue_key_main")) {
         result.copy(blueGain = it.coerceIn(0.5f, 1.5f))
     }
+    // The controlled XML pair changed only rr_0_key. Import this exact _0 matrix profile;
+    // do not mix values from other lens profiles.
+    apply(arrayOf("rr_0_key")) { result.copy(colorRr = it.coerceIn(-4f, 4f)) }
+    apply(arrayOf("rg_0_key")) { result.copy(colorRg = it.coerceIn(-4f, 4f)) }
+    apply(arrayOf("rb_0_key")) { result.copy(colorRb = it.coerceIn(-4f, 4f)) }
+    apply(arrayOf("gr_0_key")) { result.copy(colorGr = it.coerceIn(-4f, 4f)) }
+    apply(arrayOf("gg_0_key")) { result.copy(colorGg = it.coerceIn(-4f, 4f)) }
+    apply(arrayOf("gb_0_key")) { result.copy(colorGb = it.coerceIn(-4f, 4f)) }
+    apply(arrayOf("br_0_key")) { result.copy(colorBr = it.coerceIn(-4f, 4f)) }
+    apply(arrayOf("bg_0_key")) { result.copy(colorBg = it.coerceIn(-4f, 4f)) }
+    apply(arrayOf("bb_0_key")) { result.copy(colorBb = it.coerceIn(-4f, 4f)) }
     val skipped = (archive.parameters.size - recognizedKeys.size).coerceAtLeast(0)
     return LmcImportResult(
         config = result.copy(preset = "ORIGINAL"),
@@ -398,6 +421,22 @@ private fun cameraFilterMatrix(c:CameraFilterConfig):android.graphics.ColorMatri
         redGain,0f,0f,0f,0f,
         0f,greenGain,0f,0f,0f,
         0f,0f,blueGain,0f,0f,
+        0f,0f,0f,1f,0f
+    )))
+    // Blend the custom transform with identity so intensity zero is always neutral.
+    val rr=1f+(c.colorRr-1f)*strength
+    val rg=c.colorRg*strength
+    val rb=c.colorRb*strength
+    val gr=c.colorGr*strength
+    val gg=1f+(c.colorGg-1f)*strength
+    val gb=c.colorGb*strength
+    val br=c.colorBr*strength
+    val bg=c.colorBg*strength
+    val bb=1f+(c.colorBb-1f)*strength
+    m.postConcat(android.graphics.ColorMatrix(floatArrayOf(
+        rr,rg,rb,0f,0f,
+        gr,gg,gb,0f,0f,
+        br,bg,bb,0f,0f,
         0f,0f,0f,1f,0f
     )))
     return m
@@ -604,9 +643,18 @@ private fun CameraFoundationScreen() {
         saturation=cameraPreferences.getFloat("camera_filter_saturation",1f).coerceIn(0f,1.8f),
         redGain=cameraPreferences.getFloat("camera_filter_red_gain",1f).coerceIn(0.5f,1.5f),
         greenGain=cameraPreferences.getFloat("camera_filter_green_gain",1f).coerceIn(0.5f,1.5f),
-        blueGain=cameraPreferences.getFloat("camera_filter_blue_gain",1f).coerceIn(0.5f,1.5f)
+        blueGain=cameraPreferences.getFloat("camera_filter_blue_gain",1f).coerceIn(0.5f,1.5f),
+        colorRr=cameraPreferences.getFloat("camera_filter_color_rr",1f).coerceIn(-4f,4f),
+        colorRg=cameraPreferences.getFloat("camera_filter_color_rg",0f).coerceIn(-4f,4f),
+        colorRb=cameraPreferences.getFloat("camera_filter_color_rb",0f).coerceIn(-4f,4f),
+        colorGr=cameraPreferences.getFloat("camera_filter_color_gr",0f).coerceIn(-4f,4f),
+        colorGg=cameraPreferences.getFloat("camera_filter_color_gg",1f).coerceIn(-4f,4f),
+        colorGb=cameraPreferences.getFloat("camera_filter_color_gb",0f).coerceIn(-4f,4f),
+        colorBr=cameraPreferences.getFloat("camera_filter_color_br",0f).coerceIn(-4f,4f),
+        colorBg=cameraPreferences.getFloat("camera_filter_color_bg",0f).coerceIn(-4f,4f),
+        colorBb=cameraPreferences.getFloat("camera_filter_color_bb",1f).coerceIn(-4f,4f)
     )) }
-    fun updateCameraFilter(v:CameraFilterConfig){cameraFilter=v;cameraPreferences.edit().putString("camera_filter_preset",v.preset).putFloat("camera_filter_intensity",v.intensity).putFloat("camera_filter_warmth",v.warmth).putFloat("camera_filter_tint",v.tint).putFloat("camera_filter_contrast",v.contrast).putFloat("camera_filter_saturation",v.saturation).putFloat("camera_filter_red_gain",v.redGain).putFloat("camera_filter_green_gain",v.greenGain).putFloat("camera_filter_blue_gain",v.blueGain).apply()}
+    fun updateCameraFilter(v:CameraFilterConfig){cameraFilter=v;cameraPreferences.edit().putString("camera_filter_preset",v.preset).putFloat("camera_filter_intensity",v.intensity).putFloat("camera_filter_warmth",v.warmth).putFloat("camera_filter_tint",v.tint).putFloat("camera_filter_contrast",v.contrast).putFloat("camera_filter_saturation",v.saturation).putFloat("camera_filter_red_gain",v.redGain).putFloat("camera_filter_green_gain",v.greenGain).putFloat("camera_filter_blue_gain",v.blueGain).putFloat("camera_filter_color_rr",v.colorRr).putFloat("camera_filter_color_rg",v.colorRg).putFloat("camera_filter_color_rb",v.colorRb).putFloat("camera_filter_color_gr",v.colorGr).putFloat("camera_filter_color_gg",v.colorGg).putFloat("camera_filter_color_gb",v.colorGb).putFloat("camera_filter_color_br",v.colorBr).putFloat("camera_filter_color_bg",v.colorBg).putFloat("camera_filter_color_bb",v.colorBb).apply()}
     var gridEnabled by remember {
         mutableStateOf(cameraPreferences.getBoolean("grid_enabled", false))
     }
@@ -3523,6 +3571,16 @@ private fun ExperimentalStudioFilterContent(
         ExperimentalFilterSlider("Merah (RGB)", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
         ExperimentalFilterSlider("Hijau (RGB)", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
         ExperimentalFilterSlider("Biru (RGB)", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
+        Text("Color Transform 3×3 • Profil kamera _0", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        ExperimentalFilterSlider("RR", config.colorRr, -2f..2f) { onChange(config.copy(colorRr = it)) }
+        ExperimentalFilterSlider("RG", config.colorRg, -2f..2f) { onChange(config.copy(colorRg = it)) }
+        ExperimentalFilterSlider("RB", config.colorRb, -2f..2f) { onChange(config.copy(colorRb = it)) }
+        ExperimentalFilterSlider("GR", config.colorGr, -2f..2f) { onChange(config.copy(colorGr = it)) }
+        ExperimentalFilterSlider("GG", config.colorGg, -2f..2f) { onChange(config.copy(colorGg = it)) }
+        ExperimentalFilterSlider("GB", config.colorGb, -2f..2f) { onChange(config.copy(colorGb = it)) }
+        ExperimentalFilterSlider("BR", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
+        ExperimentalFilterSlider("BG", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
+        ExperimentalFilterSlider("BB", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
         Text("Perubahan langsung diterapkan ke preview kamera eMARK yang sama dan tersimpan otomatis.", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
         TextButton(onClick = { onChange(CameraFilterConfig()) }, modifier = Modifier.fillMaxWidth()) {
             Text("Reset ke Asli", color = AccentYellow, fontWeight = FontWeight.Bold)
