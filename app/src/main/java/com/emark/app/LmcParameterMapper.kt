@@ -114,6 +114,38 @@ internal object LmcParameterMapper {
         }.joinToString(" · ")
     }
 
+    /**
+     * Read-only inventory of per-profile RGB matrices and rear-camera slots.
+     * Matrix suffixes and camera-ID slots are reported separately: the XML alone
+     * does not prove that suffix N maps to Camera2 camera ID N.
+     */
+    fun cameraProfileDiagnostics(parameters: List<LmcXmlParameter>): String {
+        val values = linkedMapOf<String, String>()
+        parameters.forEach { parameter ->
+            values.putIfAbsent(parameter.key.lowercase(java.util.Locale.ROOT), parameter.value.trim())
+        }
+        val matrixChannels = listOf("rr", "rg", "rb", "gr", "gg", "gb", "br", "bg", "bb")
+        val matrixReport = (0..5).mapNotNull { profile ->
+            val present = matrixChannels.count { channel ->
+                values["${channel}_${profile}_key"]?.toFloatOrNull()?.isFinite() == true
+            }
+            if (present == 0) null else "matriks _${profile} $present/9"
+        }
+        val cameraSlots = (1..8).mapNotNull { slot ->
+            val id = values["pref_manual_cameraid_back_${slot}_key"]
+                ?.toIntOrNull()?.takeIf { it >= 0 } ?: return@mapNotNull null
+            val label = values["pref_manual_camera_name_key_${slot}"]
+                ?: if (slot == 1) values["pref_manual_camera_name_key_main"] else null
+            if (label.isNullOrBlank()) "slot $slot → ID $id" else "$label → ID $id"
+        }
+        val parts = buildList {
+            if (matrixReport.isNotEmpty()) add(matrixReport.joinToString(", "))
+            if (cameraSlots.isNotEmpty()) add("kamera belakang: ${cameraSlots.joinToString(", ")}")
+            add("hubungan suffix matriks ↔ Camera2 ID belum diverifikasi")
+        }
+        return parts.joinToString(" · ")
+    }
+
     fun summarize(parameters: List<LmcXmlParameter>): String {
         val counts = parameters.groupingBy(::classify).eachCount()
         return LmcParameterGroup.entries
