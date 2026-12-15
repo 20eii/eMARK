@@ -271,8 +271,8 @@ private fun Modifier.liquidGlassSurface(
 // Diisi dari pinch, dibaca LaunchedEffect di CameraFoundationScreen untuk update zoomRatio.
 private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(1f)
 
-private data class CameraFilterConfig(val preset:String="ORIGINAL",val intensity:Float=1f,val warmth:Float=0f,val contrast:Float=1f,val saturation:Float=1f) {
-    val isOriginal:Boolean get()=preset=="ORIGINAL" && warmth==0f && contrast==1f && saturation==1f
+private data class CameraFilterConfig(val preset:String="ORIGINAL",val intensity:Float=1f,val warmth:Float=0f,val tint:Float=0f,val contrast:Float=1f,val saturation:Float=1f) {
+    val isOriginal:Boolean get()=preset=="ORIGINAL" && warmth==0f && tint==0f && contrast==1f && saturation==1f
 }
 private fun cameraFilterMatrix(c:CameraFilterConfig):android.graphics.ColorMatrix {
     val p=when(c.preset){"VIVID"->floatArrayOf(0.02f,1.12f,1.28f);"WARM"->floatArrayOf(0.16f,1.02f,1.08f);"COOL"->floatArrayOf(-0.12f,1.02f,1.06f);"MONO"->floatArrayOf(0f,1f,0f);"FILM"->floatArrayOf(0.04f,0.94f,0.88f);else->floatArrayOf(0f,1f,1f)}
@@ -281,6 +281,8 @@ private fun cameraFilterMatrix(c:CameraFilterConfig):android.graphics.ColorMatri
     val m=android.graphics.ColorMatrix().apply{setSaturation(1f+(saturation-1f)*strength)}
     m.postConcat(android.graphics.ColorMatrix(floatArrayOf(1f+warmth,0f,0f,0f,0f,0f,1f,0f,0f,0f,0f,0f,1f-warmth,0f,0f,0f,0f,0f,1f,0f)))
     m.postConcat(android.graphics.ColorMatrix(floatArrayOf(contrast,0f,0f,0f,128f*(1f-contrast),0f,contrast,0f,0f,128f*(1f-contrast),0f,0f,contrast,0f,128f*(1f-contrast),0f,0f,0f,1f,0f)))
+    val tint = c.tint.coerceIn(-0.3f,0.3f)
+    m.postConcat(android.graphics.ColorMatrix(floatArrayOf(1f+tint,0f,0f,0f,0f,0f,1f-tint*0.35f,0f,0f,0f,0f,0f,1f-tint,0f,0f,0f,0f,0f,1f,0f)))
     return m
 }
 private fun applyCameraFilterBitmap(src:Bitmap,c:CameraFilterConfig):Bitmap {
@@ -453,6 +455,10 @@ private fun CameraFoundationScreen() {
     var showFlashPopup by remember { mutableStateOf(false) }
     var showTimerPopup by remember { mutableStateOf(false) }
     var showFilterPanel by remember { mutableStateOf(false) }
+    var filterPanelActivityTick by remember { mutableIntStateOf(0) }
+    var filterAdjustmentExpanded by remember { mutableStateOf(false) }
+    var selectedFilterAdjustment by remember { mutableStateOf("Intensitas") }
+    var isComparingOriginal by remember { mutableStateOf(false) }
     var showTemplateEditor by remember { mutableStateOf(false) }
     var templateReturnAspectRatio by remember { mutableStateOf<String?>(null) }
     var showAddLogoScreen by remember { mutableStateOf(false) }
@@ -478,9 +484,10 @@ private fun CameraFoundationScreen() {
         intensity=cameraPreferences.getFloat("camera_filter_intensity",1f).coerceIn(0f,1f),
         warmth=cameraPreferences.getFloat("camera_filter_warmth",0f).coerceIn(-0.3f,0.3f),
         contrast=cameraPreferences.getFloat("camera_filter_contrast",1f).coerceIn(0.7f,1.4f),
+        tint=cameraPreferences.getFloat("camera_filter_tint",0f).coerceIn(-0.3f,0.3f),
         saturation=cameraPreferences.getFloat("camera_filter_saturation",1f).coerceIn(0f,1.8f)
     )) }
-    fun updateCameraFilter(v:CameraFilterConfig){cameraFilter=v;cameraPreferences.edit().putString("camera_filter_preset",v.preset).putFloat("camera_filter_intensity",v.intensity).putFloat("camera_filter_warmth",v.warmth).putFloat("camera_filter_contrast",v.contrast).putFloat("camera_filter_saturation",v.saturation).apply()}
+    fun updateCameraFilter(v:CameraFilterConfig){cameraFilter=v;cameraPreferences.edit().putString("camera_filter_preset",v.preset).putFloat("camera_filter_intensity",v.intensity).putFloat("camera_filter_warmth",v.warmth).putFloat("camera_filter_tint",v.tint).putFloat("camera_filter_contrast",v.contrast).putFloat("camera_filter_saturation",v.saturation).apply()}
     var gridEnabled by remember {
         mutableStateOf(cameraPreferences.getBoolean("grid_enabled", false))
     }
@@ -707,8 +714,8 @@ private fun CameraFoundationScreen() {
             filterPreviewBitmap = null
         }
     }
-    LaunchedEffect(cameraFilter) {
-        if(cameraFilter.isOriginal)previewView.setLayerType(android.view.View.LAYER_TYPE_NONE,null)
+    LaunchedEffect(cameraFilter, isComparingOriginal) {
+        if(isComparingOriginal || cameraFilter.isOriginal) previewView.setLayerType(android.view.View.LAYER_TYPE_NONE,null)
         else previewView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(cameraFilter))})
     }
     // FULL mengikuti rasio aktual area preview, bukan rasio 3:4 yang dipakai sebagai fallback.
