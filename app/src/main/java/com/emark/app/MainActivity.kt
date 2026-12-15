@@ -1679,6 +1679,42 @@ private fun CameraFoundationScreen() {
                     val frameHeightForHeader = frameWidthForHeader / previewAspectRatio
                     val frameLeftForHeader = (maxWidth - frameWidthForHeader) / 2f
                     val frameTopForHeader = (maxHeight - frameHeightForHeader) / 2f
+
+                    // Pintasan kanan atas: flash membuka opsi pada kapsul utama,
+                    // resolusi langsung berpindah ke ukuran capture yang tersedia.
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 42.dp, end = 14.dp)
+                            .zIndex(12f),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TopCameraIcon("flash", flashMode != "OFF") {
+                            showSettings = false
+                            showRatioPopup = false
+                            showTimerPopup = false
+                            showFlashPopup = true
+                            cameraControlsExpanded = true
+                        }
+                        TopCameraIcon(
+                            "camera",
+                            false,
+                            photoResolution.removeSuffix("MP") + "M"
+                        ) {
+                            val available = if (photo48MpSize != null) {
+                                listOf("8MP", "12MP", "48MP")
+                            } else {
+                                listOf("8MP", "12MP")
+                            }
+                            val currentIndex = available.indexOf(photoResolution).coerceAtLeast(0)
+                            photoResolution = available[(currentIndex + 1) % available.size]
+                            cameraPreferences.edit()
+                                .putString("photo_resolution", photoResolution)
+                                .apply()
+                        }
+                    }
+
                     val headerHorizontalInset = 12.dp
                     val expandedHeaderWidth = (frameWidthForHeader - headerHorizontalInset * 2).coerceAtLeast(0.dp)
                     val animatedHeaderWidth by animateDpAsState(
