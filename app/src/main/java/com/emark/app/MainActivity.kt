@@ -274,7 +274,9 @@ private fun Modifier.liquidGlassSurface(
 private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(1f)
 
 private data class CameraFilterConfig(val preset:String="ORIGINAL",val intensity:Float=1f,val warmth:Float=0f,val tint:Float=0f,val contrast:Float=1f,val saturation:Float=1f) {
-    val isOriginal:Boolean get()=preset=="ORIGINAL" && intensity==1f && warmth==0f && tint==0f && contrast==1f && saturation==1f
+    // Intensity scales every filter adjustment; at zero the preview and saved photo are unfiltered.
+    val isOriginal:Boolean get()=intensity<=0.0001f ||
+        (preset=="ORIGINAL" && warmth==0f && tint==0f && contrast==1f && saturation==1f)
 }
 private data class LmcImportResult(val config: CameraFilterConfig, val recognized: Int, val skipped: Int, val originalFile: String)
 private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
@@ -331,12 +333,16 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
 }
 private fun cameraFilterMatrix(c:CameraFilterConfig):android.graphics.ColorMatrix {
     val p=when(c.preset){"VIVID"->floatArrayOf(0.02f,1.12f,1.28f);"WARM"->floatArrayOf(0.16f,1.02f,1.08f);"COOL"->floatArrayOf(-0.12f,1.02f,1.06f);"MONO"->floatArrayOf(0f,1f,0f);"FILM"->floatArrayOf(0.04f,0.94f,0.88f);else->floatArrayOf(0f,1f,1f)}
-    val strength=c.intensity.coerceIn(0f,1f);val warmth=(p[0]+c.warmth).coerceIn(-0.35f,0.35f)*strength
-    val contrast=(p[1]*c.contrast).coerceIn(0.5f,1.8f);val saturation=(p[2]*c.saturation).coerceIn(0f,2f)
-    val m=android.graphics.ColorMatrix().apply{setSaturation(1f+(saturation-1f)*strength)}
+    val strength=c.intensity.coerceIn(0f,1f)
+    val warmth=(p[0]+c.warmth).coerceIn(-0.35f,0.35f)*strength
+    val targetContrast=(p[1]*c.contrast).coerceIn(0.5f,1.8f)
+    val contrast=1f+(targetContrast-1f)*strength
+    val targetSaturation=(p[2]*c.saturation).coerceIn(0f,2f)
+    val saturation=1f+(targetSaturation-1f)*strength
+    val m=android.graphics.ColorMatrix().apply{setSaturation(saturation)}
     m.postConcat(android.graphics.ColorMatrix(floatArrayOf(1f+warmth,0f,0f,0f,0f,0f,1f,0f,0f,0f,0f,0f,1f-warmth,0f,0f,0f,0f,0f,1f,0f)))
     m.postConcat(android.graphics.ColorMatrix(floatArrayOf(contrast,0f,0f,0f,128f*(1f-contrast),0f,contrast,0f,0f,128f*(1f-contrast),0f,0f,contrast,0f,128f*(1f-contrast),0f,0f,0f,1f,0f)))
-    val tint = c.tint.coerceIn(-0.3f,0.3f)
+    val tint=c.tint.coerceIn(-0.3f,0.3f)*strength
     m.postConcat(android.graphics.ColorMatrix(floatArrayOf(1f+tint,0f,0f,0f,0f,0f,1f-tint*0.35f,0f,0f,0f,0f,0f,1f-tint,0f,0f,0f,0f,0f,1f,0f)))
     return m
 }
