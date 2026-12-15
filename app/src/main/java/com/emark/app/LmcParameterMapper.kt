@@ -81,6 +81,28 @@ internal object LmcProfileResolver {
         return availableKeys.firstOrNull { it.equals(candidate, ignoreCase = true) }
     }
 
+    /**
+     * Returns only parameters belonging to the requested XML profile namespace.
+     * MAIN excludes every recognized lens suffix; secondary profiles require their
+     * exact suffix. This is an isolated mapping helper, not a Camera2 ID resolver.
+     */
+    fun resolveProfileParameters(
+        parameters: List<LmcXmlParameter>,
+        profile: LmcCameraProfile
+    ): List<LmcXmlParameter> {
+        val profileSuffixes = LmcCameraProfile.entries
+            .filter { it != LmcCameraProfile.MAIN }
+            .map { it.suffix }
+        return parameters.filter { parameter ->
+            val key = parameter.key
+            if (profile == LmcCameraProfile.MAIN) {
+                profileSuffixes.none { key.endsWith(it, ignoreCase = true) }
+            } else {
+                key.endsWith(profile.suffix, ignoreCase = true)
+            }
+        }
+    }
+
     fun diagnostics(parameters: List<LmcXmlParameter>): String {
         val keys = parameters.map { it.key }
         val schema = when (detectSchema(parameters)) {
