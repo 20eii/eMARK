@@ -1762,7 +1762,7 @@ private fun CameraFoundationScreen() {
                                     cameraInstance?.cameraControl?.enableTorch(flashMode == "ON" && !useFrontCamera)
                                 }
                             }
-                            TopCameraIcon("resolution", superSteadyEnabled, "SS") {
+                            TopCameraIcon("steady", superSteadyEnabled, "SS") {
                                 superSteadyEnabled = !superSteadyEnabled
                                 if (superSteadyEnabled) {
                                     flashMode = "OFF"
@@ -3283,6 +3283,7 @@ private fun CanvasGlyph(
         "grid" -> androidx.compose.material.icons.Icons.Rounded.GridOn
         "settings" -> androidx.compose.material.icons.Icons.Rounded.Tune
         "resolution" -> androidx.compose.material.icons.Icons.Rounded.HighQuality
+        "steady" -> androidx.compose.material.icons.Icons.Rounded.Videocam
         "image" -> androidx.compose.material.icons.Icons.Rounded.Image
         "text" -> androidx.compose.material.icons.Icons.Rounded.TextFields
         "position" -> androidx.compose.material.icons.Icons.Rounded.OpenWith
