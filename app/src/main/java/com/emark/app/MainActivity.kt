@@ -1359,9 +1359,17 @@ private fun CameraFoundationScreen() {
             LogoStudioScreen(
                 config = wmConfig,
                 processedLogo = processedLogoBitmap,
+                rawLogo = rawLogoBitmap,
                 currentTimeMillis = currentTimeMillis,
                 photoCode = previewPhotoCode,
                 onUpdateConfig = ::updateWatermark,
+                onApplyCrop = { cropped ->
+                    coroutineScope.launch {
+                        withContext(Dispatchers.IO) { persistWatermarkBitmap(context, cropped) }
+                        rawLogoBitmap = cropped
+                        showIslandNotice("Logo berhasil dipotong")
+                    }
+                },
                 onChangeLogo = {
                     showLogoStudio = false
                     showAddLogoScreen = true
@@ -2979,6 +2987,8 @@ private fun CanvasGlyph(
         "outline" -> androidx.compose.material.icons.Icons.Rounded.BorderOuter
         "rounded" -> androidx.compose.material.icons.Icons.Rounded.RoundedCorner
         "remove-bg" -> androidx.compose.material.icons.Icons.Rounded.LayersClear
+        "eraser" -> androidx.compose.material.icons.Icons.Rounded.AutoFixOff
+        "scissors" -> androidx.compose.material.icons.Icons.Rounded.ContentCut
         "watermark" -> androidx.compose.material.icons.Icons.Rounded.BrandingWatermark
         "sound" -> androidx.compose.material.icons.Icons.Rounded.VolumeUp
         "pause" -> androidx.compose.material.icons.Icons.Rounded.Pause
@@ -3964,9 +3974,11 @@ private fun ColorWheelPicker(color: Color, onColorChanged: (Color) -> Unit) {
 private fun LogoStudioScreen(
     config: WatermarkConfig,
     processedLogo: Bitmap?,
+    rawLogo: Bitmap?,
     currentTimeMillis: Long,
     photoCode: String,
     onUpdateConfig: ((WatermarkConfig) -> WatermarkConfig) -> Unit,
+    onApplyCrop: (Bitmap) -> Unit,
     onChangeLogo: () -> Unit,
     onBack: () -> Unit,
     onSave: () -> Unit
@@ -3974,7 +3986,18 @@ private fun LogoStudioScreen(
     // Sub-panel aktif: null (menu utama), "POSITION", "SIZE", "ALPHA"
     var activeSubPanel by remember { mutableStateOf<String?>(null) }
     var showColorWheel by remember { mutableStateOf(false) }
+    var showLogoCropDialog by remember { mutableStateOf(false) }
     var wheelColor by remember { mutableStateOf(Color(config.brandColorHex)) }
+    if (showLogoCropDialog && rawLogo != null) {
+        LogoCropDialog(
+            source = rawLogo,
+            onDismiss = { showLogoCropDialog = false },
+            onApply = { cropped ->
+                onApplyCrop(cropped)
+                showLogoCropDialog = false
+            }
+        )
+    }
     if (showColorWheel) {
         AlertDialog(
             onDismissRequest = { showColorWheel = false },
@@ -4288,6 +4311,12 @@ private fun LogoStudioScreen(
                                 .clickable { wheelColor = Color(config.brandColorHex); showColorWheel = true },
                             contentAlignment = Alignment.Center
                         ) { Text("+", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                        Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFF1F3F5)).clickable { onUpdateConfig { it.copy(brandColorHex = 0xFFF42A41L) } }, contentAlignment = Alignment.Center) {
+                            CanvasGlyph("eraser", Color(0xFF374151), 17)
+                        }
+                        Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFF1F3F5)).clickable { showLogoCropDialog = true }, contentAlignment = Alignment.Center) {
+                            CanvasGlyph("scissors", Color(0xFF374151), 17)
+                        }
                     }
 
                     // Pengaturan Logo (2 baris ikon)
@@ -4310,7 +4339,7 @@ private fun LogoStudioScreen(
                         LogoToolAction("rounded", "Sudut Bulat", config.logoRounded) {
                             onUpdateConfig { it.copy(logoRounded = !it.logoRounded) }
                         }
-                        LogoToolAction("remove-bg", "Hapus latar\nbelakang", config.logoRemoveBg) {
+                        LogoToolAction("remove-bg", "Hapus latar", config.logoRemoveBg) {
                             onUpdateConfig { it.copy(logoRemoveBg = !it.logoRemoveBg) }
                         }
                         LogoToolAction("type", "Teks", activeSubPanel == "TEXT") { activeSubPanel = "TEXT" }
