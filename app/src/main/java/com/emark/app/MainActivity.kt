@@ -300,11 +300,25 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
     var result = CameraFilterConfig()
     var recognized = 0
     val recognizedKeys = mutableSetOf<String>()
+    fun parseFilterValue(key: String, rawValue: String): Float? {
+        rawValue.trim().toFloatOrNull()?.let { return it.takeIf(Float::isFinite) }
+        // LMC stores lib_contrast_1_key as an IEEE-754 little-endian double in some XML exports.
+        // Decode only this verified 8-byte key; other hexadecimal values remain archived untouched.
+        if (!key.equals("lib_contrast_1_key", ignoreCase = true) ||
+            !rawValue.trim().matches(Regex("[0-9A-Fa-f]{16}"))
+        ) return null
+        return runCatching {
+            val bytes = rawValue.trim().chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+            java.nio.ByteBuffer.wrap(bytes)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                .double.toFloat()
+        }.getOrNull()?.takeIf { it.isFinite() && it in -0.3f..0.4f }
+    }
     fun apply(keys: Array<out String>, transform: (Float) -> CameraFilterConfig) {
         val pair = values.entries.firstOrNull { entry ->
             keys.any { alias -> entry.key.equals(alias, ignoreCase = true) }
         }?.let { entry ->
-            entry.value.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.let { entry.key to it }
+            parseFilterValue(entry.key, entry.value)?.let { entry.key to it }
         }
         if (pair != null) {
             result = transform(pair.second)
@@ -312,10 +326,13 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
             recognized++
         }
     }
-    // Mapping ini sengaja hanya memakai alias yang sudah tervalidasi oleh filter eMARK.
-    // Parameter lain tetap utuh di arsip dan tidak dibuang atau ditebak artinya.
+    // Alias langsung dipakai untuk nilai eMARK; key LMC tervalidasi dikonversi sebagai adjustment.
+    // Parameter lain tetap utuh di arsip dan tidak ditebak format maupun artinya.
     apply(arrayOf("lib_contrast_1", "lib_contrast")) {
         result.copy(contrast = it.coerceIn(0.7f, 1.4f))
+    }
+    apply(arrayOf("lib_contrast_1_key")) {
+        result.copy(contrast = (1f + it).coerceIn(0.7f, 1.4f))
     }
     apply(arrayOf("lib_saturation_1", "lib_saturation")) {
         result.copy(saturation = it.coerceIn(0f, 1.8f))
