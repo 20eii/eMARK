@@ -706,66 +706,12 @@ private fun CameraFoundationScreen() {
     val previewView = remember {
         PreviewView(context).apply { scaleType=PreviewView.ScaleType.FILL_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE }
     }
-    var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    val latestCameraFilter by rememberUpdatedState(cameraFilter)
-    val latestCompareOriginal by rememberUpdatedState(isComparingOriginal)
     LaunchedEffect(showFilterPanel, filterPanelActivityTick, filterPanelTouching) {
         if (showFilterPanel && !filterPanelTouching) {
             delay(3_000L)
             showFilterPanel = false
             filterAdjustmentExpanded = false
             isComparingOriginal = false
-        }
-    }
-    LaunchedEffect(showFilterPanel) {
-        if (showFilterPanel) {
-            delay(250L)
-            while (true) {
-                // Ambil frame bersih tanpa filter aktif agar setiap kartu dapat merender
-                // preset-nya sendiri, bukan menumpuk filter yang sedang dipilih.
-                val restoreFilter = latestCameraFilter
-                previewView.setLayerType(android.view.View.LAYER_TYPE_NONE, null)
-                val source = try {
-                    runCatching { previewView.bitmap }.getOrNull()
-                } finally {
-                    if (!latestCompareOriginal && !restoreFilter.isOriginal) {
-                        previewView.setLayerType(
-                            android.view.View.LAYER_TYPE_HARDWARE,
-                            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                                colorFilter = android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(restoreFilter))
-                            }
-                        )
-                    }
-                }
-                if (source != null && !source.isRecycled) {
-                    val thumbnail = try {
-                        withContext(Dispatchers.Default) {
-                            Bitmap.createScaledBitmap(source, 144, 192, true)
-                        }
-                    } catch (_: Exception) {
-                        null
-                    } finally {
-                        if (!source.isRecycled) source.recycle()
-                    }
-                    if (thumbnail != null) {
-                        val previous = filterPreviewBitmap
-                        filterPreviewBitmap = thumbnail
-                        // Lepas bitmap lama setelah Compose sempat mengganti referensinya,
-                        // tanpa menahan loop pengambilan frame berikutnya.
-                        if (previous != null && previous !== thumbnail) {
-                            launch {
-                                delay(650L)
-                                if (!previous.isRecycled) previous.recycle()
-                            }
-                        }
-                    }
-                }
-                // Refresh sekitar 3 frame/detik; ukuran thumbnail kecil agar tetap ringan.
-                delay(350L)
-            }
-        } else {
-            filterPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
-            filterPreviewBitmap = null
         }
     }
     LaunchedEffect(cameraFilter, isComparingOriginal) {
@@ -1916,7 +1862,7 @@ private fun CameraFoundationScreen() {
                     } ?: (maxHeight - 198.dp - capsuleHeight - 5.dp)
                     Box(
                         modifier = Modifier.offset(x = capsuleX, y = capsuleY)
-                            .width(capsuleWidth).height(if (isRecording) 0.dp else capsuleHeight).zIndex(10f)
+                            .width(capsuleWidth).height(if (isRecording || showFilterPanel) 0.dp else capsuleHeight).zIndex(10f)
                             .onGloballyPositioned { headerBoundsInRoot = it.boundsInRoot() }
                             .clickable(
                                 enabled = !cameraControlsExpanded,
@@ -2314,25 +2260,29 @@ private fun CameraFoundationScreen() {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(filterName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(50))
-                                            .background(Color.White.copy(alpha = 0.10f))
-                                            .pointerInput(cameraFilter.preset) {
-                                                detectTapGestures(
-                                                    onLongPress = { isComparingOriginal = true },
-                                                    onPress = {
-                                                        try {
-                                                            tryAwaitRelease()
-                                                        } finally {
-                                                            isComparingOriginal = false
+                                    if (!cameraFilter.isOriginal) {
+                                        Box(
+                                            modifier = Modifier
+                                                .height(24.dp)
+                                                .clip(RoundedCornerShape(50))
+                                                .background(Color.White.copy(alpha = 0.10f))
+                                                .pointerInput(Unit) {
+                                                    detectTapGestures(
+                                                        onLongPress = { isComparingOriginal = true },
+                                                        onPress = {
+                                                            try {
+                                                                tryAwaitRelease()
+                                                            } finally {
+                                                                isComparingOriginal = false
+                                                            }
                                                         }
-                                                    }
-                                                )
-                                            }
-                                            .padding(horizontal = 11.dp, vertical = 7.dp)
-                                    ) {
-                                        Text("Bandingkan Asli · tahan", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                                    )
+                                                }
+                                                .padding(horizontal = 12.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("Asli", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                        }
                                     }
                                 }
 
@@ -2381,20 +2331,24 @@ private fun CameraFoundationScreen() {
                                     }
                                     Text(shownValue, color = AccentYellow, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 }
+                                val latestApplyRulerValue by rememberUpdatedState(applyRulerValue)
                                 Canvas(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(if (filterAdjustmentExpanded) 48.dp else 30.dp)
-                                        .pointerInput(selectedFilterAdjustment, adjustmentRange, cameraFilter.preset) {
+                                        .pointerInput(selectedFilterAdjustment, adjustmentRange) {
                                             detectTapGestures { position ->
-                                                applyRulerValue(position.x / size.width.toFloat())
+                                                latestApplyRulerValue(position.x / size.width.toFloat())
                                             }
                                         }
-                                        .pointerInput(selectedFilterAdjustment, adjustmentRange, cameraFilter) {
+                                        .pointerInput(selectedFilterAdjustment, adjustmentRange) {
                                             detectDragGestures(
+                                                onDragStart = { position ->
+                                                    latestApplyRulerValue(position.x / size.width.toFloat())
+                                                },
                                                 onDrag = { change, _ ->
                                                     change.consume()
-                                                    applyRulerValue(change.position.x / size.width.toFloat())
+                                                    latestApplyRulerValue(change.position.x / size.width.toFloat())
                                                 }
                                             )
                                         }
@@ -2434,67 +2388,45 @@ private fun CameraFoundationScreen() {
                                     exit = fadeOut(tween(100)) + shrinkVertically(tween(150))
                                 ) {
                                     Row(
-                                        Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(width = 44.dp, height = 76.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(Color.White.copy(alpha = 0.10f))
-                                                .clickable {
-                                                    filterPanelActivityTick++
-                                                    updateCameraFilter(CameraFilterConfig())
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(Icons.Rounded.Add, contentDescription = "Reset filter", tint = Color.White, modifier = Modifier.size(21.dp))
-                                        }
                                         listOf(
-                                            Triple("ORIGINAL", "Asli", Color(0xFF777777)),
-                                            Triple("VIVID", "Vivid", Color(0xFF4D956D)),
-                                            Triple("WARM", "Hangat", Color(0xFFB97848)),
-                                            Triple("COOL", "Dingin", Color(0xFF5687B5)),
-                                            Triple("MONO", "Mono", Color(0xFF777777)),
-                                            Triple("FILM", "Film", Color(0xFF90765A))
+                                            "ORIGINAL" to "Asli",
+                                            "VIVID" to "Vivid",
+                                            "WARM" to "Hangat",
+                                            "COOL" to "Dingin",
+                                            "MONO" to "Mono",
+                                            "FILM" to "Film"
                                         ).forEach { item ->
                                             val selected = cameraFilter.preset == item.first
-                                            Column(
+                                            Box(
                                                 modifier = Modifier
-                                                    .weight(1f)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .border(if (selected) 2.dp else 1.dp, if (selected) AccentYellow else Color.White.copy(alpha = 0.18f), RoundedCornerShape(10.dp))
+                                                    .clip(RoundedCornerShape(50))
+                                                    .then(
+                                                        if (selected) Modifier.border(
+                                                            width = 1.2.dp,
+                                                            color = AccentYellow,
+                                                            shape = RoundedCornerShape(50)
+                                                        ) else Modifier
+                                                    )
                                                     .clickable {
                                                         filterPanelActivityTick++
                                                         updateCameraFilter(cameraFilter.copy(preset = item.first))
                                                     }
-                                                    .padding(3.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally
+                                                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                                                contentAlignment = Alignment.Center
                                             ) {
-                                                Box(Modifier.fillMaxWidth().height(55.dp).clip(RoundedCornerShape(7.dp)).background(item.third)) {
-                                                    val sample = filterPreviewBitmap
-                                                    if (sample != null && !sample.isRecycled) {
-                                                        // Gunakan matriks filter yang sama dengan preview utama dan hasil foto.
-                                                        val miniMatrix = cameraFilterMatrix(
-                                                            CameraFilterConfig(preset = item.first)
-                                                        ).array
-                                                        Image(
-                                                            bitmap = sample.asImageBitmap(),
-                                                            contentDescription = "Pratinjau filter " + item.second,
-                                                            contentScale = ContentScale.Crop,
-                                                            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
-                                                                androidx.compose.ui.graphics.ColorMatrix(miniMatrix)
-                                                            ),
-                                                            modifier = Modifier.fillMaxSize()
-                                                        )
-                                                    } else {
-                                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                            Text("eM", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                                                        }
-                                                    }
-                                                }
-                                                Text(item.second, color = if (selected) AccentYellow else Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                Text(
+                                                    text = item.second,
+                                                    color = if (selected) AccentYellow else Color.White.copy(alpha = 0.82f),
+                                                    fontSize = 10.sp,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                    maxLines = 1
+                                                )
                                             }
                                         }
                                     }
