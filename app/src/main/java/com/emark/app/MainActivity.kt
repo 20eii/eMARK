@@ -2346,7 +2346,7 @@ private fun CameraFoundationScreen() {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(if (filterAdjustmentExpanded) 48.dp else 30.dp)
-                                        .pointerInput(selectedFilterAdjustment, adjustmentRange) {
+                                        .pointerInput(selectedFilterAdjustment, adjustmentRange, filterAdjustmentExpanded) {
                                             detectTapGestures { position ->
                                                 if (!filterAdjustmentExpanded) filterAdjustmentExpanded = true
                                                 else latestApplyRulerValue(position.x / size.width.toFloat())
@@ -2454,7 +2454,8 @@ private fun CameraFoundationScreen() {
                                             }
                                         }
                                     }
-                                }                            }
+                                }
+                            }
                         }
 
                         if (!isRecording && !showFilterPanel) {
