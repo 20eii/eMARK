@@ -272,7 +272,7 @@ private fun Modifier.liquidGlassSurface(
 private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(1f)
 
 private data class CameraFilterConfig(val preset:String="ORIGINAL",val intensity:Float=1f,val warmth:Float=0f,val tint:Float=0f,val contrast:Float=1f,val saturation:Float=1f) {
-    val isOriginal:Boolean get()=preset=="ORIGINAL" && warmth==0f && tint==0f && contrast==1f && saturation==1f
+    val isOriginal:Boolean get()=preset=="ORIGINAL" && intensity==1f && warmth==0f && tint==0f && contrast==1f && saturation==1f
 }
 private fun cameraFilterMatrix(c:CameraFilterConfig):android.graphics.ColorMatrix {
     val p=when(c.preset){"VIVID"->floatArrayOf(0.02f,1.12f,1.28f);"WARM"->floatArrayOf(0.16f,1.02f,1.08f);"COOL"->floatArrayOf(-0.12f,1.02f,1.06f);"MONO"->floatArrayOf(0f,1f,0f);"FILM"->floatArrayOf(0.04f,0.94f,0.88f);else->floatArrayOf(0f,1f,1f)}
@@ -1520,7 +1520,7 @@ private fun CameraFoundationScreen() {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                     if (event.changes.any { (it.position - down.position).getDistance() > 12f }) moved = true
                                 } while (event.changes.any { it.pressed })
-                                if (!moved && headerBoundsInRoot?.contains(start) != true && filterPanelBoundsInRoot?.contains(start) != true) {
+                                if (!moved && headerBoundsInRoot?.contains(start) != true && (!showFilterPanel || filterPanelBoundsInRoot?.contains(start) != true)) {
                                     if (showFilterPanel) {
                                         showFilterPanel = false
                                         filterAdjustmentExpanded = false
@@ -2333,7 +2333,7 @@ private fun CameraFoundationScreen() {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(if (filterAdjustmentExpanded) 48.dp else 30.dp)
-                                        .pointerInput(selectedFilterAdjustment, adjustmentRange, cameraFilter) {
+                                        .pointerInput(selectedFilterAdjustment, adjustmentRange, cameraFilter.preset) {
                                             detectTapGestures { position ->
                                                 applyRulerValue(position.x / size.width.toFloat())
                                             }
