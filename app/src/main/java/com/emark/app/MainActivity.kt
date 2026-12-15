@@ -285,7 +285,8 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
     context.contentResolver.openInputStream(uri)?.use { input -> sourceFile.outputStream().use { output -> input.copyTo(output) } }
         ?: throw IllegalArgumentException("File XML tidak dapat dibuka")
     val parser = android.util.Xml.newPullParser()
-    sourceFile.inputStream().use { parser.setInput(it, "UTF-8") }
+    // Pull parser membaca secara lazy; jangan tutup stream sebelum seluruh event selesai diproses.
+    parser.setInput(java.io.StringReader(sourceFile.readText(Charsets.UTF_8)))
     val values = linkedMapOf<String, String>()
     // Simpan konteks key induk agar format XML bertingkat (entry -> value) ikut terbaca.
     val keyStack = mutableListOf<String?>()
