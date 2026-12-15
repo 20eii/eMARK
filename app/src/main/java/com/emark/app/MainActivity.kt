@@ -368,6 +368,7 @@ private fun CameraFoundationScreen() {
     var permissionRequested by remember { mutableStateOf(false) }
     val locationPermissionInitiallyGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     var showLocationPermissionCard by remember { mutableStateOf(!locationPermissionInitiallyGranted) }
+    var showLocationLearnMore by remember { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -1454,6 +1455,7 @@ private fun CameraFoundationScreen() {
                         }
                     }
             ) {
+                Box(Modifier.fillMaxSize().blur(if (showLocationPermissionCard && !showTemplateEditor) 18.dp else 0.dp)) {
                 val previewAspectRatio = when (photoAspectRatio) {
                     "9:16" -> 9f / 16f
                     "1:1" -> 1f
@@ -1818,7 +1820,7 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .windowInsetsPadding(WindowInsets.statusBars)
-                            .padding(top = 28.dp)
+                            .padding(top = 32.dp)
                             .zIndex(11f),
                         enter = fadeIn() + scaleIn(initialScale = 0.88f),
                         exit = fadeOut() + scaleOut(targetScale = 0.9f)
@@ -2056,6 +2058,8 @@ private fun CameraFoundationScreen() {
                     )
                 }
 
+                }
+
                 // Overlay Editor Template Watermark (seperti layar "Edit template" dengan pratinjau di atas)
                 AnimatedVisibility(
                     visible = islandNotice != null,
@@ -2063,7 +2067,7 @@ private fun CameraFoundationScreen() {
                         .align(Alignment.TopCenter)
                         .zIndex(40f)
                         .statusBarsPadding()
-                        .padding(top = 28.dp, start = 22.dp, end = 22.dp),
+                        .padding(top = 32.dp, start = 22.dp, end = 22.dp),
                     enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(220, easing = FastOutSlowInEasing)) + expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)),
                     exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + shrinkVertically(animationSpec = tween(180))
                 ) {
@@ -2105,27 +2109,71 @@ private fun CameraFoundationScreen() {
                 AnimatedVisibility(
                     visible = showLocationPermissionCard && !showTemplateEditor,
                     modifier = Modifier.fillMaxSize().zIndex(45f),
-                    enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.96f),
-                    exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.96f)
+                    enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.97f, animationSpec = tween(260, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.97f, animationSpec = tween(220, easing = FastOutSlowInEasing))
                 ) {
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f)), contentAlignment = Alignment.Center) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 28.dp).widthIn(max = 340.dp)
-                                .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
-                                .padding(horizontal = 22.dp, vertical = 20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text("Izinkan lokasi?", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            Text("Agar watermark dapat menampilkan alamat dan koordinat.", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp, textAlign = TextAlign.Center)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.12f)).clickable { showLocationPermissionCard = false }, contentAlignment = Alignment.Center) {
-                                    Text("Nanti", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                }
-                                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp)).background(BrandRed).clickable {
-                                    locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                                }, contentAlignment = Alignment.Center) {
-                                    Text("Ijinkan", color = Color.White, fontWeight = FontWeight.Bold)
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f)), contentAlignment = Alignment.Center) {
+                        AnimatedContent(
+                            targetState = showLocationLearnMore,
+                            transitionSpec = {
+                                (fadeIn(tween(220, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(260)) { it / 8 })
+                                    .togetherWith(fadeOut(tween(160)) + slideOutHorizontally(tween(220)) { -it / 10 })
+                            },
+                            label = "location_permission_card_content"
+                        ) { learnMore ->
+                            Column(
+                                modifier = Modifier.padding(horizontal = 28.dp).widthIn(max = 340.dp)
+                                    .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
+                                    .padding(horizontal = 22.dp, vertical = 22.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Text(
+                                    if (learnMore) "Pemberian tag dan berbagi lokasi" else "Aktifkan tag Lokasi?",
+                                    color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    if (learnMore)
+                                        "Berhati-hatilah saat membagikan gambar dan video yang menyertakan data lokasi karena orang lain dapat melihat dimana gambar dan video diambil atau direkam."
+                                    else
+                                        "Tag lokasi menambahkan data lokasi geografis pada gambar dan video sehingga Anda dapat mencari dan mengurutkannya berdasarkan tempat gambar dan video diambil atau direkam.",
+                                    color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp,
+                                    lineHeight = 18.sp, textAlign = TextAlign.Start
+                                )
+                                if (learnMore) {
+                                    Box(
+                                        Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(14.dp))
+                                            .background(BrandRed).clickable { showLocationLearnMore = false },
+                                        contentAlignment = Alignment.Center
+                                    ) { Text("Ok", color = Color.White, fontWeight = FontWeight.Bold) }
+                                } else {
+                                    Text(
+                                        "Pelajari lebih lanjut",
+                                        color = Color(0xFF70B7FF), fontSize = 12.sp,
+                                        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                                        modifier = Modifier.align(Alignment.Start).clickable { showLocationLearnMore = true }
+                                    )
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(14.dp))
+                                                .background(Color.White.copy(alpha = 0.12f))
+                                                .clickable { showLocationPermissionCard = false },
+                                            contentAlignment = Alignment.Center
+                                        ) { Text("Nanti", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                                        Spacer(Modifier.width(10.dp))
+                                        Box(
+                                            Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(14.dp))
+                                                .background(BrandRed).clickable {
+                                                    locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) { Text("Aktifkan", color = Color.White, fontWeight = FontWeight.Bold) }
+                                    }
                                 }
                             }
                         }
@@ -4165,14 +4213,28 @@ private fun LogoStudioScreen(
                 else -> {
                     // Header eMARK STUDIO dengan animasi ketik seperti kartu Tambah Template.
                     var studioTitleCharacters by remember { mutableIntStateOf(0) }
+                    var studioTitleDots by remember { mutableIntStateOf(0) }
+                    var studioCursorVisible by remember { mutableStateOf(true) }
                     LaunchedEffect(Unit) {
                         while (true) {
                             studioTitleCharacters = 0
-                            while (studioTitleCharacters < "eMARK STUDIO".length) {
+                            studioTitleDots = 0
+                            studioCursorVisible = true
+                            while (studioTitleCharacters < "eMARK".length) {
                                 delay(150L)
                                 studioTitleCharacters++
                             }
-                            delay(900L)
+                            for (dots in 1..3) {
+                                delay(260L)
+                                studioTitleDots = dots
+                            }
+                            repeat(5) {
+                                studioCursorVisible = false
+                                delay(320L)
+                                studioCursorVisible = true
+                                delay(320L)
+                            }
+                            delay(700L)
                         }
                     }
                     Row(
@@ -4181,7 +4243,7 @@ private fun LogoStudioScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "eMARK STUDIO".take(studioTitleCharacters) + "|",
+                            text = "eMARK".take(studioTitleCharacters) + ".".repeat(studioTitleDots) + if (studioCursorVisible) "|" else "",
                             color = Color(0xFF111827),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
