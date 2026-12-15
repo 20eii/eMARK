@@ -301,7 +301,7 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
     var recognized = 0
     val recognizedKeys = mutableSetOf<String>()
     fun parseFilterValue(key: String, rawValue: String): Float? {
-        rawValue.trim().toFloatOrNull()?.let { return it.takeIf(Float::isFinite) }
+        rawValue.trim().toFloatOrNull()?.let { return it.takeIf { parsed -> parsed.isFinite() } }
         // LMC stores lib_contrast_1_key as an IEEE-754 little-endian double in some XML exports.
         // Decode only this verified 8-byte key; other hexadecimal values remain archived untouched.
         if (!key.equals("lib_contrast_1_key", ignoreCase = true) ||
