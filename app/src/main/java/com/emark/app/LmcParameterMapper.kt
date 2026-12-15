@@ -167,6 +167,36 @@ internal object LmcParameterMapper {
         val distinctNumberedProfiles = completeNumberedProfiles.count { profile ->
             listOf(2, 3, 4, 5).mapNotNull(profile::get).distinct().size > 1
         }
+        // Named lens profiles are inventoried independently from numbered camera slots.
+        // Similar values are evidence of shared configuration, not proof of slot-to-lens mapping.
+        val namedProfileNames = listOf("main", "wide", "tele", "id4", "id5")
+        val namedProfiles = namedProfileNames.associateWith { linkedMapOf<String, String>() }
+        parameters.forEach { parameter ->
+            val match = Regex("^(.+)_key_(main|wide|tele|id4|id5)$", RegexOption.IGNORE_CASE)
+                .matchEntire(parameter.key) ?: return@forEach
+            namedProfiles[match.groupValues[2].lowercase(java.util.Locale.ROOT)]
+                ?.putIfAbsent(match.groupValues[1].lowercase(java.util.Locale.ROOT), parameter.value.trim())
+        }
+        val namedProfileReport = namedProfileNames.mapNotNull { name ->
+            namedProfiles[name]?.size?.takeIf { it > 0 }?.let { "$name $it" }
+        }
+        fun compareNamedProfiles(first: String, second: String): String? {
+            val a = namedProfiles[first].orEmpty()
+            val b = namedProfiles[second].orEmpty()
+            val commonKeys = a.keys.intersect(b.keys)
+            if (commonKeys.isEmpty()) return null
+            val equalValues = commonKeys.count { a[it] == b[it] }
+            return when {
+                a.keys == b.keys && equalValues == commonKeys.size -> "$first/$second identik (${commonKeys.size}/${commonKeys.size})"
+                equalValues == commonKeys.size -> "$first/$second sama pada field bersama (${commonKeys.size}/${commonKeys.size})"
+                else -> "$first/$second sama ${equalValues}/${commonKeys.size} field bersama"
+            }
+        }
+        val namedProfileComparisons = listOfNotNull(
+            compareNamedProfiles("wide", "tele"),
+            compareNamedProfiles("id4", "id5"),
+            compareNamedProfiles("main", "wide")
+        )
         val defaultCameraId = values["pref_manual_cameraid_key"]?.toIntOrNull()
         val backReport = backSlots.map { (slot, id, label) ->
             val name = label?.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
@@ -188,6 +218,9 @@ internal object LmcParameterMapper {
             if (completeNumberedProfiles.isNotEmpty()) {
                 add("profil parameter suffix _2–_5: ${completeNumberedProfiles.size} kelompok lengkap, ${distinctNumberedProfiles} memiliki nilai berbeda")
             }
+            if (namedProfileReport.isNotEmpty()) add("profil bernama: ${namedProfileReport.joinToString(", ")}")
+            if (namedProfileComparisons.isNotEmpty()) add("kesamaan profil: ${namedProfileComparisons.joinToString("; ")}")
+            add("relasi slot kamera belakang ↔ profil bernama belum dinyatakan eksplisit dalam XML")
             add("indikasi: suffix parameter _2–_5 selaras dengan indeks slot kamera belakang, bukan ID Camera2")
             add("suffix matriks RGB _0–_5 belum terbukti terhubung ke slot kamera atau ID Camera2")
         }
