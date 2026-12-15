@@ -3302,6 +3302,80 @@ private fun TemplateTickerBrandPill(modifier: Modifier = Modifier) {
 }
 
 @Composable
+@Composable
+private fun ExperimentalSettingsContent() {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = "Area uji coba fitur yang belum masuk ke kamera utama.",
+            color = Color.White.copy(alpha = 0.62f),
+            fontSize = 12.sp
+        )
+        ExperimentalFeatureRow(
+            icon = Icons.Rounded.Tune,
+            title = "Studio Filter Live",
+            description = "Edit warna langsung dari preview kamera eMARK yang sedang aktif.",
+            status = "TAHAP BERIKUTNYA"
+        )
+        ExperimentalFeatureRow(
+            icon = Icons.Rounded.FileOpen,
+            title = "Import XML LMC",
+            description = "Baca parameter yang dikenali; parameter lain dilewati dan file asli tetap dipertahankan.",
+            status = "TAHAP BERIKUTNYA"
+        )
+        ExperimentalFeatureRow(
+            icon = Icons.Rounded.CameraAlt,
+            title = "Diagnostik Kamera",
+            description = "Periksa kemampuan kamera dan informasi zoom perangkat.",
+            status = "TAHAP BERIKUTNYA"
+        )
+        ExperimentalFeatureRow(
+            icon = Icons.Rounded.ZoomIn,
+            title = "Uji Zoom Dial",
+            description = "Area pengujian kontrol zoom sebelum diintegrasikan ke kamera utama.",
+            status = "TAHAP BERIKUTNYA"
+        )
+        Text(
+            text = "Fitur eksperimen belum mengubah alur kamera, watermark, atau penyimpanan media.",
+            color = AccentYellow.copy(alpha = 0.86f),
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun ExperimentalFeatureRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    description: String,
+    status: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.055f))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(AccentYellow.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = AccentYellow)
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(description, color = Color.White.copy(alpha = 0.58f), fontSize = 11.sp)
+            Text(status, color = AccentYellow, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
 private fun CameraQuickSettingsCard(
     resolution: String,
     availableResolutions: List<String>,
@@ -3317,6 +3391,7 @@ private fun CameraQuickSettingsCard(
     onTickerConfigChange: (TextTickerConfig) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var showExperimental by remember { mutableStateOf(false) }
     val resolutionDescriptions = mapOf(
         "8MP" to "Hemat memori",
         "12MP" to "Seimbang",
@@ -3353,13 +3428,13 @@ private fun CameraQuickSettingsCard(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = onDismiss),
+                        .clickable { if (showExperimental) showExperimental = false else onDismiss() },
                     contentAlignment = Alignment.Center
                 ) {
                     SettingsIcon(kind = "back", size = 18)
                 }
                 Text(
-                    text = "Pengaturan",
+                    text = if (showExperimental) "Eksperimental" else "Pengaturan",
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
@@ -3376,6 +3451,9 @@ private fun CameraQuickSettingsCard(
             }
         }
 
+        if (showExperimental) {
+            ExperimentalSettingsContent()
+        } else {
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = "Resolusi Foto",
@@ -3486,6 +3564,25 @@ private fun CameraQuickSettingsCard(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.07f))
+                .clickable { showExperimental = true }
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SettingsIcon(kind = "edit", size = 20)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Eksperimental", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Uji filter live, import XML, dan diagnostik kamera", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
+            }
+            SettingsIcon(kind = "chevron-right", size = 20)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
         Button(
             onClick = onDismiss,
             modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -3498,6 +3595,7 @@ private fun CameraQuickSettingsCard(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
+        }
         }
     }
 }
