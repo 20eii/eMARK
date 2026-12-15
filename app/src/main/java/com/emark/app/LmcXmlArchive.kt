@@ -39,13 +39,17 @@ internal object LmcXmlArchive {
         val children: MutableList<String> = mutableListOf()
     )
 
-    private fun copyWithSizeLimit(input: java.io.InputStream, output: java.io.OutputStream) {
+    internal fun copyWithSizeLimit(
+        input: java.io.InputStream,
+        output: java.io.OutputStream,
+        maxBytes: Long = MAX_XML_BYTES
+    ) {
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         var totalBytes = 0L
         while (true) {
             val count = input.read(buffer)
             if (count < 0) break
-            if (totalBytes + count > MAX_XML_BYTES) {
+            if (totalBytes + count > maxBytes) {
                 throw IllegalArgumentException("Ukuran XML melebihi batas 32 MB")
             }
             output.write(buffer, 0, count)
