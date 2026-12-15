@@ -303,6 +303,10 @@ private data class WatermarkConfig(
     val textCase: String = "NORMAL",
     val textWeight: String = "BOLD",
     val textColorHex: Long = 0xFFFFFFFFL,
+    val miniMapEnabled: Boolean = false,
+    val miniMapStyle: String = "STANDARD",
+    val miniMapShowDirection: Boolean = false,
+    val miniMapSize: Float = 0.22f,
 )
 
 @ExperimentalCamera2Interop
@@ -3270,6 +3274,7 @@ private fun WatermarkTemplateEditorOverlay(
     var editingFieldLabel by remember { mutableStateOf("") }
     var editingFieldValue by remember { mutableStateOf("") }
     var showPhotoCodeTokenDialog by remember { mutableStateOf(false) }
+    var showMiniMapSettings by remember { mutableStateOf(false) }
     var photoCodeTokenInput by remember { mutableStateOf("") }
     var photoCodeTokenError by remember { mutableStateOf("") }
 
@@ -3551,6 +3556,46 @@ private fun WatermarkTemplateEditorOverlay(
                         editingFieldValue = config.altitudeText
                     }
                 )
+
+                TemplateToggleRow(
+                    checked = config.miniMapEnabled,
+                    label = "Peta Mini",
+                    iconKind = "location",
+                    hasValue = config.miniMapEnabled,
+                    onCheckedChange = { enabled ->
+                        onUpdateConfig { it.copy(miniMapEnabled = enabled, enabled = true) }
+                        if (enabled) showMiniMapSettings = true
+                    },
+                    onRowClick = { showMiniMapSettings = !showMiniMapSettings }
+                )
+                if (showMiniMapSettings) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(Color.White.copy(alpha = 0.88f))
+                            .border(1.dp, Color(0xFFD8E3F1), RoundedCornerShape(16.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Gaya ilustrasi", color = Color(0xFF1D3555), fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("STANDARD" to "Standar", "SATELLITE" to "Satelit").forEach { (value, label) ->
+                                Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                    .background(if (config.miniMapStyle == value) BrandBlue else Color(0xFFE8EEF6))
+                                    .clickable { onUpdateConfig { it.copy(miniMapStyle = value) } }
+                                    .padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                                    Text(label, color = if (config.miniMapStyle == value) Color.White else Color(0xFF26364A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Arah foto", modifier = Modifier.weight(1f), color = Color(0xFF26364A), fontSize = 13.sp)
+                            Switch(checked = config.miniMapShowDirection, onCheckedChange = { v -> onUpdateConfig { it.copy(miniMapShowDirection = v) } })
+                        }
+                        Text("Ukuran peta", color = Color(0xFF26364A), fontSize = 13.sp)
+                        Slider(value = config.miniMapSize, onValueChange = { v -> onUpdateConfig { it.copy(miniMapSize = v.coerceIn(0.14f, 0.36f)) } }, valueRange = 0.14f..0.36f)
+                        Text("Peta ilustratif offline — bukan lokasi geografis sebenarnya.", color = Color(0xFF78889B), fontSize = 10.sp)
+                    }
+                }
 
                 TemplateToggleRow(
                     checked = config.photoCodeEnabled,
@@ -4664,6 +4709,10 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         textCase = prefs.getString("wm_text_case", "NORMAL") ?: "NORMAL",
         textWeight = prefs.getString("wm_text_weight", "BOLD") ?: "BOLD",
         textColorHex = prefs.getLong("wm_text_color", 0xFFFFFFFFL),
+        miniMapEnabled = prefs.getBoolean("wm_minimap_enabled", false),
+        miniMapStyle = prefs.getString("wm_minimap_style", "STANDARD")?.takeIf { it == "STANDARD" || it == "SATELLITE" } ?: "STANDARD",
+        miniMapShowDirection = prefs.getBoolean("wm_minimap_direction", false),
+        miniMapSize = prefs.getFloat("wm_minimap_size", 0.22f).coerceIn(0.14f, 0.36f),
     )
 }
 
@@ -4697,6 +4746,10 @@ private fun saveWatermarkConfig(prefs: android.content.SharedPreferences, c: Wat
         .putString("wm_text_case", c.textCase)
         .putString("wm_text_weight", c.textWeight)
         .putLong("wm_text_color", c.textColorHex)
+        .putBoolean("wm_minimap_enabled", c.miniMapEnabled)
+        .putString("wm_minimap_style", c.miniMapStyle)
+        .putBoolean("wm_minimap_direction", c.miniMapShowDirection)
+        .putFloat("wm_minimap_size", c.miniMapSize)
         .apply()
 }
 
