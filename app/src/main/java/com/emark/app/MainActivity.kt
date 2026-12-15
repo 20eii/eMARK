@@ -302,7 +302,7 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
     val recognizedKeys = mutableSetOf<String>()
     fun apply(keys: Array<out String>, transform: (Float) -> CameraFilterConfig) {
         val pair = values.entries.firstOrNull { entry ->
-            entry.key.equals(alias, ignoreCase = true)
+            keys.any { alias -> entry.key.equals(alias, ignoreCase = true) }
         }?.let { entry ->
             entry.value.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.let { entry.key to it }
         }
