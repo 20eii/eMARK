@@ -704,6 +704,53 @@ private fun CameraFoundationScreen() {
     val previewView = remember {
         PreviewView(context).apply { scaleType=PreviewView.ScaleType.FILL_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE }
     }
+    var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val latestCameraFilter by rememberUpdatedState(cameraFilter)
+    val latestCompareOriginal by rememberUpdatedState(isComparingOriginal)
+    LaunchedEffect(showFilterPanel) {
+        if (showFilterPanel) {
+            delay(250L)
+            while (true) {
+                val restoreFilter = latestCameraFilter
+                previewView.setLayerType(android.view.View.LAYER_TYPE_NONE, null)
+                val source = try {
+                    runCatching { previewView.bitmap }.getOrNull()
+                } finally {
+                    if (!latestCompareOriginal && !restoreFilter.isOriginal) {
+                        previewView.setLayerType(
+                            android.view.View.LAYER_TYPE_HARDWARE,
+                            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                colorFilter = android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(restoreFilter))
+                            }
+                        )
+                    }
+                }
+                if (source != null && !source.isRecycled) {
+                    val thumbnail = try {
+                        withContext(Dispatchers.Default) { Bitmap.createScaledBitmap(source, 144, 192, true) }
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        if (!source.isRecycled) source.recycle()
+                    }
+                    if (thumbnail != null) {
+                        val previous = filterPreviewBitmap
+                        filterPreviewBitmap = thumbnail
+                        if (previous != null && previous !== thumbnail) {
+                            launch {
+                                delay(650L)
+                                if (!previous.isRecycled) previous.recycle()
+                            }
+                        }
+                    }
+                }
+                delay(350L)
+            }
+        } else {
+            filterPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
+            filterPreviewBitmap = null
+        }
+    }
     LaunchedEffect(cameraFilter, isComparingOriginal) {
         if(isComparingOriginal || cameraFilter.isOriginal) previewView.setLayerType(android.view.View.LAYER_TYPE_NONE,null)
         else previewView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(cameraFilter))})
@@ -2353,50 +2400,61 @@ private fun CameraFoundationScreen() {
                                     exit = fadeOut(tween(100)) + shrinkVertically(tween(150))
                                 ) {
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(width = 44.dp, height = 76.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color.White.copy(alpha = 0.10f))
+                                                .clickable { updateCameraFilter(CameraFilterConfig()) },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.Rounded.Add, contentDescription = "Reset filter", tint = Color.White, modifier = Modifier.size(21.dp))
+                                        }
                                         listOf(
-                                            "ORIGINAL" to "Asli",
-                                            "VIVID" to "Vivid",
-                                            "WARM" to "Hangat",
-                                            "COOL" to "Dingin",
-                                            "MONO" to "Mono",
-                                            "FILM" to "Film"
+                                            "ORIGINAL" to Color(0xFF777777),
+                                            "VIVID" to Color(0xFF4D956D),
+                                            "WARM" to Color(0xFFB97848),
+                                            "COOL" to Color(0xFF5687B5),
+                                            "MONO" to Color(0xFF777777),
+                                            "FILM" to Color(0xFF90765A)
                                         ).forEach { item ->
                                             val selected = cameraFilter.preset == item.first
-                                            Box(
+                                            Column(
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(50))
-                                                    .then(
-                                                        if (selected) Modifier.border(
-                                                            width = 1.2.dp,
-                                                            color = AccentYellow,
-                                                            shape = RoundedCornerShape(50)
-                                                        ) else Modifier
-                                                    )
-                                                    .clickable {
-
-                                                        updateCameraFilter(cameraFilter.copy(preset = item.first))
-                                                    }
-                                                    .padding(horizontal = 11.dp, vertical = 7.dp),
-                                                contentAlignment = Alignment.Center
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .border(if (selected) 2.dp else 1.dp, if (selected) AccentYellow else Color.White.copy(alpha = 0.18f), RoundedCornerShape(10.dp))
+                                                    .clickable { updateCameraFilter(cameraFilter.copy(preset = item.first)) }
+                                                    .padding(3.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally
                                             ) {
-                                                Text(
-                                                    text = item.second,
-                                                    color = if (selected) AccentYellow else Color.White.copy(alpha = 0.82f),
-                                                    fontSize = 10.sp,
-                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                    maxLines = 1
-                                                )
+                                                Box(
+                                                    Modifier.fillMaxWidth().height(55.dp).clip(RoundedCornerShape(7.dp)).background(item.second)
+                                                ) {
+                                                    val sample = filterPreviewBitmap
+                                                    if (sample != null && !sample.isRecycled) {
+                                                        val matrix = cameraFilterMatrix(CameraFilterConfig(preset = item.first)).array
+                                                        Image(
+                                                            bitmap = sample.asImageBitmap(),
+                                                            contentDescription = "Live filter preview",
+                                                            contentScale = ContentScale.Crop,
+                                                            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(matrix)),
+                                                            modifier = Modifier.fillMaxSize()
+                                                        )
+                                                    } else {
+                                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                            Text("eM", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
-                                }
-                            }
+                                }                            }
                         }
 
                         if (!isRecording && !showFilterPanel) {
