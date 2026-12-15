@@ -456,6 +456,7 @@ private fun CameraFoundationScreen() {
     var showTimerPopup by remember { mutableStateOf(false) }
     var showFilterPanel by remember { mutableStateOf(false) }
     var filterPanelActivityTick by remember { mutableIntStateOf(0) }
+    var filterPanelTouching by remember { mutableStateOf(false) }
     var filterAdjustmentExpanded by remember { mutableStateOf(false) }
     var selectedFilterAdjustment by remember { mutableStateOf("Intensitas") }
     var isComparingOriginal by remember { mutableStateOf(false) }
@@ -705,8 +706,8 @@ private fun CameraFoundationScreen() {
         PreviewView(context).apply { scaleType=PreviewView.ScaleType.FILL_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE }
     }
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(showFilterPanel, filterPanelActivityTick) {
-        if (showFilterPanel) {
+    LaunchedEffect(showFilterPanel, filterPanelActivityTick, filterPanelTouching) {
+        if (showFilterPanel && !filterPanelTouching) {
             delay(3_000L)
             showFilterPanel = false
             filterAdjustmentExpanded = false
@@ -2263,10 +2264,16 @@ private fun CameraFoundationScreen() {
                                     .pointerInput(showFilterPanel) {
                                         awaitEachGesture {
                                             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                            filterPanelTouching = true
                                             filterPanelActivityTick++
-                                            do {
-                                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                            } while (event.changes.any { it.pressed })
+                                            try {
+                                                do {
+                                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                } while (event.changes.any { it.pressed })
+                                            } finally {
+                                                filterPanelTouching = false
+                                                filterPanelActivityTick++
+                                            }
                                         }
                                     }
                                     .animateContentSize(tween(190))
