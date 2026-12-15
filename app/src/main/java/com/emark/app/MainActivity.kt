@@ -416,9 +416,6 @@ private fun CameraFoundationScreen() {
 
     var selectedMode by remember { mutableStateOf("PHOTO") }
     var flashMode by remember { mutableStateOf("OFF") }
-    var videoResolution by remember { mutableStateOf(cameraPreferences.getString("video_resolution", "FHD") ?: "FHD") }
-    var videoFps by remember { mutableIntStateOf(cameraPreferences.getInt("video_fps", 30).let { if (it == 60) 60 else 30 }) }
-    var superSteadyEnabled by remember { mutableStateOf(cameraPreferences.getBoolean("video_super_steady", false)) }
     var showVideoResolutionPopup by remember { mutableStateOf(false) }
     var videoPopupInteractionTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(showVideoResolutionPopup, videoPopupInteractionTick) {
@@ -469,6 +466,9 @@ private fun CameraFoundationScreen() {
     var ratioTransitionInitialized by remember { mutableStateOf(false) }
 
     val cameraPreferences = remember(context) { context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE) }
+    var videoResolution by remember { mutableStateOf(cameraPreferences.getString("video_resolution", "FHD") ?: "FHD") }
+    var videoFps by remember { mutableIntStateOf(cameraPreferences.getInt("video_fps", 30).let { if (it == 60) 60 else 30 }) }
+    var superSteadyEnabled by remember { mutableStateOf(cameraPreferences.getBoolean("video_super_steady", false)) }
     var cameraFilter by remember { mutableStateOf(CameraFilterConfig(
         preset=cameraPreferences.getString("camera_filter_preset","ORIGINAL")?:"ORIGINAL",
         intensity=cameraPreferences.getFloat("camera_filter_intensity",1f).coerceIn(0f,1f),
