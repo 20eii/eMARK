@@ -308,6 +308,7 @@ private data class LmcImportResult(
     val skipped: Int,
     val categorySummary: String,
     val encodingDiagnostics: String,
+    val profileDiagnostics: String,
     val originalFile: String,
     val archiveFile: String
 )
@@ -397,6 +398,7 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
         skipped = skipped,
         categorySummary = LmcParameterMapper.summarize(archive.parameters),
         encodingDiagnostics = LmcParameterMapper.encodingDiagnostics(archive.parameters),
+        profileDiagnostics = LmcParameterMapper.cameraProfileDiagnostics(archive.parameters),
         originalFile = archive.originalFile,
         archiveFile = archive.archiveFile
     )
@@ -3664,6 +3666,7 @@ private fun CameraQuickSettingsCard(
                     "Disimpan: ${imported.totalParameters} • Diterapkan: ${imported.recognized} • Belum dipetakan: ${imported.skipped}",
                     imported.categorySummary,
                     imported.encodingDiagnostics,
+                    imported.profileDiagnostics,
                     "XML & arsip aman"
                 ).filter { it.isNotBlank() }.joinToString(" • ")
             } catch (error: Exception) {
