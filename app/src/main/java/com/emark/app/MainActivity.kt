@@ -273,10 +273,21 @@ private fun Modifier.liquidGlassSurface(
 // Diisi dari pinch, dibaca LaunchedEffect di CameraFoundationScreen untuk update zoomRatio.
 private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(1f)
 
-private data class CameraFilterConfig(val preset:String="ORIGINAL",val intensity:Float=1f,val warmth:Float=0f,val tint:Float=0f,val contrast:Float=1f,val saturation:Float=1f) {
+private data class CameraFilterConfig(
+    val preset:String="ORIGINAL",
+    val intensity:Float=1f,
+    val warmth:Float=0f,
+    val tint:Float=0f,
+    val contrast:Float=1f,
+    val saturation:Float=1f,
+    val redGain:Float=1f,
+    val greenGain:Float=1f,
+    val blueGain:Float=1f
+) {
     // Intensity scales every filter adjustment; at zero the preview and saved photo are unfiltered.
     val isOriginal:Boolean get()=intensity<=0.0001f ||
-        (preset=="ORIGINAL" && warmth==0f && tint==0f && contrast==1f && saturation==1f)
+        (preset=="ORIGINAL" && warmth==0f && tint==0f && contrast==1f && saturation==1f &&
+            redGain==1f && greenGain==1f && blueGain==1f)
 }
 private data class LmcImportResult(
     val config: CameraFilterConfig,
@@ -344,6 +355,17 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
     apply(arrayOf("lib_gpu_tint", "lib_tint")) {
         result.copy(tint = it.coerceIn(-0.3f, 0.3f))
     }
+    // These three keys are ordinary per-channel gains for the LMC main-camera profile.
+    // Apply only the exact "_main" entries; lens-specific profiles are not interchangeable.
+    apply(arrayOf("red_key_main")) {
+        result.copy(redGain = it.coerceIn(0.5f, 1.5f))
+    }
+    apply(arrayOf("green_key_main")) {
+        result.copy(greenGain = it.coerceIn(0.5f, 1.5f))
+    }
+    apply(arrayOf("blue_key_main")) {
+        result.copy(blueGain = it.coerceIn(0.5f, 1.5f))
+    }
     val skipped = (archive.parameters.size - recognizedKeys.size).coerceAtLeast(0)
     return LmcImportResult(
         config = result.copy(preset = "ORIGINAL"),
@@ -369,6 +391,15 @@ private fun cameraFilterMatrix(c:CameraFilterConfig):android.graphics.ColorMatri
     m.postConcat(android.graphics.ColorMatrix(floatArrayOf(contrast,0f,0f,0f,128f*(1f-contrast),0f,contrast,0f,0f,128f*(1f-contrast),0f,0f,contrast,0f,128f*(1f-contrast),0f,0f,0f,1f,0f)))
     val tint=c.tint.coerceIn(-0.3f,0.3f)*strength
     m.postConcat(android.graphics.ColorMatrix(floatArrayOf(1f+tint,0f,0f,0f,0f,0f,1f-tint*0.35f,0f,0f,0f,0f,0f,1f-tint,0f,0f,0f,0f,0f,1f,0f)))
+    val redGain=1f+(c.redGain.coerceIn(0.5f,1.5f)-1f)*strength
+    val greenGain=1f+(c.greenGain.coerceIn(0.5f,1.5f)-1f)*strength
+    val blueGain=1f+(c.blueGain.coerceIn(0.5f,1.5f)-1f)*strength
+    m.postConcat(android.graphics.ColorMatrix(floatArrayOf(
+        redGain,0f,0f,0f,0f,
+        0f,greenGain,0f,0f,0f,
+        0f,0f,blueGain,0f,0f,
+        0f,0f,0f,1f,0f
+    )))
     return m
 }
 private fun applyCameraFilterBitmap(src:Bitmap,c:CameraFilterConfig):Bitmap {
@@ -570,9 +601,12 @@ private fun CameraFoundationScreen() {
         warmth=cameraPreferences.getFloat("camera_filter_warmth",0f).coerceIn(-0.3f,0.3f),
         contrast=cameraPreferences.getFloat("camera_filter_contrast",1f).coerceIn(0.7f,1.4f),
         tint=cameraPreferences.getFloat("camera_filter_tint",0f).coerceIn(-0.3f,0.3f),
-        saturation=cameraPreferences.getFloat("camera_filter_saturation",1f).coerceIn(0f,1.8f)
+        saturation=cameraPreferences.getFloat("camera_filter_saturation",1f).coerceIn(0f,1.8f),
+        redGain=cameraPreferences.getFloat("camera_filter_red_gain",1f).coerceIn(0.5f,1.5f),
+        greenGain=cameraPreferences.getFloat("camera_filter_green_gain",1f).coerceIn(0.5f,1.5f),
+        blueGain=cameraPreferences.getFloat("camera_filter_blue_gain",1f).coerceIn(0.5f,1.5f)
     )) }
-    fun updateCameraFilter(v:CameraFilterConfig){cameraFilter=v;cameraPreferences.edit().putString("camera_filter_preset",v.preset).putFloat("camera_filter_intensity",v.intensity).putFloat("camera_filter_warmth",v.warmth).putFloat("camera_filter_tint",v.tint).putFloat("camera_filter_contrast",v.contrast).putFloat("camera_filter_saturation",v.saturation).apply()}
+    fun updateCameraFilter(v:CameraFilterConfig){cameraFilter=v;cameraPreferences.edit().putString("camera_filter_preset",v.preset).putFloat("camera_filter_intensity",v.intensity).putFloat("camera_filter_warmth",v.warmth).putFloat("camera_filter_tint",v.tint).putFloat("camera_filter_contrast",v.contrast).putFloat("camera_filter_saturation",v.saturation).putFloat("camera_filter_red_gain",v.redGain).putFloat("camera_filter_green_gain",v.greenGain).putFloat("camera_filter_blue_gain",v.blueGain).apply()}
     var gridEnabled by remember {
         mutableStateOf(cameraPreferences.getBoolean("grid_enabled", false))
     }
@@ -3486,6 +3520,9 @@ private fun ExperimentalStudioFilterContent(
         ExperimentalFilterSlider("Warna", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
         ExperimentalFilterSlider("Kontras", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
         ExperimentalFilterSlider("Saturasi", config.saturation, 0f..1.8f) { onChange(config.copy(saturation = it)) }
+        ExperimentalFilterSlider("Merah (RGB)", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
+        ExperimentalFilterSlider("Hijau (RGB)", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
+        ExperimentalFilterSlider("Biru (RGB)", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
         Text("Perubahan langsung diterapkan ke preview kamera eMARK yang sama dan tersimpan otomatis.", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
         TextButton(onClick = { onChange(CameraFilterConfig()) }, modifier = Modifier.fillMaxWidth()) {
             Text("Reset ke Asli", color = AccentYellow, fontWeight = FontWeight.Bold)
