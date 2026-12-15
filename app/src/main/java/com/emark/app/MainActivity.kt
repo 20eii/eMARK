@@ -272,6 +272,8 @@ private fun Modifier.liquidGlassSurface(
 // FIX V3: jembatan sinkron pinch->zoomRatio (SafeTapFocus tidak punya akses langsung ke state parent).
 // Diisi dari pinch, dibaca LaunchedEffect di CameraFoundationScreen untuk update zoomRatio.
 private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(1f)
+// Diagnostik Camera2 runtime: diperbarui hanya setelah CameraX berhasil bind.
+private val camera2DiagnosticState = androidx.compose.runtime.mutableStateOf("Kamera belum terhubung")
 
 private data class CameraFilterConfig(
     val preset:String="ORIGINAL",
@@ -1205,6 +1207,30 @@ private fun CameraFoundationScreen() {
                         }
                         val boundCamera = binding.first
                         cameraInstance = boundCamera
+                        camera2DiagnosticState.value = runCatching {
+                            val activeInfo = Camera2CameraInfo.from(boundCamera.cameraInfo)
+                            val activeId = activeInfo.cameraId
+                            val activeFacing = when (activeInfo.getCameraCharacteristic(CameraCharacteristics.LENS_FACING)) {
+                                CameraCharacteristics.LENS_FACING_BACK -> "belakang"
+                                CameraCharacteristics.LENS_FACING_FRONT -> "depan"
+                                else -> "tidak diketahui"
+                            }
+                            val slots = cameraProvider.availableCameraInfos.mapNotNull { info ->
+                                runCatching {
+                                    val camera2 = Camera2CameraInfo.from(info)
+                                    val id = camera2.cameraId
+                                    val facing = when (camera2.getCameraCharacteristic(CameraCharacteristics.LENS_FACING)) {
+                                        CameraCharacteristics.LENS_FACING_BACK -> "belakang"
+                                        CameraCharacteristics.LENS_FACING_FRONT -> "depan"
+                                        else -> "lain"
+                                    }
+                                    val focal = camera2.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
+                                        ?.joinToString("/") { "%.1f".format(Locale.US, it) }?.let { " • ${it}mm" }.orEmpty()
+                                    "ID $id $facing$focal"
+                                }.getOrNull()
+                            }.distinct()
+                            "Aktif: ID $activeId ($activeFacing) • Terdeteksi: ${slots.joinToString(", ").ifBlank { "tidak tersedia" }}"
+                        }.getOrElse { "ID kamera aktif gagal dibaca: ${it.javaClass.simpleName}" }
                         val jpegSizes = runCatching {
                             val streamMap = Camera2CameraInfo.from(boundCamera.cameraInfo)
                                 .getCameraCharacteristic(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
@@ -1246,6 +1272,7 @@ private fun CameraFoundationScreen() {
                         return true
                     } catch (exception: Exception) {
                         cameraInstance = null
+                        camera2DiagnosticState.value = "Kamera gagal di-bind"
                         showIslandNotice("Kamera gagal diaktifkan: ${exception.localizedMessage}")
                         return false
                     }
@@ -3480,6 +3507,7 @@ private fun ExperimentalSettingsContent(
     onImportLmcXml: () -> Unit,
     importStatus: String
 ) {
+    val camera2Diagnostic = camera2DiagnosticState.value
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = "Area uji coba fitur yang belum masuk ke kamera utama.",
@@ -3519,12 +3547,19 @@ private fun ExperimentalSettingsContent(
             SettingsIcon(kind = "chevron-right", size = 18)
         }
         if (importStatus.isNotBlank()) Text(importStatus, color = AccentYellow, fontSize = 10.sp)
-        ExperimentalFeatureRow(
-            icon = Icons.Rounded.CameraAlt,
-            title = "Diagnostik Kamera",
-            description = "Periksa kemampuan kamera dan informasi zoom perangkat.",
-            status = "TAHAP BERIKUTNYA"
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.055f)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.CameraAlt, contentDescription = null, tint = AccentYellow, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Diagnostik Camera2 Runtime", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Text(camera2Diagnostic, color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp)
+            Text("ID aktif berasal dari kamera yang berhasil di-bind; daftar lain berasal dari CameraX.", color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
+        }
         ExperimentalFeatureRow(
             icon = Icons.Rounded.ZoomIn,
             title = "Uji Zoom Dial",
