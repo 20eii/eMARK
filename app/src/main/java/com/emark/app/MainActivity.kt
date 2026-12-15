@@ -308,13 +308,19 @@ private fun importLmcXml(context: Context, uri: Uri, current: CameraFilterConfig
         }
         event = parser.next()
     }
-    fun find(vararg keys: String): Float? = keys.firstNotNullOfOrNull { values[it]?.toFloatOrNull() }
     var result = current
     var recognized = 0
     val recognizedKeys = mutableSetOf<String>()
     fun apply(keys: Array<out String>, transform: (Float) -> CameraFilterConfig) {
-        val pair = keys.firstNotNullOfOrNull { key -> values[key]?.toFloatOrNull()?.let { key to it } }
-        if (pair != null) { result = transform(pair.second); recognizedKeys += pair.first; recognized++ }
+        val pair = values.entries.firstOrNull { entry ->
+            keys.any { alias -> entry.key.equals(alias, ignoreCase = true) ||
+                (alias.startsWith("lib_") && entry.key.contains(alias, ignoreCase = true)) }
+        }?.let { entry -> entry.value.toFloatOrNull()?.let { entry.key to it } }
+        if (pair != null) {
+            result = transform(pair.second)
+            recognizedKeys += pair.first
+            recognized++
+        }
     }
     apply(arrayOf("lib_contrast_1", "lib_contrast")) { result.copy(contrast = it.coerceIn(0.7f, 1.4f)) }
     apply(arrayOf("lib_saturation_1", "lib_saturation")) { result.copy(saturation = it.coerceIn(0f, 1.8f)) }
