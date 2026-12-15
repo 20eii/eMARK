@@ -1539,21 +1539,41 @@ private fun CameraFoundationScreen() {
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.80f))
                     .onGloballyPositioned { cameraRootPosition = it.positionInRoot() }
-                    .pointerInput(cameraControlsExpanded, showRatioPopup, showFlashPopup, showTimerPopup, showFilterPanel, headerBoundsInRoot, filterPanelBoundsInRoot, cameraRootPosition) {
-                        if (cameraControlsExpanded) {
+                    .pointerInput(cameraControlsExpanded, selectedMode, cameraFilter.preset, showRatioPopup, showFlashPopup, showTimerPopup, showFilterPanel, filterAdjustmentExpanded, headerBoundsInRoot, filterPanelBoundsInRoot, cameraRootPosition) {
+                        if (cameraControlsExpanded || showFilterPanel) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                val start = down.position + cameraRootPosition
+                                val startLocal = down.position
+                                val startRoot = startLocal + cameraRootPosition
+                                var endLocal = startLocal
                                 var moved = false
                                 do {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    if (event.changes.any { (it.position - down.position).getDistance() > 12f }) moved = true
+                                    val change = event.changes.firstOrNull() ?: continue
+                                    endLocal = change.position
+                                    if ((endLocal - startLocal).getDistance() > 12f) moved = true
                                 } while (event.changes.any { it.pressed })
-                                if (!moved && headerBoundsInRoot?.contains(start) != true && (!showFilterPanel || filterPanelBoundsInRoot?.contains(start) != true)) {
+
+                                val deltaX = endLocal.x - startLocal.x
+                                if (showFilterPanel && selectedMode == "PHOTO" && kotlin.math.abs(deltaX) > 42.dp.toPx() &&
+                                    kotlin.math.abs(deltaX) > kotlin.math.abs(endLocal.y - startLocal.y) * 1.15f
+                                ) {
+                                    val presets = listOf("ORIGINAL", "VIVID", "WARM", "COOL", "MONO", "FILM")
+                                    val currentIndex = presets.indexOf(cameraFilter.preset).coerceAtLeast(0)
+                                    val nextIndex = (currentIndex + if (deltaX > 0f) 1 else -1).coerceIn(0, presets.lastIndex)
+                                    if (nextIndex != currentIndex) {
+                                        updateCameraFilter(cameraFilter.copy(preset = presets[nextIndex]))
+                                    }
+                                } else if (!moved && headerBoundsInRoot?.contains(startRoot) != true &&
+                                    (!showFilterPanel || filterPanelBoundsInRoot?.contains(startRoot) != true)
+                                ) {
                                     if (showFilterPanel) {
-                                        showFilterPanel = false
-                                        filterAdjustmentExpanded = false
-                                        isComparingOriginal = false
+                                        if (filterAdjustmentExpanded) {
+                                            filterAdjustmentExpanded = false
+                                        } else {
+                                            showFilterPanel = false
+                                            isComparingOriginal = false
+                                        }
                                     } else if (showRatioPopup || showFlashPopup || showTimerPopup) {
                                         showRatioPopup = false
                                         showFlashPopup = false
@@ -2345,7 +2365,7 @@ private fun CameraFoundationScreen() {
                                 Canvas(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(if (filterAdjustmentExpanded) 48.dp else 30.dp)
+                                        .height(if (filterAdjustmentExpanded) 48.dp else 24.dp)
                                         .pointerInput(selectedFilterAdjustment, adjustmentRange, filterAdjustmentExpanded) {
                                             detectTapGestures { position ->
                                                 if (!filterAdjustmentExpanded) filterAdjustmentExpanded = true
