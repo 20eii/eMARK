@@ -278,64 +278,65 @@ private data class CameraFilterConfig(val preset:String="ORIGINAL",val intensity
     val isOriginal:Boolean get()=intensity<=0.0001f ||
         (preset=="ORIGINAL" && warmth==0f && tint==0f && contrast==1f && saturation==1f)
 }
-private data class LmcImportResult(val config: CameraFilterConfig, val recognized: Int, val skipped: Int, val originalFile: String)
+private data class LmcImportResult(
+    val config: CameraFilterConfig,
+    val totalParameters: Int,
+    val recognized: Int,
+    val skipped: Int,
+    val originalFile: String,
+    val archiveFile: String
+)
+
 private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
-    val dir = File(context.filesDir, "emark_lmc_imports").apply { mkdirs() }
-    val sourceFile = File(dir, "lmc_${System.currentTimeMillis()}.xml")
-    context.contentResolver.openInputStream(uri)?.use { input -> sourceFile.outputStream().use { output -> input.copyTo(output) } }
-        ?: throw IllegalArgumentException("File XML tidak dapat dibuka")
-    val parser = android.util.Xml.newPullParser()
-    // Pull parser membaca secara lazy; jangan tutup stream sebelum seluruh event selesai diproses.
-    parser.setInput(java.io.StringReader(sourceFile.readText(Charsets.UTF_8)))
+    val archive = LmcXmlArchive.import(context, uri)
     val values = linkedMapOf<String, String>()
-    // Simpan konteks key induk agar format XML bertingkat (entry -> value) ikut terbaca.
-    val keyStack = mutableListOf<String?>()
-    var activeKey: String? = null
-    var event = parser.eventType
-    while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
-        when (event) {
-            org.xmlpull.v1.XmlPullParser.START_TAG -> {
-                keyStack.add(activeKey)
-                val tag = parser.name.orEmpty().lowercase(Locale.ROOT)
-                val key = (parser.getAttributeValue(null, "name") ?: parser.getAttributeValue(null, "key")
-                    ?: parser.getAttributeValue(null, "id") ?: if (tag.startsWith("lib_")) tag else null)
-                    ?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
-                val value = parser.getAttributeValue(null, "value") ?: parser.getAttributeValue(null, "val")
-                if (key != null) activeKey = key
-                if (key != null && value != null) values[key] = value.trim()
-            }
-            org.xmlpull.v1.XmlPullParser.TEXT, org.xmlpull.v1.XmlPullParser.CDSECT -> {
-                val key = activeKey
-                val value = parser.text?.trim().orEmpty()
-                val numericValue = value.toFloatOrNull()
-                if (key != null && numericValue != null && numericValue.isFinite()) values[key] = value
-            }
-            org.xmlpull.v1.XmlPullParser.END_TAG -> {
-                activeKey = if (keyStack.isNotEmpty()) keyStack.removeAt(keyStack.lastIndex) else null
-            }
+    archive.parameters.forEach { parameter ->
+        if (!values.containsKey(parameter.key.lowercase(Locale.ROOT))) {
+            values[parameter.key.lowercase(Locale.ROOT)] = parameter.value
         }
-        event = parser.next()
     }
+
     var result = CameraFilterConfig()
     var recognized = 0
     val recognizedKeys = mutableSetOf<String>()
     fun apply(keys: Array<out String>, transform: (Float) -> CameraFilterConfig) {
         val pair = values.entries.firstOrNull { entry ->
-            keys.any { alias -> entry.key.equals(alias, ignoreCase = true) ||
-                (alias.startsWith("lib_") && entry.key.contains(alias, ignoreCase = true)) }
-        }?.let { entry -> entry.value.toFloatOrNull()?.takeIf { it.isFinite() }?.let { entry.key to it } }
+            keys.any { alias ->
+                entry.key.equals(alias, ignoreCase = true) ||
+                    (alias.startsWith("lib_") && entry.key.contains(alias, ignoreCase = true))
+            }
+        }?.let { entry ->
+            entry.value.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.let { entry.key to it }
+        }
         if (pair != null) {
             result = transform(pair.second)
             recognizedKeys += pair.first
             recognized++
         }
     }
-    apply(arrayOf("lib_contrast_1", "lib_contrast")) { result.copy(contrast = it.coerceIn(0.7f, 1.4f)) }
-    apply(arrayOf("lib_saturation_1", "lib_saturation")) { result.copy(saturation = it.coerceIn(0f, 1.8f)) }
-    apply(arrayOf("lib_gpu_warmth", "lib_warmth")) { result.copy(warmth = it.coerceIn(-0.3f, 0.3f)) }
-    apply(arrayOf("lib_gpu_tint", "lib_tint")) { result.copy(tint = it.coerceIn(-0.3f, 0.3f)) }
-    val skipped = (values.keys - recognizedKeys).size
-    return LmcImportResult(result.copy(preset = "ORIGINAL"), recognized, skipped, sourceFile.name)
+    // Mapping ini sengaja hanya memakai alias yang sudah tervalidasi oleh filter eMARK.
+    // Parameter lain tetap utuh di arsip dan tidak dibuang atau ditebak artinya.
+    apply(arrayOf("lib_contrast_1", "lib_contrast")) {
+        result.copy(contrast = it.coerceIn(0.7f, 1.4f))
+    }
+    apply(arrayOf("lib_saturation_1", "lib_saturation")) {
+        result.copy(saturation = it.coerceIn(0f, 1.8f))
+    }
+    apply(arrayOf("lib_gpu_warmth", "lib_warmth")) {
+        result.copy(warmth = it.coerceIn(-0.3f, 0.3f))
+    }
+    apply(arrayOf("lib_gpu_tint", "lib_tint")) {
+        result.copy(tint = it.coerceIn(-0.3f, 0.3f))
+    }
+    val skipped = (archive.parameters.size - recognizedKeys.size).coerceAtLeast(0)
+    return LmcImportResult(
+        config = result.copy(preset = "ORIGINAL"),
+        totalParameters = archive.parameters.size,
+        recognized = recognized,
+        skipped = skipped,
+        originalFile = archive.originalFile,
+        archiveFile = archive.archiveFile
+    )
 }
 private fun cameraFilterMatrix(c:CameraFilterConfig):android.graphics.ColorMatrix {
     val p=when(c.preset){"VIVID"->floatArrayOf(0.02f,1.12f,1.28f);"WARM"->floatArrayOf(0.16f,1.02f,1.08f);"COOL"->floatArrayOf(-0.12f,1.02f,1.06f);"MONO"->floatArrayOf(0f,1f,0f);"FILM"->floatArrayOf(0.04f,0.94f,0.88f);else->floatArrayOf(0f,1f,1f)}
@@ -3545,12 +3546,8 @@ private fun CameraQuickSettingsCard(
         if (uri != null) {
             try {
                 val imported = importLmcXml(context, uri)
-                if (imported.recognized > 0) {
-                    onCameraFilterChange(imported.config)
-                    lmcImportStatus = "Terbaca: ${imported.recognized} • Dilewati: ${imported.skipped} • XML asli: tersimpan"
-                } else {
-                    lmcImportStatus = "Tidak ada parameter filter yang dikenali • Pengaturan lama tetap dipakai • XML asli tersimpan"
-                }
+                if (imported.recognized > 0) onCameraFilterChange(imported.config)
+                lmcImportStatus = "Disimpan: ${imported.totalParameters} • Diterapkan: ${imported.recognized} • Belum dipetakan: ${imported.skipped} • XML & arsip aman"
             } catch (error: Exception) {
                 lmcImportStatus = "Import gagal: ${error.message ?: "XML tidak valid"}"
             }
