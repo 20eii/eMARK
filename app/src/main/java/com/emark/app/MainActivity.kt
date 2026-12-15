@@ -2602,6 +2602,8 @@ private fun CameraFoundationScreen() {
                         },
                         tickerConfig = textTickerConfig,
                         onTickerConfigChange = { updated -> updateTextTicker { updated } },
+                        cameraFilter = cameraFilter,
+                        onCameraFilterChange = { updateCameraFilter(it) },
                         onDismiss = { showSettings = false }
                     )
                 }
@@ -3302,19 +3304,35 @@ private fun TemplateTickerBrandPill(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ExperimentalSettingsContent() {
+private fun ExperimentalSettingsContent(
+    cameraFilter: CameraFilterConfig,
+    onCameraFilterChange: (CameraFilterConfig) -> Unit,
+    onOpenStudioFilter: () -> Unit
+) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = "Area uji coba fitur yang belum masuk ke kamera utama.",
             color = Color.White.copy(alpha = 0.62f),
             fontSize = 12.sp
         )
-        ExperimentalFeatureRow(
-            icon = Icons.Rounded.Tune,
-            title = "Studio Filter Live",
-            description = "Edit warna langsung dari preview kamera eMARK yang sedang aktif.",
-            status = "TAHAP BERIKUTNYA"
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.07f))
+                .border(1.dp, AccentYellow.copy(alpha = 0.32f), RoundedCornerShape(16.dp))
+                .clickable(onClick = onOpenStudioFilter).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(AccentYellow.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Tune, contentDescription = null, tint = AccentYellow)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Studio Filter Live", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Atur warna langsung pada preview kamera aktif", color = Color.White.copy(alpha = 0.58f), fontSize = 11.sp)
+                Text("AKTIF • ${cameraFilter.preset}", color = AccentYellow, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            SettingsIcon(kind = "chevron-right", size = 20)
+        }
         ExperimentalFeatureRow(
             icon = Icons.Rounded.FileOpen,
             title = "Import XML LMC",
@@ -3334,10 +3352,59 @@ private fun ExperimentalSettingsContent() {
             status = "TAHAP BERIKUTNYA"
         )
         Text(
-            text = "Fitur eksperimen belum mengubah alur kamera, watermark, atau penyimpanan media.",
+            text = "Studio Filter mengubah tampilan preview dan pengaturan filter yang sama dengan kamera PHOTO.",
             color = AccentYellow.copy(alpha = 0.86f),
             fontSize = 11.sp
         )
+    }
+}
+
+@Composable
+private fun ExperimentalStudioFilterContent(
+    config: CameraFilterConfig,
+    onChange: (CameraFilterConfig) -> Unit
+) {
+    val presets = listOf("ORIGINAL" to "Asli", "VIVID" to "Vivid", "WARM" to "Hangat", "COOL" to "Dingin", "MONO" to "Mono", "FILM" to "Film")
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF35C879)))
+            Text("LIVE PREVIEW AKTIF", color = Color(0xFF8FE0AE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("Preset", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            presets.forEach { (key, label) ->
+                val selected = config.preset == key
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) AccentYellow.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f))
+                        .border(if (selected) 1.dp else 0.7.dp, if (selected) AccentYellow else Color.White.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+                        .clickable { onChange(config.copy(preset = key)) }.padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = if (selected) AccentYellow else Color.White.copy(alpha = 0.82f), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+        }
+        ExperimentalFilterSlider("Intensitas", config.intensity, 0f..1f) { onChange(config.copy(intensity = it)) }
+        ExperimentalFilterSlider("Suhu", config.warmth, -0.3f..0.3f) { onChange(config.copy(warmth = it)) }
+        ExperimentalFilterSlider("Warna", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
+        ExperimentalFilterSlider("Kontras", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
+        ExperimentalFilterSlider("Saturasi", config.saturation, 0f..1.8f) { onChange(config.copy(saturation = it)) }
+        Text("Perubahan langsung diterapkan ke preview kamera eMARK yang sama dan tersimpan otomatis.", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
+        TextButton(onClick = { onChange(CameraFilterConfig()) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Reset ke Asli", color = AccentYellow, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun ExperimentalFilterSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(String.format(Locale.US, "%.2f", value), color = AccentYellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onValueChange, valueRange = range, colors = SliderDefaults.colors(thumbColor = AccentYellow, activeTrackColor = AccentYellow, inactiveTrackColor = Color.White.copy(alpha = 0.18f)))
     }
 }
 
@@ -3389,9 +3456,12 @@ private fun CameraQuickSettingsCard(
     onShutterSoundToggle: (Boolean) -> Unit,
     tickerConfig: TextTickerConfig,
     onTickerConfigChange: (TextTickerConfig) -> Unit,
+    cameraFilter: CameraFilterConfig,
+    onCameraFilterChange: (CameraFilterConfig) -> Unit,
     onDismiss: () -> Unit
 ) {
     var showExperimental by remember { mutableStateOf(false) }
+    var showStudioFilter by remember { mutableStateOf(false) }
     val resolutionDescriptions = mapOf(
         "8MP" to "Hemat memori",
         "12MP" to "Seimbang",
@@ -3428,13 +3498,13 @@ private fun CameraQuickSettingsCard(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .clickable { if (showExperimental) showExperimental = false else onDismiss() },
+                        .clickable { if (showStudioFilter) showStudioFilter = false else if (showExperimental) showExperimental = false else onDismiss() },
                     contentAlignment = Alignment.Center
                 ) {
                     SettingsIcon(kind = "back", size = 18)
                 }
                 Text(
-                    text = if (showExperimental) "Eksperimental" else "Pengaturan",
+                    text = if (showStudioFilter) "Studio Filter Live" else if (showExperimental) "Eksperimental" else "Pengaturan",
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
@@ -3451,8 +3521,14 @@ private fun CameraQuickSettingsCard(
             }
         }
 
-        if (showExperimental) {
-            ExperimentalSettingsContent()
+        if (showStudioFilter) {
+            ExperimentalStudioFilterContent(config = cameraFilter, onChange = onCameraFilterChange)
+        } else if (showExperimental) {
+            ExperimentalSettingsContent(
+                cameraFilter = cameraFilter,
+                onCameraFilterChange = onCameraFilterChange,
+                onOpenStudioFilter = { showStudioFilter = true }
+            )
         } else {
         Spacer(modifier = Modifier.height(16.dp))
         Text(
