@@ -265,6 +265,30 @@ private fun Modifier.liquidGlassSurface(
 // Diisi dari pinch, dibaca LaunchedEffect di CameraFoundationScreen untuk update zoomRatio.
 private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(1f)
 
+private data class CameraFilterConfig(val preset:String="ORIGINAL",val intensity:Float=1f,val warmth:Float=0f,val contrast:Float=1f,val saturation:Float=1f) {
+    val isOriginal:Boolean get()=preset=="ORIGINAL" && warmth==0f && contrast==1f && saturation==1f
+}
+private fun cameraFilterMatrix(c:CameraFilterConfig):android.graphics.ColorMatrix {
+    val p=when(c.preset){"VIVID"->floatArrayOf(0.02f,1.12f,1.28f);"WARM"->floatArrayOf(0.16f,1.02f,1.08f);"COOL"->floatArrayOf(-0.12f,1.02f,1.06f);"MONO"->floatArrayOf(0f,1f,0f);"FILM"->floatArrayOf(0.04f,0.94f,0.88f);else->floatArrayOf(0f,1f,1f)}
+    val strength=c.intensity.coerceIn(0f,1f);val warmth=(p[0]+c.warmth).coerceIn(-0.35f,0.35f)*strength
+    val contrast=(p[1]*c.contrast).coerceIn(0.5f,1.8f);val saturation=(p[2]*c.saturation).coerceIn(0f,2f)
+    val m=android.graphics.ColorMatrix().apply{setSaturation(1f+(saturation-1f)*strength)}
+    m.postConcat(android.graphics.ColorMatrix(floatArrayOf(1f+warmth,0f,0f,0f,0f,0f,1f,0f,0f,0f,0f,0f,1f-warmth,0f,0f,0f,0f,0f,1f,0f)))
+    m.postConcat(android.graphics.ColorMatrix(floatArrayOf(contrast,0f,0f,0f,128f*(1f-contrast),0f,contrast,0f,0f,128f*(1f-contrast),0f,0f,contrast,0f,128f*(1f-contrast),0f,0f,0f,1f,0f)))
+    return m
+}
+private fun applyCameraFilterBitmap(src:Bitmap,c:CameraFilterConfig):Bitmap {
+    if(c.isOriginal)return src
+    val out=Bitmap.createBitmap(src.width,src.height,Bitmap.Config.ARGB_8888)
+    android.graphics.Canvas(out).drawBitmap(src,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{colorFilter=android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(c))})
+    return out
+}
+private fun savePhotoWithFilter(context:Context,file:File,name:String,filter:CameraFilterConfig):Uri? {
+    val decoded=decodeRotatedBitmap(file)?:return null;val bitmap=applyCameraFilterBitmap(decoded,filter);if(bitmap!==decoded)decoded.recycle()
+    val values=ContentValues().apply{put(MediaStore.MediaColumns.DISPLAY_NAME,name);put(MediaStore.MediaColumns.MIME_TYPE,"image/jpeg");if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q)put(MediaStore.Images.Media.RELATIVE_PATH,"DCIM/eMARK")}
+    val uri=context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)?:run{bitmap.recycle();return null}
+    return try{context.contentResolver.openOutputStream(uri)?.use{if(!bitmap.compress(Bitmap.CompressFormat.JPEG,95,it))error("encode") }?:error("stream");uri}catch(_:Exception){context.contentResolver.delete(uri,null,null);null}finally{bitmap.recycle()}
+}
 private data class TextTickerConfig(
     val enabled: Boolean = false,
     val text: String = "eMARK • Capture every moment • Your identity, your watermark",
@@ -415,6 +439,7 @@ private fun CameraFoundationScreen() {
     var showRatioPopup by remember { mutableStateOf(false) }
     var showFlashPopup by remember { mutableStateOf(false) }
     var showTimerPopup by remember { mutableStateOf(false) }
+    var showFilterPanel by remember { mutableStateOf(false) }
     var showTemplateEditor by remember { mutableStateOf(false) }
     var templateReturnAspectRatio by remember { mutableStateOf<String?>(null) }
     var showAddLogoScreen by remember { mutableStateOf(false) }
@@ -431,9 +456,15 @@ private fun CameraFoundationScreen() {
     val ratioTransitionBlur = remember { androidx.compose.animation.core.Animatable(0f) }
     var ratioTransitionInitialized by remember { mutableStateOf(false) }
 
-    val cameraPreferences = remember(context) {
-        context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
-    }
+    val cameraPreferences = remember(context) { context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE) }
+    var cameraFilter by remember { mutableStateOf(CameraFilterConfig(
+        preset=cameraPreferences.getString("camera_filter_preset","ORIGINAL")?:"ORIGINAL",
+        intensity=cameraPreferences.getFloat("camera_filter_intensity",1f).coerceIn(0f,1f),
+        warmth=cameraPreferences.getFloat("camera_filter_warmth",0f).coerceIn(-0.3f,0.3f),
+        contrast=cameraPreferences.getFloat("camera_filter_contrast",1f).coerceIn(0.7f,1.4f),
+        saturation=cameraPreferences.getFloat("camera_filter_saturation",1f).coerceIn(0f,1.8f)
+    )) }
+    fun updateCameraFilter(v:CameraFilterConfig){cameraFilter=v;cameraPreferences.edit().putString("camera_filter_preset",v.preset).putFloat("camera_filter_intensity",v.intensity).putFloat("camera_filter_warmth",v.warmth).putFloat("camera_filter_contrast",v.contrast).putFloat("camera_filter_saturation",v.saturation).apply()}
     var gridEnabled by remember {
         mutableStateOf(cameraPreferences.getBoolean("grid_enabled", false))
     }
@@ -648,10 +679,11 @@ private fun CameraFoundationScreen() {
     }
 
     val previewView = remember {
-        PreviewView(context).apply {
-            scaleType = PreviewView.ScaleType.FILL_CENTER
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-        }
+        PreviewView(context).apply { scaleType=PreviewView.ScaleType.FILL_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE }
+    }
+    LaunchedEffect(cameraFilter) {
+        if(cameraFilter.isOriginal)previewView.setLayerType(android.view.View.LAYER_TYPE_NONE,null)
+        else previewView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(cameraFilter))})
     }
     // FULL mengikuti rasio aktual area preview, bukan rasio 3:4 yang dipakai sebagai fallback.
     var fullPreviewSize by remember { mutableStateOf(Size(0, 0)) }
@@ -1109,7 +1141,7 @@ private fun CameraFoundationScreen() {
                 }
                 shutterFlashAlpha = 0.55f
 
-                if (!configSnapshot.enabled) {
+                if (!configSnapshot.enabled && cameraFilter.isOriginal) {
                     val contentValues = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_$name")
                         put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
@@ -1146,6 +1178,7 @@ private fun CameraFoundationScreen() {
                 val tempFile = File.createTempFile("emark_raw_$name", ".jpg", context.cacheDir)
                 val tempOutputOptions = ImageCapture.OutputFileOptions.Builder(tempFile).build()
                 val logoSnapshot = processedLogoBitmap
+                val filterSnapshot = cameraFilter
                 val codeSnapshot = generatePhotoCode()
                 previewPhotoCode = codeSnapshot
 
@@ -1158,18 +1191,9 @@ private fun CameraFoundationScreen() {
                                 try {
                                     val savedUri = withContext(Dispatchers.IO) {
                                         try {
-                                            savePhotoWithWatermarkTemplate(
-                                                context = context,
-                                                sourceFile = tempFile,
-                                                displayName = "eMARK_$name",
-                                                config = configSnapshot,
-                                                logoBitmap = logoSnapshot,
-                                                captureDate = now,
-                                                photoCode = codeSnapshot
-                                            )
-                                        } finally {
-                                            tempFile.delete()
-                                        }
+                                            if(configSnapshot.enabled) savePhotoWithWatermarkTemplate(context=context,sourceFile=tempFile,displayName="eMARK_$name",config=configSnapshot,logoBitmap=logoSnapshot,captureDate=now,photoCode=codeSnapshot,filter=filterSnapshot)
+                                            else savePhotoWithFilter(context,tempFile,"eMARK_$name",filterSnapshot)
+                                        } finally { tempFile.delete() }
                                     }
                                     if (savedUri != null) {
                                         latestMediaUri = savedUri
@@ -1585,9 +1609,29 @@ private fun CameraFoundationScreen() {
                                 )
                             }
                     ) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { previewView }
+                    AndroidView(modifier=Modifier.fillMaxSize(),factory={previewView})
+                    if(showFilterPanel) AlertDialog(
+                        onDismissRequest={showFilterPanel=false},
+                        title={Text("Preset Filter",color=Color.White,fontWeight=FontWeight.Bold)},
+                        text={
+                            Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                listOf("ORIGINAL" to "Asli","VIVID" to "Vivid","WARM" to "Hangat","COOL" to "Dingin","MONO" to "Mono","FILM" to "Film").chunked(3).forEach{group->
+                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                                        group.forEach{(key,label)->Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if(cameraFilter.preset==key)AccentYellow else Color(0xFF30343B)).clickable{updateCameraFilter(cameraFilter.copy(preset=key))}.padding(vertical=9.dp),contentAlignment=Alignment.Center){Text(label,color=if(cameraFilter.preset==key)ScreenBlack else Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold)}}
+                                    }
+                                }
+                                @Composable fun FilterSlider(label:String,value:Float,range:ClosedFloatingPointRange<Float>,change:(Float)->Unit){
+                                    Column{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(label,color=Color.White,fontSize=11.sp);Text((value*100).roundToInt().toString()+"%",color=AccentYellow,fontSize=10.sp)}
+                                    Slider(value=value,onValueChange=change,valueRange=range,colors=SliderDefaults.colors(thumbColor=AccentYellow,activeTrackColor=AccentYellow))}
+                                }
+                                FilterSlider("Intensitas",cameraFilter.intensity,0f..1f){updateCameraFilter(cameraFilter.copy(intensity=it))}
+                                FilterSlider("Suhu warna",cameraFilter.warmth,-0.3f..0.3f){updateCameraFilter(cameraFilter.copy(warmth=it))}
+                                FilterSlider("Kontras",cameraFilter.contrast,0.7f..1.4f){updateCameraFilter(cameraFilter.copy(contrast=it))}
+                                FilterSlider("Saturasi",cameraFilter.saturation,0f..1.8f){updateCameraFilter(cameraFilter.copy(saturation=it))}
+                            }
+                        },
+                        confirmButton={TextButton(onClick={showFilterPanel=false}){Text("Selesai",color=AccentYellow)}},
+                        containerColor=Color(0xFF171A20),titleContentColor=Color.White,textContentColor=Color.White
                     )
 
                     if (gridEnabled) {
@@ -1694,6 +1738,7 @@ private fun CameraFoundationScreen() {
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        TopCameraIcon("filter",cameraFilter.preset!="ORIGINAL") { if(selectedMode=="PHOTO")showFilterPanel=true else showIslandNotice("Filter hanya tersedia dalam mode PHOTO") }
                         TopCameraIcon("flash", flashMode != "OFF") {
                             showSettings = false
                             showRatioPopup = false
@@ -5060,18 +5105,16 @@ private fun savePhotoWithWatermarkTemplate(
     config: WatermarkConfig,
     logoBitmap: Bitmap?,
     captureDate: Date,
-    photoCode: String
+    photoCode: String,
+    filter: CameraFilterConfig = CameraFilterConfig()
 ): Uri? {
     val baseBitmap = decodeRotatedBitmap(sourceFile) ?: return null
-    val mutableBitmap = if (baseBitmap.isMutable && baseBitmap.config == Bitmap.Config.ARGB_8888) {
-        baseBitmap
-    } else {
-        baseBitmap.copy(Bitmap.Config.ARGB_8888, true).also { baseBitmap.recycle() }
-    } ?: return null
-
-    val canvas = android.graphics.Canvas(mutableBitmap)
-    val w = mutableBitmap.width.toFloat()
-    val h = mutableBitmap.height.toFloat()
+    val filteredBitmap = if (baseBitmap.isMutable && baseBitmap.config == Bitmap.Config.ARGB_8888) baseBitmap else baseBitmap.copy(Bitmap.Config.ARGB_8888,true).also{baseBitmap.recycle()} ?: return null
+    val filteredBitmap=applyCameraFilterBitmap(filteredBitmap,filter)
+    if(filteredBitmap!==filteredBitmap)filteredBitmap.recycle()
+    val canvas=android.graphics.Canvas(filteredBitmap)
+    val w=filteredBitmap.width.toFloat()
+    val h=filteredBitmap.height.toFloat()
     val shortSide = min(w, h)
     val margin = (shortSide * 0.042f).coerceAtLeast(28f)
     val shadowColor = android.graphics.Color.argb(185, 0, 0, 0)
@@ -5315,7 +5358,7 @@ private fun savePhotoWithWatermarkTemplate(
     val resolver = context.contentResolver
     val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
     if (uri == null) {
-        mutableBitmap.recycle()
+        filteredBitmap.recycle()
         return null
     }
 
@@ -5323,7 +5366,7 @@ private fun savePhotoWithWatermarkTemplate(
         val output = resolver.openOutputStream(uri)
             ?: throw java.io.IOException("Tidak dapat membuka file hasil")
         val compressed = output.use { out ->
-            mutableBitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+            filteredBitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
         }
         if (!compressed) throw java.io.IOException("Gagal mengompres foto")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -5337,7 +5380,7 @@ private fun savePhotoWithWatermarkTemplate(
         resolver.delete(uri, null, null)
         null
     } finally {
-        mutableBitmap.recycle()
+        filteredBitmap.recycle()
     }
 }
 
