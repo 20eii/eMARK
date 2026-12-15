@@ -3059,11 +3059,11 @@ private fun MiniMapStamp(
         val satellite = style == "SATELLITE"
         drawRect(if (satellite) Color(0xFF465348) else Color(0xFFE4E8DC))
         if (satellite) {
-            drawRect(Color(0xFF68765A).copy(alpha = .55f), topLeft = Offset(size.width * .06f, size.height * .08f), size = Size(size.width * .35f, size.height * .26f))
-            drawRect(Color(0xFF354B3A).copy(alpha = .65f), topLeft = Offset(size.width * .62f, size.height * .60f), size = Size(size.width * .30f, size.height * .32f))
+            drawRect(Color(0xFF68765A).copy(alpha = .55f), topLeft = Offset(size.width * .06f, size.height * .08f), size = androidx.compose.ui.geometry.Size(size.width * .35f, size.height * .26f))
+            drawRect(Color(0xFF354B3A).copy(alpha = .65f), topLeft = Offset(size.width * .62f, size.height * .60f), size = androidx.compose.ui.geometry.Size(size.width * .30f, size.height * .32f))
         } else {
-            drawRect(Color(0xFFB9D1A5), topLeft = Offset(size.width * .05f, size.height * .08f), size = Size(size.width * .30f, size.height * .22f))
-            drawRect(Color(0xFFC4D7B1), topLeft = Offset(size.width * .66f, size.height * .64f), size = Size(size.width * .25f, size.height * .25f))
+            drawRect(Color(0xFFB9D1A5), topLeft = Offset(size.width * .05f, size.height * .08f), size = androidx.compose.ui.geometry.Size(size.width * .30f, size.height * .22f))
+            drawRect(Color(0xFFC4D7B1), topLeft = Offset(size.width * .66f, size.height * .64f), size = androidx.compose.ui.geometry.Size(size.width * .25f, size.height * .25f))
         }
         val road = if (satellite) Color(0xFFD0C6A8) else Color(0xFFFAFAF4)
         val edge = if (satellite) Color(0xFF343B35) else Color(0xFFB8BEB5)
