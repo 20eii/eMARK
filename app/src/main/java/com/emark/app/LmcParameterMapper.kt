@@ -125,22 +125,42 @@ internal object LmcParameterMapper {
             values.putIfAbsent(parameter.key.lowercase(java.util.Locale.ROOT), parameter.value.trim())
         }
         val matrixChannels = listOf("rr", "rg", "rb", "gr", "gg", "gb", "br", "bg", "bb")
-        val matrixReport = (0..5).mapNotNull { profile ->
-            val present = matrixChannels.count { channel ->
-                values["${channel}_${profile}_key"]?.toFloatOrNull()?.isFinite() == true
+        val matrixProfiles = (0..5).mapNotNull { profile ->
+            val matrix = matrixChannels.mapNotNull { channel ->
+                values["${channel}_${profile}_key"]?.toFloatOrNull()
+                    ?.takeIf { it.isFinite() }
             }
-            if (present == 0) null else "matriks _${profile} $present/9"
+            if (matrix.isEmpty()) null else profile to matrix
         }
+        val matrixReport = matrixProfiles.map { (profile, matrix) ->
+            "matriks _${profile} ${matrix.size}/9"
+        }
+        val completeProfiles = matrixProfiles.filter { it.second.size == matrixChannels.size }
+        val identicalProfileGroups = completeProfiles
+            .groupBy { (_, matrix) -> matrix.joinToString("|") { java.lang.Float.toString(it) } }
+            .values
+            .filter { it.size > 1 }
         val cameraSlots = (1..8).mapNotNull { slot ->
             val id = values["pref_manual_cameraid_back_${slot}_key"]
                 ?.toIntOrNull()?.takeIf { it >= 0 } ?: return@mapNotNull null
             val label = values["pref_manual_camera_name_key_${slot}"]
                 ?: if (slot == 1) values["pref_manual_camera_name_key_main"] else null
-            if (label.isNullOrBlank()) "slot $slot → ID $id" else "$label → ID $id"
+            Triple(slot, id, label)
         }
+        val cameraSlotReport = cameraSlots.map { (slot, id, label) ->
+            if (label.isNullOrBlank()) "slot ${slot} → ID ${id}" else "${label} → ID ${id}"
+        }
+        val duplicateCameraIds = cameraSlots.groupBy { it.second }
+            .filterValues { it.size > 1 }
+            .map { (id, slots) -> "ID ${id} dipakai ${slots.size} slot" }
         val parts = buildList {
             if (matrixReport.isNotEmpty()) add(matrixReport.joinToString(", "))
-            if (cameraSlots.isNotEmpty()) add("kamera belakang: ${cameraSlots.joinToString(", ")}")
+            identicalProfileGroups.forEach { group ->
+                val profileNames = group.joinToString("/") { "_${it.first}" }
+                add("matriks ${profileNames} identik (9/9)")
+            }
+            if (cameraSlotReport.isNotEmpty()) add("kamera belakang: ${cameraSlotReport.joinToString(", ")}")
+            if (duplicateCameraIds.isNotEmpty()) add("ID berulang: ${duplicateCameraIds.joinToString(", ")}")
             add("hubungan suffix matriks ↔ Camera2 ID belum diverifikasi")
         }
         return parts.joinToString(" · ")
