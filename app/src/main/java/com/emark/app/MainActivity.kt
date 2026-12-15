@@ -3971,6 +3971,93 @@ private fun ColorWheelPicker(color: Color, onColorChanged: (Color) -> Unit) {
 }
 
 @Composable
+private fun LogoCropDialog(
+    source: Bitmap,
+    onDismiss: () -> Unit,
+    onApply: (Bitmap) -> Unit
+) {
+    var zoom by remember(source) { mutableFloatStateOf(1f) }
+    var pan by remember(source) { mutableStateOf(Offset.Zero) }
+    val viewportDp = 260.dp
+    val viewportPx = with(LocalDensity.current) { viewportDp.toPx() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Potong Logo", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    Modifier.size(viewportDp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xFF20242B))
+                        .pointerInput(zoom) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                val limit = (zoom - 1f) * size.width / 2f
+                                pan = Offset(
+                                    (pan.x + dragAmount.x).coerceIn(-limit, limit),
+                                    (pan.y + dragAmount.y).coerceIn(-limit, limit)
+                                )
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        bitmap = source.asImageBitmap(),
+                        contentDescription = "Pratinjau crop logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            scaleX = zoom
+                            scaleY = zoom
+                            translationX = pan.x
+                            translationY = pan.y
+                        }
+                    )
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawRect(Color.White.copy(alpha = 0.72f), style = Stroke(width = 1.5.dp.toPx()))
+                        val third = size.width / 3f
+                        for (i in 1..2) {
+                            drawLine(Color.White.copy(alpha = 0.25f), Offset(third * i, 0f), Offset(third * i, size.height), 1.dp.toPx())
+                            drawLine(Color.White.copy(alpha = 0.25f), Offset(0f, third * i), Offset(size.width, third * i), 1.dp.toPx())
+                        }
+                    }
+                }
+                Text("Geser logo untuk mengatur posisi", color = Color(0xFF64748B), fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Zoom", color = Color(0xFF374151), fontSize = 12.sp)
+                    Slider(
+                        value = zoom,
+                        onValueChange = { next ->
+                            zoom = next
+                            val limit = (zoom - 1f) * viewportPx / 2f
+                            pan = Offset(pan.x.coerceIn(-limit, limit), pan.y.coerceIn(-limit, limit))
+                        },
+                        valueRange = 1f..3f,
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(thumbColor = BrandBlue, activeTrackColor = BrandBlue)
+                    )
+                    Text("${zoom.toInt()}x", color = Color(0xFF374151), fontSize = 12.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val baseScale = viewportPx / minOf(source.width, source.height).toFloat()
+                val cropSide = (viewportPx / (baseScale * zoom)).roundToInt().coerceIn(1, minOf(source.width, source.height))
+                val centerX = source.width / 2f - pan.x / (baseScale * zoom)
+                val centerY = source.height / 2f - pan.y / (baseScale * zoom)
+                val left = (centerX - cropSide / 2f).roundToInt().coerceIn(0, source.width - cropSide)
+                val top = (centerY - cropSide / 2f).roundToInt().coerceIn(0, source.height - cropSide)
+                onApply(Bitmap.createBitmap(source, left, top, cropSide, cropSide))
+            }) { Text("Terapkan", color = BrandBlue, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
+}
+
+@Composable
 private fun LogoStudioScreen(
     config: WatermarkConfig,
     processedLogo: Bitmap?,
