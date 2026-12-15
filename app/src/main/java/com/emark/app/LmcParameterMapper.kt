@@ -10,6 +10,7 @@ internal enum class LmcParameterGroup(val label: String) {
     COLOR_TONE("Warna & tonal"),
     DETAIL_NOISE("Detail & noise"),
     HDR_MERGE("HDR & multi-frame"),
+    RAW_CAPTURE("RAW & format"),
     VIDEO_CAPTURE("Video & stabilisasi"),
     CAMERA_CONTROL("Kontrol kamera"),
     LMC_PROCESSING("Pemrosesan LMC"),
@@ -29,7 +30,7 @@ internal object LmcParameterMapper {
         "grain", "detail", "smooth"
     )
     private val hdrMergeTokens = listOf(
-        "hdr", "merge", "zsl", "bracket", "raw"
+        "hdr", "merge", "zsl", "bracket"
     )
     private val cameraControlTokens = listOf(
         "awb", "iso", "focus", "zoom", "cameraid", "lens",
@@ -42,6 +43,8 @@ internal object LmcParameterMapper {
             key.startsWith("pref_video") || key.contains("fps") ||
                 key.contains("stabilization") || key.contains("vffps") ->
                 LmcParameterGroup.VIDEO_CAPTURE
+            key.contains("raw") || key.contains("jpeg") || key.contains("hevc") ->
+                LmcParameterGroup.RAW_CAPTURE
             detailNoiseTokens.any(key::contains) ->
                 LmcParameterGroup.DETAIL_NOISE
             hdrMergeTokens.any(key::contains) ->
