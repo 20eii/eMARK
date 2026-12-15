@@ -41,20 +41,20 @@ internal object LmcXmlArchive {
         val directory = File(context.filesDir, "emark_lmc_imports").apply { mkdirs() }
         val suffix = "${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}"
         val sourceFile = File(directory, "lmc_$suffix.xml")
-        val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+        context.contentResolver.openInputStream(uri)?.use { input ->
             sourceFile.outputStream().use { output -> input.copyTo(output) }
         } ?: throw IllegalArgumentException("File XML tidak dapat dibuka")
 
-        if (!copied.exists() || copied.length() == 0L) {
-            copied.delete()
+        if (!sourceFile.exists() || sourceFile.length() == 0L) {
+            sourceFile.delete()
             throw IllegalArgumentException("File XML kosong")
         }
-        if (copied.length() > MAX_XML_BYTES) {
-            copied.delete()
+        if (sourceFile.length() > MAX_XML_BYTES) {
+            sourceFile.delete()
             throw IllegalArgumentException("Ukuran XML melebihi batas 32 MB")
         }
 
-        val xml = copied.readText(Charsets.UTF_8)
+        val xml = sourceFile.readText(Charsets.UTF_8)
         val parser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
         parser.setInput(StringReader(xml))
