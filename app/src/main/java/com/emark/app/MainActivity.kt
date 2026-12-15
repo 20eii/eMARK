@@ -284,6 +284,7 @@ private data class LmcImportResult(
     val recognized: Int,
     val skipped: Int,
     val categorySummary: String,
+    val encodingDiagnostics: String,
     val originalFile: String,
     val archiveFile: String
 )
@@ -350,6 +351,7 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
         recognized = recognized,
         skipped = skipped,
         categorySummary = LmcParameterMapper.summarize(archive.parameters),
+        encodingDiagnostics = LmcParameterMapper.encodingDiagnostics(archive.parameters),
         originalFile = archive.originalFile,
         archiveFile = archive.archiveFile
     )
@@ -3563,7 +3565,12 @@ private fun CameraQuickSettingsCard(
             try {
                 val imported = importLmcXml(context, uri)
                 if (imported.recognized > 0) onCameraFilterChange(imported.config)
-                lmcImportStatus = "Disimpan: ${imported.totalParameters} • Diterapkan: ${imported.recognized} • Belum dipetakan: ${imported.skipped} • ${imported.categorySummary} • XML & arsip aman"
+                lmcImportStatus = listOf(
+                    "Disimpan: ${imported.totalParameters} • Diterapkan: ${imported.recognized} • Belum dipetakan: ${imported.skipped}",
+                    imported.categorySummary,
+                    imported.encodingDiagnostics,
+                    "XML & arsip aman"
+                ).filter { it.isNotBlank() }.joinToString(" • ")
             } catch (error: Exception) {
                 lmcImportStatus = "Import gagal: ${error.message ?: "XML tidak valid"}"
             }
