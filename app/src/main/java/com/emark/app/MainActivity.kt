@@ -287,26 +287,30 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
     val parser = android.util.Xml.newPullParser()
     sourceFile.inputStream().use { parser.setInput(it, "UTF-8") }
     val values = linkedMapOf<String, String>()
-    var event = parser.eventType
+    // Simpan konteks key induk agar format XML bertingkat (entry -> value) ikut terbaca.
+    val keyStack = mutableListOf<String?>()
     var activeKey: String? = null
+    var event = parser.eventType
     while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
         when (event) {
             org.xmlpull.v1.XmlPullParser.START_TAG -> {
+                keyStack.add(activeKey)
                 val tag = parser.name.orEmpty().lowercase(Locale.ROOT)
                 val key = (parser.getAttributeValue(null, "name") ?: parser.getAttributeValue(null, "key")
-                    ?: parser.getAttributeValue(null, "id") ?: if (tag.startsWith("lib_")) tag else null)?.lowercase(Locale.ROOT)
+                    ?: parser.getAttributeValue(null, "id") ?: if (tag.startsWith("lib_")) tag else null)
+                    ?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
                 val value = parser.getAttributeValue(null, "value") ?: parser.getAttributeValue(null, "val")
-                if (key != null) {
-                    activeKey = key
-                    if (value != null) values[key] = value
-                }
+                if (key != null) activeKey = key
+                if (key != null && value != null) values[key] = value.trim()
             }
-            org.xmlpull.v1.XmlPullParser.TEXT -> {
+            org.xmlpull.v1.XmlPullParser.TEXT, org.xmlpull.v1.XmlPullParser.CDSECT -> {
                 val key = activeKey
                 val value = parser.text?.trim().orEmpty()
                 if (key != null && value.isNotEmpty() && value.toFloatOrNull() != null) values[key] = value
             }
-            org.xmlpull.v1.XmlPullParser.END_TAG -> activeKey = null
+            org.xmlpull.v1.XmlPullParser.END_TAG -> {
+                activeKey = if (keyStack.isNotEmpty()) keyStack.removeAt(keyStack.lastIndex) else null
+            }
         }
         event = parser.next()
     }
