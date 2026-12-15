@@ -750,13 +750,18 @@ private fun CameraFoundationScreen() {
                     if (thumbnail != null) {
                         val previous = filterPreviewBitmap
                         filterPreviewBitmap = thumbnail
-                        // Beri Compose waktu mengganti referensi bitmap sebelum bitmap lama dilepas.
-                        delay(500L)
-                        if (previous != null && previous !== thumbnail && !previous.isRecycled) previous.recycle()
+                        // Lepas bitmap lama setelah Compose sempat mengganti referensinya,
+                        // tanpa menahan loop pengambilan frame berikutnya.
+                        if (previous != null && previous !== thumbnail) {
+                            launch {
+                                delay(650L)
+                                if (!previous.isRecycled) previous.recycle()
+                            }
+                        }
                     }
                 }
-                // ~2 frame/detik cukup terasa live, tanpa membebani pipeline kamera.
-                delay(450L)
+                // Refresh sekitar 3 frame/detik; ukuran thumbnail kecil agar tetap ringan.
+                delay(350L)
             }
         } else {
             filterPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
