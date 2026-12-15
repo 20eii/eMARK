@@ -18,6 +18,84 @@ internal enum class LmcParameterGroup(val label: String) {
     OTHER("Lainnya")
 }
 
+
+/**
+ * Resolves only the profile suffix convention evidenced by the imported XML.
+ *
+ * Important: a missing profile-specific key returns null. It never falls back to
+ * the main-camera value, because that would silently reuse another lens' tuning.
+ */
+internal enum class LmcCameraProfile(val suffix: String) {
+    MAIN(""),
+    AUX_1("_2"),
+    AUX_2("_3"),
+    AUX_3("_4"),
+    AUX_4("_5"),
+    FRONT("_front"),
+    TELE("_tele"),
+    WIDE("_wide"),
+    ID4("_id4"),
+    ID5("_id5")
+}
+
+internal enum class LmcXmlSchema {
+    LMC_STYLE,
+    AGC_PROFILE_STYLE,
+    UNKNOWN
+}
+
+internal object LmcProfileResolver {
+    private val numberedSuffix = Regex("_key_[2-5]$", RegexOption.IGNORE_CASE)
+    private val frontSuffix = Regex("_key_front$", RegexOption.IGNORE_CASE)
+    private val namedSuffix = Regex("_key_(?:tele|wide|id4|id5)$", RegexOption.IGNORE_CASE)
+    private val agcProfileSuffix = Regex("_p[0-9]+_[0-9]+$", RegexOption.IGNORE_CASE)
+
+    fun detectSchema(parameters: List<LmcXmlParameter>): LmcXmlSchema {
+        val keys = parameters.map { it.key }
+        // AGC's _pX_Y profile namespace is structurally distinct from LMC lens suffixes.
+        if (keys.any(agcProfileSuffix::containsMatchIn)) return LmcXmlSchema.AGC_PROFILE_STYLE
+        val hasLmcKeys = keys.any { key ->
+            key.startsWith("lib_", ignoreCase = true) &&
+                (key.contains("saturation", ignoreCase = true) ||
+                    key.contains("lumadenoise", ignoreCase = true) ||
+                    key.contains("contrast_black", ignoreCase = true))
+        }
+        val hasLensSuffixes = keys.any {
+            numberedSuffix.containsMatchIn(it) ||
+                frontSuffix.containsMatchIn(it) ||
+                namedSuffix.containsMatchIn(it)
+        }
+        return if (hasLmcKeys || hasLensSuffixes) LmcXmlSchema.LMC_STYLE else LmcXmlSchema.UNKNOWN
+    }
+
+    /**
+     * Returns the exact imported key for this profile, or null when absent.
+     * No main/AUX/front cross-profile fallback is allowed.
+     */
+    fun resolveExactKey(
+        baseKey: String,
+        profile: LmcCameraProfile,
+        availableKeys: Set<String>
+    ): String? {
+        val candidate = baseKey + profile.suffix
+        return candidate.takeIf { it.lowercase(java.util.Locale.ROOT) in availableKeys }
+    }
+
+    fun diagnostics(parameters: List<LmcXmlParameter>): String {
+        val keys = parameters.map { it.key }
+        val schema = when (detectSchema(parameters)) {
+            LmcXmlSchema.LMC_STYLE -> "LMC-style"
+            LmcXmlSchema.AGC_PROFILE_STYLE -> "AGC-style (_pX_Y)"
+            LmcXmlSchema.UNKNOWN -> "skema belum dikenali"
+        }
+        val numbered = keys.count(numberedSuffix::containsMatchIn)
+        val front = keys.count(frontSuffix::containsMatchIn)
+        val named = keys.count(namedSuffix::containsMatchIn)
+        val version = "versi port spesifik tidak dapat dipastikan dari suffix saja"
+        return "resolver: $schema; suffix numerik $numbered, front $front, profil bernama $named; $version; tanpa fallback antar-profil"
+    }
+}
+
 internal object LmcParameterMapper {
     private val colorToneTokens = listOf(
         "luma", "contrast", "satur", "hue", "gamma", "curve",
@@ -214,6 +292,8 @@ internal object LmcParameterMapper {
             "slot ${slot} → ID ${id}"
         }
 
+        val resolverReport = LmcProfileResolver.diagnostics(parameters)
+
         val parts = buildList {
             if (matrixReport.isNotEmpty()) add(matrixReport.joinToString(", "))
             identicalProfileGroups.forEach { group ->
@@ -231,6 +311,7 @@ internal object LmcParameterMapper {
             add("relasi slot kamera belakang ↔ profil bernama belum dinyatakan eksplisit dalam XML")
             add("indikasi: suffix parameter _2–_5 selaras dengan indeks slot kamera belakang, bukan ID Camera2")
             add("suffix matriks RGB _0–_5 belum terbukti terhubung ke slot kamera atau ID Camera2")
+            add(resolverReport)
         }
         return parts.joinToString(" · ")
     }
