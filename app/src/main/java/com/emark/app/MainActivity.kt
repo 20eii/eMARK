@@ -1110,7 +1110,11 @@ private fun CameraFoundationScreen() {
                 shutterFlashAlpha = 0.55f
 
                 if (!configSnapshot.enabled) {
-                    val contentValues = ContentValues().apply {
+                    if (config.miniMapEnabled) {
+        drawMiniMapStamp(canvas, w, h, config)
+    }
+
+    val contentValues = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_$name")
                         put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -3045,6 +3049,50 @@ private fun CanvasGlyph(
 }
 
 @Composable
+private fun MiniMapStamp(
+    style: String,
+    showDirection: Boolean,
+    sizeFraction: Float,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(12.dp))) {
+        val satellite = style == "SATELLITE"
+        drawRect(if (satellite) Color(0xFF465348) else Color(0xFFE4E8DC))
+        if (satellite) {
+            drawRect(Color(0xFF68765A).copy(alpha = .55f), topLeft = Offset(size.width * .06f, size.height * .08f), size = Size(size.width * .35f, size.height * .26f))
+            drawRect(Color(0xFF354B3A).copy(alpha = .65f), topLeft = Offset(size.width * .62f, size.height * .60f), size = Size(size.width * .30f, size.height * .32f))
+        } else {
+            drawRect(Color(0xFFB9D1A5), topLeft = Offset(size.width * .05f, size.height * .08f), size = Size(size.width * .30f, size.height * .22f))
+            drawRect(Color(0xFFC4D7B1), topLeft = Offset(size.width * .66f, size.height * .64f), size = Size(size.width * .25f, size.height * .25f))
+        }
+        val road = if (satellite) Color(0xFFD0C6A8) else Color(0xFFFAFAF4)
+        val edge = if (satellite) Color(0xFF343B35) else Color(0xFFB8BEB5)
+        val paths = listOf(
+            listOf(Offset(-size.width*.1f,size.height*.30f), Offset(size.width*.38f,size.height*.44f), Offset(size.width*.62f,size.height*.38f), Offset(size.width*1.1f,size.height*.62f)),
+            listOf(Offset(size.width*.24f,-size.height*.1f), Offset(size.width*.42f,size.height*.32f), Offset(size.width*.52f,size.height*.70f), Offset(size.width*.40f,size.height*1.1f)),
+            listOf(Offset(size.width*.78f,-size.height*.1f), Offset(size.width*.68f,size.height*.36f), Offset(size.width*.82f,size.height*.68f), Offset(size.width*1.1f,size.height*.86f))
+        )
+        paths.forEach { pts ->
+            val path = Path().apply { moveTo(pts.first().x, pts.first().y); pts.drop(1).forEach { lineTo(it.x,it.y) } }
+            drawPath(path, edge, style = Stroke(width = size.minDimension * .105f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            drawPath(path, road, style = Stroke(width = size.minDimension * .072f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        }
+        val center = Offset(size.width*.52f, size.height*.50f)
+        drawCircle(Color.White, radius = size.minDimension*.105f, center = center)
+        drawCircle(Color(0xFFE53935), radius = size.minDimension*.075f, center = center)
+        if (showDirection) {
+            val arrow = Path().apply {
+                moveTo(center.x, center.y-size.minDimension*.31f)
+                lineTo(center.x-size.minDimension*.075f, center.y-size.minDimension*.16f)
+                lineTo(center.x+size.minDimension*.075f, center.y-size.minDimension*.16f)
+                close()
+            }
+            drawPath(arrow, Color(0xFFFFD54F))
+        }
+    }
+}
+
+@Composable
 private fun WatermarkStampOverlay(
     config: WatermarkConfig,
     logoBitmap: Bitmap?,
@@ -3072,6 +3120,14 @@ private fun WatermarkStampOverlay(
     Box(
         modifier = modifier.padding(horizontal = 16.dp, vertical = 18.dp)
     ) {
+        if (config.miniMapEnabled) {
+            MiniMapStamp(
+                style = config.miniMapStyle,
+                showDirection = config.miniMapShowDirection,
+                sizeFraction = config.miniMapSize,
+                modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(config.miniMapSize).aspectRatio(1f)
+            )
+        }
         // Logo di posisi terpisah jika bukan FOLLOW
         if (config.logoEnabled && logoBitmap != null && config.logoPosition != "FOLLOW") {
             val logoAlign = when (config.logoPosition) {
@@ -4965,6 +5021,40 @@ private fun decodeRotatedBitmap(file: File): Bitmap? {
         decoded.recycle()
     }
     return rotated
+}
+
+private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, height: Float, config: WatermarkConfig) {
+    val side = (min(width, height) * config.miniMapSize).coerceIn(180f, min(width, height) * .36f)
+    val left = width - side - min(width, height) * .045f
+    val top = min(width, height) * .045f
+    val rect = RectF(left, top, left + side, top + side)
+    val sat = config.miniMapStyle == "SATELLITE"
+    val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (sat) android.graphics.Color.rgb(68,82,68) else android.graphics.Color.rgb(228,234,220) }
+    canvas.drawRoundRect(rect, side*.055f, side*.055f, bg)
+    val park = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (sat) android.graphics.Color.rgb(92,112,78) else android.graphics.Color.rgb(184,211,160) }
+    canvas.drawRect(left+side*.06f, top+side*.08f, left+side*.34f, top+side*.29f, park)
+    canvas.drawRect(left+side*.66f, top+side*.65f, left+side*.92f, top+side*.91f, park)
+    val roads = listOf(
+        floatArrayOf(-.1f,.30f,.38f,.44f,.62f,.38f,1.1f,.62f),
+        floatArrayOf(.24f,-.1f,.42f,.32f,.52f,.70f,.40f,1.1f),
+        floatArrayOf(.78f,-.1f,.68f,.36f,.82f,.68f,1.1f,.86f)
+    )
+    val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (sat) android.graphics.Color.rgb(44,51,44) else android.graphics.Color.rgb(180,188,177); style = Paint.Style.STROKE; strokeWidth = side*.105f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    val road = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (sat) android.graphics.Color.rgb(211,200,173) else android.graphics.Color.rgb(250,250,244); style = Paint.Style.STROKE; strokeWidth = side*.072f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    roads.forEach { p ->
+        val path = Path().apply { moveTo(left+side*p[0],top+side*p[1]); lineTo(left+side*p[2],top+side*p[3]); lineTo(left+side*p[4],top+side*p[5]); lineTo(left+side*p[6],top+side*p[7]) }
+        canvas.drawPath(path,edge); canvas.drawPath(path,road)
+    }
+    val cx=left+side*.52f; val cy=top+side*.50f
+    val marker=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.WHITE }
+    canvas.drawCircle(cx,cy,side*.105f,marker)
+    marker.color=android.graphics.Color.rgb(229,57,53); canvas.drawCircle(cx,cy,side*.075f,marker)
+    if(config.miniMapShowDirection) {
+        val arrow=Path().apply { moveTo(cx,cy-side*.31f); lineTo(cx-side*.075f,cy-side*.16f); lineTo(cx+side*.075f,cy-side*.16f); close() }
+        marker.color=android.graphics.Color.rgb(255,213,79); canvas.drawPath(arrow,marker)
+    }
+    val border=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.WHITE; style=Paint.Style.STROKE; strokeWidth=side*.012f }
+    canvas.drawRoundRect(rect,side*.055f,side*.055f,border)
 }
 
 private fun savePhotoWithWatermarkTemplate(
