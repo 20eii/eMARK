@@ -35,6 +35,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Rational
+import org.xmlpull.v1.XmlPullParser
 import android.view.Surface
 import android.util.Size
 import androidx.activity.ComponentActivity
@@ -274,6 +275,53 @@ private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(
 
 private data class CameraFilterConfig(val preset:String="ORIGINAL",val intensity:Float=1f,val warmth:Float=0f,val tint:Float=0f,val contrast:Float=1f,val saturation:Float=1f) {
     val isOriginal:Boolean get()=preset=="ORIGINAL" && intensity==1f && warmth==0f && tint==0f && contrast==1f && saturation==1f
+}
+private data class LmcImportResult(val config: CameraFilterConfig, val recognized: Int, val skipped: Int, val originalFile: String)
+private fun importLmcXml(context: Context, uri: Uri, current: CameraFilterConfig): LmcImportResult {
+    val dir = File(context.filesDir, "emark_lmc_imports").apply { mkdirs() }
+    val sourceFile = File(dir, "lmc_${System.currentTimeMillis()}.xml")
+    context.contentResolver.openInputStream(uri)?.use { input -> sourceFile.outputStream().use { output -> input.copyTo(output) } }
+        ?: throw IllegalArgumentException("File XML tidak dapat dibuka")
+    val parser = android.util.Xml.newPullParser()
+    sourceFile.inputStream().use { parser.setInput(it, "UTF-8") }
+    val values = linkedMapOf<String, String>()
+    var event = parser.eventType
+    var activeKey: String? = null
+    while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+        when (event) {
+            org.xmlpull.v1.XmlPullParser.START_TAG -> {
+                val tag = parser.name.orEmpty().lowercase(Locale.ROOT)
+                val key = (parser.getAttributeValue(null, "name") ?: parser.getAttributeValue(null, "key")
+                    ?: parser.getAttributeValue(null, "id") ?: if (tag.startsWith("lib_")) tag else null)?.lowercase(Locale.ROOT)
+                val value = parser.getAttributeValue(null, "value") ?: parser.getAttributeValue(null, "val")
+                if (key != null) {
+                    activeKey = key
+                    if (value != null) values[key] = value
+                }
+            }
+            org.xmlpull.v1.XmlPullParser.TEXT -> {
+                val key = activeKey
+                val value = parser.text?.trim().orEmpty()
+                if (key != null && value.isNotEmpty() && value.toFloatOrNull() != null) values[key] = value
+            }
+            org.xmlpull.v1.XmlPullParser.END_TAG -> activeKey = null
+        }
+        event = parser.next()
+    }
+    fun find(vararg keys: String): Float? = keys.firstNotNullOfOrNull { values[it]?.toFloatOrNull() }
+    var result = current
+    var recognized = 0
+    val recognizedKeys = mutableSetOf<String>()
+    fun apply(keys: Array<out String>, transform: (Float) -> CameraFilterConfig) {
+        val pair = keys.firstNotNullOfOrNull { key -> values[key]?.toFloatOrNull()?.let { key to it } }
+        if (pair != null) { result = transform(pair.second); recognizedKeys += pair.first; recognized++ }
+    }
+    apply(arrayOf("lib_contrast_1", "lib_contrast")) { result.copy(contrast = it.coerceIn(0.7f, 1.4f)) }
+    apply(arrayOf("lib_saturation_1", "lib_saturation")) { result.copy(saturation = it.coerceIn(0f, 1.8f)) }
+    apply(arrayOf("lib_gpu_warmth", "lib_warmth")) { result.copy(warmth = it.coerceIn(-0.3f, 0.3f)) }
+    apply(arrayOf("lib_gpu_tint", "lib_tint")) { result.copy(tint = it.coerceIn(-0.3f, 0.3f)) }
+    val skipped = (values.keys - recognizedKeys).size
+    return LmcImportResult(result.copy(preset = "ORIGINAL"), recognized, skipped, sourceFile.name)
 }
 private fun cameraFilterMatrix(c:CameraFilterConfig):android.graphics.ColorMatrix {
     val p=when(c.preset){"VIVID"->floatArrayOf(0.02f,1.12f,1.28f);"WARM"->floatArrayOf(0.16f,1.02f,1.08f);"COOL"->floatArrayOf(-0.12f,1.02f,1.06f);"MONO"->floatArrayOf(0f,1f,0f);"FILM"->floatArrayOf(0.04f,0.94f,0.88f);else->floatArrayOf(0f,1f,1f)}
@@ -3307,7 +3355,9 @@ private fun TemplateTickerBrandPill(modifier: Modifier = Modifier) {
 private fun ExperimentalSettingsContent(
     cameraFilter: CameraFilterConfig,
     onCameraFilterChange: (CameraFilterConfig) -> Unit,
-    onOpenStudioFilter: () -> Unit
+    onOpenStudioFilter: () -> Unit,
+    onImportLmcXml: () -> Unit,
+    importStatus: String
 ) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -3333,12 +3383,21 @@ private fun ExperimentalSettingsContent(
             }
             SettingsIcon(kind = "chevron-right", size = 20)
         }
-        ExperimentalFeatureRow(
-            icon = Icons.Rounded.FileOpen,
-            title = "Import XML LMC",
-            description = "Baca parameter yang dikenali; parameter lain dilewati dan file asli tetap dipertahankan.",
-            status = "TAHAP BERIKUTNYA"
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.06f))
+                .clickable(onClick = onImportLmcXml).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Rounded.FileOpen, contentDescription = null, tint = AccentYellow)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Import XML LMC", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Impor parameter yang dikenali; XML asli tetap disimpan.", color = Color.White.copy(alpha = 0.58f), fontSize = 10.sp)
+            }
+            SettingsIcon(kind = "chevron-right", size = 18)
+        }
+        if (importStatus.isNotBlank()) Text(importStatus, color = AccentYellow, fontSize = 10.sp)
         ExperimentalFeatureRow(
             icon = Icons.Rounded.CameraAlt,
             title = "Diagnostik Kamera",
@@ -3462,6 +3521,19 @@ private fun CameraQuickSettingsCard(
 ) {
     var showExperimental by remember { mutableStateOf(false) }
     var showStudioFilter by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var lmcImportStatus by remember { mutableStateOf("") }
+    val lmcXmlLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val imported = importLmcXml(context, uri, cameraFilter)
+                onCameraFilterChange(imported.config)
+                lmcImportStatus = "Terbaca: ${imported.recognized} • Dilewati: ${imported.skipped} • XML asli: tersimpan"
+            } catch (error: Exception) {
+                lmcImportStatus = "Import gagal: ${error.message ?: "XML tidak valid"}"
+            }
+        }
+    }
     val resolutionDescriptions = mapOf(
         "8MP" to "Hemat memori",
         "12MP" to "Seimbang",
@@ -3527,7 +3599,9 @@ private fun CameraQuickSettingsCard(
             ExperimentalSettingsContent(
                 cameraFilter = cameraFilter,
                 onCameraFilterChange = onCameraFilterChange,
-                onOpenStudioFilter = { showStudioFilter = true }
+                onOpenStudioFilter = { showStudioFilter = true },
+                onImportLmcXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) },
+                importStatus = lmcImportStatus
             )
         } else {
         Spacer(modifier = Modifier.height(16.dp))
