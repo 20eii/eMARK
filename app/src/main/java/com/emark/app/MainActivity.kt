@@ -705,6 +705,14 @@ private fun CameraFoundationScreen() {
         PreviewView(context).apply { scaleType=PreviewView.ScaleType.FILL_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE }
     }
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(showFilterPanel, filterPanelActivityTick) {
+        if (showFilterPanel) {
+            delay(3_000L)
+            showFilterPanel = false
+            filterAdjustmentExpanded = false
+            isComparingOriginal = false
+        }
+    }
     LaunchedEffect(showFilterPanel) {
         if (showFilterPanel) {
             delay(350L)
@@ -1496,12 +1504,13 @@ private fun CameraFoundationScreen() {
             var headerBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             var cameraRootPosition by remember { mutableStateOf(Offset.Zero) }
             var zoomPresetBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+            var filterPanelBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.80f))
                     .onGloballyPositioned { cameraRootPosition = it.positionInRoot() }
-                    .pointerInput(cameraControlsExpanded, showRatioPopup, showFlashPopup, showTimerPopup, headerBoundsInRoot, cameraRootPosition) {
+                    .pointerInput(cameraControlsExpanded, showRatioPopup, showFlashPopup, showTimerPopup, showFilterPanel, headerBoundsInRoot, filterPanelBoundsInRoot, cameraRootPosition) {
                         if (cameraControlsExpanded) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -1511,8 +1520,12 @@ private fun CameraFoundationScreen() {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                     if (event.changes.any { (it.position - down.position).getDistance() > 12f }) moved = true
                                 } while (event.changes.any { it.pressed })
-                                if (!moved && headerBoundsInRoot?.contains(start) != true) {
-                                    if (showRatioPopup || showFlashPopup || showTimerPopup) {
+                                if (!moved && headerBoundsInRoot?.contains(start) != true && filterPanelBoundsInRoot?.contains(start) != true) {
+                                    if (showFilterPanel) {
+                                        showFilterPanel = false
+                                        filterAdjustmentExpanded = false
+                                        isComparingOriginal = false
+                                    } else if (showRatioPopup || showFlashPopup || showTimerPopup) {
                                         showRatioPopup = false
                                         showFlashPopup = false
                                         showTimerPopup = false
@@ -1785,6 +1798,10 @@ private fun CameraFoundationScreen() {
                             }
                         } else {
                             if (selectedMode == "PHOTO") TopCameraIcon("filter",cameraFilter.preset!="ORIGINAL" || showFilterPanel) {
+                                if (!showFilterPanel) {
+                                    filterAdjustmentExpanded = false
+                                    filterPanelActivityTick++
+                                }
                                 showFilterPanel = !showFilterPanel
                                 showZoomDial = false
                                 zoomPresetsExpanded = false
