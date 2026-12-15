@@ -306,7 +306,8 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
             org.xmlpull.v1.XmlPullParser.TEXT, org.xmlpull.v1.XmlPullParser.CDSECT -> {
                 val key = activeKey
                 val value = parser.text?.trim().orEmpty()
-                if (key != null && value.isNotEmpty() && value.toFloatOrNull() != null) values[key] = value
+                val numericValue = value.toFloatOrNull()
+                if (key != null && numericValue != null && numericValue.isFinite()) values[key] = value
             }
             org.xmlpull.v1.XmlPullParser.END_TAG -> {
                 activeKey = if (keyStack.isNotEmpty()) keyStack.removeAt(keyStack.lastIndex) else null
@@ -321,7 +322,7 @@ private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
         val pair = values.entries.firstOrNull { entry ->
             keys.any { alias -> entry.key.equals(alias, ignoreCase = true) ||
                 (alias.startsWith("lib_") && entry.key.contains(alias, ignoreCase = true)) }
-        }?.let { entry -> entry.value.toFloatOrNull()?.let { entry.key to it } }
+        }?.let { entry -> entry.value.toFloatOrNull()?.takeIf { it.isFinite() }?.let { entry.key to it } }
         if (pair != null) {
             result = transform(pair.second)
             recognizedKeys += pair.first
@@ -3543,8 +3544,12 @@ private fun CameraQuickSettingsCard(
         if (uri != null) {
             try {
                 val imported = importLmcXml(context, uri)
-                onCameraFilterChange(imported.config)
-                lmcImportStatus = "Terbaca: ${imported.recognized} • Dilewati: ${imported.skipped} • XML asli: tersimpan"
+                if (imported.recognized > 0) {
+                    onCameraFilterChange(imported.config)
+                    lmcImportStatus = "Terbaca: ${imported.recognized} • Dilewati: ${imported.skipped} • XML asli: tersimpan"
+                } else {
+                    lmcImportStatus = "Tidak ada parameter filter yang dikenali • Pengaturan lama tetap dipakai • XML asli tersimpan"
+                }
             } catch (error: Exception) {
                 lmcImportStatus = "Import gagal: ${error.message ?: "XML tidak valid"}"
             }
