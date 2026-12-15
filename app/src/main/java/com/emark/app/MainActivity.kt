@@ -92,6 +92,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.ripple
@@ -1610,29 +1611,62 @@ private fun CameraFoundationScreen() {
                             }
                     ) {
                     AndroidView(modifier=Modifier.fillMaxSize(),factory={previewView})
-                    if(showFilterPanel) AlertDialog(
-                        onDismissRequest={showFilterPanel=false},
-                        title={Text("Preset Filter",color=Color.White,fontWeight=FontWeight.Bold)},
-                        text={
-                            Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                                listOf("ORIGINAL" to "Asli","VIVID" to "Vivid","WARM" to "Hangat","COOL" to "Dingin","MONO" to "Mono","FILM" to "Film").chunked(3).forEach{group->
-                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                                        group.forEach{(key,label)->Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if(cameraFilter.preset==key)AccentYellow else Color(0xFF30343B)).clickable{updateCameraFilter(cameraFilter.copy(preset=key))}.padding(vertical=9.dp),contentAlignment=Alignment.Center){Text(label,color=if(cameraFilter.preset==key)ScreenBlack else Color.White,fontSize=10.sp,fontWeight=FontWeight.SemiBold)}}
+                    if (showFilterPanel) {
+                        Column(
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 14.dp)
+                                .clip(RoundedCornerShape(22.dp)).background(Color(0xF2171A20))
+                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(22.dp))
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column {
+                                    Text("PRESET FILTER", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("Pilih karakter warna foto", color = Color.White.copy(alpha = 0.62f), fontSize = 10.sp)
+                                }
+                                TextButton(onClick = { showFilterPanel = false }) { Text("Selesai", color = AccentYellow, fontWeight = FontWeight.Bold) }
+                            }
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                listOf(
+                                    Triple("ORIGINAL", "Asli", listOf(Color(0xFF777777), Color(0xFFB8B8B8))),
+                                    Triple("VIVID", "Vivid", listOf(Color(0xFF176B47), Color(0xFFE8A52B))),
+                                    Triple("WARM", "Hangat", listOf(Color(0xFF8C4328), Color(0xFFF0B66C))),
+                                    Triple("COOL", "Dingin", listOf(Color(0xFF285A85), Color(0xFF9CC9E8))),
+                                    Triple("MONO", "Mono", listOf(Color(0xFF292929), Color(0xFFBDBDBD))),
+                                    Triple("FILM", "Film", listOf(Color(0xFF66513A), Color(0xFFC6A477)))
+                                ).forEach { item ->
+                                    val selected = cameraFilter.preset == item.first
+                                    Column(
+                                        modifier = Modifier.width(68.dp).clip(RoundedCornerShape(12.dp))
+                                            .border(if (selected) 2.dp else 1.dp, if (selected) AccentYellow else Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+                                            .clickable { updateCameraFilter(cameraFilter.copy(preset = item.first)) }.padding(4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Box(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(item.third)), contentAlignment = Alignment.Center) {
+                                            Text("Aa", color = Color.White.copy(alpha = 0.92f), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                                        }
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(item.second, color = if (selected) AccentYellow else Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
-                                @Composable fun FilterSlider(label:String,value:Float,range:ClosedFloatingPointRange<Float>,change:(Float)->Unit){
-                                    Column{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(label,color=Color.White,fontSize=11.sp);Text((value*100).roundToInt().toString()+"%",color=AccentYellow,fontSize=10.sp)}
-                                    Slider(value=value,onValueChange=change,valueRange=range,colors=SliderDefaults.colors(thumbColor=AccentYellow,activeTrackColor=AccentYellow))}
-                                }
-                                FilterSlider("Intensitas",cameraFilter.intensity,0f..1f){updateCameraFilter(cameraFilter.copy(intensity=it))}
-                                FilterSlider("Suhu warna",cameraFilter.warmth,-0.3f..0.3f){updateCameraFilter(cameraFilter.copy(warmth=it))}
-                                FilterSlider("Kontras",cameraFilter.contrast,0.7f..1.4f){updateCameraFilter(cameraFilter.copy(contrast=it))}
-                                FilterSlider("Saturasi",cameraFilter.saturation,0f..1.8f){updateCameraFilter(cameraFilter.copy(saturation=it))}
                             }
-                        },
-                        confirmButton={TextButton(onClick={showFilterPanel=false}){Text("Selesai",color=AccentYellow)}},
-                        containerColor=Color(0xFF171A20),titleContentColor=Color.White,textContentColor=Color.White
-                    )
+                            @Composable fun FilterSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, display: String, change: (Float) -> Unit) {
+                                Column {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(label, color = Color.White, fontSize = 10.sp)
+                                        Text(display, color = AccentYellow, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Slider(value = value, onValueChange = change, valueRange = range, modifier = Modifier.height(28.dp),
+                                        colors = SliderDefaults.colors(thumbColor = AccentYellow, activeTrackColor = AccentYellow))
+                                }
+                            }
+                            FilterSlider("Intensitas", cameraFilter.intensity, 0f..1f, "${(cameraFilter.intensity * 100).roundToInt()}%") { updateCameraFilter(cameraFilter.copy(intensity = it)) }
+                            FilterSlider("Suhu warna", cameraFilter.warmth, -0.3f..0.3f, String.format(Locale.US, "%.2f", cameraFilter.warmth)) { updateCameraFilter(cameraFilter.copy(warmth = it)) }
+                            FilterSlider("Kontras", cameraFilter.contrast, 0.7f..1.4f, String.format(Locale.US, "%.2f", cameraFilter.contrast)) { updateCameraFilter(cameraFilter.copy(contrast = it)) }
+                            FilterSlider("Saturasi", cameraFilter.saturation, 0f..1.8f, String.format(Locale.US, "%.2f", cameraFilter.saturation)) { updateCameraFilter(cameraFilter.copy(saturation = it)) }
+                        }
+                    }
 
                     if (gridEnabled) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1998,7 +2032,7 @@ private fun CameraFoundationScreen() {
                                 )
                             }
                             AnimatedVisibility(
-                                visible = !cameraControlsExpanded,
+                                visible = !cameraControlsExpanded && !showFilterPanel,
                                 enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.96f),
                                 exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.96f)
                             ) {
@@ -2032,7 +2066,7 @@ private fun CameraFoundationScreen() {
                         ) {
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        if (!isRecording) {
+                        if (!isRecording && !showFilterPanel) {
                             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                 ModeSelectorLiquidGlass(
                                     selectedMode = selectedMode,
