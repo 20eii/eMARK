@@ -5042,7 +5042,7 @@ private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, heig
     val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (sat) android.graphics.Color.rgb(44,51,44) else android.graphics.Color.rgb(180,188,177); style = Paint.Style.STROKE; strokeWidth = side*.105f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     val road = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (sat) android.graphics.Color.rgb(211,200,173) else android.graphics.Color.rgb(250,250,244); style = Paint.Style.STROKE; strokeWidth = side*.072f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     roads.forEach { p ->
-        val path = Path().apply { moveTo(left+side*p[0],top+side*p[1]); lineTo(left+side*p[2],top+side*p[3]); lineTo(left+side*p[4],top+side*p[5]); lineTo(left+side*p[6],top+side*p[7]) }
+        val path = android.graphics.Path().apply { moveTo(left+side*p[0],top+side*p[1]); lineTo(left+side*p[2],top+side*p[3]); lineTo(left+side*p[4],top+side*p[5]); lineTo(left+side*p[6],top+side*p[7]) }
         canvas.drawPath(path,edge); canvas.drawPath(path,road)
     }
     val cx=left+side*.52f; val cy=top+side*.50f
@@ -5050,7 +5050,7 @@ private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, heig
     canvas.drawCircle(cx,cy,side*.105f,marker)
     marker.color=android.graphics.Color.rgb(229,57,53); canvas.drawCircle(cx,cy,side*.075f,marker)
     if(config.miniMapShowDirection) {
-        val arrow=Path().apply { moveTo(cx,cy-side*.31f); lineTo(cx-side*.075f,cy-side*.16f); lineTo(cx+side*.075f,cy-side*.16f); close() }
+        val arrow=android.graphics.Path().apply { moveTo(cx,cy-side*.31f); lineTo(cx-side*.075f,cy-side*.16f); lineTo(cx+side*.075f,cy-side*.16f); close() }
         marker.color=android.graphics.Color.rgb(255,213,79); canvas.drawPath(arrow,marker)
     }
     val border=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.WHITE; style=Paint.Style.STROKE; strokeWidth=side*.012f }
