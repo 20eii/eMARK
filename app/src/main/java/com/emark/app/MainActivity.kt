@@ -1555,7 +1555,7 @@ private fun CameraFoundationScreen() {
                                 } while (event.changes.any { it.pressed })
 
                                 val deltaX = endLocal.x - startLocal.x
-                                if (showFilterPanel && selectedMode == "PHOTO" && kotlin.math.abs(deltaX) > 42.dp.toPx() &&
+                                if (showFilterPanel && selectedMode == "PHOTO" && filterPanelBoundsInRoot?.contains(startRoot) != true && kotlin.math.abs(deltaX) > 42.dp.toPx() &&
                                     kotlin.math.abs(deltaX) > kotlin.math.abs(endLocal.y - startLocal.y) * 1.15f
                                 ) {
                                     val presets = listOf("ORIGINAL", "VIVID", "WARM", "COOL", "MONO", "FILM")
