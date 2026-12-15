@@ -111,14 +111,14 @@ internal object LmcParameterMapper {
         }
 
         return buildList {
-            addNotNull(bytePayloadReport("Saturasi", saturationPayloads))
+            bytePayloadReport("Saturasi", saturationPayloads)?.let(::add)
             if (curveRanges.isNotEmpty()) {
                 add("Tone curve: ${curveRanges.joinToString(", ")}; skala dan interpretasi kurva belum tervalidasi")
             }
             if (highlightShadowActiveValues == 0) {
                 add("Highlight/shadow: nilai kontrol utama 0 pada XML ini")
             }
-            addNotNull(bytePayloadReport("Luma denoise", lumaDenoisePayloads))
+            bytePayloadReport("Luma denoise", lumaDenoisePayloads)?.let(::add)
         }.joinToString(" · ")
     }
 
