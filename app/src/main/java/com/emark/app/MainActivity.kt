@@ -716,7 +716,24 @@ private fun CameraFoundationScreen() {
     LaunchedEffect(showFilterPanel) {
         if (showFilterPanel) {
             delay(350L)
-            filterPreviewBitmap = runCatching { previewView.bitmap }.getOrNull()
+            while (true) {
+                val source = runCatching { previewView.bitmap }.getOrNull()
+                if (source != null && !source.isRecycled) {
+                    val thumbnail = runCatching {
+                        Bitmap.createScaledBitmap(source, 144, 192, true)
+                    }.getOrNull()
+                    if (thumbnail != null) {
+                        if (thumbnail !== source) source.recycle()
+                        val previous = filterPreviewBitmap
+                        filterPreviewBitmap = thumbnail
+                        delay(100L)
+                        if (previous != null && previous !== thumbnail && !previous.isRecycled) previous.recycle()
+                    } else if (!source.isRecycled) {
+                        source.recycle()
+                    }
+                }
+                delay(900L)
+            }
         } else {
             filterPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
             filterPreviewBitmap = null
