@@ -705,7 +705,7 @@ private fun CameraFoundationScreen() {
         mutableStateOf(
             cameraPreferences.getString("photo_resolution", "12MP")
                 ?.let { if (it == "4K") "8MP" else it }
-                ?.takeIf { it.endsWith("MP") && it.removeSuffix("MP").toIntOrNull() != null } ?: "12MP"
+                ?.takeIf { it.contains("×") && it.contains("MP") } ?: "12MP"
         )
     }
     val mediaActionSound = remember { MediaActionSound() }
@@ -1148,27 +1148,41 @@ private fun CameraFoundationScreen() {
                         // FIX V3: ukuran mengikuti rasio + orientasi portrait (width < height untuk 9:16/3:4).
                         // Sebelumnya 9:16 pakai Size landscape 4032x2268 -> hasil keputar/stretch.
                         val native48MpSize = photo48MpSize
-                        val requestedMp = photoResolution.removeSuffix("MP").toDoubleOrNull() ?: 12.0
-                        val selectedJpegSize = availableJpegSizes.minByOrNull { size: android.util.Size ->
-                            val mp = size.width.toDouble() * size.height.toDouble() / 1_000_000.0
-                            val aspect = size.width.toDouble() / size.height.toDouble()
-                            val orientationPenalty: Double = when (photoAspectRatio) {
-                                "9:16", "3:4" -> if (size.width > size.height) 0.35 else 0.0
-                                "1:1" -> kotlin.math.abs(aspect - 1.0)
-                                else -> 0.0
+                        // Resolusi tersimpan memuat dimensi sensor agar ukuran dengan MP
+                        // sama tidak tertukar. Format lama "12MP" tetap dimigrasikan di bawah.
+                        val selectedDimensions = photoResolution.substringAfter("×", "")
+                            .takeIf { it.isNotBlank() }
+                            ?.split("·").firstOrNull()
+                        val selectedWidth = selectedDimensions?.substringBefore("x")?.trim()?.toIntOrNull()
+                        val selectedHeight = selectedDimensions?.substringAfter("x")?.trim()?.toIntOrNull()
+                        val selectedJpegSize = if (selectedWidth != null && selectedHeight != null) {
+                            availableJpegSizes.firstOrNull { size ->
+                                (size.width == selectedWidth && size.height == selectedHeight) ||
+                                    (size.width == selectedHeight && size.height == selectedWidth)
                             }
-                            kotlin.math.abs(mp - requestedMp) + orientationPenalty * 8.0
+                        } else {
+                            val requestedMp = photoResolution.substringBefore("MP").toDoubleOrNull() ?: 12.0
+                            availableJpegSizes.minByOrNull { size: android.util.Size ->
+                                val mp = size.width.toDouble() * size.height.toDouble() / 1_000_000.0
+                                val aspect = size.width.toDouble() / size.height.toDouble()
+                                val orientationPenalty: Double = when (photoAspectRatio) {
+                                    "9:16", "3:4" -> if (size.width > size.height) 0.35 else 0.0
+                                    "1:1" -> kotlin.math.abs(aspect - 1.0)
+                                    else -> 0.0
+                                }
+                                kotlin.math.abs(mp - requestedMp) + orientationPenalty * 8.0
+                            }
                         }
                         val targetPhotoSize = selectedJpegSize?.let { size ->
                             when (photoAspectRatio) {
                                 "9:16", "3:4" -> Size(minOf(size.width, size.height), maxOf(size.width, size.height))
                                 else -> Size(size.width, size.height)
                             }
-                        } ?: if (photoResolution == "48MP" && native48MpSize != null) {
+                        } ?: if (photoResolution.startsWith("48") && native48MpSize != null) {
                             if (photoAspectRatio == "FULL") native48MpSize
                             else Size(minOf(native48MpSize.width, native48MpSize.height), maxOf(native48MpSize.width, native48MpSize.height))
                         } else when (photoAspectRatio) {
-                            "9:16" -> if (photoResolution == "12MP") Size(2268, 4032) else Size(2160, 3840)
+                            "9:16" -> if (photoResolution.startsWith("12")) Size(2268, 4032) else Size(2160, 3840)
                             "1:1" -> if (photoResolution == "12MP") Size(3024, 3024) else Size(2160, 2160)
                             "FULL" -> if (photoResolution == "12MP") Size(4032, 3024) else Size(4000, 3000)
                             else -> if (photoResolution == "12MP") Size(3024, 4032) else Size(2448, 3264)
@@ -1289,19 +1303,23 @@ private fun CameraFoundationScreen() {
                         val photoOptions = jpegSizes
                             .distinct()
                             .map { size ->
+                                val mp = size.width.toDouble() * size.height.toDouble() / 1_000_000.0
                                 String.format(
                                     Locale.US,
-                                    "%.2fMP",
-                                    size.width.toDouble() * size.height.toDouble() / 1_000_000.0
+                                    "%.2fMP · %d×%d",
+                                    mp,
+                                    size.width,
+                                    size.height
                                 )
                             }
-                            .distinct()
-                            .sortedBy { it.removeSuffix("MP").toDoubleOrNull() ?: 0.0 }
+                            .sortedBy { option ->
+                                option.substringBefore("MP").toDoubleOrNull() ?: 0.0
+                            }
                         availablePhotoResolutions = photoOptions
                         if (photoOptions.isNotEmpty() && photoResolution !in photoOptions) {
-                            val currentMp = photoResolution.removeSuffix("MP").toDoubleOrNull() ?: 12.0
+                            val currentMp = photoResolution.substringBefore("MP").toDoubleOrNull() ?: 12.0
                             photoResolution = photoOptions.minByOrNull {
-                                kotlin.math.abs((it.removeSuffix("MP").toDoubleOrNull() ?: 0.0) - currentMp)
+                                kotlin.math.abs((it.substringBefore("MP").toDoubleOrNull() ?: 0.0) - currentMp)
                             } ?: photoOptions.last()
                             cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
                         }
@@ -2228,7 +2246,8 @@ private fun CameraFoundationScreen() {
                                 cameraControlsExpanded = true
                             }
                             TopCameraIcon("camera", false, availablePhotoResolutions
-                                .firstOrNull { it == photoResolution }?.removeSuffix("MP")?.plus("M") ?: "AUTO",
+                                .firstOrNull { it == photoResolution }
+                                    ?.substringBefore("MP")?.plus("M") ?: "AUTO",
                                 enabled = availablePhotoResolutions.isNotEmpty()) {
                                 val available = availablePhotoResolutions
                                 if (available.isNotEmpty()) {
