@@ -77,7 +77,7 @@ class LmcFilterImportMapperTest {
     fun rejectsMalformedOutOfRangeAndUnsupportedHexPayloads() {
         val result = LmcFilterImportMapper.map(
             listOf(
-                p("lib_contrast_1_key", "00000000"),
+                p("lib_contrast_1_key", "not-hex-or-number"),
                 p("lib_contrast_1_key", "000000000000F03F"),
                 p("lib_saturation", "3F800000"),
                 p("lib_warmth", "NaN"),
