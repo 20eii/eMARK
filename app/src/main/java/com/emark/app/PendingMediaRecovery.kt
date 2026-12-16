@@ -103,11 +103,15 @@ internal class PendingMediaRecovery(private val root: File) {
     fun complete(id: String): Boolean {
         require(ID_PATTERN.matches(id)) { "Invalid recovery id" }
         val manifest = manifestFor(id)
-        val properties = readProperties(manifest)
-        val mediaFile = properties?.let(::resolveMediaFile)
-        val mediaDeleted = mediaFile?.let { !it.exists() || it.delete() } ?: true
-        val manifestDeleted = !manifest.exists() || manifest.delete()
-        return mediaDeleted && manifestDeleted
+        if (!manifest.exists()) return true
+
+        // Never discard the only journal reference when its contents are corrupt
+        // or point outside the recovery directory; otherwise media can become orphaned.
+        val properties = readProperties(manifest) ?: return false
+        val mediaFile = resolveMediaFile(properties) ?: return false
+        if (mediaFile.exists() && !mediaFile.delete()) return false
+
+        return !manifest.exists() || manifest.delete()
     }
 
     private fun resolveMediaFile(properties: Properties): File? {
