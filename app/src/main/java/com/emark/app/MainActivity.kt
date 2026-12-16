@@ -1957,7 +1957,7 @@ private fun CameraFoundationScreen() {
                     }
 
                     // Pratinjau Watermark Timemark-style langsung di layar kamera
-                    if (wmConfig.enabled && selectedMode in listOf("PHOTO", "PORTRAIT") && !showTemplateEditor) {
+                    if (wmConfig.enabled && selectedMode in listOf("PHOTO", "PORTRAIT", "VIDEO") && !showTemplateEditor) {
                         WatermarkStampOverlay(
                             config = wmConfig,
                             logoBitmap = processedLogoBitmap,
@@ -2031,7 +2031,7 @@ private fun CameraFoundationScreen() {
 
                     // Pintasan kanan atas: flash membuka opsi pada kapsul utama,
                     // resolusi langsung berpindah ke ukuran capture yang tersedia.
-                    Row(
+                    if (!isRecording) Row(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(top = 42.dp, end = 14.dp)
