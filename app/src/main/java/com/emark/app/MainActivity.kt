@@ -1742,6 +1742,11 @@ private fun CameraFoundationScreen() {
             return
         }
         if (isPreparingVideo) return
+        val vidCap = videoCapture
+        if (vidCap == null) {
+            showIslandNotice("Kamera video sedang disiapkan. Coba lagi.")
+            return
+        }
         val watermarkConfigSnapshot = wmConfig
         val watermarkLogoSnapshot = if (watermarkConfigSnapshot.enabled) {
             processedLogoBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
@@ -1749,11 +1754,6 @@ private fun CameraFoundationScreen() {
         } else null
         val videoCaptureTime = Date()
         val videoPhotoCode = generatePhotoCode()
-        val vidCap = videoCapture
-        if (vidCap == null) {
-            showIslandNotice("Kamera video sedang disiapkan. Coba lagi.")
-            return
-        }
         isPreparingVideo = true
 
         coroutineScope.launch {
