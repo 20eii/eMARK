@@ -5908,6 +5908,9 @@ private fun CameraSettingsScreen(
     onOpenWatermarkEditor: () -> Unit,
     onBack: () -> Unit
 ) {
+    val safeProcessedLogo = processedLogo?.takeUnless { bitmap ->
+        bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
