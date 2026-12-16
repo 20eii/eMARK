@@ -1284,12 +1284,13 @@ private fun CameraFoundationScreen() {
                                     .setTargetRotation(targetRotation)
                                     .build()
                                     .also { it.setSurfaceProvider(previewView.surfaceProvider) }
-                                val fallbackBinding = try {
-                                    cameraProvider.bindToLifecycle(
+                                val fallbackPair = try {
+                                    val fallbackCamera = cameraProvider.bindToLifecycle(
                                         lifecycleOwner,
                                         selector,
                                         createUseCaseGroup(plainFallbackPreview, fallbackImageCapture)
                                     )
+                                    Pair(fallbackCamera, fallbackImageCapture)
                                 } catch (viewPortError: Exception) {
                                     android.util.Log.w(
                                         "eMARK-CameraX",
@@ -1318,9 +1319,9 @@ private fun CameraFoundationScreen() {
                                         finalPreview,
                                         finalImageCapture
                                     )
-                                    return@bindCamera Pair(finalCamera, finalImageCapture)
+                                    Pair(finalCamera, finalImageCapture)
                                 }
-                                Pair(fallbackBinding, fallbackImageCapture)
+                                fallbackPair
                             }
                         }
                         val boundCamera = binding.first
