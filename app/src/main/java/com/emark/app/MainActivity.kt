@@ -5553,13 +5553,14 @@ private fun LogoCropDialog(
                     Modifier.size(viewportDp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(Color(0xFF20242B))
-                        .pointerInput(zoom) {
-                            detectDragGestures { change, dragAmount ->
-                                change.consume()
-                                val limit = (zoom - 1f) * size.width / 2f
+                        .pointerInput(source) {
+                            detectTransformGestures { _, panChange, zoomChange, _ ->
+                                val nextZoom = (zoom * zoomChange).coerceIn(1f, 3f)
+                                val limit = (nextZoom - 1f) * size.width / 2f
+                                zoom = nextZoom
                                 pan = Offset(
-                                    (pan.x + dragAmount.x).coerceIn(-limit, limit),
-                                    (pan.y + dragAmount.y).coerceIn(-limit, limit)
+                                    (pan.x + panChange.x).coerceIn(-limit, limit),
+                                    (pan.y + panChange.y).coerceIn(-limit, limit)
                                 )
                             }
                         },
@@ -5599,7 +5600,7 @@ private fun LogoCropDialog(
                         modifier = Modifier.weight(1f),
                         colors = SliderDefaults.colors(thumbColor = BrandBlue, activeTrackColor = BrandBlue)
                     )
-                    Text("${zoom.toInt()}x", color = Color(0xFF374151), fontSize = 12.sp)
+                    Text("${String.format(Locale.US, "%.1f", zoom)}x", color = Color(0xFF374151), fontSize = 12.sp)
                 }
             }
         },
