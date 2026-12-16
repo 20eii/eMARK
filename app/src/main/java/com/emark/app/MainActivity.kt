@@ -619,7 +619,6 @@ private fun CameraFoundationScreen() {
     var showTimerPopup by remember { mutableStateOf(false) }
     var showFilterPanel by remember { mutableStateOf(false) }
     var filterAdjustmentExpanded by remember { mutableStateOf(false) }
-    var filterAdjustmentPreviewEnabled by remember { mutableStateOf(false) }
     var selectedFilterAdjustment by remember { mutableStateOf("Intensitas") }
     var isComparingOriginal by remember { mutableStateOf(false) }
     var showTemplateEditor by remember { mutableStateOf(false) }
@@ -2852,7 +2851,9 @@ private fun CameraFoundationScreen() {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(animatedRulerHeight)
-                                        
+                                        .clickable(enabled = !filterAdjustmentExpanded) {
+                                            filterAdjustmentExpanded = true
+                                        }
                                         .pointerInput(selectedFilterAdjustment, filterAdjustmentExpanded) {
                                             var dragStartFraction = latestAdjustmentFraction
                                             var totalDrag = 0f
@@ -2860,7 +2861,8 @@ private fun CameraFoundationScreen() {
                                                 onDragStart = {
                                                     dragStartFraction = latestAdjustmentFraction
                                                     totalDrag = 0f
-                                                        },
+                                                    if (!filterAdjustmentExpanded) filterAdjustmentExpanded = true
+                                                },
                                                 onHorizontalDrag = { change, dragAmount ->
                                                     change.consume()
                                                     totalDrag += dragAmount
@@ -2900,8 +2902,6 @@ private fun CameraFoundationScreen() {
                                         end = Offset(size.width / 2f, size.height),
                                         strokeWidth = 2.5f
                                     )
-                                }
-                                    }
                                 }
 
                                 AnimatedVisibility(
