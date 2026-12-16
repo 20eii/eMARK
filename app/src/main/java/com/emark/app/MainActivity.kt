@@ -1356,8 +1356,11 @@ private fun CameraFoundationScreen() {
                         val camera2ZoomRange = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                             runCatching { activeCamera2.getCameraCharacteristic(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE) }.getOrNull()
                         } else null
-                        val newMin = minOf(zoomState?.minZoomRatio ?: 1.0f, camera2ZoomRange?.lower ?: 1.0f)
-                        val newMax = maxOf(zoomState?.maxZoomRatio ?: newMin, camera2ZoomRange?.upper ?: newMin).coerceAtLeast(newMin)
+                        // CameraControl.setZoomRatio hanya menjamin rentang yang diumumkan CameraX.
+                        // Jangan memperluas rentang dari Camera2: angka itu belum tentu dapat
+                        // dikendalikan oleh CameraX pada logical camera yang sedang terikat.
+                        val newMin = (zoomState?.minZoomRatio ?: 1.0f).coerceAtLeast(0.1f)
+                        val newMax = (zoomState?.maxZoomRatio ?: newMin).coerceAtLeast(newMin)
                         minZoom = newMin
                         maxZoom = newMax
                         zoomRatio = zoomRatio.coerceIn(newMin, newMax)
@@ -2182,7 +2185,7 @@ private fun CameraFoundationScreen() {
                                 if (!superSteadyEnabled) {
                                     draftVideoResolution = videoResolution
                                     draftVideoFps = availableVideoFpsByResolution[videoResolution]?.firstOrNull { it == videoFps }
-                                        ?: availableVideoFpsByResolution[videoResolution]?.firstOrNull() ?: 30
+                                        ?: availableVideoFpsByResolution[videoResolution]?.firstOrNull() ?: -1
                                     showVideoResolutionPopup = true
                                     videoPopupInteractionTick++
                                 }
@@ -2426,7 +2429,7 @@ private fun CameraFoundationScreen() {
                                         .border(1.dp, if (selected) AccentYellow else Color.White.copy(alpha = .12f), RoundedCornerShape(15.dp))
                                         .clickable {
                                             draftVideoResolution = option
-                                            draftVideoFps = availableVideoFpsByResolution[option]?.firstOrNull() ?: 30
+                                            draftVideoFps = availableVideoFpsByResolution[option]?.firstOrNull() ?: -1
                                             videoPopupInteractionTick++
                                         }.padding(vertical = 14.dp, horizontal = 5.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -2476,7 +2479,7 @@ private fun CameraFoundationScreen() {
                         Box(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                                 .background(AccentYellow)
-                                .clickable {
+                                .clickable(enabled = fpsOptions.isNotEmpty() && draftVideoFps in fpsOptions) {
                                     videoResolution = draftVideoResolution
                                     videoFps = draftVideoFps
                                     cameraPreferences.edit()
