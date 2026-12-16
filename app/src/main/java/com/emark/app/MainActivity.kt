@@ -1736,6 +1736,13 @@ private fun CameraFoundationScreen() {
     }
 
     fun toggleVideoRecording() {
+        val watermarkConfigSnapshot = wmConfig
+        val watermarkLogoSnapshot = if (watermarkConfigSnapshot.enabled) {
+            processedLogoBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
+                ?.copy(Bitmap.Config.ARGB_8888, false)
+        } else null
+        val videoCaptureTime = Date()
+        val videoPhotoCode = generatePhotoCode()
         val currentRec = activeRecording
         if (currentRec != null && isRecording) {
             currentRec.stop()
@@ -1761,7 +1768,7 @@ private fun CameraFoundationScreen() {
                         extension = "mp4",
                         displayName = "eMARK_VID_$name.mp4",
                         createdAtMillis = System.currentTimeMillis(),
-                        metadata = mapOf("watermark" to "false")
+                        metadata = mapOf("watermark" to watermarkConfigSnapshot.enabled.toString())
                     )
                 }
                 outputFile = file
@@ -1788,6 +1795,18 @@ private fun CameraFoundationScreen() {
                             if (!event.hasError() && file.exists() && file.length() > 0L) {
                                 coroutineScope.launch {
                                     try {
+                                        if (watermarkConfigSnapshot.enabled) {
+                                            withContext(Dispatchers.IO) {
+                                                burnWatermarkIntoVideo(
+                                                    context = context,
+                                                    sourceFile = file,
+                                                    config = watermarkConfigSnapshot,
+                                                    logoBitmap = watermarkLogoSnapshot,
+                                                    captureDate = videoCaptureTime,
+                                                    photoCode = videoPhotoCode
+                                                )
+                                            }
+                                        }
                                         val ready = withContext(Dispatchers.IO) { mediaRecovery.markReady(recoveryId) }
                                         if (!ready) throw java.io.IOException("Video belum aman untuk pemulihan")
                                         val savedUri = withContext(Dispatchers.IO) {
@@ -1801,12 +1820,15 @@ private fun CameraFoundationScreen() {
                                     } catch (exception: Exception) {
                                         recoverableMedia = withContext(Dispatchers.IO) { mediaRecovery.listReady() }
                                         showIslandNotice("Video belum tersimpan; salinan pemulihan dipertahankan")
+                                    } finally {
+                                        watermarkLogoSnapshot?.takeUnless { it.isRecycled }?.recycle()
                                     }
                                 }
                             } else {
                                 coroutineScope.launch {
                                     withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
                                     file.delete()
+                                    watermarkLogoSnapshot?.takeUnless { it.isRecycled }?.recycle()
                                     val reason = event.cause?.localizedMessage ?: "kode ${event.error}"
                                     showIslandNotice("Perekaman gagal: $reason")
                                 }
@@ -1815,6 +1837,7 @@ private fun CameraFoundationScreen() {
                     }
                 }
             } catch (exception: Exception) {
+                watermarkLogoSnapshot?.takeUnless { it.isRecycled }?.recycle()
                 outputFile?.let { file ->
                     withContext(Dispatchers.IO) {
                         mediaRecovery.complete(file.nameWithoutExtension)
