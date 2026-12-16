@@ -6100,7 +6100,7 @@ private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, heig
     canvas.drawRoundRect(rect,side*.055f,side*.055f,border)
 }
 
-@OptIn(androidx.media3.common.util.UnstableApi::class)
+@androidx.media3.common.util.UnstableApi
 private fun createPhotoWatermarkOverlay(
     width: Int,
     height: Int,
@@ -6631,7 +6631,7 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
 }
 
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 private suspend fun createPhotoWatermarkOverlayForVideo(
     context: Context,
     sourceFile: File,
