@@ -1222,7 +1222,14 @@ private fun CameraFoundationScreen() {
                                     .apply {
                                         if (viewPort == null && cropRatio != null) setCropAspectRatio(cropRatio)
                                     }
-                                val fallbackGroup = createUseCaseGroup(createPreviewUseCase(), fallbackImageCapture)
+                                // Photo fallback must also remove Camera2Interop from Preview.
+                                // Keep the same aspect, rotation and shared ViewPort framing.
+                                val plainFallbackPreview = Preview.Builder()
+                                    .setTargetAspectRatio(targetAspect)
+                                    .setTargetRotation(targetRotation)
+                                    .build()
+                                    .also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                                val fallbackGroup = createUseCaseGroup(plainFallbackPreview, fallbackImageCapture)
                                 Pair(
                                     cameraProvider.bindToLifecycle(lifecycleOwner, selector, fallbackGroup),
                                     fallbackImageCapture
