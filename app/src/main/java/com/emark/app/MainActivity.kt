@@ -4436,7 +4436,7 @@ private fun WatermarkStampOverlay(
                     showDirection = config.miniMapShowDirection,
                     coordinates = config.coordText,
                     onDrag = if (editableMiniMap) onMiniMapDrag else null,
-                    modifier = Modifier.offset(x = (config.miniMapOffsetX * 360f).dp, y = (config.miniMapOffsetY * 360f).dp)
+                    modifier = Modifier.offset(x = (config.miniMapOffsetX * 360f).dp, y = (config.miniMapOffsetY * 640f).dp)
                         .fillMaxWidth(config.miniMapSize).aspectRatio(1f)
                 )
             }
@@ -4559,7 +4559,7 @@ private fun WatermarkTemplateEditorOverlay(
                     onMiniMapDrag = { delta ->
                         onUpdateConfig { it.copy(
                             miniMapOffsetX = (it.miniMapOffsetX + delta.x / 360f).coerceIn(-0.30f, 0.30f),
-                            miniMapOffsetY = (it.miniMapOffsetY + delta.y / 360f).coerceIn(-0.30f, 0.30f)
+                            miniMapOffsetY = (it.miniMapOffsetY + delta.y / 640f).coerceIn(-0.30f, 0.30f)
                         ) }
                     }
                 )
