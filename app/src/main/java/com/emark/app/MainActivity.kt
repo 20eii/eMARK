@@ -6634,6 +6634,7 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
 }
 
 
+@OptIn(markerClass = [UnstableApi::class])
 @UnstableApi
 private suspend fun createPhotoWatermarkOverlayForVideo(
     context: Context,
