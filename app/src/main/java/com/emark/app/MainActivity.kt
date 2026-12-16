@@ -502,6 +502,8 @@ class MainActivity : ComponentActivity() {
 }
 
 @ExperimentalCamera2Interop
+@OptIn(markerClass = [UnstableApi::class])
+@UnstableApi
 @Composable
 private fun CameraFoundationScreen() {
     val context = LocalContext.current
@@ -1527,8 +1529,6 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    @OptIn(markerClass = [UnstableApi::class])
-    @UnstableApi
     fun toggleVideoRecording() {
         val currentRec = activeRecording
         if (currentRec != null && isRecording) {
