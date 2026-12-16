@@ -3971,7 +3971,7 @@ private fun ExperimentalFilterTickSlider(
         label = "studio_filter_tick_position"
     )
     Canvas(
-        modifier = Modifier.fillMaxWidth().height(if (expanded) 42.dp else 24.dp)
+        modifier = Modifier.fillMaxWidth().height(if (expanded) 48.dp else 24.dp)
             .pointerInput(range, expanded) {
                 detectTapGestures { point ->
                     if (!expanded) {
