@@ -377,13 +377,40 @@ private fun applyCameraFilterBitmap(src:Bitmap,c:CameraFilterConfig):Bitmap {
     android.graphics.Canvas(out).drawBitmap(src,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{colorFilter=android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(c))})
     return out
 }
-private fun savePhotoWithFilter(context:Context,file:File,name:String,filter:CameraFilterConfig):Uri? {
+private fun savePhotoWithFilter(
+    context: Context,
+    file: File,
+    name: String,
+    filter: CameraFilterConfig,
+    mediaRecovery: PendingMediaRecovery,
+    recoveryId: String
+): Uri? {
     val decoded = decodeRotatedBitmap(file) ?: return null
     val bitmap = applyCameraFilterBitmap(decoded, filter)
     if (bitmap !== decoded) decoded.recycle()
 
+    return try {
+        java.io.FileOutputStream(file, false).use { output ->
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)) {
+                throw java.io.IOException("Gagal mengompres foto")
+            }
+            output.fd.sync()
+        }
+        if (!mediaRecovery.markReady(recoveryId)) {
+            throw java.io.IOException("Hasil foto belum aman untuk pemulihan")
+        }
+        publishPhotoRecoveryToMediaStore(context, file, name)
+    } catch (_: Exception) {
+        null
+    } finally {
+        bitmap.recycle()
+    }
+}
+
+private fun publishPhotoRecoveryToMediaStore(context: Context, file: File, displayName: String): Uri? {
+    if (!file.isFile || file.length() <= 0L) return null
     val values = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+        put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
         put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
@@ -391,32 +418,22 @@ private fun savePhotoWithFilter(context:Context,file:File,name:String,filter:Cam
         }
     }
     val resolver = context.contentResolver
-    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-        ?: run {
-            bitmap.recycle()
-            return null
-        }
-
+    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
     return try {
-        val compressed = resolver.openOutputStream(uri, "w")?.use { output ->
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)
+        val copied = resolver.openOutputStream(uri, "w")?.use { output ->
+            file.inputStream().use { input -> input.copyTo(output) }
         } ?: throw java.io.IOException("Tidak dapat membuka lokasi penyimpanan foto")
-        if (!compressed) throw java.io.IOException("Gagal mengompres foto")
-
+        if (copied <= 0L) throw java.io.IOException("File foto kosong")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val ready = ContentValues().apply {
-                put(MediaStore.MediaColumns.IS_PENDING, 0)
-            }
+            val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             if (resolver.update(uri, ready, null, null) <= 0) {
-                throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
+                throw java.io.IOException("Foto gagal difinalisasi")
             }
         }
         uri
     } catch (_: Exception) {
         resolver.delete(uri, null, null)
         null
-    } finally {
-        bitmap.recycle()
     }
 }
 private data class TextTickerConfig(
@@ -1384,13 +1401,36 @@ private fun CameraFoundationScreen() {
         isCapturingPhoto = true
 
         coroutineScope.launch {
+            var activeRecoveryId: String? = null
+            var activeRecoveryFile: File? = null
             try {
                 // Lokasi memakai data terakhir yang tersimpan; shutter tidak menunggu GPS/geocoder/weather.
                 // Jika belum tersedia, foto tetap diproses dan baris lokasi kosong otomatis dilewati.
                 val configSnapshot = wmConfig
+                val filterSnapshot = cameraFilter
+                val logoSnapshot = processedLogoBitmap
+                val codeSnapshot = generatePhotoCode()
+                previewPhotoCode = codeSnapshot
 
                 val now = Date()
                 val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(now)
+                val recoveryId = "photo_$name"
+                val recoveryFile = withContext(Dispatchers.IO) {
+                    mediaRecovery.begin(
+                        id = recoveryId,
+                        kind = PendingMediaRecovery.Kind.PHOTO,
+                        extension = "jpg",
+                        displayName = "eMARK_$name.jpg",
+                        createdAtMillis = now.time,
+                        metadata = mapOf(
+                            "watermarkEnabled" to configSnapshot.enabled.toString(),
+                            "filterPreset" to filterSnapshot.preset
+                        )
+                    )
+                }
+                activeRecoveryId = recoveryId
+                activeRecoveryFile = recoveryFile
+
                 if (shutterSoundEnabled) {
                     try {
                         mediaActionSound.play(MediaActionSound.SHUTTER_CLICK)
@@ -1399,47 +1439,7 @@ private fun CameraFoundationScreen() {
                 }
                 shutterFlashAlpha = 0.55f
 
-                if (!configSnapshot.enabled && cameraFilter.isOriginal) {
-                    val contentValues = ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_$name.jpg")
-                        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
-                        }
-                    }
-                    val outputOptions = ImageCapture.OutputFileOptions.Builder(
-                        context.contentResolver,
-                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                        contentValues
-                    ).build()
-                    capture.takePicture(
-                        outputOptions,
-                        ContextCompat.getMainExecutor(context),
-                        object : ImageCapture.OnImageSavedCallback {
-                            override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                                isCapturingPhoto = false
-                                latestMediaUri = outputFileResults.savedUri
-                                coroutineScope.launch {
-                                    latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
-                                }
-                                showIslandNotice("Foto tersimpan")
-                            }
-                            override fun onError(exception: ImageCaptureException) {
-                                isCapturingPhoto = false
-                                showIslandNotice("Gagal mengambil foto")
-                            }
-                        }
-                    )
-                    return@launch
-                }
-
-                val tempFile = File.createTempFile("emark_raw_$name", ".jpg", context.cacheDir)
-                val tempOutputOptions = ImageCapture.OutputFileOptions.Builder(tempFile).build()
-                val logoSnapshot = processedLogoBitmap
-                val filterSnapshot = cameraFilter
-                val codeSnapshot = generatePhotoCode()
-                previewPhotoCode = codeSnapshot
-
+                val tempOutputOptions = ImageCapture.OutputFileOptions.Builder(recoveryFile).build()
                 capture.takePicture(
                     tempOutputOptions,
                     ContextCompat.getMainExecutor(context),
@@ -1448,12 +1448,35 @@ private fun CameraFoundationScreen() {
                             coroutineScope.launch {
                                 try {
                                     val savedUri = withContext(Dispatchers.IO) {
-                                        try {
-                                            if(configSnapshot.enabled) savePhotoWithWatermarkTemplate(context=context,sourceFile=tempFile,displayName="eMARK_$name.jpg",config=configSnapshot,logoBitmap=logoSnapshot,captureDate=now,photoCode=codeSnapshot,filter=filterSnapshot)
-                                            else savePhotoWithFilter(context,tempFile,"eMARK_$name.jpg",filterSnapshot)
-                                        } finally { tempFile.delete() }
+                                        if (configSnapshot.enabled) {
+                                            savePhotoWithWatermarkTemplate(
+                                                context = context,
+                                                sourceFile = recoveryFile,
+                                                displayName = "eMARK_$name.jpg",
+                                                config = configSnapshot,
+                                                logoBitmap = logoSnapshot,
+                                                captureDate = now,
+                                                photoCode = codeSnapshot,
+                                                filter = filterSnapshot,
+                                                mediaRecovery = mediaRecovery,
+                                                recoveryId = recoveryId
+                                            )
+                                        } else {
+                                            savePhotoWithFilter(
+                                                context,
+                                                recoveryFile,
+                                                "eMARK_$name.jpg",
+                                                filterSnapshot,
+                                                mediaRecovery,
+                                                recoveryId
+                                            )
+                                        }
+                                    }
+                                    val readyForRecovery = withContext(Dispatchers.IO) {
+                                        mediaRecovery.listReady().any { it.id == recoveryId }
                                     }
                                     if (savedUri != null) {
+                                        withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
                                         latestMediaUri = savedUri
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
                                         showIslandNotice(
@@ -1461,7 +1484,14 @@ private fun CameraFoundationScreen() {
                                             else "Foto tersimpan"
                                         )
                                     } else {
-                                        showIslandNotice("Gagal menyimpan foto watermark")
+                                        if (!readyForRecovery) {
+                                            withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
+                                        }
+                                        recoverableMedia = withContext(Dispatchers.IO) { mediaRecovery.listReady() }
+                                        showIslandNotice(
+                                            if (readyForRecovery) "Foto gagal masuk galeri; salinan pemulihan tersedia"
+                                            else "Gagal memproses foto"
+                                        )
                                     }
                                 } finally {
                                     isCapturingPhoto = false
@@ -1469,13 +1499,19 @@ private fun CameraFoundationScreen() {
                             }
                         }
                         override fun onError(exception: ImageCaptureException) {
-                            tempFile.delete()
-                            isCapturingPhoto = false
-                            showIslandNotice("Gagal mengambil foto")
+                            coroutineScope.launch {
+                                withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
+                                isCapturingPhoto = false
+                                showIslandNotice("Gagal mengambil foto")
+                            }
                         }
                     }
                 )
             } catch (exception: Exception) {
+                activeRecoveryId?.let { id ->
+                    withContext(Dispatchers.IO) { mediaRecovery.complete(id) }
+                }
+                activeRecoveryFile?.delete()
                 isCapturingPhoto = false
                 showIslandNotice("Gagal menyiapkan foto: ${exception.localizedMessage ?: "unknown error"}")
             }
@@ -2966,31 +3002,43 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    val pendingVideo = recoverableMedia.firstOrNull { it.kind == PendingMediaRecovery.Kind.VIDEO }
-    if (pendingVideo != null) {
+    val pendingMedia = recoverableMedia.firstOrNull()
+    if (pendingMedia != null) {
+        val isPhoto = pendingMedia.kind == PendingMediaRecovery.Kind.PHOTO
         AlertDialog(
             onDismissRequest = { },
-            title = { Text("Video belum tersimpan", fontWeight = FontWeight.Bold) },
+            title = { Text(if (isPhoto) "Foto belum tersimpan" else "Video belum tersimpan", fontWeight = FontWeight.Bold) },
             text = {
-                Text("Ditemukan video selesai direkam yang belum masuk ke DCIM/eMARK. Pulihkan sekarang agar video tidak hilang.")
+                Text(
+                    if (isPhoto) "Ditemukan foto final yang sudah diproses dan aman dipulihkan ke DCIM/eMARK."
+                    else "Ditemukan video selesai direkam yang belum masuk ke DCIM/eMARK. Pulihkan sekarang agar video tidak hilang."
+                )
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val item = pendingVideo
+                        val item = pendingMedia
                         coroutineScope.launch {
                             try {
                                 val uri = withContext(Dispatchers.IO) {
-                                    saveVideoToMediaStore(context, item.mediaFile, item.displayName).also {
-                                        mediaRecovery.complete(item.id)
+                                    val restored = if (item.kind == PendingMediaRecovery.Kind.PHOTO) {
+                                        publishPhotoRecoveryToMediaStore(context, item.mediaFile, item.displayName)
+                                            ?: throw java.io.IOException("Foto gagal disalin ke galeri")
+                                    } else {
+                                        saveVideoToMediaStore(context, item.mediaFile, item.displayName)
                                     }
+                                    if (!mediaRecovery.complete(item.id)) {
+                                        throw java.io.IOException("Media pulih, tetapi salinan pemulihan belum dapat dibersihkan")
+                                    }
+                                    restored
                                 }
                                 latestMediaUri = uri
                                 latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
                                 recoverableMedia = withContext(Dispatchers.IO) { mediaRecovery.listReady() }
-                                showIslandNotice("Video berhasil dipulihkan")
+                                showIslandNotice(if (isPhoto) "Foto berhasil dipulihkan" else "Video berhasil dipulihkan")
                             } catch (exception: Exception) {
-                                showIslandNotice("Pemulihan video gagal: ${exception.localizedMessage ?: "coba lagi"}")
+                                recoverableMedia = withContext(Dispatchers.IO) { mediaRecovery.listReady() }
+                                showIslandNotice("Pemulihan gagal: ${exception.localizedMessage ?: "coba lagi"}")
                             }
                         }
                     }
@@ -3000,7 +3048,7 @@ private fun CameraFoundationScreen() {
                 TextButton(
                     onClick = {
                         coroutineScope.launch {
-                            withContext(Dispatchers.IO) { mediaRecovery.complete(pendingVideo.id) }
+                            withContext(Dispatchers.IO) { mediaRecovery.complete(pendingMedia.id) }
                             recoverableMedia = withContext(Dispatchers.IO) { mediaRecovery.listReady() }
                         }
                     }
@@ -6140,7 +6188,9 @@ private fun savePhotoWithWatermarkTemplate(
     logoBitmap: Bitmap?,
     captureDate: Date,
     photoCode: String,
-    filter: CameraFilterConfig = CameraFilterConfig()
+    filter: CameraFilterConfig = CameraFilterConfig(),
+    mediaRecovery: PendingMediaRecovery,
+    recoveryId: String
 ): Uri? {
     val baseBitmap = decodeRotatedBitmap(sourceFile) ?: return null
     val mutableBitmap = if (baseBitmap.isMutable && baseBitmap.config == Bitmap.Config.ARGB_8888) baseBitmap else baseBitmap.copy(Bitmap.Config.ARGB_8888,true).also{baseBitmap.recycle()} ?: return null
@@ -6383,40 +6433,18 @@ private fun savePhotoWithWatermarkTemplate(
         scaledLogo.recycle()
     }
 
-    val contentValues = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
-        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
-            put(MediaStore.Images.Media.IS_PENDING, 1)
-        }
-    }
-
-    val resolver = context.contentResolver
-    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
-    if (uri == null) {
-        filteredBitmap.recycle()
-        return null
-    }
-
     return try {
-        val output = resolver.openOutputStream(uri)
-            ?: throw java.io.IOException("Tidak dapat membuka file hasil")
-        val compressed = output.use { out ->
-            filteredBitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
-        }
-        if (!compressed) throw java.io.IOException("Gagal mengompres foto")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val doneValues = ContentValues().apply {
-                put(MediaStore.MediaColumns.IS_PENDING, 0)
+        java.io.FileOutputStream(sourceFile, false).use { output ->
+            if (!filteredBitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)) {
+                throw java.io.IOException("Gagal mengompres foto watermark")
             }
-            if (resolver.update(uri, doneValues, null, null) <= 0) {
-                throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
-            }
+            output.fd.sync()
         }
-        uri
+        if (!mediaRecovery.markReady(recoveryId)) {
+            throw java.io.IOException("Hasil foto watermark belum aman untuk pemulihan")
+        }
+        publishPhotoRecoveryToMediaStore(context, sourceFile, displayName)
     } catch (_: Exception) {
-        resolver.delete(uri, null, null)
         null
     } finally {
         filteredBitmap.recycle()
