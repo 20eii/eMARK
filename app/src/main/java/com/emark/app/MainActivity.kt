@@ -4564,8 +4564,15 @@ private fun WatermarkStampOverlay(
     }
     val brandColor = Color(config.brandColorHex)
     val watermarkTextColor = Color(config.textColorHex)
-    val watermarkFontFamily = when (config.textFont) { "SERIF" -> androidx.compose.ui.text.font.FontFamily.Serif; "MONO" -> androidx.compose.ui.text.font.FontFamily.Monospace; else -> androidx.compose.ui.text.font.FontFamily.SansSerif }
-    val watermarkFontWeight = when (config.textWeight) { "NORMAL", "ITALIC" -> FontWeight.Normal; else -> FontWeight.Bold }
+    val watermarkFontFamily = when (config.textFont) {
+        "SERIF" -> androidx.compose.ui.text.font.FontFamily.Serif
+        "MONO" -> androidx.compose.ui.text.font.FontFamily.Monospace
+        else -> androidx.compose.ui.text.font.FontFamily.SansSerif
+    }
+    val watermarkFontWeight = when (config.textFont) {
+        "MONTSERRAT_EXTRABOLD", "POPPINS_EXTRABOLD", "GEOMETRIC_BOLD" -> FontWeight.ExtraBold
+        else -> when (config.textWeight) { "NORMAL", "ITALIC" -> FontWeight.Normal; else -> FontWeight.Bold }
+    }
     val watermarkFontStyle = if (config.textWeight == "ITALIC") androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal
     val textShadow = Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 2f), blurRadius = 6f)
 
@@ -5916,11 +5923,32 @@ private fun LogoStudioScreen(
                         Text("Selesai", color = BrandBlue, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { activeSubPanel = null })
                     }
                     Text("Ukuran teks · ${(config.textSizeScale * 100).roundToInt()}%", color = Color(0xFF374151), fontSize = 12.sp)
-                    Slider(value = config.textSizeScale, onValueChange = { v -> onUpdateConfig { it.copy(textSizeScale = v) } }, valueRange = 0.7f..1.6f, colors = SliderDefaults.colors(thumbColor = BrandBlue, activeTrackColor = BrandBlue))
+                    var textSizeTickExpanded by remember { mutableStateOf(true) }
+                    ExperimentalFilterTickSlider(
+                        value = config.textSizeScale,
+                        range = 0.7f..1.6f,
+                        gradientColors = listOf(BrandBlue.copy(alpha = 0.45f), BrandBlue, BrandBlue.copy(alpha = 0.75f)),
+                        expanded = textSizeTickExpanded,
+                        onExpand = { textSizeTickExpanded = true },
+                        onValueChange = { v -> onUpdateConfig { it.copy(textSizeScale = v.coerceIn(0.7f, 1.6f)) } }
+                    )
                     Text("Jenis teks", color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("SANS" to "Sans", "SERIF" to "Serif", "MONO" to "Mono").forEach { (key, label) ->
-                            Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (config.textFont == key) BrandBlue.copy(alpha = 0.14f) else Color(0xFFF1F3F5)).clickable { onUpdateConfig { it.copy(textFont = key) } }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) { Text(label, color = if (config.textFont == key) BrandBlue else Color(0xFF374151), fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            "MONTSERRAT_EXTRABOLD" to "Montserrat ExtraBold",
+                            "POPPINS_EXTRABOLD" to "Poppins ExtraBold",
+                            "GEOMETRIC_BOLD" to "Bold Geometric Sans",
+                            "SERIF" to "Serif",
+                            "MONO" to "Mono"
+                        ).chunked(2).forEach { rowOptions ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                rowOptions.forEach { (key, label) ->
+                                    Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (config.textFont == key) BrandBlue.copy(alpha = 0.14f) else Color(0xFFF1F3F5)).clickable { onUpdateConfig { it.copy(textFont = key) } }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                                        Text(label, color = if (config.textFont == key) BrandBlue else Color(0xFF374151), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                                    }
+                                }
+                                if (rowOptions.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                     Text("Tipe teks", color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -5935,12 +5963,7 @@ private fun LogoStudioScreen(
                             Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (config.textWeight == key) BrandBlue.copy(alpha = 0.14f) else Color(0xFFF1F3F5)).clickable { onUpdateConfig { it.copy(textWeight = key) } }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) { Text(label, color = if (config.textWeight == key) BrandBlue else Color(0xFF374151), fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
                         }
                     }
-                    Text("Warna teks", color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(0xFFFFFFFFL, 0xFFFFD54FL, 0xFF80D8FFL, 0xFFFF8A80L).forEach { hex ->
-                            Box(Modifier.size(30.dp).clip(CircleShape).background(Color(hex)).border(if (config.textColorHex == hex) 2.dp else 1.dp, if (config.textColorHex == hex) BrandBlue else Color.LightGray, CircleShape).clickable { onUpdateConfig { it.copy(textColorHex = hex) } })
-                        }
-                    }
+                    // Warna teks dikelola melalui menu Custom Text.
                 }
                 else -> {
                     // Header eMARK STUDIO dengan animasi ketik seperti kartu Tambah Template.
@@ -6638,7 +6661,12 @@ private fun createPhotoWatermarkOverlay(
         val codePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.argb(210, 255, 255, 255)
             textSize = (shortSide * 0.021f * config.textSizeScale).coerceIn(14f, 58f)
-            typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); "MONO" -> Typeface.create("monospace", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }) }
+            typeface = when (config.textFont) {
+                "SERIF" -> Typeface.create("serif", Typeface.BOLD)
+                "MONO" -> Typeface.create("monospace", Typeface.BOLD)
+                "MONTSERRAT_EXTRABOLD", "POPPINS_EXTRABOLD", "GEOMETRIC_BOLD" -> Typeface.create("sans-serif-black", Typeface.NORMAL)
+                else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
+            }
             color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
             setShadowLayer(4f, 0f, 2f, shadowColor)
         }
@@ -6646,7 +6674,12 @@ private fun createPhotoWatermarkOverlay(
         val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
             textSize = (shortSide * 0.026f * config.textSizeScale).coerceIn(16f, 72f)
-            typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); "MONO" -> Typeface.create("monospace", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }) }
+            typeface = when (config.textFont) {
+                "SERIF" -> Typeface.create("serif", Typeface.BOLD)
+                "MONO" -> Typeface.create("monospace", Typeface.BOLD)
+                "MONTSERRAT_EXTRABOLD", "POPPINS_EXTRABOLD", "GEOMETRIC_BOLD" -> Typeface.create("sans-serif-black", Typeface.NORMAL)
+                else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
+            }
             color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
             setShadowLayer(6f, 0f, 2f, shadowColor)
         }
@@ -6760,7 +6793,12 @@ private fun createPhotoWatermarkOverlay(
             val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = android.graphics.Color.WHITE
                 textSize = (shortSide * 0.090f * config.textSizeScale).coerceIn(45f, 220f)
-                typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif-condensed", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
+                typeface = when (config.textFont) {
+                    "SERIF" -> Typeface.create("serif", Typeface.BOLD)
+                    "MONO" -> Typeface.create("monospace", Typeface.BOLD)
+                    "MONTSERRAT_EXTRABOLD", "POPPINS_EXTRABOLD", "GEOMETRIC_BOLD" -> Typeface.create("sans-serif-black", Typeface.NORMAL)
+                    else -> Typeface.create("sans-serif-condensed", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
+                }
                 color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
                 textScaleX = 0.90f
                 setShadowLayer(8f, 0f, 3f, shadowColor)
