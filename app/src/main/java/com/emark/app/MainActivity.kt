@@ -775,7 +775,7 @@ private fun CameraFoundationScreen() {
             }
         }
     }
-    androidx.compose.runtime.DisposableEffect(processedLogoBitmap, rawLogoBitmap) {
+    androidx.compose.runtime.DisposableEffect(processedLogoBitmap) {
         onDispose {
             processedLogoBitmap?.let { bitmap ->
                 if (bitmap !== rawLogoBitmap && !bitmap.isRecycled) bitmap.recycle()
