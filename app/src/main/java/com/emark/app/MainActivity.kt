@@ -1426,6 +1426,19 @@ private fun CameraFoundationScreen() {
                     }
                 }
 
+                // Pada beberapa perangkat, selector logical multi-camera dapat
+                // terdeteksi tetapi gagal saat use case di-bind. Coba kamera belakang
+                // default sebagai fallback agar izin kamera yang sudah diberikan tidak
+                // berakhir pada preview kosong.
+                fun bindBaseCameraWithFallback(): Boolean {
+                    if (bindCamera(baseSelector)) return true
+                    if (!useFrontCamera && logicalBackSelector != null) {
+                        showIslandNotice("Menggunakan kamera belakang kompatibel")
+                        return bindCamera(CameraSelector.DEFAULT_BACK_CAMERA)
+                    }
+                    return false
+                }
+
                 if (selectedMode == "PORTRAIT") {
                     // Bokeh hanya dipakai bila CameraX Extensions menyatakan dukungan
                     // untuk kamera aktif. Jika tidak tersedia/gagal bind, gunakan kamera biasa.
@@ -1445,13 +1458,13 @@ private fun CameraFoundationScreen() {
                                 portraitBokehActive = bindCamera(bokehSelector)
                             }
                             if (!portraitBokehActive) {
-                                bindCamera(baseSelector)
+                                bindBaseCameraWithFallback()
                                 showIslandNotice("Bokeh tidak didukung kamera ini. Portrait memakai kamera standar.")
                             }
                         } catch (_: Exception) {
                             portraitBokehAvailable = false
                             portraitBokehActive = false
-                            bindCamera(baseSelector)
+                            bindBaseCameraWithFallback()
                             showIslandNotice("Efek bokeh tidak tersedia. Portrait memakai kamera standar.")
                         }
                     }, mainExecutor)
@@ -1473,7 +1486,7 @@ private fun CameraFoundationScreen() {
                                     nightModeEnabled = false
                                     showIslandNotice("Mode malam tidak didukung kamera ini")
                                 }
-                                bindCamera(baseSelector)
+                                bindBaseCameraWithFallback()
                             }
                         } catch (exception: Exception) {
                             nightExtensionAvailable = false
@@ -1481,14 +1494,14 @@ private fun CameraFoundationScreen() {
                                 nightModeEnabled = false
                                 showIslandNotice("Mode malam tidak tersedia: ${exception.localizedMessage}")
                             }
-                            bindCamera(baseSelector)
+                            bindBaseCameraWithFallback()
                         }
                     }, mainExecutor)
                 } else {
                     nightExtensionAvailable = false
                     portraitBokehAvailable = null
                     portraitBokehActive = false
-                    bindCamera(baseSelector)
+                    bindBaseCameraWithFallback()
                 }
             } catch (exception: Exception) {
                 cameraInstance = null
