@@ -1335,11 +1335,20 @@ private fun CameraFoundationScreen() {
                                 kotlin.math.abs(ratio - target.first.toFloat() / target.second) < 0.08f &&
                                     size.width <= target.first && size.height <= target.second
                             }
-                            val frameLimit = matchingSizes.mapNotNull { size ->
-                                runCatching { streamMap?.getOutputMinFrameDuration(MediaRecorder::class.java, size) ?: 0L }.getOrNull()
-                            }.filter { it > 0L }.minOrNull()?.let { (1_000_000_000L / it).toInt() }
-                            if (matchingSizes.isEmpty()) emptyList() else listOf(24, 25, 30, 48, 50, 60).filter { fps ->
-                                (frameLimit == null || fps <= frameLimit) &&
+                            // Gunakan ukuran MediaRecorder terbesar yang masih berada dalam
+                            // kelas kualitas ini, lalu baca batas frame dari ukuran tersebut.
+                            // Jika HAL tidak memberi durasi frame, jangan menebak FPS.
+                            val bestRecorderSize = matchingSizes.maxByOrNull {
+                                it.width.toLong() * it.height.toLong()
+                            }
+                            val frameDurationNs = bestRecorderSize?.let { size ->
+                                runCatching {
+                                    streamMap?.getOutputMinFrameDuration(MediaRecorder::class.java, size)
+                                }.getOrNull()?.takeIf { it > 0L }
+                            }
+                            val frameLimit = frameDurationNs?.let { (1_000_000_000L / it).toInt() }
+                            if (frameLimit == null) emptyList() else listOf(24, 25, 30, 48, 50, 60).filter { fps ->
+                                fps <= frameLimit &&
                                     availableCameraFpsRanges.any { fps in it.lower..it.upper }
                             }
                         }
@@ -7136,9 +7145,13 @@ private fun ZoomPresetSelector(
     val safeMin = minZoom.coerceAtLeast(0.1f)
     val safeMax = maxZoom.coerceAtLeast(safeMin).coerceAtMost(25f)
 
+    // Tampilkan hanya rasio ultrawide yang benar-benar berada di dalam
+    // rentang CameraX. Jangan membulatkan minZoom 0.7x menjadi preset 0.6x.
+    // Ini memvalidasi rasio yang dapat diminta CameraX, bukan menjamin
+    // perpindahan lensa fisik pada setiap vendor; itu tetap perlu uji perangkat.
     val widePreset = when {
-        safeMin <= 0.55f -> 0.5f
-        safeMin < 0.75f -> 0.6f
+        safeMin <= 0.5f -> 0.5f
+        safeMin <= 0.6f -> 0.6f
         else -> null
     }
 
