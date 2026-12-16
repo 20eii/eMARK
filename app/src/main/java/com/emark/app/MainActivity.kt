@@ -3875,24 +3875,24 @@ private fun ExperimentalStudioFilterContent(
                 }
             }
         }
-        ExperimentalFilterSlider("Intensitas", config.intensity, 0f..1f) { onChange(config.copy(intensity = it)) }
-        ExperimentalFilterSlider("Suhu", config.warmth, -0.3f..0.3f) { onChange(config.copy(warmth = it)) }
-        ExperimentalFilterSlider("Warna", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
-        ExperimentalFilterSlider("Kontras", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
-        ExperimentalFilterSlider("Saturasi", config.saturation, 0f..1.8f) { onChange(config.copy(saturation = it)) }
-        ExperimentalFilterSlider("Merah (RGB)", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
-        ExperimentalFilterSlider("Hijau (RGB)", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
-        ExperimentalFilterSlider("Biru (RGB)", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
+        ExperimentalFilterSlider("Intensitas", config.intensity, 0f..1f, $colors) { onChange(config.copy(intensity = it)) }
+        ExperimentalFilterSlider("Suhu", config.warmth, -0.3f..0.3f, $colors) { onChange(config.copy(warmth = it)) }
+        ExperimentalFilterSlider("Warna", config.tint, -0.3f..0.3f, $colors) { onChange(config.copy(tint = it)) }
+        ExperimentalFilterSlider("Kontras", config.contrast, 0.7f..1.4f, $colors) { onChange(config.copy(contrast = it)) }
+        ExperimentalFilterSlider("Saturasi", config.saturation, 0f..1.8f, $colors) { onChange(config.copy(saturation = it)) }
+        ExperimentalFilterSlider("Merah (RGB)", config.redGain, 0.5f..1.5f, $colors) { onChange(config.copy(redGain = it)) }
+        ExperimentalFilterSlider("Hijau (RGB)", config.greenGain, 0.5f..1.5f, $colors) { onChange(config.copy(greenGain = it)) }
+        ExperimentalFilterSlider("Biru (RGB)", config.blueGain, 0.5f..1.5f, $colors) { onChange(config.copy(blueGain = it)) }
         Text("Color Transform 3×3 • Profil kamera _0", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        ExperimentalFilterSlider("RR", config.colorRr, -2f..2f) { onChange(config.copy(colorRr = it)) }
-        ExperimentalFilterSlider("RG", config.colorRg, -2f..2f) { onChange(config.copy(colorRg = it)) }
-        ExperimentalFilterSlider("RB", config.colorRb, -2f..2f) { onChange(config.copy(colorRb = it)) }
-        ExperimentalFilterSlider("GR", config.colorGr, -2f..2f) { onChange(config.copy(colorGr = it)) }
-        ExperimentalFilterSlider("GG", config.colorGg, -2f..2f) { onChange(config.copy(colorGg = it)) }
-        ExperimentalFilterSlider("GB", config.colorGb, -2f..2f) { onChange(config.copy(colorGb = it)) }
-        ExperimentalFilterSlider("BR", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
-        ExperimentalFilterSlider("BG", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
-        ExperimentalFilterSlider("BB", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
+        ExperimentalFilterSlider("RR", config.colorRr, -2f..2f, $colors) { onChange(config.copy(colorRr = it)) }
+        ExperimentalFilterSlider("RG", config.colorRg, -2f..2f, $colors) { onChange(config.copy(colorRg = it)) }
+        ExperimentalFilterSlider("RB", config.colorRb, -2f..2f, $colors) { onChange(config.copy(colorRb = it)) }
+        ExperimentalFilterSlider("GR", config.colorGr, -2f..2f, $colors) { onChange(config.copy(colorGr = it)) }
+        ExperimentalFilterSlider("GG", config.colorGg, -2f..2f, $colors) { onChange(config.copy(colorGg = it)) }
+        ExperimentalFilterSlider("GB", config.colorGb, -2f..2f, $colors) { onChange(config.copy(colorGb = it)) }
+        ExperimentalFilterSlider("BR", config.colorBr, -2f..2f, $colors) { onChange(config.copy(colorBr = it)) }
+        ExperimentalFilterSlider("BG", config.colorBg, -2f..2f, $colors) { onChange(config.copy(colorBg = it)) }
+        ExperimentalFilterSlider("BB", config.colorBb, -2f..2f, $colors) { onChange(config.copy(colorBb = it)) }
         Text("Perubahan langsung diterapkan ke preview kamera eMARK yang sama dan tersimpan otomatis.", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
         TextButton(onClick = { onChange(CameraFilterConfig()) }, modifier = Modifier.fillMaxWidth()) {
             Text("Reset ke Asli", color = AccentYellow, fontWeight = FontWeight.Bold)
@@ -3901,13 +3901,39 @@ private fun ExperimentalStudioFilterContent(
 }
 
 @Composable
-private fun ExperimentalFilterSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+private fun ExperimentalFilterSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, gradientColors: List<Color>, onValueChange: (Float) -> Unit) {
+    var previewEnabled by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text(String.format(Locale.US, "%.2f", value), color = AccentYellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(String.format(Locale.US, "%.2f", value), color = AccentYellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (!previewEnabled) "Preview" else if (expanded) "Tutup" else "Expand",
+                    color = AccentYellow,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable {
+                        if (!previewEnabled) previewEnabled = true else expanded = !expanded
+                    }.padding(horizontal = 7.dp, vertical = 4.dp)
+                )
+            }
         }
-        ExperimentalFilterTickSlider(value = value, range = range, onValueChange = onValueChange)
+        if (previewEnabled) {
+            if (!expanded) {
+                Box(
+                    Modifier.fillMaxWidth().height(18.dp).clip(RoundedCornerShape(6.dp))
+                        .background(Brush.horizontalGradient(gradientColors))
+                        .clickable { expanded = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Expand tick", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                ExperimentalFilterTickSlider(value = value, range = range, gradientColors = gradientColors, onValueChange = onValueChange)
+            }
+        }
     }
 }
 
@@ -3915,6 +3941,7 @@ private fun ExperimentalFilterSlider(label: String, value: Float, range: ClosedF
 private fun ExperimentalFilterTickSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
+    gradientColors: List<Color>,
     onValueChange: (Float) -> Unit
 ) {
     val span = (range.endInclusive - range.start).coerceAtLeast(0.0001f)
@@ -3923,18 +3950,14 @@ private fun ExperimentalFilterTickSlider(
     var dragFraction by remember { mutableFloatStateOf(fraction) }
     val latestOnValueChange by rememberUpdatedState(onValueChange)
     val latestRange by rememberUpdatedState(range)
-    LaunchedEffect(fraction) {
-        if (!dragging) dragFraction = fraction
-    }
+    LaunchedEffect(fraction) { if (!dragging) dragFraction = fraction }
     val displayedFraction by animateFloatAsState(
         targetValue = if (dragging) dragFraction else fraction,
         animationSpec = spring(dampingRatio = 0.92f, stiffness = 420f),
         label = "studio_filter_tick_position"
     )
     Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(42.dp)
+        modifier = Modifier.fillMaxWidth().height(42.dp)
             .pointerInput(range) {
                 detectTapGestures { point ->
                     val next = (point.x / size.width).coerceIn(0f, 1f)
@@ -3963,6 +3986,7 @@ private fun ExperimentalFilterTickSlider(
         val firstTick = kotlin.math.floor(centerIndex - size.width / (2f * tickSpacing)).toInt() - 1
         val lastTick = kotlin.math.ceil(centerIndex + size.width / (2f * tickSpacing)).toInt() + 1
         val centerY = size.height * 0.52f
+        val tickBrush = Brush.horizontalGradient(gradientColors, startX = 0f, endX = size.width)
         for (index in firstTick..lastTick) {
             val x = size.width / 2f + (index - centerIndex) * tickSpacing
             if (x < -tickSpacing || x > size.width + tickSpacing) continue
@@ -3972,20 +3996,14 @@ private fun ExperimentalFilterTickSlider(
             val baseHeight = if (major) size.height * 0.72f else size.height * 0.36f
             val tickHeight = baseHeight * (0.82f + proximity * 0.18f)
             drawLine(
-                color = if (center) AccentYellow else if (major) Color.White.copy(alpha = 0.78f) else Color.White.copy(alpha = 0.34f),
+                brush = tickBrush,
                 start = Offset(x, centerY - tickHeight / 2f),
                 end = Offset(x, centerY + tickHeight / 2f),
                 strokeWidth = if (center) 3.2f else if (major) 2.1f else 1.3f,
                 cap = StrokeCap.Round
             )
         }
-        drawLine(
-            color = AccentYellow,
-            start = Offset(size.width / 2f, 1.dp.toPx()),
-            end = Offset(size.width / 2f, size.height - 1.dp.toPx()),
-            strokeWidth = 2.2f,
-            cap = StrokeCap.Round
-        )
+        drawLine(color = Color.White, start = Offset(size.width / 2f, 1.dp.toPx()), end = Offset(size.width / 2f, size.height - 1.dp.toPx()), strokeWidth = 2.2f, cap = StrokeCap.Round)
     }
 }
 
