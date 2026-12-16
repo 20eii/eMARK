@@ -5965,16 +5965,7 @@ private fun LogoStudioScreen(
                                 .background(Color(0xFFF1F3F5))
                                 .clickable {
                                     onUpdateConfig {
-                                        it.copy(
-                                            timeEnabled = false,
-                                            companyEnabled = false,
-                                            nameEnabled = false,
-                                            addressEnabled = false,
-                                            coordEnabled = false,
-                                            weatherEnabled = false,
-                                            altitudeEnabled = false,
-                                            photoCodeEnabled = false
-                                        )
+                                        it.copy(textColorHex = 0xFFFFFFFFL)
                                     }
                                 },
                             contentAlignment = Alignment.Center
@@ -6388,7 +6379,7 @@ private fun processLogoBitmap(
         }
     }
 
-    if (roundedCorners) {
+    // Preserve the true cutout silhouette; rounded-corner masking would clip hair/shoulders.\n    if (roundedCorners && !removeBg) {
         val rounded = Bitmap.createBitmap(working.width, working.height, Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(rounded)
         val mask = Paint(Paint.ANTI_ALIAS_FLAG)
