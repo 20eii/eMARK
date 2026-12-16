@@ -17,6 +17,8 @@ import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.text.SimpleDateFormat
@@ -145,23 +147,27 @@ internal suspend fun burnWatermarkIntoVideo(
         val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(sourceFile)))
             .setEffects(effects)
             .build()
-        suspendCancellableCoroutine<Unit> { continuation ->
-            val transformer = Transformer.Builder(context)
-                .addListener(object : Transformer.Listener {
-                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                        if (continuation.isActive) continuation.resume(Unit)
-                    }
-                    override fun onError(
-                        composition: Composition,
-                        exportResult: ExportResult,
-                        exportException: ExportException
-                    ) {
-                        if (continuation.isActive) continuation.resumeWithException(exportException)
-                    }
-                })
-                .build()
-            continuation.invokeOnCancellation { runCatching { transformer.cancel() } }
-            transformer.start(editedItem, tempOutput.absolutePath)
+        // Transformer must be created and controlled on a Looper-backed thread.
+        // Its encoding/export work remains asynchronous inside Media3.
+        withContext(Dispatchers.Main.immediate) {
+            suspendCancellableCoroutine<Unit> { continuation ->
+                val transformer = Transformer.Builder(context)
+                    .addListener(object : Transformer.Listener {
+                        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                            if (continuation.isActive) continuation.resume(Unit)
+                        }
+                        override fun onError(
+                            composition: Composition,
+                            exportResult: ExportResult,
+                            exportException: ExportException
+                        ) {
+                            if (continuation.isActive) continuation.resumeWithException(exportException)
+                        }
+                    })
+                    .build()
+                continuation.invokeOnCancellation { runCatching { transformer.cancel() } }
+                transformer.start(editedItem, tempOutput.absolutePath)
+            }
         }
         check(tempOutput.isFile && tempOutput.length() > 0L) { "Hasil video watermark kosong" }
         // Keep the original recoverable until the completed export has taken its place.
