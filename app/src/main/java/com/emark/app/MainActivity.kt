@@ -1618,36 +1618,13 @@ private fun CameraFoundationScreen() {
         isCapturingPhoto = true
 
         coroutineScope.launch {
-            var activeRecoveryId: String? = null
-            var activeRecoveryFile: File? = null
             try {
                 // Lokasi memakai data terakhir yang tersimpan; shutter tidak menunggu GPS/geocoder/weather.
                 // Jika belum tersedia, foto tetap diproses dan baris lokasi kosong otomatis dilewati.
                 val configSnapshot = wmConfig
-                val filterSnapshot = cameraFilter
-                val logoSnapshot = processedLogoBitmap
-                val codeSnapshot = generatePhotoCode()
-                previewPhotoCode = codeSnapshot
 
                 val now = Date()
                 val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(now)
-                val recoveryId = "photo_$name"
-                val recoveryFile = withContext(Dispatchers.IO) {
-                    mediaRecovery.begin(
-                        id = recoveryId,
-                        kind = PendingMediaRecovery.Kind.PHOTO,
-                        extension = "jpg",
-                        displayName = "eMARK_$name.jpg",
-                        createdAtMillis = now.time,
-                        metadata = mapOf(
-                            "watermarkEnabled" to configSnapshot.enabled.toString(),
-                            "filterPreset" to filterSnapshot.preset
-                        )
-                    )
-                }
-                activeRecoveryId = recoveryId
-                activeRecoveryFile = recoveryFile
-
                 if (shutterSoundEnabled) {
                     try {
                         mediaActionSound.play(MediaActionSound.SHUTTER_CLICK)
@@ -1656,7 +1633,47 @@ private fun CameraFoundationScreen() {
                 }
                 shutterFlashAlpha = 0.55f
 
-                val tempOutputOptions = ImageCapture.OutputFileOptions.Builder(recoveryFile).build()
+                if (!configSnapshot.enabled && cameraFilter.isOriginal) {
+                    val contentValues = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_$name.jpg")
+                        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
+                        }
+                    }
+                    val outputOptions = ImageCapture.OutputFileOptions.Builder(
+                        context.contentResolver,
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        contentValues
+                    ).build()
+                    capture.takePicture(
+                        outputOptions,
+                        ContextCompat.getMainExecutor(context),
+                        object : ImageCapture.OnImageSavedCallback {
+                            override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                                isCapturingPhoto = false
+                                latestMediaUri = outputFileResults.savedUri
+                                coroutineScope.launch {
+                                    latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
+                                }
+                                showIslandNotice("Foto tersimpan")
+                            }
+                            override fun onError(exception: ImageCaptureException) {
+                                isCapturingPhoto = false
+                                showIslandNotice("Gagal mengambil foto")
+                            }
+                        }
+                    )
+                    return@launch
+                }
+
+                val tempFile = File.createTempFile("emark_raw_$name", ".jpg", context.cacheDir)
+                val tempOutputOptions = ImageCapture.OutputFileOptions.Builder(tempFile).build()
+                val logoSnapshot = processedLogoBitmap
+                val filterSnapshot = cameraFilter
+                val codeSnapshot = generatePhotoCode()
+                previewPhotoCode = codeSnapshot
+
                 capture.takePicture(
                     tempOutputOptions,
                     ContextCompat.getMainExecutor(context),
@@ -1664,41 +1681,13 @@ private fun CameraFoundationScreen() {
                         override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
                             coroutineScope.launch {
                                 try {
-                                    val savedUri = try {
-                                        withContext(Dispatchers.IO) {
-                                            if (configSnapshot.enabled) {
-                                                savePhotoWithWatermarkTemplate(
-                                                    context = context,
-                                                    sourceFile = recoveryFile,
-                                                    displayName = "eMARK_$name.jpg",
-                                                    config = configSnapshot,
-                                                    logoBitmap = logoSnapshot,
-                                                    captureDate = now,
-                                                    photoCode = codeSnapshot,
-                                                    filter = filterSnapshot,
-                                                    mediaRecovery = mediaRecovery,
-                                                    recoveryId = recoveryId
-                                                )
-                                            } else {
-                                                savePhotoWithFilter(
-                                                    context,
-                                                    recoveryFile,
-                                                    "eMARK_$name.jpg",
-                                                    filterSnapshot,
-                                                    mediaRecovery,
-                                                    recoveryId
-                                                )
-                                            }
-                                        }
-                                    } catch (error: Exception) {
-                                        android.util.Log.e("eMARK-Photo", "Pemrosesan foto gagal; menyimpan sumber untuk pemulihan", error)
-                                        null
-                                    } catch (error: OutOfMemoryError) {
-                                        android.util.Log.e("eMARK-Photo", "Memori tidak cukup saat memproses foto; menyimpan sumber untuk pemulihan", error)
-                                        null
+                                    val savedUri = withContext(Dispatchers.IO) {
+                                        try {
+                                            if(configSnapshot.enabled) savePhotoWithWatermarkTemplate(context=context,sourceFile=tempFile,displayName="eMARK_$name.jpg",config=configSnapshot,logoBitmap=logoSnapshot,captureDate=now,photoCode=codeSnapshot,filter=filterSnapshot)
+                                            else savePhotoWithFilter(context,tempFile,"eMARK_$name.jpg",filterSnapshot)
+                                        } finally { tempFile.delete() }
                                     }
                                     if (savedUri != null) {
-                                        withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
                                         latestMediaUri = savedUri
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
                                         showIslandNotice(
@@ -1706,13 +1695,7 @@ private fun CameraFoundationScreen() {
                                             else "Foto tersimpan"
                                         )
                                     } else {
-                                        // Photo recovery is disabled: never expose a raw capture as final media.
-                                        withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
-                                        recoverableMedia = withContext(Dispatchers.IO) { mediaRecovery.listReady() }
-                                        showIslandNotice(
-                                            if (configSnapshot.enabled) "Gagal menerapkan watermark; foto tidak disimpan"
-                                            else "Gagal memproses foto; foto tidak disimpan"
-                                        )
+                                        showIslandNotice("Gagal menyimpan foto watermark")
                                     }
                                 } finally {
                                     isCapturingPhoto = false
@@ -1720,30 +1703,15 @@ private fun CameraFoundationScreen() {
                             }
                         }
                         override fun onError(exception: ImageCaptureException) {
-                            coroutineScope.launch {
-                                withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
-                                isCapturingPhoto = false
-                                showIslandNotice("Gagal mengambil foto")
-                            }
+                            tempFile.delete()
+                            isCapturingPhoto = false
+                            showIslandNotice("Gagal mengambil foto")
                         }
                     }
                 )
             } catch (exception: Exception) {
-                activeRecoveryId?.let { id ->
-                    withContext(Dispatchers.IO) { mediaRecovery.complete(id) }
-                }
-                activeRecoveryFile?.delete()
                 isCapturingPhoto = false
-                android.util.Log.e("eMARK-Photo", "Gagal menyiapkan capture foto", exception)
                 showIslandNotice("Gagal menyiapkan foto: ${exception.localizedMessage ?: "unknown error"}")
-            } catch (error: OutOfMemoryError) {
-                activeRecoveryId?.let { id ->
-                    withContext(Dispatchers.IO) { mediaRecovery.complete(id) }
-                }
-                activeRecoveryFile?.delete()
-                isCapturingPhoto = false
-                android.util.Log.e("eMARK-Photo", "Memori tidak cukup saat menyiapkan capture foto", error)
-                showIslandNotice("Memori tidak cukup untuk mengambil foto")
             }
         }
     }
@@ -6492,9 +6460,7 @@ private fun savePhotoWithWatermarkTemplate(
     logoBitmap: Bitmap?,
     captureDate: Date,
     photoCode: String,
-    filter: CameraFilterConfig = CameraFilterConfig(),
-    mediaRecovery: PendingMediaRecovery,
-    recoveryId: String
+    filter: CameraFilterConfig = CameraFilterConfig()
 ): Uri? {
     val baseBitmap = decodeRotatedBitmap(sourceFile) ?: return null
     val mutableBitmap = if (baseBitmap.isMutable && baseBitmap.config == Bitmap.Config.ARGB_8888) baseBitmap else baseBitmap.copy(Bitmap.Config.ARGB_8888,true).also{baseBitmap.recycle()} ?: return null
@@ -6568,7 +6534,7 @@ private fun savePhotoWithWatermarkTemplate(
         color = android.graphics.Color.argb(210, 255, 255, 255)
         textSize = (shortSide * 0.021f * config.textSizeScale).coerceIn(14f, 58f)
         typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); "MONO" -> Typeface.create("monospace", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }) }
-        color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex.toInt()))
+        color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
         setShadowLayer(4f, 0f, 2f, shadowColor)
     }
 
@@ -6576,7 +6542,7 @@ private fun savePhotoWithWatermarkTemplate(
         color = android.graphics.Color.WHITE
         textSize = (shortSide * 0.026f * config.textSizeScale).coerceIn(16f, 72f)
         typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); "MONO" -> Typeface.create("monospace", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }) }
-        color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex.toInt()))
+        color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
         setShadowLayer(6f, 0f, 2f, shadowColor)
     }
 
@@ -6690,7 +6656,7 @@ private fun savePhotoWithWatermarkTemplate(
             color = android.graphics.Color.WHITE
             textSize = (shortSide * 0.090f * config.textSizeScale).coerceIn(45f, 220f)
             typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif-condensed", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
-            color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex.toInt()))
+            color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
             textScaleX = 0.90f
             setShadowLayer(8f, 0f, 3f, shadowColor)
         }
@@ -6698,7 +6664,7 @@ private fun savePhotoWithWatermarkTemplate(
             color = android.graphics.Color.WHITE
             textSize = (shortSide * 0.032f * config.textSizeScale).coerceIn(18f, 84f)
             typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
-            color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex.toInt()))
+            color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
             setShadowLayer(6f, 0f, 2f, shadowColor)
         }
         val timeFm = timePaint.fontMetrics
@@ -6711,7 +6677,7 @@ private fun savePhotoWithWatermarkTemplate(
         val barTop = cursorBottomY - timeHeight * 0.86f
         val barBottom = cursorBottomY - timeHeight * 0.12f
         val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = argbColor(config.brandColorHex).toArgb()
+            color = Color(config.brandColorHex).toArgb()
             strokeWidth = (shortSide * 0.0065f).coerceAtLeast(5f)
             strokeCap = Paint.Cap.ROUND
         }
@@ -6737,38 +6703,43 @@ private fun savePhotoWithWatermarkTemplate(
         scaledLogo.recycle()
     }
 
-    val processedFile = File(sourceFile.parentFile, "${sourceFile.name}.watermarked.tmp")
-    val backupFile = File(sourceFile.parentFile, "${sourceFile.name}.raw-backup")
+    val contentValues = ContentValues().apply {
+        put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+    }
+
+    val resolver = context.contentResolver
+    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
+    if (uri == null) {
+        filteredBitmap.recycle()
+        return null
+    }
+
     return try {
-        // Never truncate the only captured JPEG while encoding the permanent watermark.
-        java.io.FileOutputStream(processedFile, false).use { output ->
-            if (!filteredBitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)) {
-                throw java.io.IOException("Gagal mengompres foto watermark")
+        val output = resolver.openOutputStream(uri)
+            ?: throw java.io.IOException("Tidak dapat membuka file hasil")
+        val compressed = output.use { out ->
+            filteredBitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+        }
+        if (!compressed) throw java.io.IOException("Gagal mengompres foto")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val doneValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
             }
-            output.fd.sync()
+            if (resolver.update(uri, doneValues, null, null) <= 0) {
+                throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
+            }
         }
-        if (!processedFile.isFile || processedFile.length() <= 0L) {
-            throw java.io.IOException("Hasil foto watermark kosong")
-        }
-        if (backupFile.exists() && !backupFile.delete()) {
-            throw java.io.IOException("Tidak dapat membersihkan cadangan foto")
-        }
-        if (!sourceFile.renameTo(backupFile)) {
-            throw java.io.IOException("Tidak dapat mengamankan foto asli")
-        }
-        if (!processedFile.renameTo(sourceFile)) {
-            backupFile.renameTo(sourceFile)
-            throw java.io.IOException("Tidak dapat memasang hasil watermark")
-        }
-        publishPhotoRecoveryToMediaStore(context, sourceFile, displayName)
+        uri
     } catch (_: Exception) {
-        null
-    } catch (_: OutOfMemoryError) {
+        resolver.delete(uri, null, null)
         null
     } finally {
-        if (!filteredBitmap.isRecycled) filteredBitmap.recycle()
-        if (processedFile.exists()) processedFile.delete()
-        if (backupFile.exists() && !sourceFile.exists()) backupFile.renameTo(sourceFile)
+        filteredBitmap.recycle()
     }
 }
 
