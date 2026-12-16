@@ -4210,6 +4210,7 @@ private fun MiniMapStamp(style: String, showDirection: Boolean, coordinates: Str
         }
     }
     val tile = miniMapTileBitmapState.value
+    val markerFraction = remember(point) { point?.let { miniMapMarkerFraction(it.first, it.second) } ?: Offset(0.5f, 0.5f) }
     val shape = RoundedCornerShape(10.dp)
     Box(modifier
         .then(if (onDrag != null) Modifier.pointerInput(onDrag != null) {
@@ -4228,12 +4229,21 @@ private fun MiniMapStamp(style: String, showDirection: Boolean, coordinates: Str
             Text(if(point==null)"MENUNGGU GPS" else "MEMUAT PETA",color=Color.White.copy(alpha=.82f),fontSize=9.sp,fontWeight=FontWeight.Bold)
         }
         Canvas(Modifier.fillMaxSize()) {
-            val center=Offset(size.width*.5f,size.height*.5f)
+            val center=Offset(size.width*markerFraction.x,size.height*markerFraction.y)
             drawCircle(Color.White,size.minDimension*.085f,center);drawCircle(Color(0xFFE53935),size.minDimension*.06f,center)
             if(showDirection) { val arrow=Path().apply { moveTo(center.x,center.y-size.minDimension*.30f);lineTo(center.x-size.minDimension*.07f,center.y-size.minDimension*.15f);lineTo(center.x+size.minDimension*.07f,center.y-size.minDimension*.15f);close() };drawPath(arrow,Color(0xFFFFD54F)) }
         }
         Text("© OpenStreetMap",color=Color.White,fontSize=6.sp,modifier=Modifier.align(Alignment.BottomEnd).background(Color.Black.copy(alpha=.48f),RoundedCornerShape(topStart=4.dp)).padding(horizontal=4.dp,vertical=2.dp))
     }
+}
+
+private fun miniMapMarkerFraction(latitude: Double, longitude: Double): Offset {
+    val zoom = 16
+    val n = (1 shl zoom).toDouble()
+    val x = ((longitude + 180.0) / 360.0) * n
+    val latRad = Math.toRadians(latitude.coerceIn(-85.0511, 85.0511))
+    val y = ((1.0 - Math.log(Math.tan(latRad) + 1.0 / Math.cos(latRad)) / Math.PI) / 2.0) * n
+    return Offset((x - kotlin.math.floor(x)).toFloat(), (y - kotlin.math.floor(y)).toFloat())
 }
 
 private suspend fun loadOpenStreetMapTile(latitude: Double, longitude: Double): Bitmap? = withContext(Dispatchers.IO) {
@@ -4818,7 +4828,7 @@ private fun WatermarkTemplateEditorOverlay(
                         }
                         Text("Ukuran peta", color = Color(0xFF26364A), fontSize = 13.sp)
                         Slider(value = config.miniMapSize, onValueChange = { v -> onUpdateConfig { it.copy(miniMapSize = v.coerceIn(0.14f, 0.36f)) } }, valueRange = 0.14f..0.36f)
-                        Text("Peta ilustratif offline — bukan lokasi geografis sebenarnya.", color = Color(0xFF78889B), fontSize = 10.sp)
+                        Text("Peta online OpenStreetMap • Seret peta di pratinjau untuk mengatur posisi.", color = Color(0xFF78889B), fontSize = 10.sp)
                     }
                 }
 
@@ -6215,7 +6225,9 @@ private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, bott
         val label=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.WHITE;textSize=side*.075f;textAlign=Paint.Align.CENTER;typeface=Typeface.create("sans-serif",Typeface.BOLD) }
         canvas.drawText("MEMUAT PETA",rect.centerX(),rect.centerY(),label)
     }
-    val cx=rect.centerX();val cy=rect.centerY()
+    val coordinateValues = Regex("[-+]?(?:\\d+\\.?\\d*|\\.\\d+)").findAll(config.coordText).mapNotNull { it.value.toDoubleOrNull() }.toList()
+    val markerFraction = if (coordinateValues.size >= 2 && coordinateValues[0] in -90.0..90.0 && coordinateValues[1] in -180.0..180.0) miniMapMarkerFraction(coordinateValues[0], coordinateValues[1]) else Offset(.5f, .5f)
+    val cx=rect.left+rect.width()*markerFraction.x;val cy=rect.top+rect.height()*markerFraction.y
     val marker=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.WHITE }
     canvas.drawCircle(cx,cy,side*.105f,marker);marker.color=android.graphics.Color.rgb(229,57,53);canvas.drawCircle(cx,cy,side*.075f,marker)
     if(config.miniMapShowDirection) {
