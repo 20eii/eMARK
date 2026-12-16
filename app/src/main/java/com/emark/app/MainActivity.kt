@@ -475,6 +475,8 @@ private data class WatermarkConfig(
     val miniMapStyle: String = "STANDARD",
     val miniMapShowDirection: Boolean = false,
     val miniMapSize: Float = 0.22f,
+    val miniMapOffsetX: Float = 0f,
+    val miniMapOffsetY: Float = 0f,
 )
 
 @ExperimentalCamera2Interop
@@ -4192,7 +4194,8 @@ private fun CanvasGlyph(
 }
 
 @Composable
-private fun MiniMapStamp(style: String, showDirection: Boolean, sizeFraction: Float, coordinates: String, modifier: Modifier = Modifier) {
+private fun MiniMapStamp(style: String, showDirection: Boolean, sizeFraction: Float, coordinates: String, onDrag: ((Offset) -> Unit)? = null, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
     val point = remember(coordinates) {
         Regex("[-+]?(?:\\d+\\.?\\d*|\\.\\d+)").findAll(coordinates).mapNotNull { it.value.toDoubleOrNull() }.toList()
             .takeIf { it.size >= 2 && it[0] in -90.0..90.0 && it[1] in -180.0..180.0 }?.let { it[0] to it[1] }
@@ -4207,7 +4210,14 @@ private fun MiniMapStamp(style: String, showDirection: Boolean, sizeFraction: Fl
     }
     val tile = miniMapTileBitmapState.value
     val shape = RoundedCornerShape(10.dp)
-    Box(modifier.clip(shape).background(Color(0xFF202A35)).border(1.dp, Color.White.copy(alpha=.86f), shape)) {
+    Box(modifier
+        .then(if (onDrag != null) Modifier.pointerInput(onDrag) {
+            detectDragGestures { change, dragAmount ->
+                change.consume()
+                onDrag(Offset(dragAmount.x / density.density, dragAmount.y / density.density))
+            }
+        } else Modifier)
+        .clip(shape).background(Color(0xFF202A35)).border(1.dp, Color.White.copy(alpha=.86f), shape)) {
         if (tile != null) {
             Image(bitmap=tile.asImageBitmap(),contentDescription="Peta online OpenStreetMap",contentScale=ContentScale.Crop,
                 colorFilter=if(style=="DARK") androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
@@ -4241,7 +4251,9 @@ private fun WatermarkStampOverlay(
     logoBitmap: Bitmap?,
     currentTimeMillis: Long,
     photoCode: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    editableMiniMap: Boolean = false,
+    onMiniMapDrag: (Offset) -> Unit = {}
 ) {
     val localeId = remember { Locale("id", "ID") }
     val timeText = remember(currentTimeMillis) {
@@ -4399,8 +4411,15 @@ private fun WatermarkStampOverlay(
             }
 
             if (config.miniMapEnabled) {
-                MiniMapStamp(style=config.miniMapStyle,showDirection=config.miniMapShowDirection,sizeFraction=config.miniMapSize,coordinates=config.coordText,
-                    modifier=Modifier.fillMaxWidth(config.miniMapSize).aspectRatio(1f))
+                MiniMapStamp(
+                    style = config.miniMapStyle,
+                    showDirection = config.miniMapShowDirection,
+                    sizeFraction = config.miniMapSize,
+                    coordinates = config.coordText,
+                    onDrag = if (editableMiniMap) onMiniMapDrag else null,
+                    modifier = Modifier.offset(x = config.miniMapOffsetX.dp, y = config.miniMapOffsetY.dp)
+                        .fillMaxWidth(config.miniMapSize).aspectRatio(1f)
+                )
             }
 
             if (config.photoCodeEnabled) {
@@ -4516,7 +4535,14 @@ private fun WatermarkTemplateEditorOverlay(
                     logoBitmap = processedLogo,
                     currentTimeMillis = currentTimeMillis,
                     photoCode = photoCode,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    editableMiniMap = true,
+                    onMiniMapDrag = { delta ->
+                        onUpdateConfig { it.copy(
+                            miniMapOffsetX = (it.miniMapOffsetX + delta.x).coerceIn(-160f, 160f),
+                            miniMapOffsetY = (it.miniMapOffsetY + delta.y).coerceIn(-160f, 160f)
+                        ) }
+                    }
                 )
             }
         }
@@ -5909,6 +5935,8 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         miniMapStyle = prefs.getString("wm_minimap_style", "STANDARD")?.takeIf { it == "STANDARD" || it == "DARK" } ?: "STANDARD",
         miniMapShowDirection = prefs.getBoolean("wm_minimap_direction", false),
         miniMapSize = prefs.getFloat("wm_minimap_size", 0.22f).coerceIn(0.14f, 0.36f),
+        miniMapOffsetX = prefs.getFloat("wm_minimap_offset_x", 0f).coerceIn(-160f, 160f),
+        miniMapOffsetY = prefs.getFloat("wm_minimap_offset_y", 0f).coerceIn(-160f, 160f),
     )
 }
 
@@ -5946,6 +5974,8 @@ private fun saveWatermarkConfig(prefs: android.content.SharedPreferences, c: Wat
         .putString("wm_minimap_style", c.miniMapStyle)
         .putBoolean("wm_minimap_direction", c.miniMapShowDirection)
         .putFloat("wm_minimap_size", c.miniMapSize)
+        .putFloat("wm_minimap_offset_x", c.miniMapOffsetX)
+        .putFloat("wm_minimap_offset_y", c.miniMapOffsetY)
         .apply()
 }
 
