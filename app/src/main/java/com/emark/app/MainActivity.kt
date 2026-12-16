@@ -30,6 +30,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.media.ExifInterface
 import android.media.MediaActionSound
+import android.media.MediaRecorder
 import android.media.ThumbnailUtils
 import android.net.Uri
 import android.os.Build
@@ -65,6 +66,7 @@ import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.DynamicRange
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
@@ -688,6 +690,11 @@ private fun CameraFoundationScreen() {
             .apply()
     }
     var photo48MpSize by remember { mutableStateOf<Size?>(null) }
+    var availableJpegSizes by remember { mutableStateOf<List<Size>>(emptyList()) }
+    var availablePhotoResolutions by remember { mutableStateOf(listOf("8MP", "12MP")) }
+    var availableVideoResolutions by remember { mutableStateOf(listOf("FHD")) }
+    var availableVideoFpsByResolution by remember { mutableStateOf(mapOf("FHD" to listOf(30))) }
+    var availableCameraFpsRanges by remember { mutableStateOf<List<Range<Int>>>(emptyList()) }
     var photoResolution by remember {
         mutableStateOf(
             cameraPreferences.getString("photo_resolution", "12MP")
@@ -1032,7 +1039,7 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, photoResolution, photo48MpSize, fullPreviewSize, isRecording, videoResolution, videoFps, superSteadyEnabled) {
+    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, photoResolution, photo48MpSize, availableJpegSizes, availableVideoResolutions, fullPreviewSize, isRecording, videoResolution, videoFps, superSteadyEnabled) {
         // FIX P1-10/11: jangan rebind (dan jangan stop recording) di tengah rekaman.
         // Mode/kamera sudah diblokir di UI saat recording, jadi ini jaring pengaman terakhir.
         if (isRecording) return@LaunchedEffect
@@ -1052,11 +1059,18 @@ private fun CameraFoundationScreen() {
 
             try {
                 val cameraProvider = cameraProviderFuture.get()
-                val baseSelector = if (useFrontCamera) {
-                    CameraSelector.DEFAULT_FRONT_CAMERA
-                } else {
-                    CameraSelector.DEFAULT_BACK_CAMERA
-                }
+                val logicalBackSelector = if (!useFrontCamera) cameraProvider.availableCameraInfos.firstNotNullOfOrNull { info ->
+                    runCatching {
+                        val camera2 = Camera2CameraInfo.from(info)
+                        val facing = camera2.getCameraCharacteristic(CameraCharacteristics.LENS_FACING)
+                        val capabilities = camera2.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+                        if (facing == CameraCharacteristics.LENS_FACING_BACK &&
+                            capabilities?.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA) == true
+                        ) Camera2Interop.getCameraSelectorFromCameraId(camera2.cameraId) else null
+                    }.getOrNull()
+                } else null
+                val baseSelector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA
+                    else logicalBackSelector ?: CameraSelector.DEFAULT_BACK_CAMERA
 
                 @Suppress("DEPRECATION")
                 fun bindCamera(selector: CameraSelector): Boolean {
