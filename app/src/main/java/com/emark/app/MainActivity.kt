@@ -1242,14 +1242,41 @@ private fun CameraFoundationScreen() {
                                     .setTargetRotation(targetRotation)
                                     .build()
                                     .also { it.setSurfaceProvider(previewView.surfaceProvider) }
-                                val fallbackGroup = UseCaseGroup.Builder()
-                                    .addUseCase(fallbackPreview)
-                                    .addUseCase(activeVideoCapture)
-                                    .build()
-                                Pair(
-                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, fallbackGroup),
-                                    null
-                                )
+                                val fallbackPair = try {
+                                    val fallbackGroup = UseCaseGroup.Builder()
+                                        .addUseCase(fallbackPreview)
+                                        .addUseCase(activeVideoCapture)
+                                        .build()
+                                    Pair(
+                                        cameraProvider.bindToLifecycle(lifecycleOwner, selector, fallbackGroup),
+                                        null
+                                    )
+                                } catch (fallbackError: Exception) {
+                                    android.util.Log.w(
+                                        "eMARK-CameraX",
+                                        "Fallback video gagal; mencoba preview dan kualitas dasar",
+                                        fallbackError
+                                    )
+                                    cameraProvider.unbindAll()
+                                    val basicRecorder = Recorder.Builder()
+                                        .setQualitySelector(QualitySelector.from(Quality.SD))
+                                        .build()
+                                    activeVideoCapture = VideoCapture.Builder(basicRecorder).build()
+                                    val basicPreview = Preview.Builder()
+                                        .setTargetRotation(targetRotation)
+                                        .build()
+                                        .also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                                    Pair(
+                                        cameraProvider.bindToLifecycle(
+                                            lifecycleOwner,
+                                            selector,
+                                            basicPreview,
+                                            activeVideoCapture
+                                        ),
+                                        null
+                                    )
+                                }
+                                fallbackPair
                             }
                         } else {
                             try {
