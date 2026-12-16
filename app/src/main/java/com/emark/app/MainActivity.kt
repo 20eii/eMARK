@@ -1184,15 +1184,15 @@ private fun CameraFoundationScreen() {
                             else Size(minOf(native48MpSize.width, native48MpSize.height), maxOf(native48MpSize.width, native48MpSize.height))
                         } else when (photoAspectRatio) {
                             "9:16" -> if (photoResolution.startsWith("12")) Size(2268, 4032) else Size(2160, 3840)
-                            "1:1" -> if (photoResolution == "12MP") Size(3024, 3024) else Size(2160, 2160)
-                            "FULL" -> if (photoResolution == "12MP") Size(4032, 3024) else Size(4000, 3000)
-                            else -> if (photoResolution == "12MP") Size(3024, 4032) else Size(2448, 3264)
+                            "1:1" -> if (photoResolution.startsWith("12")) Size(3024, 3024) else Size(2160, 2160)
+                            "FULL" -> if (photoResolution.startsWith("12")) Size(4032, 3024) else Size(4000, 3000)
+                            else -> if (photoResolution.startsWith("12")) Size(3024, 4032) else Size(2448, 3264)
                         }
                         val preferredImageCapture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                             .apply {
                                 // Jangan memaksa ukuran statis jika HAL tidak melaporkan daftar JPEG.
-                                if (selectedJpegSize != null || (photoResolution == "48MP" && native48MpSize != null)) {
+                                if (selectedJpegSize != null || (photoResolution.startsWith("48") && native48MpSize != null)) {
                                     setTargetResolution(targetPhotoSize)
                                 }
                             }
