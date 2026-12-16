@@ -2666,7 +2666,10 @@ private fun CameraFoundationScreen() {
                                 expandVertically(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Bottom) +
                                 scaleIn(initialScale = 0.97f, animationSpec = tween(240, easing = FastOutSlowInEasing)),
                             exit = fadeOut(tween(220, easing = FastOutSlowInEasing)) +
-                                shrinkVertically(tween(260, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Bottom)
+                                slideOutVertically(
+                                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                    targetOffsetY = { fullHeight -> fullHeight }
+                                )
                         ) {
                             val filterName = when (cameraFilter.preset) {
                                 "VIVID" -> "Vivid"
