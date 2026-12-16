@@ -97,6 +97,29 @@ class LmcProfileResolverTest {
     }
 
     @Test
+    fun profileFilteringRequiresRecognizedKeySuffixBoundary() {
+        val imported = listOf(
+            parameter("lib_contrast_key", "main"),
+            parameter("lib_contrast_key_2", "aux1"),
+            parameter("pref_video_mode_2", "ordinary-numbered-setting"),
+            parameter("custom_front", "ordinary-front-setting")
+        )
+
+        assertEquals(
+            listOf("main", "ordinary-numbered-setting", "ordinary-front-setting"),
+            LmcProfileResolver.resolveProfileParameters(imported, LmcCameraProfile.MAIN).map { it.value }
+        )
+        assertEquals(
+            listOf("aux1"),
+            LmcProfileResolver.resolveProfileParameters(imported, LmcCameraProfile.AUX_1).map { it.value }
+        )
+        assertEquals(
+            emptyList<LmcXmlParameter>(),
+            LmcProfileResolver.resolveProfileParameters(imported, LmcCameraProfile.FRONT)
+        )
+    }
+
+    @Test
     fun profileParameterSetDoesNotBorrowMainOrOtherLensWhenMissing() {
         val imported = listOf(
             parameter("lib_contrast_key", "main-value"),
