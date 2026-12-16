@@ -2433,9 +2433,19 @@ private fun CameraFoundationScreen() {
                                                 nightExtensionAvailable==false->showIslandNotice("Mode malam tidak didukung kamera ini")
                                                 else->showIslandNotice("Sedang memeriksa dukungan mode malam") }
                                         }
-                                        Box(Modifier.size(28.dp).clip(CircleShape).clickable(interactionSource=remember{MutableInteractionSource()},indication=ripple(bounded=true)){
+                                        Box(Modifier.size(28.dp).clip(CircleShape).clickable(
+                                            enabled = selectedMode != "VIDEO",
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = ripple(bounded = true)
+                                        ) {
                                             showSettings=false;showFlashPopup=false;showTimerPopup=false;showRatioPopup=true
-                                        },contentAlignment=Alignment.Center){Text(photoAspectRatio,color=AccentYellow,fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,softWrap=false)}
+                                        },contentAlignment=Alignment.Center){
+                                            Text(
+                                                photoAspectRatio,
+                                                color = if (selectedMode == "VIDEO") Color.Gray else AccentYellow,
+                                                fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,softWrap=false
+                                            )
+                                        }
                                         TopCameraIcon("grid",gridEnabled){gridEnabled=!gridEnabled;cameraPreferences.edit().putBoolean("grid_enabled",gridEnabled).apply()}
                                         TopCameraIcon("close",false){showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;cameraControlsExpanded=false}
                                     }
