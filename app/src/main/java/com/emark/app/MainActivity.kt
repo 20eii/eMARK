@@ -3855,6 +3855,14 @@ private fun ExperimentalStudioFilterContent(
     onChange: (CameraFilterConfig) -> Unit
 ) {
     val presets = listOf("ORIGINAL" to "Asli", "VIVID" to "Vivid", "WARM" to "Hangat", "COOL" to "Dingin", "MONO" to "Mono", "FILM" to "Film")
+    val studioGradientColors = when (config.preset) {
+        "WARM" -> listOf(Color(0xFF57402E), Color(0xFFFFB45E), Color(0xFFFFE5B8))
+        "COOL" -> listOf(Color(0xFF243F68), Color(0xFF5DA6D8), Color(0xFFD5F1FF))
+        "VIVID" -> listOf(Color(0xFF493A8F), Color(0xFF28A879), Color(0xFFFFC247))
+        "MONO" -> listOf(Color(0xFF303030), Color(0xFF929292), Color(0xFFECECEC))
+        "FILM" -> listOf(Color(0xFF493B32), Color(0xFFB18B63), Color(0xFFE6CBA4))
+        else -> listOf(Color(0xFF555B64), Color(0xFFB9C0C8), Color(0xFFFFFFFF))
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF35C879)))
@@ -3875,24 +3883,24 @@ private fun ExperimentalStudioFilterContent(
                 }
             }
         }
-        ExperimentalFilterSlider("Intensitas", config.intensity, 0f..1f, $colors) { onChange(config.copy(intensity = it)) }
-        ExperimentalFilterSlider("Suhu", config.warmth, -0.3f..0.3f, $colors) { onChange(config.copy(warmth = it)) }
-        ExperimentalFilterSlider("Warna", config.tint, -0.3f..0.3f, $colors) { onChange(config.copy(tint = it)) }
-        ExperimentalFilterSlider("Kontras", config.contrast, 0.7f..1.4f, $colors) { onChange(config.copy(contrast = it)) }
-        ExperimentalFilterSlider("Saturasi", config.saturation, 0f..1.8f, $colors) { onChange(config.copy(saturation = it)) }
-        ExperimentalFilterSlider("Merah (RGB)", config.redGain, 0.5f..1.5f, $colors) { onChange(config.copy(redGain = it)) }
-        ExperimentalFilterSlider("Hijau (RGB)", config.greenGain, 0.5f..1.5f, $colors) { onChange(config.copy(greenGain = it)) }
-        ExperimentalFilterSlider("Biru (RGB)", config.blueGain, 0.5f..1.5f, $colors) { onChange(config.copy(blueGain = it)) }
+        ExperimentalFilterSlider("Intensitas", config.intensity, 0f..1f, studioGradientColors) { onChange(config.copy(intensity = it)) }
+        ExperimentalFilterSlider("Suhu", config.warmth, -0.3f..0.3f, studioGradientColors) { onChange(config.copy(warmth = it)) }
+        ExperimentalFilterSlider("Warna", config.tint, -0.3f..0.3f, studioGradientColors) { onChange(config.copy(tint = it)) }
+        ExperimentalFilterSlider("Kontras", config.contrast, 0.7f..1.4f, studioGradientColors) { onChange(config.copy(contrast = it)) }
+        ExperimentalFilterSlider("Saturasi", config.saturation, 0f..1.8f, studioGradientColors) { onChange(config.copy(saturation = it)) }
+        ExperimentalFilterSlider("Merah (RGB)", config.redGain, 0.5f..1.5f, studioGradientColors) { onChange(config.copy(redGain = it)) }
+        ExperimentalFilterSlider("Hijau (RGB)", config.greenGain, 0.5f..1.5f, studioGradientColors) { onChange(config.copy(greenGain = it)) }
+        ExperimentalFilterSlider("Biru (RGB)", config.blueGain, 0.5f..1.5f, studioGradientColors) { onChange(config.copy(blueGain = it)) }
         Text("Color Transform 3×3 • Profil kamera _0", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        ExperimentalFilterSlider("RR", config.colorRr, -2f..2f, $colors) { onChange(config.copy(colorRr = it)) }
-        ExperimentalFilterSlider("RG", config.colorRg, -2f..2f, $colors) { onChange(config.copy(colorRg = it)) }
-        ExperimentalFilterSlider("RB", config.colorRb, -2f..2f, $colors) { onChange(config.copy(colorRb = it)) }
-        ExperimentalFilterSlider("GR", config.colorGr, -2f..2f, $colors) { onChange(config.copy(colorGr = it)) }
-        ExperimentalFilterSlider("GG", config.colorGg, -2f..2f, $colors) { onChange(config.copy(colorGg = it)) }
-        ExperimentalFilterSlider("GB", config.colorGb, -2f..2f, $colors) { onChange(config.copy(colorGb = it)) }
-        ExperimentalFilterSlider("BR", config.colorBr, -2f..2f, $colors) { onChange(config.copy(colorBr = it)) }
-        ExperimentalFilterSlider("BG", config.colorBg, -2f..2f, $colors) { onChange(config.copy(colorBg = it)) }
-        ExperimentalFilterSlider("BB", config.colorBb, -2f..2f, $colors) { onChange(config.copy(colorBb = it)) }
+        ExperimentalFilterSlider("RR", config.colorRr, -2f..2f, studioGradientColors) { onChange(config.copy(colorRr = it)) }
+        ExperimentalFilterSlider("RG", config.colorRg, -2f..2f, studioGradientColors) { onChange(config.copy(colorRg = it)) }
+        ExperimentalFilterSlider("RB", config.colorRb, -2f..2f, studioGradientColors) { onChange(config.copy(colorRb = it)) }
+        ExperimentalFilterSlider("GR", config.colorGr, -2f..2f, studioGradientColors) { onChange(config.copy(colorGr = it)) }
+        ExperimentalFilterSlider("GG", config.colorGg, -2f..2f, studioGradientColors) { onChange(config.copy(colorGg = it)) }
+        ExperimentalFilterSlider("GB", config.colorGb, -2f..2f, studioGradientColors) { onChange(config.copy(colorGb = it)) }
+        ExperimentalFilterSlider("BR", config.colorBr, -2f..2f, studioGradientColors) { onChange(config.copy(colorBr = it)) }
+        ExperimentalFilterSlider("BG", config.colorBg, -2f..2f, studioGradientColors) { onChange(config.copy(colorBg = it)) }
+        ExperimentalFilterSlider("BB", config.colorBb, -2f..2f, studioGradientColors) { onChange(config.copy(colorBb = it)) }
         Text("Perubahan langsung diterapkan ke preview kamera eMARK yang sama dan tersimpan otomatis.", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
         TextButton(onClick = { onChange(CameraFilterConfig()) }, modifier = Modifier.fillMaxWidth()) {
             Text("Reset ke Asli", color = AccentYellow, fontWeight = FontWeight.Bold)
