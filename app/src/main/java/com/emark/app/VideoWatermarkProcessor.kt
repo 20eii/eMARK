@@ -59,81 +59,204 @@ internal suspend fun burnWatermarkIntoVideo(
         height = height.coerceIn(320, 3840)
         val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
-        val scale = width / 1080f
-        val marginX = width * 0.045f
-        val marginY = height * 0.045f
+        // Match the Compose photo stamp's 16dp/18dp inset and typography.
+        // A 400dp camera preview is used as the reference width, then scaled to
+        // the encoded video frame so portrait and landscape recordings stay proportional.
+        val densityScale = width / 400f
+        val insetX = 16f * densityScale
+        val insetY = 18f * densityScale
+        val textScale = config.textSizeScale.coerceIn(0.7f, 1.6f)
         val fontFamily = when (config.textFont) {
-            "SERIF" -> "serif"
-            "MONO" -> "monospace"
-            else -> "sans-serif"
+            "SERIF" -> Typeface.SERIF
+            "MONO" -> Typeface.MONOSPACE
+            else -> Typeface.SANS_SERIF
         }
-        val typeface = Typeface.create(fontFamily, if (config.textWeight == "NORMAL") Typeface.NORMAL else Typeface.BOLD)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = (config.textColorHex and 0xFFFFFFFFL).toInt()
-            textSize = 27f * scale * config.textSizeScale.coerceIn(0.7f, 1.6f)
+        val typeStyle = when (config.textWeight) {
+            "NORMAL" -> Typeface.NORMAL
+            "ITALIC" -> Typeface.ITALIC
+            else -> Typeface.BOLD
+        }
+        val typeface = Typeface.create(fontFamily, typeStyle)
+        val textColor = (config.textColorHex and 0xFFFFFFFFL).toInt()
+        val brandColor = (config.brandColorHex and 0xFFFFFFFFL).toInt()
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textColor
             this.typeface = typeface
-            setShadowLayer(4f * scale, 0f, 2f * scale, android.graphics.Color.BLACK)
+            setShadowLayer(6f * densityScale, 0f, 2f * densityScale, android.graphics.Color.argb(166, 0, 0, 0))
         }
-        val lines = mutableListOf<String>()
-        if (config.companyEnabled && config.companyText.isNotBlank()) lines += config.companyText
-        if (config.nameEnabled && config.nameText.isNotBlank()) lines += config.nameText
-        if (config.timeEnabled) {
-            lines += SimpleDateFormat("HH:mm  •  dd MMMM yyyy", Locale("id", "ID")).format(captureDate)
+        fun caseText(value: String): String = when (config.textCase) {
+            "UPPER" -> value.uppercase(Locale.ROOT)
+            "LOWER" -> value.lowercase(Locale.ROOT)
+            else -> value
         }
-        if (config.addressEnabled && config.addressText.isNotBlank()) lines += config.addressText
-        if (config.coordEnabled && config.coordText.isNotBlank()) lines += "Koordinat: " + config.coordText
-        if (config.weatherEnabled && config.weatherText.isNotBlank()) lines += config.weatherText
-        if (config.altitudeEnabled && config.altitudeText.isNotBlank()) lines += "Alt: " + config.altitudeText
-        if (config.photoCodeEnabled) lines += "Kode Foto: " + photoCode
-        val displayLines = lines.map { line ->
-            when (config.textCase) {
-                "UPPER" -> line.uppercase(Locale.ROOT)
-                "LOWER" -> line.lowercase(Locale.ROOT)
-                else -> line
-            }
+        fun drawTextLine(value: String, x: Float, baseline: Float, sizeDp: Float, alpha: Int = 255, maxWidth: Float = width * 0.78f) {
+            if (value.isBlank()) return
+            textPaint.textSize = sizeDp * densityScale * textScale
+            textPaint.alpha = alpha
+            var visible = caseText(value)
+            while (visible.length > 4 && textPaint.measureText(visible) > maxWidth) visible = visible.dropLast(1)
+            if (visible != caseText(value)) visible += "…"
+            canvas.drawText(visible, x, baseline, textPaint)
         }
-        val lineHeight = paint.textSize * 1.34f
-        var y = height - marginY - (displayLines.size.coerceAtLeast(1) - 1) * lineHeight
-        val accent = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = (config.brandColorHex and 0xFFFFFFFFL).toInt()
-            strokeWidth = 5f * scale
-            strokeCap = Paint.Cap.ROUND
-        }
-        if (displayLines.isNotEmpty()) {
-            canvas.drawLine(marginX, y - lineHeight * 0.85f, marginX, height - marginY, accent)
-            displayLines.forEach { line ->
-                var clipped = line
-                val maxWidth = width * 0.72f
-                while (clipped.length > 4 && paint.measureText(clipped) > maxWidth) clipped = clipped.dropLast(1)
-                if (clipped != line) clipped += "…"
-                canvas.drawText(clipped, marginX + 14f * scale, y, paint)
-                y += lineHeight
-            }
-        }
-        if (config.logoEnabled && logoBitmap != null && !logoBitmap.isRecycled) {
-            val maxW = width * 0.16f * config.logoScale.coerceIn(0.5f, 1.8f)
-            val maxH = height * 0.12f * config.logoScale.coerceIn(0.5f, 1.8f)
-            val factor = min(maxW / logoBitmap.width, maxH / logoBitmap.height)
-            val logo = Bitmap.createScaledBitmap(
-                logoBitmap,
-                (logoBitmap.width * factor).roundToInt().coerceAtLeast(1),
-                (logoBitmap.height * factor).roundToInt().coerceAtLeast(1),
-                true
+
+        // Mini map mirrors MiniMapStamp's standard/satellite visual treatment.
+        if (config.miniMapEnabled) {
+            val mapSize = (width - insetX * 2f) * config.miniMapSize.coerceIn(0.14f, 0.36f)
+            val left = width - insetX - mapSize
+            val top = insetY
+            val right = left + mapSize
+            val bottom = top + mapSize
+            val satellite = config.miniMapStyle == "SATELLITE"
+            val mapPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+            mapPaint.color = if (satellite) 0xFF465348.toInt() else 0xFFE4E8DC.toInt()
+            canvas.drawRoundRect(left, top, right, bottom, 12f * densityScale, 12f * densityScale, mapPaint)
+            mapPaint.color = if (satellite) 0xFF68765A.toInt() else 0xFFB9D1A5.toInt()
+            canvas.drawRect(left + mapSize*.05f, top + mapSize*.08f, left + mapSize*.35f, top + mapSize*.30f, mapPaint)
+            mapPaint.color = if (satellite) 0xFF354B3A.toInt() else 0xFFC4D7B1.toInt()
+            canvas.drawRect(left + mapSize*.66f, top + mapSize*.64f, left + mapSize*.91f, top + mapSize*.89f, mapPaint)
+            val road = if (satellite) 0xFFD0C6A8.toInt() else 0xFFFAFAF4.toInt()
+            val edge = if (satellite) 0xFF343B35.toInt() else 0xFFB8BEB5.toInt()
+            val roadPaths = listOf(
+                floatArrayOf(-.1f,.30f,.38f,.44f,.62f,.38f,1.1f,.62f),
+                floatArrayOf(.24f,-.1f,.42f,.32f,.52f,.70f,.40f,1.1f),
+                floatArrayOf(.78f,-.1f,.68f,.36f,.82f,.68f,1.1f,.86f)
             )
+            roadPaths.forEach { points ->
+                val path = android.graphics.Path().apply {
+                    moveTo(left + points[0]*mapSize, top + points[1]*mapSize)
+                    for (p in 2 until points.size step 2) lineTo(left + points[p]*mapSize, top + points[p+1]*mapSize)
+                }
+                mapPaint.style = Paint.Style.STROKE
+                mapPaint.strokeCap = Paint.Cap.ROUND
+                mapPaint.strokeJoin = Paint.Join.ROUND
+                mapPaint.color = edge
+                mapPaint.strokeWidth = mapSize*.105f
+                canvas.drawPath(path, mapPaint)
+                mapPaint.color = road
+                mapPaint.strokeWidth = mapSize*.072f
+                canvas.drawPath(path, mapPaint)
+            }
+            mapPaint.style = Paint.Style.FILL
+            val cx = left + mapSize*.52f
+            val cy = top + mapSize*.50f
+            mapPaint.color = android.graphics.Color.WHITE
+            canvas.drawCircle(cx, cy, mapSize*.105f, mapPaint)
+            mapPaint.color = 0xFFE53935.toInt()
+            canvas.drawCircle(cx, cy, mapSize*.075f, mapPaint)
+            if (config.miniMapShowDirection) {
+                val arrow = android.graphics.Path().apply {
+                    moveTo(cx, cy-mapSize*.31f)
+                    lineTo(cx-mapSize*.075f, cy-mapSize*.16f)
+                    lineTo(cx+mapSize*.075f, cy-mapSize*.16f)
+                    close()
+                }
+                mapPaint.color = 0xFFFFD54F.toInt()
+                canvas.drawPath(arrow, mapPaint)
+            }
+            mapPaint.style = Paint.Style.STROKE
+            mapPaint.color = android.graphics.Color.argb(204, 255, 255, 255)
+            mapPaint.strokeWidth = densityScale
+            canvas.drawRoundRect(left, top, right, bottom, 12f*densityScale, 12f*densityScale, mapPaint)
+            mapPaint.style = Paint.Style.FILL
+        }
+
+        // Logo placement and dimensions follow the photo stamp's 92dp x 54dp limits.
+        if (config.logoEnabled && logoBitmap != null && !logoBitmap.isRecycled && logoBitmap.width > 0 && logoBitmap.height > 0) {
+            val maxW = 92f * densityScale * config.logoScale.coerceIn(0.5f, 1.8f)
+            val maxH = 54f * densityScale * config.logoScale.coerceIn(0.5f, 1.8f)
+            val factor = min(maxW / logoBitmap.width, maxH / logoBitmap.height)
+            val logo = Bitmap.createScaledBitmap(logoBitmap,
+                (logoBitmap.width * factor).roundToInt().coerceAtLeast(1),
+                (logoBitmap.height * factor).roundToInt().coerceAtLeast(1), true)
             val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                 alpha = (255f * config.logoAlpha.coerceIn(0.25f, 1f)).roundToInt()
             }
-            val logoX = when (config.logoPosition) {
-                "TOP_RIGHT" -> width - marginX - logo.width
+            val x = when (config.logoPosition) {
+                "TOP_RIGHT" -> width - insetX - logo.width
                 "CENTER" -> (width - logo.width) / 2f
-                else -> marginX
+                else -> insetX
             }
-            val logoY = if (config.logoPosition == "FOLLOW") {
-                (y - lineHeight * displayLines.size - logo.height - 8f * scale).coerceAtLeast(marginY)
-            } else marginY
-            canvas.drawBitmap(logo, logoX, logoY, logoPaint)
-            if (!logo.isRecycled) logo.recycle()
+            val y = when (config.logoPosition) {
+                "FOLLOW" -> height - insetY - logo.height - (if (config.timeEnabled) 58f else 0f) * densityScale
+                "CENTER" -> (height - logo.height) / 2f
+                else -> insetY
+            }
+            canvas.drawBitmap(logo, x, y.coerceAtLeast(insetY), logoPaint)
+            logo.recycle()
         }
+
+        // Recreate the photo stamp's bottom-left information stack and time/date block.
+        val infoLines = mutableListOf<Pair<String, Pair<Float, Int>>>()
+        if (config.companyEnabled && config.companyText.isNotBlank()) infoLines += config.companyText to (13f to 255)
+        if (config.nameEnabled && config.nameText.isNotBlank()) infoLines += config.nameText to (12f to 242)
+        if (config.addressEnabled && config.addressText.isNotBlank()) infoLines += config.addressText to (11f to 255)
+        if (config.coordEnabled && config.coordText.isNotBlank()) infoLines += "Koordinat: ${config.coordText}" to (10f to 235)
+        if (config.weatherEnabled && config.weatherText.isNotBlank()) infoLines += config.weatherText to (10f to 235)
+        if (config.altitudeEnabled && config.altitudeText.isNotBlank()) infoLines += "Alt: ${config.altitudeText}" to (10f to 235)
+        val codeLine = config.photoCodeEnabled
+        val infoHeight = infoLines.sumOf { (it.second.first * 1.42f * densityScale * textScale).toDouble() }.toFloat()
+        val codeHeight = if (codeLine) 19f * densityScale * textScale else 0f
+        val timeHeight = if (config.timeEnabled) 42f * densityScale * textScale else 0f
+        var baseline = height - insetY - infoHeight - codeHeight - timeHeight
+        val left = insetX
+        if (config.timeEnabled) {
+            val time = caseText(SimpleDateFormat("HH:mm", Locale("id", "ID")).format(captureDate))
+            val date = caseText(SimpleDateFormat("dd MMMM yyyy", Locale("id", "ID")).format(captureDate))
+            val day = caseText(SimpleDateFormat("EEEE", Locale("id", "ID")).format(captureDate))
+            textPaint.textSize = 36f * densityScale * textScale
+            textPaint.alpha = 255
+            canvas.drawText(time, left, baseline + 31f*densityScale*textScale, textPaint)
+            val timeWidth = textPaint.measureText(time)
+            val dividerX = left + timeWidth + 10f*densityScale
+            val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = brandColor
+                strokeWidth = 2.5f*densityScale
+                strokeCap = Paint.Cap.ROUND
+            }
+            canvas.drawLine(dividerX, baseline + 2f*densityScale, dividerX, baseline + 36f*densityScale, dividerPaint)
+            drawTextLine(date, dividerX + 10f*densityScale, baseline + 15f*densityScale, 13f)
+            drawTextLine(day, dividerX + 10f*densityScale, baseline + 32f*densityScale, 13f)
+            baseline += 48f*densityScale*textScale
+        }
+        infoLines.forEach { (value, style) ->
+            baseline += style.first * densityScale * textScale * 1.12f
+            drawTextLine(value, left, baseline, style.first, style.second,
+                if (value == config.addressText) width*.78f else width*.90f)
+        }
+        if (codeLine) {
+            baseline += 5f*densityScale
+            val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb(71, 255, 255, 255)
+                strokeWidth = densityScale
+            }
+            canvas.drawLine(left, baseline, left + width*.39f, baseline, rulePaint)
+            baseline += 14f*densityScale*textScale
+            val shieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb(217, android.graphics.Color.red(textColor), android.graphics.Color.green(textColor), android.graphics.Color.blue(textColor))
+                style = Paint.Style.STROKE
+                strokeWidth = 1.2f*densityScale
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            }
+            val shield = android.graphics.Path().apply {
+                moveTo(left+5.5f*densityScale, baseline-11f*densityScale)
+                lineTo(left+9.9f*densityScale, baseline-9f*densityScale)
+                lineTo(left+9.9f*densityScale, baseline-5f*densityScale)
+                quadTo(left+9.9f*densityScale, baseline-1.8f*densityScale, left+5.5f*densityScale, baseline)
+                quadTo(left+1.1f*densityScale, baseline-1.8f*densityScale, left+1.1f*densityScale, baseline-5f*densityScale)
+                lineTo(left+1.1f*densityScale, baseline-9f*densityScale)
+                close()
+            }
+            canvas.drawPath(shield, shieldPaint)
+            val check = android.graphics.Path().apply {
+                moveTo(left+3.3f*densityScale, baseline-5.4f*densityScale)
+                lineTo(left+5f*densityScale, baseline-3.8f*densityScale)
+                lineTo(left+7.9f*densityScale, baseline-7f*densityScale)
+            }
+            canvas.drawPath(check, shieldPaint)
+            drawTextLine("Kode Foto: $photoCode", left+16f*densityScale, baseline, 10f, 217, width*.88f)
+        }
+
         output
     } finally {
         runCatching { metadata.release() }
