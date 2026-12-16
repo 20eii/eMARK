@@ -1283,17 +1283,25 @@ private fun CameraFoundationScreen() {
                         val jpegSizes = runCatching { streamMap?.getOutputSizes(ImageFormat.JPEG)?.toList().orEmpty() }
                             .getOrDefault(emptyList())
                         availableJpegSizes = jpegSizes.distinct().sortedBy { it.width.toLong() * it.height }
+                        // Pertahankan resolusi sensor dengan presisi dua desimal.
+                        // Pembulatan ke integer sebelumnya menyatukan, misalnya, dua
+                        // ukuran JPEG berbeda menjadi satu pilihan "8MP" atau "12MP".
                         val photoOptions = jpegSizes
-                            .map { ((it.width.toLong() * it.height) / 1_000_000.0).roundToInt() }
-                            .filter { it >= 1 }
                             .distinct()
-                            .sorted()
-                            .map { "${it}MP" }
+                            .map { size ->
+                                String.format(
+                                    Locale.US,
+                                    "%.2fMP",
+                                    size.width.toDouble() * size.height.toDouble() / 1_000_000.0
+                                )
+                            }
+                            .distinct()
+                            .sortedBy { it.removeSuffix("MP").toDoubleOrNull() ?: 0.0 }
                         availablePhotoResolutions = photoOptions
                         if (photoOptions.isNotEmpty() && photoResolution !in photoOptions) {
-                            val currentMp = photoResolution.removeSuffix("MP").toIntOrNull() ?: 12
+                            val currentMp = photoResolution.removeSuffix("MP").toDoubleOrNull() ?: 12.0
                             photoResolution = photoOptions.minByOrNull {
-                                kotlin.math.abs((it.removeSuffix("MP").toIntOrNull() ?: 0) - currentMp)
+                                kotlin.math.abs((it.removeSuffix("MP").toDoubleOrNull() ?: 0.0) - currentMp)
                             } ?: photoOptions.last()
                             cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
                         }
