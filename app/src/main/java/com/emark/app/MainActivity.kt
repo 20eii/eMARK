@@ -456,7 +456,7 @@ private data class TextTickerConfig(
     val size: Int = 13
 )
 
-private data class WatermarkConfig(
+internal data class WatermarkConfig(
     val enabled: Boolean = true,
     val logoEnabled: Boolean = true,
     val logoPosition: String = "FOLLOW", // FOLLOW, TOP_LEFT, TOP_RIGHT, CENTER
