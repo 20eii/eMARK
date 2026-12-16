@@ -1175,7 +1175,12 @@ private fun CameraFoundationScreen() {
                         }
                         val preferredImageCapture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                            .setTargetResolution(targetPhotoSize)
+                            .apply {
+                                // Jangan memaksa ukuran statis jika HAL tidak melaporkan daftar JPEG.
+                                if (selectedJpegSize != null || (photoResolution == "48MP" && native48MpSize != null)) {
+                                    setTargetResolution(targetPhotoSize)
+                                }
+                            }
                             .setFlashMode(
                                 when (flashMode) {
                                     "ON" -> ImageCapture.FLASH_MODE_ON
@@ -1333,7 +1338,7 @@ private fun CameraFoundationScreen() {
                             val frameLimit = matchingSizes.mapNotNull { size ->
                                 runCatching { streamMap?.getOutputMinFrameDuration(MediaRecorder::class.java, size) ?: 0L }.getOrNull()
                             }.filter { it > 0L }.minOrNull()?.let { (1_000_000_000L / it).toInt() }
-                            listOf(24, 25, 30, 48, 50, 60).filter { fps ->
+                            if (matchingSizes.isEmpty()) emptyList() else listOf(24, 25, 30, 48, 50, 60).filter { fps ->
                                 (frameLimit == null || fps <= frameLimit) &&
                                     availableCameraFpsRanges.any { fps in it.lower..it.upper }
                             }
