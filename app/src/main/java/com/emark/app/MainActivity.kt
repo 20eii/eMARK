@@ -739,19 +739,43 @@ private fun CameraFoundationScreen() {
     var rawLogoBitmap by remember {
         mutableStateOf(loadSavedWatermarkLogo(context) ?: generateDefaultTextLogoBitmap())
     }
-    val processedLogoBitmap = remember(
+    // Logo processing can allocate several full-size bitmaps. Keep that work off
+    // the Compose/UI thread and fail closed if a damaged or oversized bitmap cannot
+    // be processed, rather than taking down the camera/editor screen.
+    val processedLogoBitmap by androidx.compose.runtime.produceState<Bitmap?>(
+        initialValue = null,
         rawLogoBitmap,
         wmConfig.logoRemoveBg,
         wmConfig.logoOutline,
         wmConfig.logoRounded
     ) {
-        rawLogoBitmap?.let {
-            processLogoBitmap(
-                source = it,
-                removeBg = wmConfig.logoRemoveBg,
-                addOutline = wmConfig.logoOutline,
-                roundedCorners = wmConfig.logoRounded
-            )
+        val source = rawLogoBitmap
+        value = if (source == null || source.isRecycled || source.width <= 0 || source.height <= 0) {
+            null
+        } else {
+            withContext(Dispatchers.Default) {
+                try {
+                    processLogoBitmap(
+                        source = source,
+                        removeBg = wmConfig.logoRemoveBg,
+                        addOutline = wmConfig.logoOutline,
+                        roundedCorners = wmConfig.logoRounded
+                    )
+                } catch (error: OutOfMemoryError) {
+                    android.util.Log.e("eMARK-Watermark", "Memori tidak cukup untuk memproses logo watermark", error)
+                    null
+                } catch (error: Exception) {
+                    android.util.Log.e("eMARK-Watermark", "Gagal memproses logo watermark", error)
+                    null
+                }
+            }
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(processedLogoBitmap, rawLogoBitmap) {
+        onDispose {
+            processedLogoBitmap?.let { bitmap ->
+                if (bitmap !== rawLogoBitmap && !bitmap.isRecycled) bitmap.recycle()
+            }
         }
     }
 
