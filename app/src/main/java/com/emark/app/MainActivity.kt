@@ -1672,32 +1672,44 @@ private fun CameraFoundationScreen() {
                         override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
                             coroutineScope.launch {
                                 try {
-                                    val savedUri = withContext(Dispatchers.IO) {
-                                        if (configSnapshot.enabled) {
-                                            savePhotoWithWatermarkTemplate(
-                                                context = context,
-                                                sourceFile = recoveryFile,
-                                                displayName = "eMARK_$name.jpg",
-                                                config = configSnapshot,
-                                                logoBitmap = logoSnapshot,
-                                                captureDate = now,
-                                                photoCode = codeSnapshot,
-                                                filter = filterSnapshot,
-                                                mediaRecovery = mediaRecovery,
-                                                recoveryId = recoveryId
-                                            )
-                                        } else {
-                                            savePhotoWithFilter(
-                                                context,
-                                                recoveryFile,
-                                                "eMARK_$name.jpg",
-                                                filterSnapshot,
-                                                mediaRecovery,
-                                                recoveryId
-                                            )
+                                    val savedUri = try {
+                                        withContext(Dispatchers.IO) {
+                                            if (configSnapshot.enabled) {
+                                                savePhotoWithWatermarkTemplate(
+                                                    context = context,
+                                                    sourceFile = recoveryFile,
+                                                    displayName = "eMARK_$name.jpg",
+                                                    config = configSnapshot,
+                                                    logoBitmap = logoSnapshot,
+                                                    captureDate = now,
+                                                    photoCode = codeSnapshot,
+                                                    filter = filterSnapshot,
+                                                    mediaRecovery = mediaRecovery,
+                                                    recoveryId = recoveryId
+                                                )
+                                            } else {
+                                                savePhotoWithFilter(
+                                                    context,
+                                                    recoveryFile,
+                                                    "eMARK_$name.jpg",
+                                                    filterSnapshot,
+                                                    mediaRecovery,
+                                                    recoveryId
+                                                )
+                                            }
                                         }
+                                    } catch (error: Exception) {
+                                        android.util.Log.e("eMARK-Photo", "Pemrosesan foto gagal; menyimpan sumber untuk pemulihan", error)
+                                        null
+                                    } catch (error: OutOfMemoryError) {
+                                        android.util.Log.e("eMARK-Photo", "Memori tidak cukup saat memproses foto; menyimpan sumber untuk pemulihan", error)
+                                        null
                                     }
                                     val readyForRecovery = withContext(Dispatchers.IO) {
+                                        // ImageCapture has completed, so the original JPEG is valid.
+                                        // If watermark/filter processing fails, keep that JPEG recoverable
+                                        // instead of deleting the only captured copy.
+                                        if (savedUri == null) mediaRecovery.markReady(recoveryId)
                                         mediaRecovery.listReady().any { it.id == recoveryId }
                                     }
                                     if (savedUri != null) {
@@ -1738,7 +1750,16 @@ private fun CameraFoundationScreen() {
                 }
                 activeRecoveryFile?.delete()
                 isCapturingPhoto = false
+                android.util.Log.e("eMARK-Photo", "Gagal menyiapkan capture foto", exception)
                 showIslandNotice("Gagal menyiapkan foto: ${exception.localizedMessage ?: "unknown error"}")
+            } catch (error: OutOfMemoryError) {
+                activeRecoveryId?.let { id ->
+                    withContext(Dispatchers.IO) { mediaRecovery.complete(id) }
+                }
+                activeRecoveryFile?.delete()
+                isCapturingPhoto = false
+                android.util.Log.e("eMARK-Photo", "Memori tidak cukup saat menyiapkan capture foto", error)
+                showIslandNotice("Memori tidak cukup untuk mengambil foto")
             }
         }
     }
