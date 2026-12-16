@@ -1149,13 +1149,13 @@ private fun CameraFoundationScreen() {
                         // Sebelumnya 9:16 pakai Size landscape 4032x2268 -> hasil keputar/stretch.
                         val native48MpSize = photo48MpSize
                         val requestedMp = photoResolution.removeSuffix("MP").toDoubleOrNull() ?: 12.0
-                        val selectedJpegSize = availableJpegSizes.minByOrNull { size: Size ->
-                            val mp = size.width.toDouble() * size.height / 1_000_000.0
-                            val aspect = size.width.toFloat() / size.height.toFloat()
-                            val orientationPenalty = when (photoAspectRatio) {
-                                "9:16", "3:4" -> if (size.width > size.height) 0.35 else 0f
-                                "1:1" -> kotlin.math.abs(aspect - 1f)
-                                else -> 0f
+                        val selectedJpegSize = availableJpegSizes.minByOrNull { size: android.util.Size ->
+                            val mp = size.width.toDouble() * size.height.toDouble() / 1_000_000.0
+                            val aspect = size.width.toDouble() / size.height.toDouble()
+                            val orientationPenalty: Double = when (photoAspectRatio) {
+                                "9:16", "3:4" -> if (size.width > size.height) 0.35 else 0.0
+                                "1:1" -> kotlin.math.abs(aspect - 1.0)
+                                else -> 0.0
                             }
                             kotlin.math.abs(mp - requestedMp) + orientationPenalty * 8.0
                         }
