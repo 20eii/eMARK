@@ -130,6 +130,7 @@ internal object LmcXmlArchive {
      * Removes only artifacts that cannot represent a committed archive.
      * A valid archive is the matching XML + JSON pair; unrelated files are left untouched.
      */
+    @Synchronized
     internal fun cleanupIncompleteArchives(directory: File) {
         val files = directory.listFiles() ?: return
         val archiveName = Regex("""lmc_[0-9]+_[a-fA-F0-9]+\.(xml|json)(\.tmp)?""")
