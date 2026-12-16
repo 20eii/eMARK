@@ -485,6 +485,8 @@ private data class WatermarkConfig(
     val miniMapSize: Float = 0.22f,
     val miniMapOffsetX: Float = 0f,
     val miniMapOffsetY: Float = 0f,
+    val globalOffsetX: Float = 0f,
+    val globalOffsetY: Float = 0f,
 )
 
 @ExperimentalCamera2Interop
@@ -4546,7 +4548,9 @@ private fun WatermarkStampOverlay(
     photoCode: String,
     modifier: Modifier = Modifier,
     editableMiniMap: Boolean = false,
-    onMiniMapDrag: (Offset) -> Unit = {}
+    onMiniMapDrag: (Offset) -> Unit = {},
+    editableGroup: Boolean = false,
+    onGroupDrag: (Offset) -> Unit = {}
 ) {
     val localeId = remember { Locale("id", "ID") }
     val timeText = remember(currentTimeMillis) {
@@ -4566,7 +4570,18 @@ private fun WatermarkStampOverlay(
     val textShadow = Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 2f), blurRadius = 6f)
 
     Box(
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 18.dp)
+        modifier = modifier
+            .graphicsLayer {
+                translationX = config.globalOffsetX * size.width
+                translationY = config.globalOffsetY * size.height
+            }
+            .then(if (editableGroup) Modifier.pointerInput(editableGroup, config.globalOffsetX, config.globalOffsetY) {
+                detectDragGestures { change, dragAmount ->
+                    change.consume()
+                    onGroupDrag(dragAmount)
+                }
+            } else Modifier)
+            .padding(horizontal = 16.dp, vertical = 18.dp)
     ) {
         // Logo di posisi terpisah jika bukan FOLLOW
         if (config.logoEnabled && logoBitmap != null && config.logoPosition != "FOLLOW") {
@@ -4833,6 +4848,13 @@ private fun WatermarkTemplateEditorOverlay(
                         onUpdateConfig { it.copy(
                             miniMapOffsetX = (it.miniMapOffsetX + delta.x / 360f).coerceIn(-0.30f, 0.30f),
                             miniMapOffsetY = (it.miniMapOffsetY + delta.y / 640f).coerceIn(-0.30f, 0.30f)
+                        ) }
+                    },
+                    editableGroup = true,
+                    onGroupDrag = { delta ->
+                        onUpdateConfig { it.copy(
+                            globalOffsetX = (it.globalOffsetX + delta.x / 360f).coerceIn(-0.30f, 0.30f),
+                            globalOffsetY = (it.globalOffsetY + delta.y / 640f).coerceIn(-0.30f, 0.30f)
                         ) }
                     }
                 )
@@ -6242,6 +6264,8 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         miniMapSize = prefs.getFloat("wm_minimap_size", 0.22f).coerceIn(0.14f, 0.36f),
         miniMapOffsetX = prefs.getFloat("wm_minimap_offset_x", 0f).coerceIn(-0.30f, 0.30f),
         miniMapOffsetY = prefs.getFloat("wm_minimap_offset_y", 0f).coerceIn(-0.30f, 0.30f),
+        globalOffsetX = prefs.getFloat("wm_global_offset_x", 0f).coerceIn(-0.30f, 0.30f),
+        globalOffsetY = prefs.getFloat("wm_global_offset_y", 0f).coerceIn(-0.30f, 0.30f),
     )
 }
 
@@ -6281,6 +6305,8 @@ private fun saveWatermarkConfig(prefs: android.content.SharedPreferences, c: Wat
         .putFloat("wm_minimap_size", c.miniMapSize)
         .putFloat("wm_minimap_offset_x", c.miniMapOffsetX)
         .putFloat("wm_minimap_offset_y", c.miniMapOffsetY)
+        .putFloat("wm_global_offset_x", c.globalOffsetX)
+        .putFloat("wm_global_offset_y", c.globalOffsetY)
         .apply()
 }
 
@@ -6561,6 +6587,8 @@ private fun createPhotoWatermarkOverlay(
             )
         }
         canvas.drawRect(0f, h * 0.74f, w, h, scrimPaint)
+        canvas.save()
+        canvas.translate(config.globalOffsetX * w, config.globalOffsetY * h)
     
         val localeId = Locale("id", "ID")
         fun formatWatermarkText(value: String): String = when (config.textCase) {
@@ -6779,6 +6807,7 @@ private fun createPhotoWatermarkOverlay(
         if (scaledLogo != null && scaledLogo !== logoBitmap) {
             scaledLogo.recycle()
         }
+        canvas.restore()
     
         return overlay
 }
