@@ -1048,7 +1048,7 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, photoResolution, photo48MpSize, availableJpegSizes, availableVideoResolutions, availableVideoFpsByResolution, availableCameraFpsRanges, fullPreviewSize, isRecording, videoResolution, videoFps, superSteadyEnabled) {
+    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, videoAspectRatio, photoResolution, photo48MpSize, availableJpegSizes, availableVideoResolutions, availableVideoFpsByResolution, availableCameraFpsRanges, fullPreviewSize, isRecording, videoResolution, videoFps, superSteadyEnabled) {
         // FIX P1-10/11: jangan rebind (dan jangan stop recording) di tengah rekaman.
         // Mode/kamera sudah diblokir di UI saat recording, jadi ini jaring pengaman terakhir.
         if (isRecording) return@LaunchedEffect
