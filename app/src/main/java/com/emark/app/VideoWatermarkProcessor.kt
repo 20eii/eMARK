@@ -164,11 +164,20 @@ internal suspend fun burnWatermarkIntoVideo(
             transformer.start(editedItem, tempOutput.absolutePath)
         }
         check(tempOutput.isFile && tempOutput.length() > 0L) { "Hasil video watermark kosong" }
-        check(sourceFile.delete()) { "Video asli gagal diganti setelah proses watermark" }
+        // Keep the original recoverable until the completed export has taken its place.
+        // Both files live in the same directory, so rename is the preferred atomic swap.
+        val backupFile = File(sourceFile.parentFile, sourceFile.name + ".original-${System.currentTimeMillis()}")
+        check(sourceFile.renameTo(backupFile)) { "Video asli gagal diamankan sebelum penggantian" }
         if (!tempOutput.renameTo(sourceFile)) {
-            tempOutput.copyTo(sourceFile, overwrite = true)
-            tempOutput.delete()
+            val restored = backupFile.renameTo(sourceFile)
+            if (!restored) {
+                throw java.io.IOException(
+                    "Video watermark gagal dipasang; video asli masih tersedia di ${backupFile.absolutePath}"
+                )
+            }
+            throw java.io.IOException("Hasil video watermark gagal dipasang; video asli dipulihkan")
         }
+        backupFile.delete()
     } catch (error: Exception) {
         tempOutput.delete()
         throw error
