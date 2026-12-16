@@ -1396,7 +1396,7 @@ private fun CameraFoundationScreen() {
 
                 if (!configSnapshot.enabled && cameraFilter.isOriginal) {
                     val contentValues = ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_$name")
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_$name.jpg")
                         put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
@@ -1444,8 +1444,8 @@ private fun CameraFoundationScreen() {
                                 try {
                                     val savedUri = withContext(Dispatchers.IO) {
                                         try {
-                                            if(configSnapshot.enabled) savePhotoWithWatermarkTemplate(context=context,sourceFile=tempFile,displayName="eMARK_$name",config=configSnapshot,logoBitmap=logoSnapshot,captureDate=now,photoCode=codeSnapshot,filter=filterSnapshot)
-                                            else savePhotoWithFilter(context,tempFile,"eMARK_$name",filterSnapshot)
+                                            if(configSnapshot.enabled) savePhotoWithWatermarkTemplate(context=context,sourceFile=tempFile,displayName="eMARK_$name.jpg",config=configSnapshot,logoBitmap=logoSnapshot,captureDate=now,photoCode=codeSnapshot,filter=filterSnapshot)
+                                            else savePhotoWithFilter(context,tempFile,"eMARK_$name.jpg",filterSnapshot)
                                         } finally { tempFile.delete() }
                                     }
                                     if (savedUri != null) {
