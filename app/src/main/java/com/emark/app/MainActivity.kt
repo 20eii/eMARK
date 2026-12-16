@@ -401,9 +401,6 @@ private fun savePhotoWithFilter(
     // This keeps the recovery guarantee while avoiding the extra 12MP+ bitmap allocation.
     if (filter.isOriginal) {
         return try {
-            if (!mediaRecovery.markReady(recoveryId)) {
-                throw java.io.IOException("Hasil foto belum aman untuk pemulihan")
-            }
             publishPhotoRecoveryToMediaStore(context, file, name)
         } catch (_: Exception) {
             null
@@ -442,11 +439,6 @@ private fun savePhotoWithFilter(
         if (!processedFile.renameTo(file)) {
             backupFile.renameTo(file)
             throw java.io.IOException("Tidak dapat memasang hasil filter foto")
-        }
-        if (!mediaRecovery.markReady(recoveryId)) {
-            file.delete()
-            backupFile.renameTo(file)
-            throw java.io.IOException("Hasil foto belum aman untuk pemulihan")
         }
         backupFile.delete()
         publishPhotoRecoveryToMediaStore(context, file, name)
@@ -1705,13 +1697,6 @@ private fun CameraFoundationScreen() {
                                         android.util.Log.e("eMARK-Photo", "Memori tidak cukup saat memproses foto; menyimpan sumber untuk pemulihan", error)
                                         null
                                     }
-                                    val readyForRecovery = withContext(Dispatchers.IO) {
-                                        // ImageCapture has completed, so the original JPEG is valid.
-                                        // If watermark/filter processing fails, keep that JPEG recoverable
-                                        // instead of deleting the only captured copy.
-                                        if (savedUri == null) mediaRecovery.markReady(recoveryId)
-                                        mediaRecovery.listReady().any { it.id == recoveryId }
-                                    }
                                     if (savedUri != null) {
                                         withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
                                         latestMediaUri = savedUri
@@ -1721,13 +1706,12 @@ private fun CameraFoundationScreen() {
                                             else "Foto tersimpan"
                                         )
                                     } else {
-                                        if (!readyForRecovery) {
-                                            withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
-                                        }
+                                        // Photo recovery is disabled: never expose a raw capture as final media.
+                                        withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
                                         recoverableMedia = withContext(Dispatchers.IO) { mediaRecovery.listReady() }
                                         showIslandNotice(
-                                            if (readyForRecovery) "Foto gagal masuk galeri; salinan pemulihan tersedia"
-                                            else "Gagal memproses foto"
+                                            if (configSnapshot.enabled) "Gagal menerapkan watermark; foto tidak disimpan"
+                                            else "Gagal memproses foto; foto tidak disimpan"
                                         )
                                     }
                                 } finally {
@@ -6776,12 +6760,6 @@ private fun savePhotoWithWatermarkTemplate(
             backupFile.renameTo(sourceFile)
             throw java.io.IOException("Tidak dapat memasang hasil watermark")
         }
-        if (!mediaRecovery.markReady(recoveryId)) {
-            sourceFile.delete()
-            backupFile.renameTo(sourceFile)
-            throw java.io.IOException("Hasil foto watermark belum aman untuk pemulihan")
-        }
-        backupFile.delete()
         publishPhotoRecoveryToMediaStore(context, sourceFile, displayName)
     } catch (_: Exception) {
         null
