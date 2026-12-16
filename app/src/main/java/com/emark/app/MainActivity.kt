@@ -6624,11 +6624,17 @@ private fun saveVideoToMediaStore(context: Context, sourceFile: File, displayNam
 private fun loadLatestMedia(context: Context): Pair<Uri, Bitmap?>? {
     return try {
         fun findLatest(collection: Uri, idColumn: String, dateColumn: String): Pair<Uri, Long>? {
+            // Only surface eMARK-owned captures; querying the whole library can
+            // return another app's media and mismatch the latest-media thumbnail.
+            val selection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
+            } else null
+            val selectionArgs = if (selection != null) arrayOf("DCIM/eMARK/") else null
             return context.contentResolver.query(
                 collection,
                 arrayOf(idColumn, dateColumn),
-                null,
-                null,
+                selection,
+                selectionArgs,
                 "$dateColumn DESC"
             )?.use { cursor ->
                 if (!cursor.moveToFirst()) {
