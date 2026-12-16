@@ -1150,9 +1150,10 @@ private fun CameraFoundationScreen() {
                         val native48MpSize = photo48MpSize
                         // Resolusi tersimpan memuat dimensi sensor agar ukuran dengan MP
                         // sama tidak tertukar. Format lama "12MP" tetap dimigrasikan di bawah.
-                        val selectedDimensions = photoResolution.substringAfter("×", "")
-                            .takeIf { it.isNotBlank() }
-                            ?.split("·").firstOrNull()
+                        val selectedDimensions = photoResolution.substringAfter("·", "")
+                            .trim()
+                            .replace("×", "x")
+                            .takeIf { it.contains("x") }
                         val selectedWidth = selectedDimensions?.substringBefore("x")?.trim()?.toIntOrNull()
                         val selectedHeight = selectedDimensions?.substringAfter("x")?.trim()?.toIntOrNull()
                         val selectedJpegSize = if (selectedWidth != null && selectedHeight != null) {
