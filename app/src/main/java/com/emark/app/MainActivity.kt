@@ -1160,14 +1160,44 @@ private fun CameraFoundationScreen() {
                                 if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
                         }
                         val builtVideoCapture = videoBuilder.build()
+                        var activeVideoCapture = builtVideoCapture
 
                         cameraProvider.unbindAll()
                         val binding = if (selectedMode == "VIDEO") {
-                            val videoGroup = createUseCaseGroup(createPreviewUseCase(), builtVideoCapture)
-                            Pair(
-                                cameraProvider.bindToLifecycle(lifecycleOwner, selector, videoGroup),
-                                null
-                            )
+                            try {
+                                val videoGroup = createUseCaseGroup(createPreviewUseCase(), activeVideoCapture)
+                                Pair(
+                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, videoGroup),
+                                    null
+                                )
+                            } catch (_: Exception) {
+                                // Some Camera2 HALs reject optional interop requests or the
+                                // preferred preview stream combination. Retry with plain CameraX
+                                // use cases before declaring the camera unavailable.
+                                cameraProvider.unbindAll()
+                                val fallbackRecorder = Recorder.Builder()
+                                    .setQualitySelector(
+                                        QualitySelector.from(
+                                            requestedQuality,
+                                            FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
+                                        )
+                                    )
+                                    .build()
+                                activeVideoCapture = VideoCapture.Builder(fallbackRecorder).build()
+                                val fallbackPreview = Preview.Builder()
+                                    .setTargetAspectRatio(targetAspect)
+                                    .setTargetRotation(targetRotation)
+                                    .build()
+                                    .also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                                val fallbackGroup = UseCaseGroup.Builder()
+                                    .addUseCase(fallbackPreview)
+                                    .addUseCase(activeVideoCapture)
+                                    .build()
+                                Pair(
+                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, fallbackGroup),
+                                    null
+                                )
+                            }
                         } else {
                             try {
                                 val photoGroup = createUseCaseGroup(createPreviewUseCase(), preferredImageCapture)
@@ -1238,7 +1268,7 @@ private fun CameraFoundationScreen() {
                             cameraPreferences.edit().putString("photo_resolution", "12MP").apply()
                         }
                         imageCapture = binding.second
-                        videoCapture = if (selectedMode == "VIDEO") builtVideoCapture else null
+                        videoCapture = if (selectedMode == "VIDEO") activeVideoCapture else null
 
                         val zoomState = boundCamera.cameraInfo.zoomState.value
                         val newMin = zoomState?.minZoomRatio ?: 1.0f
