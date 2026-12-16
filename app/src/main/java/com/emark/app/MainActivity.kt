@@ -2707,10 +2707,14 @@ private fun CameraFoundationScreen() {
                             enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) +
                                 expandVertically(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Bottom) +
                                 scaleIn(initialScale = 0.97f, animationSpec = tween(240, easing = FastOutSlowInEasing)),
-                            exit = fadeOut(tween(220, easing = FastOutSlowInEasing)) +
-                                slideOutVertically(
+                            exit = fadeOut(tween(240, easing = FastOutSlowInEasing)) +
+                                shrinkVertically(
                                     animationSpec = tween(260, easing = FastOutSlowInEasing),
-                                    targetOffsetY = { fullHeight -> fullHeight }
+                                    shrinkTowards = Alignment.Bottom
+                                ) +
+                                scaleOut(
+                                    targetScale = 0.97f,
+                                    animationSpec = tween(240, easing = FastOutSlowInEasing)
                                 )
                         ) {
                             val filterName = when (cameraFilter.preset) {
