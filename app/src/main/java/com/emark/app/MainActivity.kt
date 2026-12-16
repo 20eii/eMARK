@@ -1818,6 +1818,10 @@ private fun CameraFoundationScreen() {
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
                                         showIslandNotice("Video tersimpan")
                                     } catch (exception: Exception) {
+                                        // Keep the original MP4 recoverable if watermark export or gallery publication fails.
+                                        withContext(Dispatchers.IO) {
+                                            runCatching { mediaRecovery.markReady(recoveryId) }
+                                        }
                                         recoverableMedia = withContext(Dispatchers.IO) { mediaRecovery.listReady() }
                                         showIslandNotice("Video belum tersimpan; salinan pemulihan dipertahankan")
                                     } finally {
