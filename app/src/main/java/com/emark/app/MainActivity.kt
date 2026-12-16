@@ -6488,17 +6488,17 @@ private fun processLogoBitmap(
         val outH = working.height + pad * 2
         val alphaMask = Bitmap.createBitmap(outW, outH, Bitmap.Config.ALPHA_8)
         val maskCanvas = android.graphics.Canvas(alphaMask)
-        val alphaPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            color = android.graphics.Color.WHITE
+        // Dilate the source alpha silhouette with crisp antialiased copies.
+        // This follows every visible component of any transparent PNG, not its canvas bounds.
+        val alphaPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val samples = 64
+        for (i in 0 until samples) {
+            val angle = (2.0 * Math.PI * i / samples)
+            val dx = (kotlin.math.cos(angle) * stroke).toFloat()
+            val dy = (kotlin.math.sin(angle) * stroke).toFloat()
+            maskCanvas.drawBitmap(working, pad + dx, pad + dy, alphaPaint)
         }
-
-        // Outline is generated from the complete alpha silhouette, not the bitmap rectangle.
-        // BlurMaskFilter expands every opaque/partially-transparent component consistently.
-        val silhouettePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            maskFilter = android.graphics.BlurMaskFilter(stroke.toFloat(), android.graphics.BlurMaskFilter.Blur.NORMAL)
-        }
-        maskCanvas.drawBitmap(working, pad.toFloat(), pad.toFloat(), silhouettePaint)
+        maskCanvas.drawBitmap(working, pad.toFloat(), pad.toFloat(), alphaPaint)
 
         val result = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
         val resultCanvas = android.graphics.Canvas(result)
@@ -6590,7 +6590,7 @@ private fun createPhotoWatermarkOverlay(
     photoCode: String
 ): Bitmap {
     val overlay = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(overlay)
+    var canvas = android.graphics.Canvas(overlay)
     val w = width.toFloat()
     val h = height.toFloat()
     val shortSide = min(w, h)
@@ -6610,19 +6610,10 @@ private fun createPhotoWatermarkOverlay(
             )
         }
         canvas.drawRect(0f, h * 0.74f, w, h, scrimPaint)
-        canvas.save()
-        canvas.translate(config.globalOffsetX * w, config.globalOffsetY * h)
-        val groupShiftX = when (config.logoPosition) {
-            "TOP_RIGHT" -> w * 0.16f
-            "CENTER" -> w * 0.08f
-            else -> 0f
-        }
-        val groupShiftY = when (config.logoPosition) {
-            "TOP_LEFT", "TOP_RIGHT" -> -h * 0.52f
-            "CENTER" -> -h * 0.26f
-            else -> 0f
-        }
-        canvas.translate(groupShiftX, groupShiftY)
+        // Render the complete watermark group offscreen; placement is calculated from
+        // its actual alpha bounds after all enabled elements have been drawn.
+        val groupLayer = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        canvas = android.graphics.Canvas(groupLayer)
     
         val localeId = Locale("id", "ID")
         fun formatWatermarkText(value: String): String = when (config.textCase) {
@@ -6839,11 +6830,49 @@ private fun createPhotoWatermarkOverlay(
             val topY = (cursorBottomY - scaledLogo.height - shortSide * 0.015f).coerceAtLeast(margin)
             canvas.drawBitmap(scaledLogo, margin, topY, logoPaint)
         }
-        if (scaledLogo != null && scaledLogo !== logoBitmap) {
-            scaledLogo.recycle()
+        if (scaledLogo != null && scaledLogo !== logoBitmap) scaledLogo.recycle()
+
+        // Find exact visible content bounds (including logo, text and mini map).
+        val row = IntArray(groupLayer.width)
+        var minX = groupLayer.width
+        var minY = groupLayer.height
+        var maxX = -1
+        var maxY = -1
+        for (y in 0 until groupLayer.height) {
+            groupLayer.getPixels(row, 0, groupLayer.width, 0, y, groupLayer.width, 1)
+            for (x in row.indices) {
+                if ((row[x] ushr 24) != 0) {
+                    if (x < minX) minX = x
+                    if (x > maxX) maxX = x
+                    if (y < minY) minY = y
+                    if (y > maxY) maxY = y
+                }
+            }
         }
-        canvas.restore()
-    
+        if (maxX >= minX && maxY >= minY) {
+            val content = Bitmap.createBitmap(groupLayer, minX, minY, maxX - minX + 1, maxY - minY + 1)
+            val contentW = content.width.toFloat()
+            val contentH = content.height.toFloat()
+            val targetX = when (config.logoPosition) {
+                "TOP_RIGHT" -> w - margin - contentW
+                "CENTER" -> (w - contentW) / 2f
+                else -> margin
+            }
+            val targetY = when (config.logoPosition) {
+                "TOP_LEFT", "TOP_RIGHT" -> margin
+                "CENTER" -> (h - contentH) / 2f
+                else -> h - margin - contentH
+            }
+            val dx = targetX - minX + config.globalOffsetX * w
+            val dy = targetY - minY + config.globalOffsetY * h
+            android.graphics.Canvas(overlay).drawBitmap(
+                groupLayer, dx, dy,
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            )
+            content.recycle()
+        }
+        groupLayer.recycle()
+
         return overlay
 }
 
