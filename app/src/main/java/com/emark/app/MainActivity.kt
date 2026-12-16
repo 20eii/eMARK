@@ -66,7 +66,7 @@ import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.FallbackStrategy
-import androidx.camera.video.DynamicRange
+import androidx.camera.core.DynamicRange
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
@@ -1070,7 +1070,12 @@ private fun CameraFoundationScreen() {
                         val capabilities = camera2.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
                         if (facing == CameraCharacteristics.LENS_FACING_BACK &&
                             capabilities?.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA) == true
-                        ) Camera2Interop.getCameraSelectorFromCameraId(camera2.cameraId) else null
+                        ) CameraSelector.Builder()
+                            .addCameraFilter { cameraInfos ->
+                                cameraInfos.filter { candidate ->
+                                    runCatching { Camera2CameraInfo.from(candidate).cameraId == camera2.cameraId }.getOrDefault(false)
+                                }
+                            }.build() else null
                     }.getOrNull()
                 } else null
                 val baseSelector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA
@@ -1183,7 +1188,6 @@ private fun CameraFoundationScreen() {
 
                         val requestedQuality = when (videoResolution) {
                             "UHD" -> Quality.UHD
-                            "QHD" -> Quality.QHD
                             "HD" -> Quality.HD
                             "SD" -> Quality.SD
                             else -> Quality.FHD
@@ -1293,7 +1297,6 @@ private fun CameraFoundationScreen() {
                         val qualityOptions = supportedQualities.mapNotNull { quality ->
                             when (quality) {
                                 Quality.UHD -> "UHD"
-                                Quality.QHD -> "QHD"
                                 Quality.FHD -> "FHD"
                                 Quality.HD -> "HD"
                                 Quality.SD -> "SD"
@@ -1315,8 +1318,7 @@ private fun CameraFoundationScreen() {
                         val fpsMap = qualityOptions.associateWith { quality ->
                             val target = when (quality) {
                                 "UHD" -> 3840 to 2160
-                                "QHD" -> 2560 to 1440
-                                "FHD" -> 1920 to 1080
+                                    "FHD" -> 1920 to 1080
                                 "HD" -> 1280 to 720
                                 else -> 640 to 480
                             }
@@ -2416,7 +2418,6 @@ private fun CameraFoundationScreen() {
                                     Text(option, color = if (selected) AccentYellow else Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                                     Text(when (option) {
                                         "UHD" -> "Ultra HD"
-                                        "QHD" -> "Quad HD"
                                         "HD" -> "HD"
                                         "SD" -> "SD"
                                         else -> "Full HD"
