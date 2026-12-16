@@ -156,6 +156,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -4106,210 +4108,18 @@ private fun WatermarkStampOverlay(
     photoCode: String,
     modifier: Modifier = Modifier
 ) {
-    val localeId = remember { Locale("id", "ID") }
-    val timeText = remember(currentTimeMillis) {
-        SimpleDateFormat("HH:mm", localeId).format(Date(currentTimeMillis))
-    }
-    val dateText = remember(currentTimeMillis) {
-        SimpleDateFormat("dd MMMM yyyy", localeId).format(Date(currentTimeMillis))
-    }
-    val dayText = remember(currentTimeMillis) {
-        SimpleDateFormat("EEEE", localeId).format(Date(currentTimeMillis))
-    }
-    val brandColor = Color(config.brandColorHex)
-    val watermarkTextColor = Color(config.textColorHex)
-    val watermarkFontFamily = when (config.textFont) { "SERIF" -> androidx.compose.ui.text.font.FontFamily.Serif; "MONO" -> androidx.compose.ui.text.font.FontFamily.Monospace; else -> androidx.compose.ui.text.font.FontFamily.SansSerif }
-    val watermarkFontWeight = when (config.textWeight) { "NORMAL", "ITALIC" -> FontWeight.Normal; else -> FontWeight.Bold }
-    val watermarkFontStyle = if (config.textWeight == "ITALIC") androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal
-    val textShadow = Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 2f), blurRadius = 6f)
-
-    Box(
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 18.dp)
-    ) {
-        if (config.miniMapEnabled) {
-            MiniMapStamp(
-                style = config.miniMapStyle,
-                showDirection = config.miniMapShowDirection,
-                sizeFraction = config.miniMapSize,
-                modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(config.miniMapSize).aspectRatio(1f)
+    // Preview and saved photo call the exact same Android Canvas renderer.
+    Canvas(modifier = modifier) {
+        drawIntoCanvas { composeCanvas ->
+            drawPhotoWatermarkStamp(
+                canvas = composeCanvas.nativeCanvas,
+                width = size.width,
+                height = size.height,
+                config = config,
+                logoBitmap = logoBitmap,
+                captureDate = Date(currentTimeMillis),
+                photoCode = photoCode
             )
-        }
-        // Logo di posisi terpisah jika bukan FOLLOW
-        if (config.logoEnabled && logoBitmap != null && config.logoPosition != "FOLLOW") {
-            val logoAlign = when (config.logoPosition) {
-                "TOP_LEFT" -> Alignment.TopStart
-                "TOP_RIGHT" -> Alignment.TopEnd
-                "CENTER" -> Alignment.Center
-                else -> Alignment.TopStart
-            }
-            Image(
-                bitmap = logoBitmap.asImageBitmap(),
-                contentDescription = "Logo watermark",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .align(logoAlign)
-                    .widthIn(max = (92f * config.logoScale).dp)
-                    .heightIn(max = (54f * config.logoScale).dp)
-                    .alpha(config.logoAlpha)
-            )
-        }
-
-        // Blok timestamp & informasi di kiri bawah (gaya Timemark)
-        Column(
-            modifier = Modifier.align(Alignment.BottomStart),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (config.logoEnabled && logoBitmap != null && config.logoPosition == "FOLLOW") {
-                Image(
-                    bitmap = logoBitmap.asImageBitmap(),
-                    contentDescription = "Logo watermark",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .padding(bottom = 4.dp)
-                        .widthIn(max = (92f * config.logoScale).dp)
-                        .heightIn(max = (54f * config.logoScale).dp)
-                        .alpha(config.logoAlpha)
-                )
-            }
-
-            if (config.timeEnabled) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = when (config.textCase) { "UPPER" -> timeText.uppercase(); "LOWER" -> timeText.lowercase(); else -> timeText },
-                        color = watermarkTextColor,
-                        fontSize = (36f * config.textSizeScale).sp,
-                        fontWeight = watermarkFontWeight,
-                        letterSpacing = (-1.2).sp,
-                        style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(2.5.dp)
-                            .height(34.dp)
-                            .background(brandColor, RoundedCornerShape(2.dp))
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = when (config.textCase) { "UPPER" -> dateText.uppercase(); "LOWER" -> dateText.lowercase(); else -> dateText },
-                            color = watermarkTextColor,
-                            fontSize = (13f * config.textSizeScale).sp,
-                            fontWeight = watermarkFontWeight,
-                            style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
-                        )
-                        Text(
-                            text = when (config.textCase) { "UPPER" -> dayText.uppercase(); "LOWER" -> dayText.lowercase(); else -> dayText },
-                            color = watermarkTextColor,
-                            fontSize = (13f * config.textSizeScale).sp,
-                            fontWeight = watermarkFontWeight,
-                            style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
-                        )
-                    }
-                }
-            }
-
-            if (config.companyEnabled && config.companyText.isNotBlank()) {
-                Text(
-                    text = when (config.textCase) { "UPPER" -> config.companyText.uppercase(); "LOWER" -> config.companyText.lowercase(); else -> config.companyText },
-                    color = watermarkTextColor,
-                    fontSize = (13f * config.textSizeScale).sp,
-                    fontWeight = watermarkFontWeight,
-                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
-                )
-            }
-
-            if (config.nameEnabled && config.nameText.isNotBlank()) {
-                Text(
-                    text = when (config.textCase) { "UPPER" -> config.nameText.uppercase(); "LOWER" -> config.nameText.lowercase(); else -> config.nameText },
-                    color = watermarkTextColor.copy(alpha = 0.95f),
-                    fontSize = (12f * config.textSizeScale).sp,
-                    fontWeight = watermarkFontWeight,
-                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
-                )
-            }
-
-            if (config.addressEnabled && config.addressText.isNotBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = when (config.textCase) { "UPPER" -> config.addressText.uppercase(); "LOWER" -> config.addressText.lowercase(); else -> config.addressText },
-                    color = watermarkTextColor,
-                    fontSize = (11f * config.textSizeScale).sp,
-                    fontWeight = watermarkFontWeight,
-                    lineHeight = 14.sp,
-                    modifier = Modifier.fillMaxWidth(0.78f),
-                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
-                )
-            }
-
-            if (config.coordEnabled && config.coordText.isNotBlank()) {
-                Text(
-                    text = "Koordinat: ${config.coordText}",
-                    color = watermarkTextColor.copy(alpha = 0.92f),
-                    fontSize = (10f * config.textSizeScale).sp,
-                    fontWeight = watermarkFontWeight,
-                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
-                )
-            }
-
-            if ((config.weatherEnabled && config.weatherText.isNotBlank()) ||
-                (config.altitudeEnabled && config.altitudeText.isNotBlank())
-            ) {
-                val extraLine = listOfNotNull(
-                    config.weatherText.takeIf { config.weatherEnabled && it.isNotBlank() },
-                    config.altitudeText.takeIf { config.altitudeEnabled && it.isNotBlank() }?.let { "Alt: $it" }
-                ).joinToString(" • ")
-                Text(
-                    text = extraLine,
-                    color = watermarkTextColor.copy(alpha = 0.92f),
-                    fontSize = (10f * config.textSizeScale).sp,
-                    fontWeight = watermarkFontWeight,
-                    style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
-                )
-            }
-
-            if (config.photoCodeEnabled) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.39f)
-                        .height(1.dp)
-                        .background(Color.White.copy(alpha = 0.28f))
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Canvas(Modifier.size(11.dp)) {
-                        val w = size.width
-                        val h = size.height
-                        val shield = Path().apply {
-                            moveTo(w * 0.5f, h * 0.06f)
-                            lineTo(w * 0.90f, h * 0.22f)
-                            lineTo(w * 0.90f, h * 0.55f)
-                            cubicTo(w * 0.90f, h * 0.76f, w * 0.68f, h * 0.90f, w * 0.5f, h * 0.96f)
-                            cubicTo(w * 0.32f, h * 0.90f, w * 0.10f, h * 0.76f, w * 0.10f, h * 0.55f)
-                            lineTo(w * 0.10f, h * 0.22f)
-                            close()
-                        }
-                        drawPath(shield, color = watermarkTextColor.copy(alpha = 0.85f), style = Stroke(width = 1.2.dp.toPx()))
-                        val check = Path().apply {
-                            moveTo(w * 0.30f, h * 0.52f)
-                            lineTo(w * 0.45f, h * 0.66f)
-                            lineTo(w * 0.72f, h * 0.38f)
-                        }
-                        drawPath(check, color = watermarkTextColor.copy(alpha = 0.85f), style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                    }
-                    Text(
-                        text = "Kode Foto: $photoCode",
-                        color = watermarkTextColor.copy(alpha = 0.85f),
-                        fontSize = (10f * config.textSizeScale).sp,
-                        fontWeight = watermarkFontWeight,
-                        style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
-                    )
-                }
-            }
         }
     }
 }
@@ -6063,23 +5873,17 @@ private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, heig
     canvas.drawRoundRect(rect,side*.055f,side*.055f,border)
 }
 
-private fun savePhotoWithWatermarkTemplate(
-    context: Context,
-    sourceFile: File,
-    displayName: String,
+private fun drawPhotoWatermarkStamp(
+    canvas: android.graphics.Canvas,
+    width: Float,
+    height: Float,
     config: WatermarkConfig,
     logoBitmap: Bitmap?,
     captureDate: Date,
-    photoCode: String,
-    filter: CameraFilterConfig = CameraFilterConfig()
-): Uri? {
-    val baseBitmap = decodeRotatedBitmap(sourceFile) ?: return null
-    val mutableBitmap = if (baseBitmap.isMutable && baseBitmap.config == Bitmap.Config.ARGB_8888) baseBitmap else baseBitmap.copy(Bitmap.Config.ARGB_8888,true).also{baseBitmap.recycle()} ?: return null
-    val filteredBitmap = applyCameraFilterBitmap(mutableBitmap,filter)
-    if(filteredBitmap !== mutableBitmap) mutableBitmap.recycle()
-    val canvas=android.graphics.Canvas(filteredBitmap)
-    val w=filteredBitmap.width.toFloat()
-    val h=filteredBitmap.height.toFloat()
+    photoCode: String
+) {
+    val w = width
+    val h = height
     val shortSide = min(w, h)
     val margin = (shortSide * 0.042f).coerceAtLeast(28f)
     val shadowColor = android.graphics.Color.argb(185, 0, 0, 0)
@@ -6313,6 +6117,33 @@ private fun savePhotoWithWatermarkTemplate(
     if (scaledLogo != null && scaledLogo !== logoBitmap) {
         scaledLogo.recycle()
     }
+
+}
+
+private fun savePhotoWithWatermarkTemplate(
+    context: Context,
+    sourceFile: File,
+    displayName: String,
+    config: WatermarkConfig,
+    logoBitmap: Bitmap?,
+    captureDate: Date,
+    photoCode: String,
+    filter: CameraFilterConfig = CameraFilterConfig()
+): Uri? {
+    val baseBitmap = decodeRotatedBitmap(sourceFile) ?: return null
+    val mutableBitmap = if (baseBitmap.isMutable && baseBitmap.config == Bitmap.Config.ARGB_8888) baseBitmap else baseBitmap.copy(Bitmap.Config.ARGB_8888,true).also{baseBitmap.recycle()} ?: return null
+    val filteredBitmap = applyCameraFilterBitmap(mutableBitmap,filter)
+    if(filteredBitmap !== mutableBitmap) mutableBitmap.recycle()
+    val canvas=android.graphics.Canvas(filteredBitmap)
+    drawPhotoWatermarkStamp(
+        canvas = canvas,
+        width = filteredBitmap.width.toFloat(),
+        height = filteredBitmap.height.toFloat(),
+        config = config,
+        logoBitmap = logoBitmap,
+        captureDate = captureDate,
+        photoCode = photoCode
+    )
 
     val contentValues = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
