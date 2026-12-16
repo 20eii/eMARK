@@ -71,6 +71,20 @@ class PendingMediaRecoveryTest {
         assertFalse(media.exists())
     }
 
+    @Test
+    fun completePreservesJournalWhenMediaReferenceIsCorrupt() {
+        val root = File(temporaryFolder.root, "recovery").apply { mkdirs() }
+        val recovery = PendingMediaRecovery(root)
+        val manifest = File(root, "capture_bad.properties")
+        val orphanCandidate = File(root, "capture_bad.jpg")
+        manifest.writeText("this is not a valid recovery manifest")
+        orphanCandidate.writeBytes(byteArrayOf(9, 8, 7))
+
+        assertFalse(recovery.complete("capture_bad"))
+        assertTrue(manifest.exists())
+        assertTrue(orphanCandidate.exists())
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsPathTraversalIds() {
         PendingMediaRecovery(File(temporaryFolder.root, "recovery")).begin(
