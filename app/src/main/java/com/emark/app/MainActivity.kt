@@ -72,6 +72,7 @@ import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.media3.common.MediaItem
+import androidx.annotation.SuppressLint
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
@@ -1526,6 +1527,7 @@ private fun CameraFoundationScreen() {
         }
     }
 
+    @SuppressLint("UnsafeOptInUsageError")
     @UnstableApi
     fun toggleVideoRecording() {
         val currentRec = activeRecording
