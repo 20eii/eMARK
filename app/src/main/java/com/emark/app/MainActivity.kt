@@ -2170,7 +2170,7 @@ private fun CameraFoundationScreen() {
 
                     // Pratinjau Watermark Timemark-style langsung di layar kamera
                     if (wmConfig.enabled && selectedMode in listOf("PHOTO", "PORTRAIT", "VIDEO") && !showTemplateEditor) {
-                        WatermarkStampOverlay(
+                        WatermarkCameraPreview(
                             config = wmConfig,
                             logoBitmap = processedLogoBitmap,
                             currentTimeMillis = currentTimeMillis,
@@ -7279,6 +7279,45 @@ private fun Modifier.softGlassYellowIndicator(): Modifier =
             color = Color.White.copy(alpha = 0.38f),
             shape = CircleShape
         )
+
+@Composable
+private fun WatermarkCameraPreview(
+    config: WatermarkConfig,
+    logoBitmap: Bitmap?,
+    currentTimeMillis: Long,
+    photoCode: String,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(modifier = modifier) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val previewWidthPx = with(density) { maxWidth.roundToPx() }.coerceAtLeast(1)
+        val previewHeightPx = with(density) { maxHeight.roundToPx() }.coerceAtLeast(1)
+        val captureDate = remember(currentTimeMillis) { Date(currentTimeMillis) }
+        val previewBitmap = remember(
+            config, logoBitmap, currentTimeMillis, photoCode, previewWidthPx, previewHeightPx
+        ) {
+            createPhotoWatermarkOverlay(
+                width = previewWidthPx,
+                height = previewHeightPx,
+                config = config,
+                logoBitmap = logoBitmap,
+                captureDate = captureDate,
+                photoCode = photoCode
+            )
+        }
+        androidx.compose.runtime.DisposableEffect(previewBitmap) {
+            onDispose {
+                if (!previewBitmap.isRecycled) previewBitmap.recycle()
+            }
+        }
+        Image(
+            bitmap = previewBitmap.asImageBitmap(),
+            contentDescription = "Pratinjau watermark kamera",
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
 
 @Composable
 private fun ZoomPresetSelector(
