@@ -2243,8 +2243,8 @@ private fun CameraFoundationScreen() {
                             .windowInsetsPadding(WindowInsets.statusBars)
                             .padding(top = 32.dp)
                             .zIndex(11f),
-                        enter = fadeIn() + scaleIn(initialScale = 0.88f),
-                        exit = fadeOut() + scaleOut(targetScale = 0.9f)
+                        enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.88f, animationSpec = tween(220, easing = FastOutSlowInEasing)),
+                        exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 0.9f, animationSpec = tween(180, easing = FastOutSlowInEasing))
                     ) {
                         RecordingStatusPill(
                             isRecording = isRecording,
@@ -2408,8 +2408,8 @@ private fun CameraFoundationScreen() {
                         ) {
                             AnimatedVisibility(
                                 visible = showZoomDial && capsuleMotionPhase == "CLOSED_BRAND",
-                                enter = fadeIn() + scaleIn(initialScale = 0.92f),
-                                exit = fadeOut() + scaleOut(targetScale = 0.92f)
+                                enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, easing = FastOutSlowInEasing)),
+                                exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180, easing = FastOutSlowInEasing))
                             ) {
                                 IphoneArcZoomDial(
                                     zoomRatio = zoomRatio,
@@ -2460,8 +2460,8 @@ private fun CameraFoundationScreen() {
 
                         AnimatedVisibility(
                             visible = showFilterPanel && selectedMode == "PHOTO" && !isRecording,
-                            enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) + expandVertically(spring(dampingRatio = 0.86f, stiffness = 230f)) + scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.86f, stiffness = 230f)),
-                            exit = fadeOut(tween(210, easing = FastOutSlowInEasing)) + shrinkVertically(spring(dampingRatio = 0.88f, stiffness = 220f))
+                            enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) + expandVertically(spring(dampingRatio = 0.92f, stiffness = 260f)) + scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.92f, stiffness = 260f)),
+                            exit = fadeOut(tween(210, easing = FastOutSlowInEasing)) + shrinkVertically(spring(dampingRatio = 0.92f, stiffness = 260f))
                         ) {
                             val filterName = when (cameraFilter.preset) {
                                 "VIVID" -> "Vivid"
@@ -2509,7 +2509,7 @@ private fun CameraFoundationScreen() {
                                     .background(Color(0xF2171A20))
                                     .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(22.dp))
                                     .onGloballyPositioned { filterPanelBoundsInRoot = it.boundsInRoot() }
-                                    .animateContentSize(spring(dampingRatio = 0.88f, stiffness = 260f))
+                                    .animateContentSize(spring(dampingRatio = 0.92f, stiffness = 260f))
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -2783,8 +2783,8 @@ private fun CameraFoundationScreen() {
                         .zIndex(12f)
                         .navigationBarsPadding()
                         .padding(horizontal = 18.dp, vertical = 20.dp),
-                    enter = fadeIn() + scaleIn(initialScale = 0.94f),
-                    exit = fadeOut() + scaleOut(targetScale = 0.94f)
+                    enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.94f, animationSpec = tween(220, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 0.94f, animationSpec = tween(180, easing = FastOutSlowInEasing))
                 ) {
                     CameraQuickSettingsCard(
                         resolution = photoResolution,
@@ -2950,8 +2950,8 @@ private fun CameraFoundationScreen() {
                 AnimatedVisibility(
                     visible = showTemplateEditor,
                     modifier = Modifier.fillMaxSize().zIndex(15f),
-                    enter = fadeIn() + slideInVertically { it / 3 },
-                    exit = fadeOut() + slideOutVertically { it / 3 }
+                    enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) + slideInVertically(animationSpec = tween(240, easing = FastOutSlowInEasing)) { it / 3 },
+                    exit = fadeOut(tween(200, easing = FastOutSlowInEasing)) + slideOutVertically(animationSpec = tween(200, easing = FastOutSlowInEasing)) { it / 3 }
                 ) {
                     WatermarkTemplateEditorOverlay(
                         config = wmConfig,
@@ -3083,8 +3083,8 @@ private fun SafeTapFocus(
     val animatedScale by animateFloatAsState(
         targetValue = if (showUi) 1f else 1.45f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
+            dampingRatio = 0.92f,
+            stiffness = 260f
         ),
         label = "tap_focus_scale"
     )
