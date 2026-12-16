@@ -4108,7 +4108,7 @@ private fun WatermarkStampOverlay(
     photoCode: String,
     modifier: Modifier = Modifier
 ) {
-    // Preview and saved photo call the exact same Android Canvas renderer.
+    // Build 733 baseline: preview and saved photo use the exact same Android Canvas renderer.
     Canvas(modifier = modifier) {
         drawIntoCanvas { composeCanvas ->
             drawPhotoWatermarkStamp(
