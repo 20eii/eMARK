@@ -1480,7 +1480,17 @@ private fun CameraFoundationScreen() {
                             val available = extensionsManager.isExtensionAvailable(baseSelector, ExtensionMode.NIGHT)
                             nightExtensionAvailable = available
                             if (nightModeEnabled && available) {
-                                bindCamera(extensionsManager.getExtensionEnabledCameraSelector(baseSelector, ExtensionMode.NIGHT))
+                                val nightSelector = extensionsManager.getExtensionEnabledCameraSelector(
+                                    baseSelector,
+                                    ExtensionMode.NIGHT
+                                )
+                                if (!bindCamera(nightSelector)) {
+                                    // Extension dapat terdeteksi tersedia tetapi gagal
+                                    // di-bind pada kombinasi use case perangkat tertentu.
+                                    nightModeEnabled = false
+                                    showIslandNotice("Mode malam gagal diaktifkan. Kamera standar digunakan.")
+                                    bindBaseCameraWithFallback()
+                                }
                             } else {
                                 if (nightModeEnabled && !available) {
                                     nightModeEnabled = false
