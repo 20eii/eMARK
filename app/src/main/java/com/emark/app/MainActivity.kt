@@ -4698,7 +4698,8 @@ private fun WatermarkTemplateEditorOverlay(
                 )
                 WatermarkStampOverlay(
                     config = config.copy(enabled = true),
-                    logoBitmap = processedLogo,
+                    // Do not pass a recycled bitmap into Compose image conversion.
+                    logoBitmap = safeProcessedLogo,
                     currentTimeMillis = currentTimeMillis,
                     photoCode = photoCode,
                     modifier = Modifier.fillMaxSize()
@@ -4761,7 +4762,7 @@ private fun WatermarkTemplateEditorOverlay(
                     iconKind = "logo",
                     hasValue = safeProcessedLogo != null,
                     onCheckedChange = { checked ->
-                        if (checked && processedLogo == null) {
+                        if (checked && safeProcessedLogo == null) {
                             onOpenAddLogo()
                         } else {
                             onUpdateConfig { it.copy(logoEnabled = checked, enabled = true) }
@@ -6509,7 +6510,7 @@ private fun savePhotoWithWatermarkTemplate(
         color = android.graphics.Color.argb(210, 255, 255, 255)
         textSize = (shortSide * 0.021f * config.textSizeScale).coerceIn(14f, 58f)
         typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); "MONO" -> Typeface.create("monospace", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }) }
-        color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
+        color = (config.textColorHex and 0xFFFFFFFFL).toInt()
         setShadowLayer(4f, 0f, 2f, shadowColor)
     }
 
@@ -6517,7 +6518,7 @@ private fun savePhotoWithWatermarkTemplate(
         color = android.graphics.Color.WHITE
         textSize = (shortSide * 0.026f * config.textSizeScale).coerceIn(16f, 72f)
         typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); "MONO" -> Typeface.create("monospace", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }) }
-        color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
+        color = (config.textColorHex and 0xFFFFFFFFL).toInt()
         setShadowLayer(6f, 0f, 2f, shadowColor)
     }
 
@@ -6631,7 +6632,7 @@ private fun savePhotoWithWatermarkTemplate(
             color = android.graphics.Color.WHITE
             textSize = (shortSide * 0.090f * config.textSizeScale).coerceIn(45f, 220f)
             typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif-condensed", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
-            color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
+            color = (config.textColorHex and 0xFFFFFFFFL).toInt()
             textScaleX = 0.90f
             setShadowLayer(8f, 0f, 3f, shadowColor)
         }
@@ -6639,7 +6640,7 @@ private fun savePhotoWithWatermarkTemplate(
             color = android.graphics.Color.WHITE
             textSize = (shortSide * 0.032f * config.textSizeScale).coerceIn(18f, 84f)
             typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
-            color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
+            color = (config.textColorHex and 0xFFFFFFFFL).toInt()
             setShadowLayer(6f, 0f, 2f, shadowColor)
         }
         val timeFm = timePaint.fontMetrics
