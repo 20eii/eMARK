@@ -276,7 +276,7 @@ private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(
 // Diagnostik Camera2 runtime: diperbarui hanya setelah CameraX berhasil bind.
 private val camera2DiagnosticState = androidx.compose.runtime.mutableStateOf("Kamera belum terhubung")
 
-private data class CameraFilterConfig(
+internal data class CameraFilterConfig(
     val preset:String="ORIGINAL",
     val intensity:Float=1f,
     val warmth:Float=0f,
@@ -318,87 +318,12 @@ private data class LmcImportResult(
 
 private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
     val archive = LmcXmlArchive.import(context, uri)
-    val values = linkedMapOf<String, String>()
-    archive.parameters.forEach { parameter ->
-        if (!values.containsKey(parameter.key.lowercase(Locale.ROOT))) {
-            values[parameter.key.lowercase(Locale.ROOT)] = parameter.value
-        }
-    }
-
-    var result = CameraFilterConfig()
-    var recognized = 0
-    val recognizedKeys = mutableSetOf<String>()
-    fun parseFilterValue(key: String, rawValue: String): Float? {
-        rawValue.trim().toFloatOrNull()?.let { return it.takeIf { parsed -> parsed.isFinite() } }
-        // LMC stores lib_contrast_1_key as an IEEE-754 little-endian double in some XML exports.
-        // Decode only this verified 8-byte key; other hexadecimal values remain archived untouched.
-        if (!key.equals("lib_contrast_1_key", ignoreCase = true) ||
-            !rawValue.trim().matches(Regex("[0-9A-Fa-f]{16}"))
-        ) return null
-        return runCatching {
-            val bytes = rawValue.trim().chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-            java.nio.ByteBuffer.wrap(bytes)
-                .order(java.nio.ByteOrder.LITTLE_ENDIAN)
-                .double.toFloat()
-        }.getOrNull()?.takeIf { it.isFinite() && it in -0.3f..0.4f }
-    }
-    fun apply(keys: Array<out String>, transform: (Float) -> CameraFilterConfig) {
-        val pair = values.entries.firstOrNull { entry ->
-            keys.any { alias -> entry.key.equals(alias, ignoreCase = true) }
-        }?.let { entry ->
-            parseFilterValue(entry.key, entry.value)?.let { entry.key to it }
-        }
-        if (pair != null) {
-            result = transform(pair.second)
-            recognizedKeys += pair.first
-            recognized++
-        }
-    }
-    // Alias langsung dipakai untuk nilai eMARK; key LMC tervalidasi dikonversi sebagai adjustment.
-    // Parameter lain tetap utuh di arsip dan tidak ditebak format maupun artinya.
-    apply(arrayOf("lib_contrast_1", "lib_contrast")) {
-        result.copy(contrast = it.coerceIn(0.7f, 1.4f))
-    }
-    apply(arrayOf("lib_contrast_1_key")) {
-        result.copy(contrast = (1f + it).coerceIn(0.7f, 1.4f))
-    }
-    apply(arrayOf("lib_saturation_1", "lib_saturation")) {
-        result.copy(saturation = it.coerceIn(0f, 1.8f))
-    }
-    apply(arrayOf("lib_gpu_warmth", "lib_warmth")) {
-        result.copy(warmth = it.coerceIn(-0.3f, 0.3f))
-    }
-    apply(arrayOf("lib_gpu_tint", "lib_tint")) {
-        result.copy(tint = it.coerceIn(-0.3f, 0.3f))
-    }
-    // These three keys are ordinary per-channel gains for the LMC main-camera profile.
-    // Apply only the exact "_main" entries; lens-specific profiles are not interchangeable.
-    apply(arrayOf("red_key_main")) {
-        result.copy(redGain = it.coerceIn(0.5f, 1.5f))
-    }
-    apply(arrayOf("green_key_main")) {
-        result.copy(greenGain = it.coerceIn(0.5f, 1.5f))
-    }
-    apply(arrayOf("blue_key_main")) {
-        result.copy(blueGain = it.coerceIn(0.5f, 1.5f))
-    }
-    // The controlled XML pair changed only rr_0_key. Import this exact _0 matrix profile;
-    // do not mix values from other lens profiles.
-    apply(arrayOf("rr_0_key")) { result.copy(colorRr = it.coerceIn(-4f, 4f)) }
-    apply(arrayOf("rg_0_key")) { result.copy(colorRg = it.coerceIn(-4f, 4f)) }
-    apply(arrayOf("rb_0_key")) { result.copy(colorRb = it.coerceIn(-4f, 4f)) }
-    apply(arrayOf("gr_0_key")) { result.copy(colorGr = it.coerceIn(-4f, 4f)) }
-    apply(arrayOf("gg_0_key")) { result.copy(colorGg = it.coerceIn(-4f, 4f)) }
-    apply(arrayOf("gb_0_key")) { result.copy(colorGb = it.coerceIn(-4f, 4f)) }
-    apply(arrayOf("br_0_key")) { result.copy(colorBr = it.coerceIn(-4f, 4f)) }
-    apply(arrayOf("bg_0_key")) { result.copy(colorBg = it.coerceIn(-4f, 4f)) }
-    apply(arrayOf("bb_0_key")) { result.copy(colorBb = it.coerceIn(-4f, 4f)) }
-    val skipped = (archive.parameters.size - recognizedKeys.size).coerceAtLeast(0)
+    val mapping = LmcFilterImportMapper.map(archive.parameters)
     return LmcImportResult(
-        config = result.copy(preset = "ORIGINAL"),
+        config = mapping.config,
         totalParameters = archive.parameters.size,
-        recognized = recognized,
-        skipped = skipped,
+        recognized = mapping.recognized,
+        skipped = mapping.skipped,
         categorySummary = LmcParameterMapper.summarize(archive.parameters),
         encodingDiagnostics = LmcParameterMapper.encodingDiagnostics(archive.parameters),
         profileDiagnostics = LmcParameterMapper.cameraProfileDiagnostics(archive.parameters),
