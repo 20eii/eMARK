@@ -378,10 +378,42 @@ private fun applyCameraFilterBitmap(src:Bitmap,c:CameraFilterConfig):Bitmap {
     return out
 }
 private fun savePhotoWithFilter(context:Context,file:File,name:String,filter:CameraFilterConfig):Uri? {
-    val decoded=decodeRotatedBitmap(file)?:return null;val bitmap=applyCameraFilterBitmap(decoded,filter);if(bitmap!==decoded)decoded.recycle()
-    val values=ContentValues().apply{put(MediaStore.MediaColumns.DISPLAY_NAME,name);put(MediaStore.MediaColumns.MIME_TYPE,"image/jpeg");if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q)put(MediaStore.Images.Media.RELATIVE_PATH,"DCIM/eMARK")}
-    val uri=context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)?:run{bitmap.recycle();return null}
-    return try{context.contentResolver.openOutputStream(uri)?.use{if(!bitmap.compress(Bitmap.CompressFormat.JPEG,95,it))error("encode") }?:error("stream");uri}catch(_:Exception){context.contentResolver.delete(uri,null,null);null}finally{bitmap.recycle()}
+    val decoded = decodeRotatedBitmap(file) ?: return null
+    val bitmap = applyCameraFilterBitmap(decoded, filter)
+    if (bitmap !== decoded) decoded.recycle()
+
+    val values = ContentValues().apply {
+        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+        put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
+        put(MediaStore.MediaColumns.IS_PENDING, 1)
+    }
+    val resolver = context.contentResolver
+    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        ?: run {
+            bitmap.recycle()
+            return null
+        }
+
+    return try {
+        val compressed = resolver.openOutputStream(uri, "w")?.use { output ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)
+        } ?: throw java.io.IOException("Tidak dapat membuka lokasi penyimpanan foto")
+        if (!compressed) throw java.io.IOException("Gagal mengompres foto")
+
+        val ready = ContentValues().apply {
+            put(MediaStore.MediaColumns.IS_PENDING, 0)
+        }
+        if (resolver.update(uri, ready, null, null) <= 0) {
+            throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
+        }
+        uri
+    } catch (_: Exception) {
+        resolver.delete(uri, null, null)
+        null
+    } finally {
+        bitmap.recycle()
+    }
 }
 private data class TextTickerConfig(
     val enabled: Boolean = false,
@@ -6288,11 +6320,11 @@ private fun savePhotoWithWatermarkTemplate(
             filteredBitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
         }
         if (!compressed) throw java.io.IOException("Gagal mengompres foto")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val doneValues = ContentValues().apply {
-                put(MediaStore.Images.Media.IS_PENDING, 0)
-            }
-            resolver.update(uri, doneValues, null, null)
+        val doneValues = ContentValues().apply {
+            put(MediaStore.MediaColumns.IS_PENDING, 0)
+        }
+        if (resolver.update(uri, doneValues, null, null) <= 0) {
+            throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
         }
         uri
     } catch (_: Exception) {
