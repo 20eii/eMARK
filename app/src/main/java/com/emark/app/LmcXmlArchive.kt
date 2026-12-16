@@ -115,6 +115,14 @@ internal object LmcXmlArchive {
             event = parser.next()
         }
 
+        if (stack.isNotEmpty()) {
+            throw org.xmlpull.v1.XmlPullParserException(
+                "Dokumen XML tidak lengkap: masih ada elemen yang belum ditutup",
+                parser,
+                null
+            )
+        }
+
         return parameters
     }
 
