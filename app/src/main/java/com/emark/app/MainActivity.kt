@@ -640,6 +640,7 @@ private fun CameraFoundationScreen() {
     var videoResolution by remember { mutableStateOf(cameraPreferences.getString("video_resolution", "FHD") ?: "FHD") }
     var videoFps by remember { mutableIntStateOf(cameraPreferences.getInt("video_fps", 30).coerceIn(1, 240)) }
     var superSteadyEnabled by remember { mutableStateOf(cameraPreferences.getBoolean("video_super_steady", false)) }
+    var videoStabilizationSupported by remember { mutableStateOf(false) }
     var cameraFilter by remember { mutableStateOf(CameraFilterConfig(
         preset=cameraPreferences.getString("camera_filter_preset","ORIGINAL")?:"ORIGINAL",
         intensity=cameraPreferences.getFloat("camera_filter_intensity",1f).coerceIn(0f,1f),
@@ -1267,6 +1268,17 @@ private fun CameraFoundationScreen() {
                         }
                         val boundCamera = binding.first
                         cameraInstance = boundCamera
+                        val stabilizationSupported = runCatching {
+                            val modes = Camera2CameraInfo.from(boundCamera.cameraInfo)
+                                .getCameraCharacteristic(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)
+                            modes?.contains(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON) == true
+                        }.getOrDefault(false)
+                        videoStabilizationSupported = stabilizationSupported
+                        if (superSteadyEnabled && !stabilizationSupported) {
+                            superSteadyEnabled = false
+                            cameraPreferences.edit().putBoolean("video_super_steady", false).apply()
+                            showIslandNotice("Stabilisasi video tidak didukung kamera ini")
+                        }
                         camera2DiagnosticState.value = runCatching {
                             val activeInfo = Camera2CameraInfo.from(boundCamera.cameraInfo)
                             val activeId = activeInfo.cameraId
@@ -1420,6 +1432,7 @@ private fun CameraFoundationScreen() {
                         return true
                     } catch (exception: Exception) {
                         cameraInstance = null
+                        videoStabilizationSupported = false
                         camera2DiagnosticState.value = "Kamera gagal di-bind"
                         showIslandNotice("Kamera gagal diaktifkan: ${exception.localizedMessage}")
                         return false
@@ -2231,7 +2244,10 @@ private fun CameraFoundationScreen() {
                                     cameraInstance?.cameraControl?.enableTorch(flashMode == "ON" && !useFrontCamera)
                                 }
                             }
-                            TopCameraIcon("steady", superSteadyEnabled, "SS") {
+                            TopCameraIcon("steady", superSteadyEnabled, "SS", enabled = videoStabilizationSupported) {
+                                if (!videoStabilizationSupported) {
+                                    showIslandNotice("Stabilisasi video tidak didukung kamera ini")
+                                } else {
                                 superSteadyEnabled = !superSteadyEnabled
                                 if (superSteadyEnabled) {
                                     flashMode = "OFF"
@@ -2239,6 +2255,7 @@ private fun CameraFoundationScreen() {
                                     showIslandNotice("Super Steady aktif")
                                 }
                                 cameraPreferences.edit().putBoolean("video_super_steady", superSteadyEnabled).apply()
+                                }
                             }
                             TopCameraIcon("resolution", false, videoResolution, enabled = !superSteadyEnabled) {
                                 if (!superSteadyEnabled) {
