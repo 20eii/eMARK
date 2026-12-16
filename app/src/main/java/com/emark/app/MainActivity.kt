@@ -159,6 +159,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
@@ -8084,7 +8086,22 @@ private fun TopCameraIcon(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CanvasGlyph(kind = iconKind, color = tint, size = if (valueLabel == null) 20 else 17)
+            val drawableId = when (kind) {
+                "flash" -> R.drawable.ic_emark_flash
+                "filter" -> R.drawable.ic_emark_effects
+                "steady" -> R.drawable.ic_emark_super_steady
+                else -> 0
+            }
+            if (drawableId != 0) {
+                Image(
+                    painter = painterResource(id = drawableId),
+                    contentDescription = null,
+                    modifier = Modifier.size(if (valueLabel == null) 20.dp else 17.dp),
+                    colorFilter = ColorFilter.tint(tint)
+                )
+            } else {
+                CanvasGlyph(kind = iconKind, color = tint, size = if (valueLabel == null) 20 else 17)
+            }
             valueLabel?.let { label ->
                 Spacer(modifier = Modifier.width(3.dp))
                 Text(
