@@ -1065,6 +1065,9 @@ private fun CameraFoundationScreen() {
                     CameraSelector.DEFAULT_BACK_CAMERA
                 }
 
+                // Simpan kegagalan konfigurasi pilihan agar kegagalan fallback tidak
+                // menghapus petunjuk penyebab awal pada perangkat tertentu.
+                var preferredBindFailure: Exception? = null
                 @Suppress("DEPRECATION")
                 fun bindCamera(selector: CameraSelector): Boolean {
                     try {
@@ -1177,7 +1180,8 @@ private fun CameraFoundationScreen() {
                                     cameraProvider.bindToLifecycle(lifecycleOwner, selector, videoGroup),
                                     null
                                 )
-                            } catch (_: Exception) {
+                            } catch (preferredError: Exception) {
+                                preferredBindFailure = preferredError
                                 // Some Camera2 HALs reject optional interop requests or the
                                 // preferred preview stream combination. Retry with plain CameraX
                                 // use cases before declaring the camera unavailable.
@@ -1212,7 +1216,8 @@ private fun CameraFoundationScreen() {
                                     cameraProvider.bindToLifecycle(lifecycleOwner, selector, photoGroup),
                                     preferredImageCapture
                                 )
-                            } catch (_: Exception) {
+                            } catch (preferredError: Exception) {
+                                preferredBindFailure = preferredError
                                 cameraProvider.unbindAll()
                                 val fallbackImageCapture = ImageCapture.Builder()
                                     .setTargetRotation(targetRotation)
@@ -1310,8 +1315,21 @@ private fun CameraFoundationScreen() {
                         return true
                     } catch (exception: Exception) {
                         cameraInstance = null
-                        camera2DiagnosticState.value = "Kamera gagal di-bind"
-                        showIslandNotice("Kamera gagal diaktifkan: ${exception.localizedMessage}")
+                        val preferredMessage = preferredBindFailure?.let {
+                            "${it.javaClass.simpleName}: ${it.localizedMessage ?: "tanpa detail"}"
+                        }
+                        val fallbackMessage = "${exception.javaClass.simpleName}: ${exception.localizedMessage ?: "tanpa detail"}"
+                        val diagnostic = if (preferredMessage != null) {
+                            "Pilihan utama gagal ($preferredMessage); fallback gagal ($fallbackMessage)"
+                        } else {
+                            "Binding gagal ($fallbackMessage)"
+                        }
+                        camera2DiagnosticState.value = diagnostic
+                        android.util.Log.e("eMARK-CameraX", diagnostic, exception)
+                        preferredBindFailure?.let {
+                            android.util.Log.w("eMARK-CameraX", "Kegagalan konfigurasi kamera pilihan", it)
+                        }
+                        showIslandNotice("Kamera gagal diaktifkan: ${exception.localizedMessage ?: exception.javaClass.simpleName}")
                         return false
                     }
                 }
@@ -1382,7 +1400,10 @@ private fun CameraFoundationScreen() {
                 }
             } catch (exception: Exception) {
                 cameraInstance = null
-                showIslandNotice("Kamera gagal diinisialisasi: ${exception.localizedMessage}")
+                val detail = "${exception.javaClass.simpleName}: ${exception.localizedMessage ?: "tanpa detail"}"
+                camera2DiagnosticState.value = "Inisialisasi gagal ($detail)"
+                android.util.Log.e("eMARK-CameraX", "Inisialisasi CameraX gagal", exception)
+                showIslandNotice("Kamera gagal diinisialisasi: ${exception.localizedMessage ?: exception.javaClass.simpleName}")
             }
         }, mainExecutor)
     }
