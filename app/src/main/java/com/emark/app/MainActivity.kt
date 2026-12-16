@@ -638,6 +638,7 @@ private fun CameraFoundationScreen() {
 
     val cameraPreferences = remember(context) { context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE) }
     var videoResolution by remember { mutableStateOf(cameraPreferences.getString("video_resolution", "FHD") ?: "FHD") }
+    var videoAspectRatio by remember { mutableStateOf(cameraPreferences.getString("video_aspect_ratio", "9:16")?.takeIf { it in listOf("3:4", "9:16", "1:1") } ?: "9:16") }
     var videoFps by remember { mutableIntStateOf(cameraPreferences.getInt("video_fps", 30).coerceIn(1, 240)) }
     var superSteadyEnabled by remember { mutableStateOf(cameraPreferences.getBoolean("video_super_steady", false)) }
     var videoStabilizationSupported by remember { mutableStateOf(false) }
@@ -700,6 +701,7 @@ private fun CameraFoundationScreen() {
     var availableJpegSizes by remember { mutableStateOf<List<Size>>(emptyList()) }
     var availablePhotoResolutions by remember { mutableStateOf(emptyList<String>()) }
     var availableVideoResolutions by remember { mutableStateOf(emptyList<String>()) }
+    var availableVideoAspectRatios by remember { mutableStateOf(emptyList<String>()) }
     var availableVideoFpsByResolution by remember { mutableStateOf(emptyMap<String, List<Int>>()) }
     var availableCameraFpsRanges by remember { mutableStateOf<List<Range<Int>>>(emptyList()) }
     var photoResolution by remember {
@@ -1088,7 +1090,7 @@ private fun CameraFoundationScreen() {
                 fun bindCamera(selector: CameraSelector): Boolean {
                     try {
                         // Video selalu 16:9; foto mengikuti rasio yang dipilih pengguna.
-                        val ratioKey = if (selectedMode == "VIDEO") "9:16" else photoAspectRatio
+                        val ratioKey = if (selectedMode == "VIDEO") videoAspectRatio else photoAspectRatio
                         // FIX V3: 3:4 & 9:16 punya targetAspect sendiri. FULL = tanpa crop (lihat viewPort=null).
                         val targetAspect = when (ratioKey) {
                             "9:16" -> AspectRatio.RATIO_16_9
@@ -1362,6 +1364,16 @@ private fun CameraFoundationScreen() {
                         }.getOrDefault(emptyList())
                         val mediaRecorderSizes = runCatching { streamMap?.getOutputSizes(MediaRecorder::class.java)?.toList().orEmpty() }
                             .getOrDefault(emptyList())
+                        val videoRatios = buildList {
+                            if (mediaRecorderSizes.any { size -> kotlin.math.abs(size.width.toFloat() / size.height.toFloat() - 4f / 3f) < 0.06f }) add("3:4")
+                            if (mediaRecorderSizes.any { size -> kotlin.math.abs(size.width.toFloat() / size.height.toFloat() - 16f / 9f) < 0.06f }) add("9:16")
+                            if (mediaRecorderSizes.any { size -> kotlin.math.abs(size.width.toFloat() / size.height.toFloat() - 1f) < 0.04f }) add("1:1")
+                        }
+                        availableVideoAspectRatios = videoRatios
+                        if (videoRatios.isNotEmpty() && videoAspectRatio !in videoRatios) {
+                            videoAspectRatio = videoRatios.first()
+                            cameraPreferences.edit().putString("video_aspect_ratio", videoAspectRatio).apply()
+                        }
                         val fpsMap = qualityOptions.associateWith { quality ->
                             val target = when (quality) {
                                 "UHD" -> 3840 to 2160
@@ -2409,15 +2421,16 @@ private fun CameraFoundationScreen() {
                                         }
                                     }
                                     "RATIO" -> {
-                                        val opts=listOf("3:4","9:16","1:1","FULL");val iw=60.dp;val gap=2.dp
-                                        val idx=opts.indexOf(photoAspectRatio).coerceAtLeast(0)
+                                        val opts=if(selectedMode=="VIDEO") availableVideoAspectRatios else listOf("3:4","9:16","1:1","FULL");val iw=60.dp;val gap=2.dp
+                                        val activeRatio=if(selectedMode=="VIDEO") videoAspectRatio else photoAspectRatio
+                                        val idx=opts.indexOf(activeRatio).coerceAtLeast(0)
                                         val anim by animateFloatAsState(idx.toFloat(),spring(dampingRatio = 0.92f, stiffness = 260f),label="ratio_idx")
                                         Box(Modifier.fillMaxSize().padding(4.dp)){
                                             Box(Modifier.offset(x=(iw+gap)*anim).size(iw,36.dp).clip(CircleShape).softGlassYellowIndicator())
                                             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(gap),verticalAlignment=Alignment.CenterVertically){
                                                 opts.forEach{v->Box(Modifier.size(iw,36.dp).clip(CircleShape).clickable(interactionSource=remember{MutableInteractionSource()},indication=ripple(bounded=true)){
-                                                    photoAspectRatio=v;cameraPreferences.edit().putString("photo_aspect_ratio",v).apply()
-                                                },contentAlignment=Alignment.Center){Text(v,color=if(photoAspectRatio==v)ScreenBlack else Color.White.copy(alpha=.88f),fontSize=12.sp,fontWeight=FontWeight.Bold)}}
+                                                    if(selectedMode=="VIDEO"){videoAspectRatio=v;cameraPreferences.edit().putString("video_aspect_ratio",v).apply()}else{photoAspectRatio=v;cameraPreferences.edit().putString("photo_aspect_ratio",v).apply()}
+                                                },contentAlignment=Alignment.Center){Text(v,color=if(activeRatio==v)ScreenBlack else Color.White.copy(alpha=.88f),fontSize=12.sp,fontWeight=FontWeight.Bold)}}
                                             }
                                         }
                                     }
