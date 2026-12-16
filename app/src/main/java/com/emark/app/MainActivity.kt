@@ -6103,7 +6103,6 @@ private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, heig
     canvas.drawRoundRect(rect,side*.055f,side*.055f,border)
 }
 
-@androidx.media3.common.util.UnstableApi
 private fun createPhotoWatermarkOverlay(
     width: Int,
     height: Int,
