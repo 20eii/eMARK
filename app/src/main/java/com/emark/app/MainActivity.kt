@@ -5603,82 +5603,98 @@ private fun LogoCropDialog(
     onDismiss: () -> Unit,
     onApply: (Bitmap) -> Unit
 ) {
-    var zoom by remember(source) { mutableFloatStateOf(1f) }
-    var pan by remember(source) { mutableStateOf(Offset.Zero) }
     val viewportDp = 260.dp
-    val viewportPx = with(LocalDensity.current) { viewportDp.toPx() }
+    val density = LocalDensity.current
+    val viewportPx = with(density) { viewportDp.toPx() }
+    val imageScale = minOf(viewportPx / source.width.toFloat(), viewportPx / source.height.toFloat())
+    val imageWidth = source.width * imageScale
+    val imageHeight = source.height * imageScale
+    val imageLeft = (viewportPx - imageWidth) / 2f
+    val imageTop = (viewportPx - imageHeight) / 2f
+    var left by remember(source) { mutableFloatStateOf(imageLeft + imageWidth * 0.08f) }
+    var top by remember(source) { mutableFloatStateOf(imageTop + imageHeight * 0.08f) }
+    var right by remember(source) { mutableFloatStateOf(imageLeft + imageWidth * 0.92f) }
+    var bottom by remember(source) { mutableFloatStateOf(imageTop + imageHeight * 0.92f) }
+    val minEdge = with(density) { 28.dp.toPx() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Potong Logo", fontWeight = FontWeight.Bold) },
+        title = { Text("Free Crop · Bebas", fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Box(
                     Modifier.size(viewportDp)
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(Color(0xFF20242B))
                         .pointerInput(source) {
-                            detectTransformGestures { _, panChange, zoomChange, _ ->
-                                val nextZoom = (zoom * zoomChange).coerceIn(1f, 3f)
-                                val limit = (nextZoom - 1f) * size.width / 2f
-                                zoom = nextZoom
-                                pan = Offset(
-                                    (pan.x + panChange.x).coerceIn(-limit, limit),
-                                    (pan.y + panChange.y).coerceIn(-limit, limit)
-                                )
-                            }
+                            var activeHandle = -1
+                            detectDragGestures(
+                                onDragStart = { point ->
+                                    val handles = listOf(
+                                        Offset(left, top), Offset(right, top),
+                                        Offset(left, bottom), Offset(right, bottom)
+                                    )
+                                    activeHandle = handles.indices.minByOrNull { (handles[it] - point).getDistance() }
+                                        ?.takeIf { (handles[it] - point).getDistance() < 42.dp.toPx() } ?: -1
+                                },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    val minX = imageLeft
+                                    val maxX = imageLeft + imageWidth
+                                    val minY = imageTop
+                                    val maxY = imageTop + imageHeight
+                                    if (activeHandle < 0) {
+                                        val width = right - left
+                                        val height = bottom - top
+                                        val dx = amount.x.coerceIn(minX - left, maxX - right)
+                                        val dy = amount.y.coerceIn(minY - top, maxY - bottom)
+                                        left += dx; right = left + width
+                                        top += dy; bottom = top + height
+                                    } else {
+                                        when (activeHandle) {
+                                            0 -> { left = (left + amount.x).coerceIn(minX, right - minEdge); top = (top + amount.y).coerceIn(minY, bottom - minEdge) }
+                                            1 -> { right = (right + amount.x).coerceIn(left + minEdge, maxX); top = (top + amount.y).coerceIn(minY, bottom - minEdge) }
+                                            2 -> { left = (left + amount.x).coerceIn(minX, right - minEdge); bottom = (bottom + amount.y).coerceIn(top + minEdge, maxY) }
+                                            3 -> { right = (right + amount.x).coerceIn(left + minEdge, maxX); bottom = (bottom + amount.y).coerceIn(top + minEdge, maxY) }
+                                        }
+                                    }
+                                }
+                            )
                         },
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         bitmap = source.asImageBitmap(),
-                        contentDescription = "Pratinjau crop logo",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().graphicsLayer {
-                            scaleX = zoom
-                            scaleY = zoom
-                            translationX = pan.x
-                            translationY = pan.y
-                        }
+                        contentDescription = "Gambar untuk dipotong",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
                     )
                     Canvas(Modifier.fillMaxSize()) {
-                        drawRect(Color.White.copy(alpha = 0.72f), style = Stroke(width = 1.5.dp.toPx()))
-                        val third = size.width / 3f
-                        for (i in 1..2) {
-                            drawLine(Color.White.copy(alpha = 0.25f), Offset(third * i, 0f), Offset(third * i, size.height), 1.dp.toPx())
-                            drawLine(Color.White.copy(alpha = 0.25f), Offset(0f, third * i), Offset(size.width, third * i), 1.dp.toPx())
+                        val shade = Color.Black.copy(alpha = 0.58f)
+                        drawRect(shade, Offset.Zero, androidx.compose.ui.geometry.Size(size.width, top))
+                        drawRect(shade, Offset(0f, bottom), androidx.compose.ui.geometry.Size(size.width, size.height - bottom))
+                        drawRect(shade, Offset(0f, top), androidx.compose.ui.geometry.Size(left, bottom - top))
+                        drawRect(shade, Offset(right, top), androidx.compose.ui.geometry.Size(size.width - right, bottom - top))
+                        drawRect(Color.White, Offset(left, top), androidx.compose.ui.geometry.Size(right - left, bottom - top), style = Stroke(width = 2.dp.toPx()))
+                        val handleRadius = 5.dp.toPx()
+                        listOf(Offset(left, top), Offset(right, top), Offset(left, bottom), Offset(right, bottom)).forEach {
+                            drawCircle(Color.White, handleRadius, it)
+                            drawCircle(BrandBlue, handleRadius * 0.52f, it)
                         }
                     }
                 }
-                Text("Geser logo untuk mengatur posisi", color = Color(0xFF64748B), fontSize = 12.sp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Zoom", color = Color(0xFF374151), fontSize = 12.sp)
-                    Slider(
-                        value = zoom,
-                        onValueChange = { next ->
-                            zoom = next
-                            val limit = (zoom - 1f) * viewportPx / 2f
-                            pan = Offset(pan.x.coerceIn(-limit, limit), pan.y.coerceIn(-limit, limit))
-                        },
-                        valueRange = 1f..3f,
-                        modifier = Modifier.weight(1f),
-                        colors = SliderDefaults.colors(thumbColor = BrandBlue, activeTrackColor = BrandBlue)
-                    )
-                    Text("${String.format(Locale.US, "%.1f", zoom)}x", color = Color(0xFF374151), fontSize = 12.sp)
-                }
+                Text("Geser frame atau tarik handle sudut untuk crop bebas.", color = Color(0xFF64748B), fontSize = 12.sp)
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val baseScale = viewportPx / minOf(source.width, source.height).toFloat()
-                val cropSide = (viewportPx / (baseScale * zoom)).roundToInt().coerceIn(1, minOf(source.width, source.height))
-                val centerX = source.width / 2f - pan.x / (baseScale * zoom)
-                val centerY = source.height / 2f - pan.y / (baseScale * zoom)
-                val left = (centerX - cropSide / 2f).roundToInt().coerceIn(0, source.width - cropSide)
-                val top = (centerY - cropSide / 2f).roundToInt().coerceIn(0, source.height - cropSide)
-                onApply(Bitmap.createBitmap(source, left, top, cropSide, cropSide))
+                val cropLeft = ((left - imageLeft) / imageScale).roundToInt().coerceIn(0, source.width - 1)
+                val cropTop = ((top - imageTop) / imageScale).roundToInt().coerceIn(0, source.height - 1)
+                val cropRight = ((right - imageLeft) / imageScale).roundToInt().coerceIn(cropLeft + 1, source.width)
+                val cropBottom = ((bottom - imageTop) / imageScale).roundToInt().coerceIn(cropTop + 1, source.height)
+                onApply(Bitmap.createBitmap(source, cropLeft, cropTop, cropRight - cropLeft, cropBottom - cropTop))
             }) { Text("Terapkan", color = BrandBlue, fontWeight = FontWeight.Bold) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
