@@ -8,6 +8,7 @@ import androidx.compose.material.icons.rounded.*
 // double-bind night extension, recording-stop race, OOM sampled decode, unique photo code.
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -72,7 +73,6 @@ import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.media3.common.MediaItem
-import androidx.annotation.SuppressLint
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
