@@ -619,6 +619,7 @@ private fun CameraFoundationScreen() {
     var showTimerPopup by remember { mutableStateOf(false) }
     var showFilterPanel by remember { mutableStateOf(false) }
     var filterAdjustmentExpanded by remember { mutableStateOf(false) }
+    var filterAdjustmentPreviewEnabled by remember { mutableStateOf(false) }
     var selectedFilterAdjustment by remember { mutableStateOf("Intensitas") }
     var isComparingOriginal by remember { mutableStateOf(false) }
     var showTemplateEditor by remember { mutableStateOf(false) }
@@ -2827,13 +2828,31 @@ private fun CameraFoundationScreen() {
                                 val adjustmentFraction = ((adjustmentValue - adjustmentRange.start) / adjustmentSpan).coerceIn(0f, 1f)
                                 val latestAdjustmentFraction by rememberUpdatedState(adjustmentFraction)
                                 val latestApplyRulerValue by rememberUpdatedState(applyRulerValue)
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (!filterAdjustmentPreviewEnabled) {
+                                        Text(
+                                            "Preview",
+                                            color = AccentYellow,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { filterAdjustmentPreviewEnabled = true }.padding(horizontal = 8.dp, vertical = 5.dp)
+                                        )
+                                    } else if (!filterAdjustmentExpanded) {
+                                        Box(
+                                            Modifier.fillMaxWidth().height(18.dp).clip(RoundedCornerShape(6.dp))
+                                                .background(Brush.horizontalGradient(gradientColors))
+                                                .clickable { filterAdjustmentExpanded = true },
+                                            contentAlignment = Alignment.Center
+                                        ) { Text("Expand tick", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                                    } else {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                            Text("Tutup", color = AccentYellow, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { filterAdjustmentExpanded = false }.padding(horizontal = 8.dp, vertical = 3.dp))
+                                        }
                                 Canvas(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(animatedRulerHeight)
-                                        .clickable(enabled = !filterAdjustmentExpanded) {
-                                            filterAdjustmentExpanded = true
-                                        }
+                                        
                                         .pointerInput(selectedFilterAdjustment, filterAdjustmentExpanded) {
                                             var dragStartFraction = latestAdjustmentFraction
                                             var totalDrag = 0f
@@ -2841,8 +2860,7 @@ private fun CameraFoundationScreen() {
                                                 onDragStart = {
                                                     dragStartFraction = latestAdjustmentFraction
                                                     totalDrag = 0f
-                                                    if (!filterAdjustmentExpanded) filterAdjustmentExpanded = true
-                                                },
+                                                        },
                                                 onHorizontalDrag = { change, dragAmount ->
                                                     change.consume()
                                                     totalDrag += dragAmount
@@ -2882,6 +2900,8 @@ private fun CameraFoundationScreen() {
                                         end = Offset(size.width / 2f, size.height),
                                         strokeWidth = 2.5f
                                     )
+                                }
+                                    }
                                 }
 
                                 AnimatedVisibility(
