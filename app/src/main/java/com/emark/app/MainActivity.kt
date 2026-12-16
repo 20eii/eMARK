@@ -2095,7 +2095,7 @@ private fun CameraFoundationScreen() {
                     val expandedHeaderWidth = (frameWidthForHeader - headerHorizontalInset * 2).coerceAtLeast(0.dp)
                     val animatedHeaderWidth by animateDpAsState(
                         targetValue = if (cameraControlsExpanded) expandedHeaderWidth else 84.dp,
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
+                        animationSpec = spring(dampingRatio = 0.92f, stiffness = 260f),
                         label = "header_width"
                     )
                     val activeCapsuleOption = showFlashPopup || showTimerPopup || showRatioPopup
@@ -2425,8 +2425,8 @@ private fun CameraFoundationScreen() {
                             }
                             AnimatedVisibility(
                                 visible = !cameraControlsExpanded && !showFilterPanel,
-                                enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.96f),
-                                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.96f)
+                                enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.96f, animationSpec = tween(220, easing = FastOutSlowInEasing)),
+                                exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 0.96f, animationSpec = tween(180, easing = FastOutSlowInEasing))
                             ) {
                                 ZoomPresetSelector(
                                     zoomRatio = zoomRatio,
@@ -2547,8 +2547,8 @@ private fun CameraFoundationScreen() {
 
                                 AnimatedVisibility(
                                     visible = filterAdjustmentExpanded,
-                                    enter = fadeIn(tween(130)) + expandVertically(tween(170)),
-                                    exit = fadeOut(tween(100)) + shrinkVertically(tween(150))
+                                    enter = fadeIn(tween(180, easing = FastOutSlowInEasing)) + expandVertically(tween(220, easing = FastOutSlowInEasing)),
+                                    exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
                                 ) {
                                     Row(
                                         Modifier.fillMaxWidth().height(24.dp),
@@ -2641,8 +2641,8 @@ private fun CameraFoundationScreen() {
 
                                 AnimatedVisibility(
                                     visible = !filterAdjustmentExpanded,
-                                    enter = fadeIn(tween(130)) + expandVertically(tween(170)),
-                                    exit = fadeOut(tween(100)) + shrinkVertically(tween(150))
+                                    enter = fadeIn(tween(180, easing = FastOutSlowInEasing)) + expandVertically(tween(220, easing = FastOutSlowInEasing)),
+                                    exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
                                 ) {
                                     Row(
                                         Modifier.fillMaxWidth(),
@@ -2835,8 +2835,8 @@ private fun CameraFoundationScreen() {
                         .zIndex(40f)
                         .statusBarsPadding()
                         .padding(top = 32.dp, start = 22.dp, end = 22.dp),
-                    enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f, animationSpec = tween(220, easing = FastOutSlowInEasing)) + expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)),
-                    exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + shrinkVertically(animationSpec = tween(180))
+                    enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.88f, animationSpec = tween(220, easing = FastOutSlowInEasing)) + expandVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180, easing = FastOutSlowInEasing)) + shrinkVertically(animationSpec = tween(180, easing = FastOutSlowInEasing))
                 ) {
                     val noticeColor = when (islandNoticeKind) {
                         "SUCCESS" -> Color(0xFF35C879)
@@ -2876,15 +2876,15 @@ private fun CameraFoundationScreen() {
                 AnimatedVisibility(
                     visible = showLocationPermissionCard && !showTemplateEditor,
                     modifier = Modifier.fillMaxSize().zIndex(45f),
-                    enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.97f, animationSpec = tween(260, easing = FastOutSlowInEasing)),
-                    exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.97f, animationSpec = tween(220, easing = FastOutSlowInEasing))
+                    enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.97f, animationSpec = tween(260, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 0.97f, animationSpec = tween(220, easing = FastOutSlowInEasing))
                 ) {
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f)), contentAlignment = Alignment.Center) {
                         AnimatedContent(
                             targetState = showLocationLearnMore,
                             transitionSpec = {
-                                (fadeIn(tween(220, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(260)) { it / 8 })
-                                    .togetherWith(fadeOut(tween(160)) + slideOutHorizontally(tween(220)) { -it / 10 })
+                                (fadeIn(tween(220, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 8 })
+                                    .togetherWith(fadeOut(tween(180, easing = FastOutSlowInEasing)) + slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 10 })
                             },
                             label = "location_permission_card_content"
                         ) { learnMore ->
