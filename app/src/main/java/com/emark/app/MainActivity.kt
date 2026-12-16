@@ -6492,15 +6492,13 @@ private fun processLogoBitmap(
             color = android.graphics.Color.WHITE
         }
 
-        // Build a true alpha silhouette by compositing translated copies.
-        // SRC mode preserves source alpha rather than tinting RGB pixels.
-        val offsets = 96
-        for (i in 0 until offsets) {
-            val angle = (2.0 * Math.PI * i / offsets)
-            val dx = (kotlin.math.cos(angle) * stroke).toFloat()
-            val dy = (kotlin.math.sin(angle) * stroke).toFloat()
-            maskCanvas.drawBitmap(working, pad + dx, pad + dy, alphaPaint)
+        // Outline is generated from the complete alpha silhouette, not the bitmap rectangle.
+        // BlurMaskFilter expands every opaque/partially-transparent component consistently.
+        val silhouettePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            maskFilter = android.graphics.BlurMaskFilter(stroke.toFloat(), android.graphics.BlurMaskFilter.Blur.NORMAL)
         }
+        maskCanvas.drawBitmap(working, pad.toFloat(), pad.toFloat(), silhouettePaint)
 
         val result = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
         val resultCanvas = android.graphics.Canvas(result)
@@ -6614,6 +6612,17 @@ private fun createPhotoWatermarkOverlay(
         canvas.drawRect(0f, h * 0.74f, w, h, scrimPaint)
         canvas.save()
         canvas.translate(config.globalOffsetX * w, config.globalOffsetY * h)
+        val groupShiftX = when (config.logoPosition) {
+            "TOP_RIGHT" -> w * 0.16f
+            "CENTER" -> w * 0.08f
+            else -> 0f
+        }
+        val groupShiftY = when (config.logoPosition) {
+            "TOP_LEFT", "TOP_RIGHT" -> -h * 0.52f
+            "CENTER" -> -h * 0.26f
+            else -> 0f
+        }
+        canvas.translate(groupShiftX, groupShiftY)
     
         val localeId = Locale("id", "ID")
         fun formatWatermarkText(value: String): String = when (config.textCase) {
@@ -6635,21 +6644,7 @@ private fun createPhotoWatermarkOverlay(
             val finalH = targetH.roundToInt().coerceAtLeast(1)
             scaledLogo = Bitmap.createScaledBitmap(logoBitmap, finalW, finalH, true)
     
-            if (config.logoPosition != "FOLLOW") {
-                val lx = when (config.logoPosition) {
-                    "TOP_RIGHT" -> w - scaledLogo.width - margin
-                    "CENTER" -> (w - scaledLogo.width) / 2f
-                    else -> margin
-                }
-                val ly = when (config.logoPosition) {
-                    "CENTER" -> (h - scaledLogo.height) / 2f
-                    else -> margin
-                }
-                val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                    alpha = (config.logoAlpha * 255).roundToInt().coerceIn(40, 255)
-                }
-                canvas.drawBitmap(scaledLogo, lx, ly, logoPaint)
-            }
+            // Logo is drawn with the text/map group below so position controls move all elements together.
         }
     
         // Gambar blok teks dari bawah ke atas (di kiri bawah)
@@ -6836,8 +6831,8 @@ private fun createPhotoWatermarkOverlay(
             cursorBottomY -= timeHeight * 0.96f + shortSide * 0.018f
         }
     
-        // Logo posisi FOLLOW tepat di atas blok waktu
-        if (scaledLogo != null && config.logoPosition == "FOLLOW") {
+        // Logo remains attached to the watermark content group for every position.
+        if (scaledLogo != null) {
             val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                 alpha = (config.logoAlpha * 255).roundToInt().coerceIn(40, 255)
             }
