@@ -385,8 +385,10 @@ private fun savePhotoWithFilter(context:Context,file:File,name:String,filter:Cam
     val values = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
         put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-        put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
-        put(MediaStore.MediaColumns.IS_PENDING, 1)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
     }
     val resolver = context.contentResolver
     val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
@@ -401,11 +403,13 @@ private fun savePhotoWithFilter(context:Context,file:File,name:String,filter:Cam
         } ?: throw java.io.IOException("Tidak dapat membuka lokasi penyimpanan foto")
         if (!compressed) throw java.io.IOException("Gagal mengompres foto")
 
-        val ready = ContentValues().apply {
-            put(MediaStore.MediaColumns.IS_PENDING, 0)
-        }
-        if (resolver.update(uri, ready, null, null) <= 0) {
-            throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val ready = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            if (resolver.update(uri, ready, null, null) <= 0) {
+                throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
+            }
         }
         uri
     } catch (_: Exception) {
@@ -6320,11 +6324,13 @@ private fun savePhotoWithWatermarkTemplate(
             filteredBitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
         }
         if (!compressed) throw java.io.IOException("Gagal mengompres foto")
-        val doneValues = ContentValues().apply {
-            put(MediaStore.MediaColumns.IS_PENDING, 0)
-        }
-        if (resolver.update(uri, doneValues, null, null) <= 0) {
-            throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val doneValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            if (resolver.update(uri, doneValues, null, null) <= 0) {
+                throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
+            }
         }
         uri
     } catch (_: Exception) {
