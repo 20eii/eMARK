@@ -414,7 +414,7 @@ private fun savePhotoWithFilter(
     var bitmap: Bitmap? = null
     val processedFile = File(file.parentFile, "${file.name}.filtered.tmp")
     val backupFile = File(file.parentFile, "${file.name}.raw-backup")
-    try {
+    return try {
         decoded = decodeRotatedBitmap(file) ?: return null
         bitmap = applyCameraFilterBitmap(decoded, filter)
         if (bitmap !== decoded) {
