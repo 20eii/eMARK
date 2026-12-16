@@ -1045,7 +1045,7 @@ private fun CameraFoundationScreen() {
                 fun bindCamera(selector: CameraSelector): Boolean {
                     try {
                         // Video selalu 16:9; foto mengikuti rasio yang dipilih pengguna.
-                        val ratioKey = photoAspectRatio
+                        val ratioKey = if (selectedMode == "VIDEO") "9:16" else photoAspectRatio
                         // FIX V3: 3:4 & 9:16 punya targetAspect sendiri. FULL = tanpa crop (lihat viewPort=null).
                         val targetAspect = when (ratioKey) {
                             "9:16" -> AspectRatio.RATIO_16_9
@@ -1779,7 +1779,9 @@ private fun CameraFoundationScreen() {
                     }
             ) {
                 Box(Modifier.fillMaxSize().blur(if (showLocationPermissionCard && !showTemplateEditor) 18.dp else 0.dp)) {
-                val previewAspectRatio = when (photoAspectRatio) {
+                val previewAspectRatio = if (selectedMode == "VIDEO") {
+                    9f / 16f
+                } else when (photoAspectRatio) {
                     "9:16" -> 9f / 16f
                     "1:1" -> 1f
                     "FULL" -> fullPreviewAspectRatio
