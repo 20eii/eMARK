@@ -698,7 +698,7 @@ private fun CameraFoundationScreen() {
     var photo48MpSize by remember { mutableStateOf<Size?>(null) }
     var availableJpegSizes by remember { mutableStateOf<List<Size>>(emptyList()) }
     var availablePhotoResolutions by remember { mutableStateOf(emptyList<String>()) }
-    var availableVideoResolutions by remember { mutableStateOf(listOf("FHD")) }
+    var availableVideoResolutions by remember { mutableStateOf(emptyList<String>()) }
     var availableVideoFpsByResolution by remember { mutableStateOf(mapOf("FHD" to listOf(30))) }
     var availableCameraFpsRanges by remember { mutableStateOf<List<Range<Int>>>(emptyList()) }
     var photoResolution by remember {
@@ -1308,12 +1308,10 @@ private fun CameraFoundationScreen() {
                                 else -> null
                             }
                         }.distinct()
-                        if (qualityOptions.isNotEmpty()) {
-                            availableVideoResolutions = qualityOptions
-                            if (videoResolution !in qualityOptions) {
-                                videoResolution = qualityOptions.first()
-                                cameraPreferences.edit().putString("video_resolution", videoResolution).apply()
-                            }
+                        availableVideoResolutions = qualityOptions
+                        if (qualityOptions.isNotEmpty() && videoResolution !in qualityOptions) {
+                            videoResolution = qualityOptions.first()
+                            cameraPreferences.edit().putString("video_resolution", videoResolution).apply()
                         }
                         availableCameraFpsRanges = runCatching {
                             activeCamera2.getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.toList().orEmpty()
@@ -2410,7 +2408,13 @@ private fun CameraFoundationScreen() {
                     ) {
                         Box(Modifier.width(38.dp).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = .30f)).align(Alignment.CenterHorizontally))
                         Text("Resolusi Video", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        if (videoOptions.isEmpty()) {
+                            Text(
+                                "Resolusi video belum dapat dibaca dari kamera ini.",
+                                color = Color.White.copy(alpha = .65f),
+                                fontSize = 11.sp
+                            )
+                        } else Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             videoOptions.forEach { option ->
                                 val selected = draftVideoResolution == option
                                 Column(
@@ -4040,7 +4044,13 @@ private fun CameraQuickSettingsCard(
             fontWeight = FontWeight.Medium
         )
         Spacer(modifier = Modifier.height(9.dp))
-        Row(
+        if (availableResolutions.isEmpty()) {
+            Text(
+                "Resolusi asli belum terbaca dari kamera. Mode otomatis digunakan.",
+                color = Color.White.copy(alpha = 0.58f),
+                fontSize = 11.sp
+            )
+        } else Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
