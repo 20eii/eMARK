@@ -30,6 +30,17 @@ import android.graphics.Typeface
 import android.media.ExifInterface
 import android.media.MediaActionSound
 import android.media.ThumbnailUtils
+import android.media.MediaMetadataRetriever
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -4445,9 +4456,9 @@ private fun WatermarkStampOverlay(
             modifier = Modifier.align(Alignment.BottomStart),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            if (config.logoEnabled && logoBitmap != null && config.logoPosition == "FOLLOW") {
+            if (config.logoEnabled && safeLogoBitmap != null && config.logoPosition == "FOLLOW") {
                 Image(
-                    bitmap = logoBitmap.asImageBitmap(),
+                    bitmap = safeLogoBitmap!!.asImageBitmap(),
                     contentDescription = "Logo watermark",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
