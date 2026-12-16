@@ -1045,7 +1045,7 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, photoResolution, photo48MpSize, availableJpegSizes, availableVideoResolutions, fullPreviewSize, isRecording, videoResolution, videoFps, superSteadyEnabled) {
+    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, photoResolution, photo48MpSize, availableJpegSizes, availableVideoResolutions, availableVideoFpsByResolution, availableCameraFpsRanges, fullPreviewSize, isRecording, videoResolution, videoFps, superSteadyEnabled) {
         // FIX P1-10/11: jangan rebind (dan jangan stop recording) di tengah rekaman.
         // Mode/kamera sudah diblokir di UI saat recording, jadi ini jaring pengaman terakhir.
         if (isRecording) return@LaunchedEffect
@@ -2172,7 +2172,13 @@ private fun CameraFoundationScreen() {
                                 cameraPreferences.edit().putBoolean("video_super_steady", superSteadyEnabled).apply()
                             }
                             TopCameraIcon("resolution", false, videoResolution, enabled = !superSteadyEnabled) {
-                                if (!superSteadyEnabled) { draftVideoResolution = videoResolution; draftVideoFps = if (videoResolution == "HD") 30 else videoFps; showVideoResolutionPopup = true; videoPopupInteractionTick++ }
+                                if (!superSteadyEnabled) {
+                                    draftVideoResolution = videoResolution
+                                    draftVideoFps = availableVideoFpsByResolution[videoResolution]?.firstOrNull { it == videoFps }
+                                        ?: availableVideoFpsByResolution[videoResolution]?.firstOrNull() ?: 30
+                                    showVideoResolutionPopup = true
+                                    videoPopupInteractionTick++
+                                }
                             }
                         } else {
                             if (selectedMode == "PHOTO") TopCameraIcon("filter",cameraFilter.preset!="ORIGINAL" || showFilterPanel) {
@@ -2456,7 +2462,7 @@ private fun CameraFoundationScreen() {
                                 .background(AccentYellow)
                                 .clickable {
                                     videoResolution = draftVideoResolution
-                                    videoFps = if (draftVideoResolution == "HD") 30 else draftVideoFps
+                                    videoFps = draftVideoFps
                                     cameraPreferences.edit()
                                         .putString("video_resolution", videoResolution)
                                         .putInt("video_fps", videoFps)
