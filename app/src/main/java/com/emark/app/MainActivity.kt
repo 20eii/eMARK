@@ -730,9 +730,16 @@ private fun CameraFoundationScreen() {
     fun updateWatermark(transform: (WatermarkConfig) -> WatermarkConfig) {
         val updated = transform(wmConfig).let { candidate ->
             candidate.copy(
+                logoPosition = candidate.logoPosition.takeIf { it in setOf("FOLLOW", "TOP_LEFT", "TOP_RIGHT", "CENTER") } ?: "FOLLOW",
                 logoScale = candidate.logoScale.takeIf { it.isFinite() }?.coerceIn(0.5f, 1.8f) ?: 1.0f,
                 logoAlpha = candidate.logoAlpha.takeIf { it.isFinite() }?.coerceIn(0.25f, 1.0f) ?: 1.0f,
+                brandColorHex = candidate.brandColorHex and 0xFFFFFFFFL,
+                textColorHex = candidate.textColorHex and 0xFFFFFFFFL,
                 textSizeScale = candidate.textSizeScale.takeIf { it.isFinite() }?.coerceIn(0.7f, 1.6f) ?: 1.0f,
+                textFont = candidate.textFont.takeIf { it in setOf("SANS", "SERIF", "MONO") } ?: "SANS",
+                textCase = candidate.textCase.takeIf { it in setOf("NORMAL", "UPPER", "LOWER") } ?: "NORMAL",
+                textWeight = candidate.textWeight.takeIf { it in setOf("NORMAL", "BOLD", "ITALIC") } ?: "BOLD",
+                miniMapStyle = candidate.miniMapStyle.takeIf { it in setOf("STANDARD", "SATELLITE") } ?: "STANDARD",
                 miniMapSize = candidate.miniMapSize.takeIf { it.isFinite() }?.coerceIn(0.14f, 0.36f) ?: 0.22f
             )
         }
@@ -1269,18 +1276,51 @@ private fun CameraFoundationScreen() {
                                     .apply {
                                         if (viewPort == null && cropRatio != null) setCropAspectRatio(cropRatio)
                                     }
-                                // Photo fallback must also remove Camera2Interop from Preview.
-                                // Keep the same aspect, rotation and shared ViewPort framing.
+                                // First fallback removes Camera2Interop and the explicit photo resolution.
+                                // If a device also rejects the shared ViewPort/aspect combination,
+                                // retry once with plain use cases and no crop metadata.
                                 val plainFallbackPreview = Preview.Builder()
                                     .setTargetAspectRatio(targetAspect)
                                     .setTargetRotation(targetRotation)
                                     .build()
                                     .also { it.setSurfaceProvider(previewView.surfaceProvider) }
-                                val fallbackGroup = createUseCaseGroup(plainFallbackPreview, fallbackImageCapture)
-                                Pair(
-                                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, fallbackGroup),
-                                    fallbackImageCapture
-                                )
+                                val fallbackBinding = try {
+                                    cameraProvider.bindToLifecycle(
+                                        lifecycleOwner,
+                                        selector,
+                                        createUseCaseGroup(plainFallbackPreview, fallbackImageCapture)
+                                    )
+                                } catch (viewPortError: Exception) {
+                                    android.util.Log.w(
+                                        "eMARK-CameraX",
+                                        "Fallback foto dengan ViewPort gagal; mencoba use case dasar",
+                                        viewPortError
+                                    )
+                                    cameraProvider.unbindAll()
+                                    val finalPreview = Preview.Builder()
+                                        .setTargetRotation(targetRotation)
+                                        .build()
+                                        .also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                                    val finalImageCapture = ImageCapture.Builder()
+                                        .setTargetRotation(targetRotation)
+                                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                                        .setFlashMode(
+                                            when (flashMode) {
+                                                "ON" -> ImageCapture.FLASH_MODE_ON
+                                                "OFF" -> ImageCapture.FLASH_MODE_OFF
+                                                else -> ImageCapture.FLASH_MODE_AUTO
+                                            }
+                                        )
+                                        .build()
+                                    val finalCamera = cameraProvider.bindToLifecycle(
+                                        lifecycleOwner,
+                                        selector,
+                                        finalPreview,
+                                        finalImageCapture
+                                    )
+                                    return@bindCamera Pair(finalCamera, finalImageCapture)
+                                }
+                                Pair(fallbackBinding, fallbackImageCapture)
                             }
                         }
                         val boundCamera = binding.first
@@ -4333,8 +4373,8 @@ private fun WatermarkStampOverlay(
     val dayText = remember(currentTimeMillis) {
         SimpleDateFormat("EEEE", localeId).format(Date(currentTimeMillis))
     }
-    val brandColor = Color(config.brandColorHex)
-    val watermarkTextColor = Color(config.textColorHex)
+    val brandColor = argbColor(config.brandColorHex)
+    val watermarkTextColor = argbColor(config.textColorHex)
     val watermarkFontFamily = when (config.textFont) { "SERIF" -> androidx.compose.ui.text.font.FontFamily.Serif; "MONO" -> androidx.compose.ui.text.font.FontFamily.Monospace; else -> androidx.compose.ui.text.font.FontFamily.SansSerif }
     val watermarkFontWeight = when (config.textWeight) { "NORMAL", "ITALIC" -> FontWeight.Normal; else -> FontWeight.Bold }
     val watermarkFontStyle = if (config.textWeight == "ITALIC") androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal
@@ -4936,7 +4976,7 @@ private fun WatermarkTemplateEditorOverlay(
                             modifier = Modifier
                                 .size(12.dp)
                                 .clip(CircleShape)
-                                .background(Color(config.brandColorHex))
+                                .background(argbColor(config.brandColorHex))
                         )
                         Text(
                             text = "Warna",
@@ -5222,7 +5262,7 @@ private fun AddLogoScreen(
                         TextButton(onClick = { showTextLogoDialog = false }) { Text("Kembali", color = Color(0xFF9A620C)) }
                         TextButton(onClick = {
                             val cleanText = textLogoInput.trim().ifEmpty { "eMARK" }
-                            onTextLogoGenerated(generateTextBadgeBitmap(cleanText, Color(textLogoColorHex).toArgb()))
+                            onTextLogoGenerated(generateTextBadgeBitmap(cleanText, argbColor(textLogoColorHex).toArgb()))
                         }) { Text("Buat Logo", color = Color(0xFFB87508), fontWeight = FontWeight.Bold) }
                     }
                 } else {
@@ -5434,7 +5474,7 @@ private fun LogoStudioScreen(
     var activeSubPanel by remember { mutableStateOf<String?>(null) }
     var showColorWheel by remember { mutableStateOf(false) }
     var showLogoCropDialog by remember { mutableStateOf(false) }
-    var wheelColor by remember { mutableStateOf(Color(config.brandColorHex)) }
+    var wheelColor by remember { mutableStateOf(argbColor(config.brandColorHex)) }
     if (showLogoCropDialog && rawLogo != null) {
         LogoCropDialog(
             source = rawLogo,
@@ -5755,7 +5795,7 @@ private fun LogoStudioScreen(
                             modifier = Modifier.size(36.dp).clip(CircleShape)
                                 .background(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
                                 .border(1.dp, Color.White.copy(alpha = 0.8f), CircleShape)
-                                .clickable { wheelColor = Color(config.brandColorHex); showColorWheel = true },
+                                .clickable { wheelColor = argbColor(config.brandColorHex); showColorWheel = true },
                             contentAlignment = Alignment.Center
                         ) { Text("+", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                         Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFF1F3F5)).clickable { onUpdateConfig { it.copy(brandColorHex = 0xFFF42A41L) } }, contentAlignment = Alignment.Center) {
@@ -5942,7 +5982,7 @@ private fun CameraSettingsScreen(
                             modifier = Modifier
                                 .size(12.dp)
                                 .clip(CircleShape)
-                                .background(Color(wmConfig.brandColorHex))
+                                .background(argbColor(wmConfig.brandColorHex))
                         )
                     }
                     Text(
@@ -5957,6 +5997,8 @@ private fun CameraSettingsScreen(
         }
     }
 }
+
+private fun argbColor(value: Long): Color = Color((value and 0xFFFFFFFFL).toInt())
 
 private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): WatermarkConfig {
     return WatermarkConfig(
@@ -6518,7 +6560,7 @@ private fun savePhotoWithWatermarkTemplate(
         val barTop = cursorBottomY - timeHeight * 0.86f
         val barBottom = cursorBottomY - timeHeight * 0.12f
         val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color(config.brandColorHex).toArgb()
+            color = argbColor(config.brandColorHex).toArgb()
             strokeWidth = (shortSide * 0.0065f).coerceAtLeast(5f)
             strokeCap = Paint.Cap.ROUND
         }
