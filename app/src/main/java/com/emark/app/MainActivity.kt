@@ -6379,7 +6379,8 @@ private fun processLogoBitmap(
         }
     }
 
-    // Preserve the true cutout silhouette; rounded-corner masking would clip hair/shoulders.\n    if (roundedCorners && !removeBg) {
+    // Preserve the true cutout silhouette; rounded-corner masking would clip hair/shoulders.
+    if (roundedCorners && !removeBg) {
         val rounded = Bitmap.createBitmap(working.width, working.height, Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(rounded)
         val mask = Paint(Paint.ANTI_ALIAS_FLAG)
