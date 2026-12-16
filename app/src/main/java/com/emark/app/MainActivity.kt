@@ -518,6 +518,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @ExperimentalCamera2Interop
+@UnstableApi
 @Composable
 private fun CameraFoundationScreen() {
     val context = LocalContext.current
