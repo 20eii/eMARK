@@ -290,8 +290,6 @@ private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(
 
 private fun fpsRangeForTarget(ranges: List<Range<Int>>, fps: Int): Range<Int>? {
     return ranges.firstOrNull { it.lower == fps && it.upper == fps }
-        ?: ranges.filter { it.lower <= fps && it.upper >= fps }
-            .minByOrNull { (it.upper - it.lower) + kotlin.math.abs(it.upper - fps) * 2 }
 }
 // Diagnostik Camera2 runtime: diperbarui hanya setelah CameraX berhasil bind.
 private val camera2DiagnosticState = androidx.compose.runtime.mutableStateOf("Kamera belum terhubung")
@@ -1329,10 +1327,10 @@ private fun CameraFoundationScreen() {
                             }
                             val frameLimit = matchingSizes.mapNotNull { size ->
                                 runCatching { streamMap?.getOutputMinFrameDuration(MediaRecorder::class.java, size) ?: 0L }.getOrNull()
-                            }.filter { it > 0L }.minOrNull()?.let { (1_000_000_000L / it).toInt() } ?: 60
+                            }.filter { it > 0L }.minOrNull()?.let { (1_000_000_000L / it).toInt() } ?: if (matchingSizes.isEmpty()) 30 else 60
                             listOf(24, 25, 30, 48, 50, 60).filter { fps ->
-                                fps <= frameLimit && availableCameraFpsRanges.any { it.lower <= fps && it.upper >= fps }
-                            }.ifEmpty { listOf(30).filter { fallback -> availableCameraFpsRanges.any { it.lower <= fallback && it.upper >= fallback } } }
+                                fps <= frameLimit && availableCameraFpsRanges.any { it.lower == fps && it.upper == fps }
+                            }.ifEmpty { listOf(30).filter { fallback -> availableCameraFpsRanges.any { it.lower == fallback && it.upper == fallback } } }
                         }
                         if (fpsMap.isNotEmpty()) {
                             availableVideoFpsByResolution = fpsMap
