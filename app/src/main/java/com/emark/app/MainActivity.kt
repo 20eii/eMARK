@@ -5959,7 +5959,25 @@ private fun LogoStudioScreen(
                                 .clickable { wheelColor = Color(config.brandColorHex); showColorWheel = true },
                             contentAlignment = Alignment.Center
                         ) { Text("+", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
-                        Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFF1F3F5)).clickable { onUpdateConfig { it.copy(brandColorHex = 0xFFF42A41L) } }, contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.size(34.dp).clip(CircleShape)
+                                .background(Color(0xFFF1F3F5))
+                                .clickable {
+                                    onUpdateConfig {
+                                        it.copy(
+                                            timeEnabled = false,
+                                            companyEnabled = false,
+                                            nameEnabled = false,
+                                            addressEnabled = false,
+                                            coordEnabled = false,
+                                            weatherEnabled = false,
+                                            altitudeEnabled = false,
+                                            photoCodeEnabled = false
+                                        )
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
                             CanvasGlyph("eraser", Color(0xFF374151), 17)
                         }
                         Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFF1F3F5)).clickable { showLogoCropDialog = true }, contentAlignment = Alignment.Center) {
