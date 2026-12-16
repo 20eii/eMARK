@@ -396,25 +396,70 @@ private fun savePhotoWithFilter(
     mediaRecovery: PendingMediaRecovery,
     recoveryId: String
 ): Uri? {
-    val decoded = decodeRotatedBitmap(file) ?: return null
-    val bitmap = applyCameraFilterBitmap(decoded, filter)
-    if (bitmap !== decoded) decoded.recycle()
+    // A plain PHOTO capture must not be decoded into a full-resolution ARGB bitmap.
+    // CameraX has already produced a valid JPEG; journal and publish those bytes as-is.
+    // This keeps the recovery guarantee while avoiding the extra 12MP+ bitmap allocation.
+    if (filter.isOriginal) {
+        return try {
+            if (!mediaRecovery.markReady(recoveryId)) {
+                throw java.io.IOException("Hasil foto belum aman untuk pemulihan")
+            }
+            publishPhotoRecoveryToMediaStore(context, file, name)
+        } catch (_: Exception) {
+            null
+        }
+    }
 
-    return try {
-        java.io.FileOutputStream(file, false).use { output ->
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)) {
+    var decoded: Bitmap? = null
+    var bitmap: Bitmap? = null
+    val processedFile = File(file.parentFile, "${file.name}.filtered.tmp")
+    val backupFile = File(file.parentFile, "${file.name}.raw-backup")
+    try {
+        decoded = decodeRotatedBitmap(file) ?: return null
+        bitmap = applyCameraFilterBitmap(decoded, filter)
+        if (bitmap !== decoded) {
+            decoded.recycle()
+            decoded = null
+        }
+
+        java.io.FileOutputStream(processedFile, false).use { output ->
+            if (!bitmap!!.compress(Bitmap.CompressFormat.JPEG, 95, output)) {
                 throw java.io.IOException("Gagal mengompres foto")
             }
             output.fd.sync()
         }
+        if (!processedFile.isFile || processedFile.length() <= 0L) {
+            throw java.io.IOException("Hasil filter foto kosong")
+        }
+
+        // Replace the recovery source only after the processed JPEG is complete.
+        if (backupFile.exists() && !backupFile.delete()) {
+            throw java.io.IOException("Tidak dapat membersihkan cadangan foto")
+        }
+        if (!file.renameTo(backupFile)) {
+            throw java.io.IOException("Tidak dapat mengamankan foto asli")
+        }
+        if (!processedFile.renameTo(file)) {
+            backupFile.renameTo(file)
+            throw java.io.IOException("Tidak dapat memasang hasil filter foto")
+        }
         if (!mediaRecovery.markReady(recoveryId)) {
+            file.delete()
+            backupFile.renameTo(file)
             throw java.io.IOException("Hasil foto belum aman untuk pemulihan")
         }
+        backupFile.delete()
         publishPhotoRecoveryToMediaStore(context, file, name)
     } catch (_: Exception) {
         null
+    } catch (_: OutOfMemoryError) {
+        null
     } finally {
-        bitmap.recycle()
+        if (bitmap != null && bitmap !== decoded && !bitmap!!.isRecycled) bitmap!!.recycle()
+        if (decoded != null && !decoded!!.isRecycled) decoded!!.recycle()
+        if (processedFile.exists()) processedFile.delete()
+        // If processing failed before the replacement was committed, restore the original.
+        if (backupFile.exists() && !file.exists()) backupFile.renameTo(file)
     }
 }
 
