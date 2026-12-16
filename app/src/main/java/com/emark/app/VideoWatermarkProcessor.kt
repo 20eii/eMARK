@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
  * The source file is replaced only after Transformer has produced a valid MP4,
  * so a failed export leaves the original recording available for recovery.
  */
-@OptIn(UnstableApi::class)
+@UnstableApi
 internal suspend fun burnWatermarkIntoVideo(
     context: Context,
     sourceFile: File,
