@@ -1446,7 +1446,10 @@ private fun CameraFoundationScreen() {
                                     if (savedUri != null) {
                                         latestMediaUri = savedUri
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
-                                        showIslandNotice("Foto dengan watermark tersimpan")
+                                        showIslandNotice(
+                                            if (configSnapshot.enabled) "Foto dengan watermark tersimpan"
+                                            else "Foto tersimpan"
+                                        )
                                     } else {
                                         showIslandNotice("Gagal menyimpan foto watermark")
                                     }
