@@ -596,7 +596,6 @@ private fun CameraFoundationScreen() {
     var selectedFilterAdjustment by remember { mutableStateOf("Intensitas") }
     var isComparingOriginal by remember { mutableStateOf(false) }
     var showTemplateEditor by remember { mutableStateOf(false) }
-    var templateReturnAspectRatio by remember { mutableStateOf<String?>(null) }
     var showAddLogoScreen by remember { mutableStateOf(false) }
     var showLogoStudio by remember { mutableStateOf(false) }
     var nightModeEnabled by remember { mutableStateOf(false) }
@@ -744,10 +743,6 @@ private fun CameraFoundationScreen() {
         showAddLogoScreen = false
     }
     fun closeTemplateEditor() {
-        templateReturnAspectRatio?.let { savedRatio ->
-            photoAspectRatio = savedRatio
-            templateReturnAspectRatio = null
-        }
         showTemplateEditor = false
     }
 
@@ -2175,7 +2170,7 @@ private fun CameraFoundationScreen() {
                                     }
                                     else -> Row(Modifier.fillMaxSize().padding(horizontal=4.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
                                         TopCameraIcon("settings",showSettings){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=!showSettings}
-                                        TopCameraIcon("edit",showTemplateEditor){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=false;templateReturnAspectRatio=photoAspectRatio;photoAspectRatio="FULL";showTemplateEditor=true}
+                                        TopCameraIcon("edit",showTemplateEditor){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=false;showTemplateEditor=true}
                                         TopCameraIcon("timer",timerSeconds>0,timerSeconds.takeIf{it>0}?.let{"${it}s"}){showSettings=false;showRatioPopup=false;showFlashPopup=false;showTimerPopup=true}
                                         TopCameraIcon("flash",flashMode!="OFF",if(flashMode=="AUTO")"AUTO" else if(flashMode=="ON")"ON" else null){showSettings=false;showRatioPopup=false;showTimerPopup=false;showFlashPopup=true}
                                         TopCameraIcon("night",nightModeEnabled){
