@@ -6644,11 +6644,6 @@ private fun createPhotoWatermarkOverlay(
     
         // Gambar blok teks dari bawah ke atas (di kiri bawah)
         var cursorBottomY = h - margin
-         if (config.miniMapEnabled) {
-             val mapSide=(shortSide*config.miniMapSize).coerceIn(180f,shortSide*.36f)
-             drawMiniMapStamp(canvas,w,cursorBottomY,config)
-             cursorBottomY-=mapSide+shortSide*.018f
-         }
     
         val codePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.argb(210, 255, 255, 255)
@@ -6724,6 +6719,14 @@ private fun createPhotoWatermarkOverlay(
             }
             canvas.drawLine(margin, cursorBottomY, margin + (w - margin * 2f) * 0.39f, cursorBottomY, linePaint)
             cursorBottomY -= shortSide * 0.018f
+        }
+
+        // Bottom-up rendering: photo code -> divider -> mini map -> text -> logo.
+        // This produces the requested top-down composition: logo -> text -> mini map -> divider -> photo code.
+        if (config.miniMapEnabled) {
+            val mapSide = (shortSide * config.miniMapSize).coerceIn(180f, shortSide * .36f)
+            drawMiniMapStamp(canvas, w, cursorBottomY, config)
+            cursorBottomY -= mapSide + shortSide * .018f
         }
     
         fun drawWrappedLine(text: String, paint: Paint) {
