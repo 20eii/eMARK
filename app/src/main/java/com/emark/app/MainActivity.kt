@@ -638,7 +638,7 @@ private fun CameraFoundationScreen() {
 
     val cameraPreferences = remember(context) { context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE) }
     var videoResolution by remember { mutableStateOf(cameraPreferences.getString("video_resolution", "FHD") ?: "FHD") }
-    var videoFps by remember { mutableIntStateOf(cameraPreferences.getInt("video_fps", 30).let { if (it == 60) 60 else 30 }) }
+    var videoFps by remember { mutableIntStateOf(cameraPreferences.getInt("video_fps", 30).coerceIn(1, 240)) }
     var superSteadyEnabled by remember { mutableStateOf(cameraPreferences.getBoolean("video_super_steady", false)) }
     var cameraFilter by remember { mutableStateOf(CameraFilterConfig(
         preset=cameraPreferences.getString("camera_filter_preset","ORIGINAL")?:"ORIGINAL",
@@ -705,7 +705,7 @@ private fun CameraFoundationScreen() {
         mutableStateOf(
             cameraPreferences.getString("photo_resolution", "12MP")
                 ?.let { if (it == "4K") "8MP" else it }
-                ?.takeIf { it == "8MP" || it == "12MP" || it == "48MP" } ?: "12MP"
+                ?.takeIf { it.endsWith("MP") && it.removeSuffix("MP").toIntOrNull() != null } ?: "12MP"
         )
     }
     val mediaActionSound = remember { MediaActionSound() }
