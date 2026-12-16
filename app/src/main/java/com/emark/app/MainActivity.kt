@@ -3930,7 +3930,6 @@ private fun ExperimentalStudioFilterContent(
 
 @Composable
 private fun ExperimentalFilterSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, gradientColors: List<Color>, onValueChange: (Float) -> Unit) {
-    var previewEnabled by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -3938,30 +3937,22 @@ private fun ExperimentalFilterSlider(label: String, value: Float, range: ClosedF
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(String.format(Locale.US, "%.2f", value), color = AccentYellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (!previewEnabled) "Preview" else if (expanded) "Tutup" else "Expand",
+                    if (expanded) "Tutup" else "Expand",
                     color = AccentYellow,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable {
-                        if (!previewEnabled) previewEnabled = true else expanded = !expanded
-                    }.padding(horizontal = 7.dp, vertical = 4.dp)
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { expanded = !expanded }.padding(horizontal = 7.dp, vertical = 4.dp)
                 )
             }
         }
-        if (previewEnabled) {
-            if (!expanded) {
-                Box(
-                    Modifier.fillMaxWidth().height(18.dp).clip(RoundedCornerShape(6.dp))
-                        .background(Brush.horizontalGradient(gradientColors))
-                        .clickable { expanded = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("Expand tick", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                }
-            } else {
-                ExperimentalFilterTickSlider(value = value, range = range, gradientColors = gradientColors, onValueChange = onValueChange)
-            }
-        }
+        ExperimentalFilterTickSlider(
+            value = value,
+            range = range,
+            gradientColors = gradientColors,
+            expanded = expanded,
+            onExpand = { expanded = true },
+            onValueChange = onValueChange
+        )
     }
 }
 
@@ -3970,6 +3961,8 @@ private fun ExperimentalFilterTickSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     gradientColors: List<Color>,
+    expanded: Boolean,
+    onExpand: () -> Unit,
     onValueChange: (Float) -> Unit
 ) {
     val span = (range.endInclusive - range.start).coerceAtLeast(0.0001f)
@@ -3985,16 +3978,21 @@ private fun ExperimentalFilterTickSlider(
         label = "studio_filter_tick_position"
     )
     Canvas(
-        modifier = Modifier.fillMaxWidth().height(42.dp)
-            .pointerInput(range) {
+        modifier = Modifier.fillMaxWidth().height(if (expanded) 42.dp else 24.dp)
+            .pointerInput(range, expanded) {
                 detectTapGestures { point ->
-                    val next = (point.x / size.width).coerceIn(0f, 1f)
-                    latestOnValueChange(latestRange.start + (latestRange.endInclusive - latestRange.start) * next)
+                    if (!expanded) {
+                        onExpand()
+                    } else {
+                        val next = (point.x / size.width).coerceIn(0f, 1f)
+                        latestOnValueChange(latestRange.start + (latestRange.endInclusive - latestRange.start) * next)
+                    }
                 }
             }
             .pointerInput(range) {
                 detectHorizontalDragGestures(
                     onDragStart = { point ->
+                        if (!expanded) onExpand()
                         dragging = true
                         dragFraction = (point.x / size.width).coerceIn(0f, 1f)
                         latestOnValueChange(latestRange.start + (latestRange.endInclusive - latestRange.start) * dragFraction)
