@@ -1526,7 +1526,7 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    @OptIn(UnstableApi::class)
+    @UnstableApi
     fun toggleVideoRecording() {
         val currentRec = activeRecording
         if (currentRec != null && isRecording) {
