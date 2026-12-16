@@ -8,7 +8,7 @@ import androidx.compose.material.icons.rounded.*
 // double-bind night extension, recording-stop race, OOM sampled decode, unique photo code.
 
 import android.Manifest
-import android.annotation.SuppressLint
+import androidx.annotation.OptIn
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -1527,7 +1527,7 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    @SuppressLint("UnsafeOptInUsageError")
+    @OptIn(markerClass = [UnstableApi::class])
     @UnstableApi
     fun toggleVideoRecording() {
         val currentRec = activeRecording
