@@ -388,73 +388,48 @@ private fun applyCameraFilterBitmap(src:Bitmap,c:CameraFilterConfig):Bitmap {
     android.graphics.Canvas(out).drawBitmap(src,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{colorFilter=android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(c))})
     return out
 }
-private fun savePhotoWithFilter(
-    context: Context,
-    file: File,
-    name: String,
-    filter: CameraFilterConfig,
-    mediaRecovery: PendingMediaRecovery,
-    recoveryId: String
-): Uri? {
-    // A plain PHOTO capture must not be decoded into a full-resolution ARGB bitmap.
-    // CameraX has already produced a valid JPEG; journal and publish those bytes as-is.
-    // This keeps the recovery guarantee while avoiding the extra 12MP+ bitmap allocation.
-    if (filter.isOriginal) {
-        return try {
-            publishPhotoRecoveryToMediaStore(context, file, name)
-        } catch (_: Exception) {
-            null
+private fun savePhotoWithFilter(context:Context,file:File,name:String,filter:CameraFilterConfig):Uri? {
+    val decoded = decodeRotatedBitmap(file) ?: return null
+    val bitmap = applyCameraFilterBitmap(decoded, filter)
+    if (bitmap !== decoded) decoded.recycle()
+
+    val values = ContentValues().apply {
+        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
     }
+    val resolver = context.contentResolver
+    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        ?: run {
+            bitmap.recycle()
+            return null
+        }
 
-    var decoded: Bitmap? = null
-    var bitmap: Bitmap? = null
-    val processedFile = File(file.parentFile, "${file.name}.filtered.tmp")
-    val backupFile = File(file.parentFile, "${file.name}.raw-backup")
     return try {
-        decoded = decodeRotatedBitmap(file) ?: return null
-        bitmap = applyCameraFilterBitmap(decoded, filter)
-        if (bitmap !== decoded) {
-            decoded.recycle()
-            decoded = null
-        }
+        val compressed = resolver.openOutputStream(uri, "w")?.use { output ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)
+        } ?: throw java.io.IOException("Tidak dapat membuka lokasi penyimpanan foto")
+        if (!compressed) throw java.io.IOException("Gagal mengompres foto")
 
-        java.io.FileOutputStream(processedFile, false).use { output ->
-            if (!bitmap!!.compress(Bitmap.CompressFormat.JPEG, 95, output)) {
-                throw java.io.IOException("Gagal mengompres foto")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val ready = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
             }
-            output.fd.sync()
+            if (resolver.update(uri, ready, null, null) <= 0) {
+                throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
+            }
         }
-        if (!processedFile.isFile || processedFile.length() <= 0L) {
-            throw java.io.IOException("Hasil filter foto kosong")
-        }
-
-        // Replace the recovery source only after the processed JPEG is complete.
-        if (backupFile.exists() && !backupFile.delete()) {
-            throw java.io.IOException("Tidak dapat membersihkan cadangan foto")
-        }
-        if (!file.renameTo(backupFile)) {
-            throw java.io.IOException("Tidak dapat mengamankan foto asli")
-        }
-        if (!processedFile.renameTo(file)) {
-            backupFile.renameTo(file)
-            throw java.io.IOException("Tidak dapat memasang hasil filter foto")
-        }
-        backupFile.delete()
-        publishPhotoRecoveryToMediaStore(context, file, name)
+        uri
     } catch (_: Exception) {
-        null
-    } catch (_: OutOfMemoryError) {
+        resolver.delete(uri, null, null)
         null
     } finally {
-        if (bitmap != null && bitmap !== decoded && !bitmap!!.isRecycled) bitmap!!.recycle()
-        if (decoded != null && !decoded!!.isRecycled) decoded!!.recycle()
-        if (processedFile.exists()) processedFile.delete()
-        // If processing failed before the replacement was committed, restore the original.
-        if (backupFile.exists() && !file.exists()) backupFile.renameTo(file)
+        bitmap.recycle()
     }
 }
-
 private fun publishPhotoRecoveryToMediaStore(context: Context, file: File, displayName: String): Uri? {
     if (!file.isFile || file.length() <= 0L) return null
     val values = ContentValues().apply {
