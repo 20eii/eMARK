@@ -120,4 +120,35 @@ class LmcFilterImportMapperTest {
         assertEquals(1, result.skipped)
         assertEquals(1.1f, result.config.contrast, 0.0001f)
     }
+
+    @Test
+    fun mapsAllNineMainColorMatrixCoefficientsWithoutMixingProfiles() {
+        val result = LmcFilterImportMapper.map(
+            listOf(
+                p("rr_0_key", "1.1"),
+                p("rg_0_key", "0.1"),
+                p("rb_0_key", "0.2"),
+                p("gr_0_key", "0.3"),
+                p("gg_0_key", "1.2"),
+                p("gb_0_key", "0.4"),
+                p("br_0_key", "0.5"),
+                p("bg_0_key", "0.6"),
+                p("bb_0_key", "1.3"),
+                p("rr_1_key", "9.0"),
+                p("rg_2_key", "9.0")
+            )
+        )
+
+        assertEquals(9, result.recognized)
+        assertEquals(2, result.skipped)
+        assertEquals(1.1f, result.config.colorRr, 0.0001f)
+        assertEquals(0.1f, result.config.colorRg, 0.0001f)
+        assertEquals(0.2f, result.config.colorRb, 0.0001f)
+        assertEquals(0.3f, result.config.colorGr, 0.0001f)
+        assertEquals(1.2f, result.config.colorGg, 0.0001f)
+        assertEquals(0.4f, result.config.colorGb, 0.0001f)
+        assertEquals(0.5f, result.config.colorBr, 0.0001f)
+        assertEquals(0.6f, result.config.colorBg, 0.0001f)
+        assertEquals(1.3f, result.config.colorBb, 0.0001f)
+    }
 }
