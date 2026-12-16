@@ -1113,7 +1113,9 @@ private fun CameraFoundationScreen() {
                                 .setTargetAspectRatio(targetAspect)
                                 .setTargetRotation(targetRotation)
                             if (selectedMode == "VIDEO") runCatching {
-                                Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(videoFps, videoFps))
+                                fpsRangeForTarget(availableCameraFpsRanges, videoFps)?.let { range ->
+                                    Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, range)
+                                }
                                 Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
                                     if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
                             }
@@ -1135,14 +1137,30 @@ private fun CameraFoundationScreen() {
                         // FIX V3: ukuran mengikuti rasio + orientasi portrait (width < height untuk 9:16/3:4).
                         // Sebelumnya 9:16 pakai Size landscape 4032x2268 -> hasil keputar/stretch.
                         val native48MpSize = photo48MpSize
-                        val targetPhotoSize = if (photoResolution == "48MP" && native48MpSize != null) {
+                        val requestedMp = photoResolution.removeSuffix("MP").toFloatOrNull() ?: 12f
+                        val selectedJpegSize = availableJpegSizes.minByOrNull { size ->
+                            val mp = size.width.toDouble() * size.height / 1_000_000.0
+                            val aspect = size.width.toFloat() / size.height.toFloat()
+                            val orientationPenalty = when (photoAspectRatio) {
+                                "9:16", "3:4" -> if (size.width > size.height) 0.35 else 0f
+                                "1:1" -> kotlin.math.abs(aspect - 1f)
+                                else -> 0f
+                            }
+                            kotlin.math.abs(mp - requestedMp) + orientationPenalty * 8.0
+                        }
+                        val targetPhotoSize = selectedJpegSize?.let { size ->
+                            when (photoAspectRatio) {
+                                "9:16", "3:4" -> Size(minOf(size.width, size.height), maxOf(size.width, size.height))
+                                else -> Size(size.width, size.height)
+                            }
+                        } ?: if (photoResolution == "48MP" && native48MpSize != null) {
                             if (photoAspectRatio == "FULL") native48MpSize
                             else Size(minOf(native48MpSize.width, native48MpSize.height), maxOf(native48MpSize.width, native48MpSize.height))
                         } else when (photoAspectRatio) {
                             "9:16" -> if (photoResolution == "12MP") Size(2268, 4032) else Size(2160, 3840)
                             "1:1" -> if (photoResolution == "12MP") Size(3024, 3024) else Size(2160, 2160)
-                            "FULL" -> if (photoResolution == "12MP") Size(4032, 3024) else Size(4000, 3000) // sensor native, tanpa crop
-                            else -> if (photoResolution == "12MP") Size(3024, 4032) else Size(2448, 3264) // 3:4 portrait
+                            "FULL" -> if (photoResolution == "12MP") Size(4032, 3024) else Size(4000, 3000)
+                            else -> if (photoResolution == "12MP") Size(3024, 4032) else Size(2448, 3264)
                         }
                         val preferredImageCapture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
@@ -1161,7 +1179,9 @@ private fun CameraFoundationScreen() {
 
                         val requestedQuality = when (videoResolution) {
                             "UHD" -> Quality.UHD
+                            "QHD" -> Quality.QHD
                             "HD" -> Quality.HD
+                            "SD" -> Quality.SD
                             else -> Quality.FHD
                         }
                         val recorder = Recorder.Builder()
@@ -1169,7 +1189,9 @@ private fun CameraFoundationScreen() {
                             .build()
                         val videoBuilder = VideoCapture.Builder(recorder)
                         runCatching {
-                            Camera2Interop.Extender(videoBuilder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(videoFps, videoFps))
+                            fpsRangeForTarget(availableCameraFpsRanges, videoFps)?.let { range ->
+                                Camera2Interop.Extender(videoBuilder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, range)
+                            }
                             Camera2Interop.Extender(videoBuilder).setCaptureRequestOption(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
                                 if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
                         }
