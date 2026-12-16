@@ -6202,7 +6202,7 @@ private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, heig
     val safeFraction = config.miniMapSize.takeIf { it.isFinite() }?.coerceIn(0.14f, 0.36f) ?: 0.22f
     // Keep the map within the image; a fixed 180px lower bound can exceed the upper
     // bound on small images and throw IllegalArgumentException from coerceIn().
-    val side = (shortSide * safeFraction).coerceIn(1f, shortSide * 0.36f)
+    val side = (shortSide * safeFraction).coerceIn(shortSide * 0.14f, shortSide * 0.36f)
     val left = width - side - min(width, height) * .045f
     val top = min(width, height) * .045f
     val rect = RectF(left, top, left + side, top + side)
