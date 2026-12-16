@@ -126,8 +126,35 @@ internal object LmcXmlArchive {
         return parameters
     }
 
+    /**
+     * Removes only artifacts that cannot represent a committed archive.
+     * A valid archive is the matching XML + JSON pair; unrelated files are left untouched.
+     */
+    internal fun cleanupIncompleteArchives(directory: File) {
+        val files = directory.listFiles() ?: return
+        val archiveName = Regex("""lmc_[0-9]+_[a-fA-F0-9]+\\.(xml|json)(\\.tmp)?""")
+
+        files.forEach { file ->
+            if (!file.isFile || !archiveName.matches(file.name)) return@forEach
+
+            when {
+                file.name.endsWith(".tmp") -> file.delete()
+                file.name.endsWith(".xml") -> {
+                    val snapshot = File(directory, file.name.removeSuffix(".xml") + ".json")
+                    if (!snapshot.isFile) file.delete()
+                }
+                file.name.endsWith(".json") -> {
+                    val original = File(directory, file.name.removeSuffix(".json") + ".xml")
+                    if (!original.isFile) file.delete()
+                }
+            }
+        }
+    }
+
+    @Synchronized
     fun import(context: Context, uri: Uri): LmcXmlArchiveResult {
         val directory = File(context.filesDir, "emark_lmc_imports").apply { mkdirs() }
+        cleanupIncompleteArchives(directory)
         val suffix = "${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}"
         val sourceFile = File(directory, "lmc_$suffix.xml")
         val sourceTemp = File(directory, "lmc_$suffix.xml.tmp")
