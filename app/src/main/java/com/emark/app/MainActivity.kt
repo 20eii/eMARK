@@ -4392,6 +4392,7 @@ private fun WatermarkStampOverlay(
     modifier: Modifier = Modifier
 ) {
     val localeId = remember { Locale("id", "ID") }
+    val safeLogoBitmap = logoBitmap?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
     val timeText = remember(currentTimeMillis) {
         SimpleDateFormat("HH:mm", localeId).format(Date(currentTimeMillis))
     }
@@ -4420,7 +4421,7 @@ private fun WatermarkStampOverlay(
             )
         }
         // Logo di posisi terpisah jika bukan FOLLOW
-        if (config.logoEnabled && logoBitmap != null && config.logoPosition != "FOLLOW") {
+        if (config.logoEnabled && safeLogoBitmap != null && config.logoPosition != "FOLLOW") {
             val logoAlign = when (config.logoPosition) {
                 "TOP_LEFT" -> Alignment.TopStart
                 "TOP_RIGHT" -> Alignment.TopEnd
@@ -4428,7 +4429,7 @@ private fun WatermarkStampOverlay(
                 else -> Alignment.TopStart
             }
             Image(
-                bitmap = logoBitmap.asImageBitmap(),
+                bitmap = safeLogoBitmap!!.asImageBitmap(),
                 contentDescription = "Logo watermark",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
@@ -4612,6 +4613,7 @@ private fun WatermarkTemplateEditorOverlay(
     onOpenLogoStudio: () -> Unit,
     onClose: () -> Unit
 ) {
+    val safeProcessedLogo = processedLogo?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
     val localeId = remember { Locale("id", "ID") }
     val formattedPreviewTime = remember(currentTimeMillis) {
         SimpleDateFormat("EEEE, dd MMMM yyyy HH:mm", localeId).format(Date(currentTimeMillis))
@@ -4725,7 +4727,7 @@ private fun WatermarkTemplateEditorOverlay(
                     checked = config.logoEnabled,
                     label = "Logo",
                     iconKind = "logo",
-                    hasValue = processedLogo != null,
+                    hasValue = safeProcessedLogo != null,
                     onCheckedChange = { checked ->
                         if (checked && processedLogo == null) {
                             onOpenAddLogo()
@@ -4734,7 +4736,7 @@ private fun WatermarkTemplateEditorOverlay(
                         }
                     },
                     trailingContent = {
-                        if (processedLogo == null) {
+                        if (safeProcessedLogo == null) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -4769,7 +4771,7 @@ private fun WatermarkTemplateEditorOverlay(
                                     .padding(horizontal = 6.dp, vertical = 4.dp)
                             ) {
                                 Image(
-                                    bitmap = processedLogo.asImageBitmap(),
+                                    bitmap = safeProcessedLogo!!.asImageBitmap(),
                                     contentDescription = "Logo",
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.size(28.dp)
@@ -4779,7 +4781,7 @@ private fun WatermarkTemplateEditorOverlay(
                         }
                     },
                     onRowClick = {
-                        if (processedLogo == null) onOpenAddLogo() else onOpenLogoStudio()
+                        if (safeProcessedLogo == null) onOpenAddLogo() else onOpenLogoStudio()
                     }
                 )
 
@@ -5498,14 +5500,15 @@ private fun LogoStudioScreen(
     onBack: () -> Unit,
     onSave: () -> Unit
 ) {
+    val safeRawLogo = rawLogo?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
     // Sub-panel aktif: null (menu utama), "POSITION", "SIZE", "ALPHA"
     var activeSubPanel by remember { mutableStateOf<String?>(null) }
     var showColorWheel by remember { mutableStateOf(false) }
     var showLogoCropDialog by remember { mutableStateOf(false) }
     var wheelColor by remember { mutableStateOf(argbColor(config.brandColorHex)) }
-    if (showLogoCropDialog && rawLogo != null) {
+    if (showLogoCropDialog && safeRawLogo != null) {
         LogoCropDialog(
-            source = rawLogo,
+            source = safeRawLogo!!,
             onDismiss = { showLogoCropDialog = false },
             onApply = { cropped ->
                 onApplyCrop(cropped)
@@ -5996,9 +5999,9 @@ private fun CameraSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (processedLogo != null && wmConfig.logoEnabled) {
+                    if (safeProcessedLogo != null && wmConfig.logoEnabled) {
                         Image(
-                            bitmap = processedLogo.asImageBitmap(),
+                            bitmap = safeProcessedLogo!!.asImageBitmap(),
                             contentDescription = "Logo",
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
