@@ -2698,20 +2698,29 @@ private fun CameraFoundationScreen() {
                                                     Modifier.fillMaxWidth().height(55.dp).clip(RoundedCornerShape(7.dp)).background(item.second)
                                                 ) {
                                                     val sample = filterPreviewBitmap
-                                                    if (sample != null && !sample.isRecycled) {
-                                                        val matrix = cameraFilterMatrix(CameraFilterConfig(preset = item.first)).array
-                                                        Image(
-                                                            bitmap = sample.asImageBitmap(),
-                                                            contentDescription = "Live filter preview",
-                                                            contentScale = ContentScale.Crop,
-                                                            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(matrix)),
-                                                            modifier = Modifier.fillMaxSize()
-                                                        )
-                                                    } else {
-                                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                            Text("eM", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                                                        }
-                                                    }
+                                                     val matrix = remember(item.first) { cameraFilterMatrix(CameraFilterConfig(preset = item.first)).array }
+                                                     AnimatedContent(
+                                                         targetState = sample,
+                                                         transitionSpec = {
+                                                             fadeIn(tween(120, easing = FastOutSlowInEasing)) togetherWith
+                                                                 fadeOut(tween(120, easing = FastOutSlowInEasing))
+                                                         },
+                                                         label = "filter_live_frame_${item.first}"
+                                                     ) { frame ->
+                                                         if (frame != null && !frame.isRecycled) {
+                                                             Image(
+                                                                 bitmap = frame.asImageBitmap(),
+                                                                 contentDescription = "Live filter preview",
+                                                                 contentScale = ContentScale.Crop,
+                                                                 colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(matrix)),
+                                                                 modifier = Modifier.fillMaxSize()
+                                                             )
+                                                         } else {
+                                                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                                 Text("eM", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                                             }
+                                                         }
+                                                     }
                                                 }
                                             }
                                         }
