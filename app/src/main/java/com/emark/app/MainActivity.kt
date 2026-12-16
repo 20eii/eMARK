@@ -71,6 +71,16 @@ import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.Transformer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -1528,11 +1538,15 @@ private fun CameraFoundationScreen() {
             return
         }
         isPreparingVideo = true
+        val videoWatermarkConfig = wmConfig
+        val videoWatermarkLogo = processedLogoBitmap
+        val videoWatermarkDate = Date()
+        val videoWatermarkCode = generatePhotoCode()
 
         coroutineScope.launch {
             var outputFile: File? = null
             try {
-                val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
+                val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(videoWatermarkDate)
                 val file = File(context.cacheDir, "emark_video_$name.mp4")
                 outputFile = file
                 val fileOutput = FileOutputOptions.Builder(file).build()
@@ -1558,12 +1572,33 @@ private fun CameraFoundationScreen() {
                             if (!event.hasError() && file.exists() && file.length() > 0L) {
                                 coroutineScope.launch {
                                     try {
+                                        val processedFile = if (videoWatermarkConfig.enabled) {
+                                            val watermarked = File(context.cacheDir, "emark_video_watermarked_$name.mp4")
+                                            try {
+                                                withContext(Dispatchers.IO) {
+                                                    createPhotoWatermarkOverlayForVideo(
+                                                        context = context,
+                                                        sourceFile = file,
+                                                        outputFile = watermarked,
+                                                        config = videoWatermarkConfig,
+                                                        logoBitmap = videoWatermarkLogo,
+                                                        captureDate = videoWatermarkDate,
+                                                        photoCode = videoWatermarkCode
+                                                    )
+                                                }
+                                                watermarked
+                                            } catch (exception: Exception) {
+                                                watermarked.delete()
+                                                throw exception
+                                            }
+                                        } else file
                                         val savedUri = withContext(Dispatchers.IO) {
-                                            saveVideoToMediaStore(context, file, "eMARK_VID_$name.mp4")
+                                            saveVideoToMediaStore(context, processedFile, "eMARK_VID_$name.mp4")
                                         }
+                                        if (processedFile != file) processedFile.delete()
                                         latestMediaUri = savedUri
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
-                                        showIslandNotice("Video tersimpan")
+                                        showIslandNotice(if (videoWatermarkConfig.enabled) "Video dengan watermark tersimpan" else "Video tersimpan")
                                     } catch (exception: Exception) {
                                         showIslandNotice("Gagal menyimpan video: ${exception.localizedMessage ?: exception.javaClass.simpleName}")
                                     } finally {
@@ -6063,6 +6098,256 @@ private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, heig
     canvas.drawRoundRect(rect,side*.055f,side*.055f,border)
 }
 
+@OptIn(androidx.media3.common.util.UnstableApi::class)
+private fun createPhotoWatermarkOverlay(
+    width: Int,
+    height: Int,
+    config: WatermarkConfig,
+    logoBitmap: Bitmap?,
+    captureDate: Date,
+    photoCode: String
+): Bitmap {
+    val overlay = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(overlay)
+    val w = width.toFloat()
+    val h = height.toFloat()
+    val shortSide = min(w, h)
+        val margin = (shortSide * 0.042f).coerceAtLeast(28f)
+        val shadowColor = android.graphics.Color.argb(185, 0, 0, 0)
+    
+        // Gradien halus di bagian bawah agar teks tetap kontras di latar terang
+        val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.LinearGradient(
+                0f,
+                h * 0.74f,
+                0f,
+                h,
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.argb(72, 0, 0, 0),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, h * 0.74f, w, h, scrimPaint)
+    
+        // Keep the permanent photo watermark in sync with the live preview.
+        if (config.miniMapEnabled) drawMiniMapStamp(canvas, w, h, config)
+    
+        val localeId = Locale("id", "ID")
+        fun formatWatermarkText(value: String): String = when (config.textCase) {
+            "UPPER" -> value.uppercase(localeId)
+            "LOWER" -> value.lowercase(localeId)
+            else -> value
+        }
+        val timeStr = formatWatermarkText(SimpleDateFormat("HH:mm", localeId).format(captureDate))
+        val dateStr = formatWatermarkText(SimpleDateFormat("dd MMMM yyyy", localeId).format(captureDate))
+        val dayStr = formatWatermarkText(SimpleDateFormat("EEEE", localeId).format(captureDate))
+    
+        // Siapkan logo jika aktif
+        var scaledLogo: Bitmap? = null
+        if (config.logoEnabled && logoBitmap != null) {
+            val targetW = (shortSide * 0.22f * config.logoScale).coerceIn(80f, w * 0.45f)
+            val ratio = targetW / logoBitmap.width.toFloat()
+            val targetH = (logoBitmap.height * ratio).coerceAtMost(h * 0.25f)
+            val finalW = (targetH / logoBitmap.height.toFloat() * logoBitmap.width.toFloat()).roundToInt().coerceAtLeast(1)
+            val finalH = targetH.roundToInt().coerceAtLeast(1)
+            scaledLogo = Bitmap.createScaledBitmap(logoBitmap, finalW, finalH, true)
+    
+            if (config.logoPosition != "FOLLOW") {
+                val lx = when (config.logoPosition) {
+                    "TOP_RIGHT" -> w - scaledLogo.width - margin
+                    "CENTER" -> (w - scaledLogo.width) / 2f
+                    else -> margin
+                }
+                val ly = when (config.logoPosition) {
+                    "CENTER" -> (h - scaledLogo.height) / 2f
+                    else -> margin
+                }
+                val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    alpha = (config.logoAlpha * 255).roundToInt().coerceIn(40, 255)
+                }
+                canvas.drawBitmap(scaledLogo, lx, ly, logoPaint)
+            }
+        }
+    
+        // Gambar blok teks dari bawah ke atas (di kiri bawah)
+        var cursorBottomY = h - margin
+    
+        val codePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb(210, 255, 255, 255)
+            textSize = (shortSide * 0.021f * config.textSizeScale).coerceIn(14f, 58f)
+            typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); "MONO" -> Typeface.create("monospace", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }) }
+            color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
+            setShadowLayer(4f, 0f, 2f, shadowColor)
+        }
+    
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = (shortSide * 0.026f * config.textSizeScale).coerceIn(16f, 72f)
+            typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); "MONO" -> Typeface.create("monospace", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }) }
+            color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
+            setShadowLayer(6f, 0f, 2f, shadowColor)
+        }
+    
+        if (config.photoCodeEnabled) {
+            val fm = codePaint.fontMetrics
+            val textH = fm.descent - fm.ascent
+            val textY = cursorBottomY - fm.descent
+            val iconSize = textH * 0.85f
+            val iconTop = cursorBottomY - textH + (textH - iconSize) * 0.5f
+            val shieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb(215, 255, 255, 255)
+                style = Paint.Style.STROKE
+                strokeWidth = (shortSide * 0.0022f).coerceAtLeast(2f)
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+                setShadowLayer(4f, 0f, 2f, shadowColor)
+            }
+            val shieldPath = android.graphics.Path().apply {
+                moveTo(margin + iconSize * 0.5f, iconTop + iconSize * 0.06f)
+                lineTo(margin + iconSize * 0.90f, iconTop + iconSize * 0.22f)
+                lineTo(margin + iconSize * 0.90f, iconTop + iconSize * 0.55f)
+                cubicTo(
+                    margin + iconSize * 0.90f, iconTop + iconSize * 0.76f,
+                    margin + iconSize * 0.68f, iconTop + iconSize * 0.90f,
+                    margin + iconSize * 0.5f, iconTop + iconSize * 0.96f
+                )
+                cubicTo(
+                    margin + iconSize * 0.32f, iconTop + iconSize * 0.90f,
+                    margin + iconSize * 0.10f, iconTop + iconSize * 0.76f,
+                    margin + iconSize * 0.10f, iconTop + iconSize * 0.55f
+                )
+                lineTo(margin + iconSize * 0.10f, iconTop + iconSize * 0.22f)
+                close()
+            }
+            canvas.drawPath(shieldPath, shieldPaint)
+            val checkPath = android.graphics.Path().apply {
+                moveTo(margin + iconSize * 0.30f, iconTop + iconSize * 0.52f)
+                lineTo(margin + iconSize * 0.45f, iconTop + iconSize * 0.66f)
+                lineTo(margin + iconSize * 0.72f, iconTop + iconSize * 0.38f)
+            }
+            canvas.drawPath(checkPath, shieldPaint)
+    
+            canvas.drawText(formatWatermarkText("Kode Foto: $photoCode"), margin + iconSize + shortSide * 0.012f, textY, codePaint)
+            cursorBottomY -= textH + shortSide * 0.014f
+            val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb(140, 255, 255, 255)
+                strokeWidth = (shortSide * 0.002f).coerceAtLeast(2f)
+                setShadowLayer(4f, 0f, 1.5f, shadowColor)
+            }
+            canvas.drawLine(margin, cursorBottomY, margin + (w - margin * 2f) * 0.39f, cursorBottomY, linePaint)
+            cursorBottomY -= shortSide * 0.018f
+        }
+    
+        fun drawWrappedLine(text: String, paint: Paint) {
+            if (text.isBlank()) return
+            val maxLineWidth = (w - margin * 2) * 0.84f
+            val lines = mutableListOf<String>()
+            text.split('\n').forEach { paragraph ->
+                if (paragraph.isBlank()) {
+                    lines.add("")
+                } else {
+                    var current = ""
+                    for (word in paragraph.split(" ")) {
+                        val candidate = if (current.isEmpty()) word else "$current $word"
+                        if (paint.measureText(candidate) <= maxLineWidth) {
+                            current = candidate
+                        } else {
+                            if (current.isNotEmpty()) lines.add(current)
+                            current = word
+                        }
+                    }
+                    if (current.isNotEmpty()) lines.add(current)
+                }
+            }
+    
+            val fm = paint.fontMetrics
+            val lineH = fm.descent - fm.ascent
+            for (line in lines.reversed()) {
+                if (line.isNotBlank()) canvas.drawText(line, margin, cursorBottomY - fm.descent, paint)
+                cursorBottomY -= lineH * 1.02f
+            }
+            cursorBottomY -= shortSide * 0.005f
+        }
+    
+        if (config.weatherEnabled || config.altitudeEnabled) {
+            val extra = listOfNotNull(
+                config.weatherText.takeIf { config.weatherEnabled && it.isNotBlank() },
+                config.altitudeText.takeIf { config.altitudeEnabled && it.isNotBlank() }?.let { "Alt: $it" }
+            ).joinToString(" • ")
+            drawWrappedLine(formatWatermarkText(extra), codePaint)
+        }
+    
+        if (config.coordEnabled) {
+            drawWrappedLine(formatWatermarkText("Koordinat: ${config.coordText}"), codePaint)
+        }
+    
+        if (config.addressEnabled) {
+            drawWrappedLine(formatWatermarkText(config.addressText), bodyPaint)
+        }
+    
+        if (config.nameEnabled) {
+            drawWrappedLine(formatWatermarkText(config.nameText), bodyPaint)
+        }
+    
+        if (config.companyEnabled) {
+            drawWrappedLine(formatWatermarkText(config.companyText), bodyPaint)
+        }
+    
+        if (config.timeEnabled) {
+            val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                textSize = (shortSide * 0.090f * config.textSizeScale).coerceIn(45f, 220f)
+                typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif-condensed", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
+                color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
+                textScaleX = 0.90f
+                setShadowLayer(8f, 0f, 3f, shadowColor)
+            }
+            val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                textSize = (shortSide * 0.032f * config.textSizeScale).coerceIn(18f, 84f)
+                typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
+                color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
+                setShadowLayer(6f, 0f, 2f, shadowColor)
+            }
+            val timeFm = timePaint.fontMetrics
+            val timeHeight = timeFm.descent - timeFm.ascent
+            val timeBaseline = cursorBottomY - timeFm.descent
+            canvas.drawText(timeStr, margin, timeBaseline, timePaint)
+    
+            val timeWidth = timePaint.measureText(timeStr)
+            val barX = margin + timeWidth + shortSide * 0.022f
+            val barTop = cursorBottomY - timeHeight * 0.86f
+            val barBottom = cursorBottomY - timeHeight * 0.12f
+            val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color(config.brandColorHex).toArgb()
+                strokeWidth = (shortSide * 0.0065f).coerceAtLeast(5f)
+                strokeCap = Paint.Cap.ROUND
+            }
+            canvas.drawLine(barX, barTop, barX, barBottom, barPaint)
+    
+            val rightX = barX + shortSide * 0.024f
+            val dateFm = datePaint.fontMetrics
+            canvas.drawText(dateStr, rightX, barTop - dateFm.ascent, datePaint)
+            canvas.drawText(dayStr, rightX, barBottom - dateFm.descent, datePaint)
+    
+            cursorBottomY -= timeHeight * 0.96f + shortSide * 0.018f
+        }
+    
+        // Logo posisi FOLLOW tepat di atas blok waktu
+        if (scaledLogo != null && config.logoPosition == "FOLLOW") {
+            val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                alpha = (config.logoAlpha * 255).roundToInt().coerceIn(40, 255)
+            }
+            val topY = (cursorBottomY - scaledLogo.height - shortSide * 0.015f).coerceAtLeast(margin)
+            canvas.drawBitmap(scaledLogo, margin, topY, logoPaint)
+        }
+        if (scaledLogo != null && scaledLogo !== logoBitmap) {
+            scaledLogo.recycle()
+        }
+    
+        return overlay
+}
+
 private fun savePhotoWithWatermarkTemplate(
     context: Context,
     sourceFile: File,
@@ -6077,242 +6362,16 @@ private fun savePhotoWithWatermarkTemplate(
     val mutableBitmap = if (baseBitmap.isMutable && baseBitmap.config == Bitmap.Config.ARGB_8888) baseBitmap else baseBitmap.copy(Bitmap.Config.ARGB_8888,true).also{baseBitmap.recycle()} ?: return null
     val filteredBitmap = applyCameraFilterBitmap(mutableBitmap,filter)
     if(filteredBitmap !== mutableBitmap) mutableBitmap.recycle()
-    val canvas=android.graphics.Canvas(filteredBitmap)
-    val w=filteredBitmap.width.toFloat()
-    val h=filteredBitmap.height.toFloat()
-    val shortSide = min(w, h)
-    val margin = (shortSide * 0.042f).coerceAtLeast(28f)
-    val shadowColor = android.graphics.Color.argb(185, 0, 0, 0)
-
-    // Gradien halus di bagian bawah agar teks tetap kontras di latar terang
-    val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = android.graphics.LinearGradient(
-            0f,
-            h * 0.74f,
-            0f,
-            h,
-            android.graphics.Color.TRANSPARENT,
-            android.graphics.Color.argb(72, 0, 0, 0),
-            android.graphics.Shader.TileMode.CLAMP
-        )
-    }
-    canvas.drawRect(0f, h * 0.74f, w, h, scrimPaint)
-
-    // Keep the permanent photo watermark in sync with the live preview.
-    if (config.miniMapEnabled) drawMiniMapStamp(canvas, w, h, config)
-
-    val localeId = Locale("id", "ID")
-    fun formatWatermarkText(value: String): String = when (config.textCase) {
-        "UPPER" -> value.uppercase(localeId)
-        "LOWER" -> value.lowercase(localeId)
-        else -> value
-    }
-    val timeStr = formatWatermarkText(SimpleDateFormat("HH:mm", localeId).format(captureDate))
-    val dateStr = formatWatermarkText(SimpleDateFormat("dd MMMM yyyy", localeId).format(captureDate))
-    val dayStr = formatWatermarkText(SimpleDateFormat("EEEE", localeId).format(captureDate))
-
-    // Siapkan logo jika aktif
-    var scaledLogo: Bitmap? = null
-    if (config.logoEnabled && logoBitmap != null) {
-        val targetW = (shortSide * 0.22f * config.logoScale).coerceIn(80f, w * 0.45f)
-        val ratio = targetW / logoBitmap.width.toFloat()
-        val targetH = (logoBitmap.height * ratio).coerceAtMost(h * 0.25f)
-        val finalW = (targetH / logoBitmap.height.toFloat() * logoBitmap.width.toFloat()).roundToInt().coerceAtLeast(1)
-        val finalH = targetH.roundToInt().coerceAtLeast(1)
-        scaledLogo = Bitmap.createScaledBitmap(logoBitmap, finalW, finalH, true)
-
-        if (config.logoPosition != "FOLLOW") {
-            val lx = when (config.logoPosition) {
-                "TOP_RIGHT" -> w - scaledLogo.width - margin
-                "CENTER" -> (w - scaledLogo.width) / 2f
-                else -> margin
-            }
-            val ly = when (config.logoPosition) {
-                "CENTER" -> (h - scaledLogo.height) / 2f
-                else -> margin
-            }
-            val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                alpha = (config.logoAlpha * 255).roundToInt().coerceIn(40, 255)
-            }
-            canvas.drawBitmap(scaledLogo, lx, ly, logoPaint)
-        }
-    }
-
-    // Gambar blok teks dari bawah ke atas (di kiri bawah)
-    var cursorBottomY = h - margin
-
-    val codePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb(210, 255, 255, 255)
-        textSize = (shortSide * 0.021f * config.textSizeScale).coerceIn(14f, 58f)
-        typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); "MONO" -> Typeface.create("monospace", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }) }
-        color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
-        setShadowLayer(4f, 0f, 2f, shadowColor)
-    }
-
-    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.WHITE
-        textSize = (shortSide * 0.026f * config.textSizeScale).coerceIn(16f, 72f)
-        typeface = when (config.textFont) { "SERIF" -> Typeface.create("serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); "MONO" -> Typeface.create("monospace", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }); else -> Typeface.create("sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD }) }
-        color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
-        setShadowLayer(6f, 0f, 2f, shadowColor)
-    }
-
-    if (config.photoCodeEnabled) {
-        val fm = codePaint.fontMetrics
-        val textH = fm.descent - fm.ascent
-        val textY = cursorBottomY - fm.descent
-        val iconSize = textH * 0.85f
-        val iconTop = cursorBottomY - textH + (textH - iconSize) * 0.5f
-        val shieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.argb(215, 255, 255, 255)
-            style = Paint.Style.STROKE
-            strokeWidth = (shortSide * 0.0022f).coerceAtLeast(2f)
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-            setShadowLayer(4f, 0f, 2f, shadowColor)
-        }
-        val shieldPath = android.graphics.Path().apply {
-            moveTo(margin + iconSize * 0.5f, iconTop + iconSize * 0.06f)
-            lineTo(margin + iconSize * 0.90f, iconTop + iconSize * 0.22f)
-            lineTo(margin + iconSize * 0.90f, iconTop + iconSize * 0.55f)
-            cubicTo(
-                margin + iconSize * 0.90f, iconTop + iconSize * 0.76f,
-                margin + iconSize * 0.68f, iconTop + iconSize * 0.90f,
-                margin + iconSize * 0.5f, iconTop + iconSize * 0.96f
-            )
-            cubicTo(
-                margin + iconSize * 0.32f, iconTop + iconSize * 0.90f,
-                margin + iconSize * 0.10f, iconTop + iconSize * 0.76f,
-                margin + iconSize * 0.10f, iconTop + iconSize * 0.55f
-            )
-            lineTo(margin + iconSize * 0.10f, iconTop + iconSize * 0.22f)
-            close()
-        }
-        canvas.drawPath(shieldPath, shieldPaint)
-        val checkPath = android.graphics.Path().apply {
-            moveTo(margin + iconSize * 0.30f, iconTop + iconSize * 0.52f)
-            lineTo(margin + iconSize * 0.45f, iconTop + iconSize * 0.66f)
-            lineTo(margin + iconSize * 0.72f, iconTop + iconSize * 0.38f)
-        }
-        canvas.drawPath(checkPath, shieldPaint)
-
-        canvas.drawText(formatWatermarkText("Kode Foto: $photoCode"), margin + iconSize + shortSide * 0.012f, textY, codePaint)
-        cursorBottomY -= textH + shortSide * 0.014f
-        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.argb(140, 255, 255, 255)
-            strokeWidth = (shortSide * 0.002f).coerceAtLeast(2f)
-            setShadowLayer(4f, 0f, 1.5f, shadowColor)
-        }
-        canvas.drawLine(margin, cursorBottomY, margin + (w - margin * 2f) * 0.39f, cursorBottomY, linePaint)
-        cursorBottomY -= shortSide * 0.018f
-    }
-
-    fun drawWrappedLine(text: String, paint: Paint) {
-        if (text.isBlank()) return
-        val maxLineWidth = (w - margin * 2) * 0.84f
-        val lines = mutableListOf<String>()
-        text.split('\n').forEach { paragraph ->
-            if (paragraph.isBlank()) {
-                lines.add("")
-            } else {
-                var current = ""
-                for (word in paragraph.split(" ")) {
-                    val candidate = if (current.isEmpty()) word else "$current $word"
-                    if (paint.measureText(candidate) <= maxLineWidth) {
-                        current = candidate
-                    } else {
-                        if (current.isNotEmpty()) lines.add(current)
-                        current = word
-                    }
-                }
-                if (current.isNotEmpty()) lines.add(current)
-            }
-        }
-
-        val fm = paint.fontMetrics
-        val lineH = fm.descent - fm.ascent
-        for (line in lines.reversed()) {
-            if (line.isNotBlank()) canvas.drawText(line, margin, cursorBottomY - fm.descent, paint)
-            cursorBottomY -= lineH * 1.02f
-        }
-        cursorBottomY -= shortSide * 0.005f
-    }
-
-    if (config.weatherEnabled || config.altitudeEnabled) {
-        val extra = listOfNotNull(
-            config.weatherText.takeIf { config.weatherEnabled && it.isNotBlank() },
-            config.altitudeText.takeIf { config.altitudeEnabled && it.isNotBlank() }?.let { "Alt: $it" }
-        ).joinToString(" • ")
-        drawWrappedLine(formatWatermarkText(extra), codePaint)
-    }
-
-    if (config.coordEnabled) {
-        drawWrappedLine(formatWatermarkText("Koordinat: ${config.coordText}"), codePaint)
-    }
-
-    if (config.addressEnabled) {
-        drawWrappedLine(formatWatermarkText(config.addressText), bodyPaint)
-    }
-
-    if (config.nameEnabled) {
-        drawWrappedLine(formatWatermarkText(config.nameText), bodyPaint)
-    }
-
-    if (config.companyEnabled) {
-        drawWrappedLine(formatWatermarkText(config.companyText), bodyPaint)
-    }
-
-    if (config.timeEnabled) {
-        val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textSize = (shortSide * 0.090f * config.textSizeScale).coerceIn(45f, 220f)
-            typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif-condensed", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
-            color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
-            textScaleX = 0.90f
-            setShadowLayer(8f, 0f, 3f, shadowColor)
-        }
-        val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textSize = (shortSide * 0.032f * config.textSizeScale).coerceIn(18f, 84f)
-            typeface = Typeface.create(if (config.textFont == "SERIF") "serif" else if (config.textFont == "MONO") "monospace" else "sans-serif", when (config.textWeight) { "NORMAL" -> Typeface.NORMAL; "ITALIC" -> Typeface.ITALIC; else -> Typeface.BOLD })
-            color = android.graphics.Color.parseColor(String.format("#%08X", config.textColorHex))
-            setShadowLayer(6f, 0f, 2f, shadowColor)
-        }
-        val timeFm = timePaint.fontMetrics
-        val timeHeight = timeFm.descent - timeFm.ascent
-        val timeBaseline = cursorBottomY - timeFm.descent
-        canvas.drawText(timeStr, margin, timeBaseline, timePaint)
-
-        val timeWidth = timePaint.measureText(timeStr)
-        val barX = margin + timeWidth + shortSide * 0.022f
-        val barTop = cursorBottomY - timeHeight * 0.86f
-        val barBottom = cursorBottomY - timeHeight * 0.12f
-        val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color(config.brandColorHex).toArgb()
-            strokeWidth = (shortSide * 0.0065f).coerceAtLeast(5f)
-            strokeCap = Paint.Cap.ROUND
-        }
-        canvas.drawLine(barX, barTop, barX, barBottom, barPaint)
-
-        val rightX = barX + shortSide * 0.024f
-        val dateFm = datePaint.fontMetrics
-        canvas.drawText(dateStr, rightX, barTop - dateFm.ascent, datePaint)
-        canvas.drawText(dayStr, rightX, barBottom - dateFm.descent, datePaint)
-
-        cursorBottomY -= timeHeight * 0.96f + shortSide * 0.018f
-    }
-
-    // Logo posisi FOLLOW tepat di atas blok waktu
-    if (scaledLogo != null && config.logoPosition == "FOLLOW") {
-        val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            alpha = (config.logoAlpha * 255).roundToInt().coerceIn(40, 255)
-        }
-        val topY = (cursorBottomY - scaledLogo.height - shortSide * 0.015f).coerceAtLeast(margin)
-        canvas.drawBitmap(scaledLogo, margin, topY, logoPaint)
-    }
-    if (scaledLogo != null && scaledLogo !== logoBitmap) {
-        scaledLogo.recycle()
-    }
+    val overlay = createPhotoWatermarkOverlay(
+        width = filteredBitmap.width,
+        height = filteredBitmap.height,
+        config = config,
+        logoBitmap = logoBitmap,
+        captureDate = captureDate,
+        photoCode = photoCode
+    )
+    android.graphics.Canvas(filteredBitmap).drawBitmap(overlay, 0f, 0f, null)
+    overlay.recycle()
 
     val contentValues = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
@@ -6569,6 +6628,70 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
     }
 }
 
+
+@OptIn(UnstableApi::class)
+private suspend fun createPhotoWatermarkOverlayForVideo(
+    context: Context,
+    sourceFile: File,
+    outputFile: File,
+    config: WatermarkConfig,
+    logoBitmap: Bitmap?,
+    captureDate: Date,
+    photoCode: String
+) {
+    if (!sourceFile.exists() || sourceFile.length() <= 0L) {
+        throw IOException("File video sumber kosong")
+    }
+    val retriever = android.media.MediaMetadataRetriever()
+    val dimensions = try {
+        retriever.setDataSource(sourceFile.absolutePath)
+        val sourceWidth = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+            ?: throw IOException("Lebar video tidak terbaca")
+        val sourceHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+            ?: throw IOException("Tinggi video tidak terbaca")
+        val rotation = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+        if (rotation == 90 || rotation == 270) sourceHeight to sourceWidth else sourceWidth to sourceHeight
+    } finally {
+        retriever.release()
+    }
+    val overlayBitmap = createPhotoWatermarkOverlay(
+        width = dimensions.first,
+        height = dimensions.second,
+        config = config,
+        logoBitmap = logoBitmap,
+        captureDate = captureDate,
+        photoCode = photoCode
+    )
+    try {
+        outputFile.delete()
+        val overlayEffect = OverlayEffect(listOf(BitmapOverlay.createStaticBitmapOverlay(overlayBitmap)))
+        val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(sourceFile)))
+            .setEffects(Effects(emptyList(), listOf(overlayEffect)))
+            .build()
+        kotlinx.coroutines.suspendCancellableCoroutine<Unit> { continuation ->
+            val transformer = Transformer.Builder(context)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        if (continuation.isActive) continuation.resume(Unit)
+                    }
+                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                        if (continuation.isActive) continuation.resumeWithException(exportException)
+                    }
+                })
+                .build()
+            try {
+                transformer.start(editedItem, outputFile.absolutePath)
+            } catch (exception: Exception) {
+                if (continuation.isActive) continuation.resumeWithException(exception)
+            }
+        }
+        if (!outputFile.exists() || outputFile.length() <= 0L) {
+            throw IOException("Hasil video watermark kosong")
+        }
+    } finally {
+        overlayBitmap.recycle()
+    }
+}
 
 private fun saveVideoToMediaStore(context: Context, sourceFile: File, displayName: String): Uri {
     if (!sourceFile.exists() || !sourceFile.isFile || sourceFile.length() <= 0L) {
