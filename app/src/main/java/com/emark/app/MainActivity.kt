@@ -289,7 +289,9 @@ private fun Modifier.liquidGlassSurface(
 private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(1f)
 
 private fun fpsRangeForTarget(ranges: List<Range<Int>>, fps: Int): Range<Int>? {
-    return ranges.firstOrNull { it.lower == fps && it.upper == fps }
+    return ranges
+        .filter { fps in it.lower..it.upper }
+        .minWithOrNull(compareBy<Range<Int>>({ it.upper - it.lower }, { kotlin.math.abs(it.upper - fps) }))
 }
 // Diagnostik Camera2 runtime: diperbarui hanya setelah CameraX berhasil bind.
 private val camera2DiagnosticState = androidx.compose.runtime.mutableStateOf("Kamera belum terhubung")
@@ -695,7 +697,7 @@ private fun CameraFoundationScreen() {
     }
     var photo48MpSize by remember { mutableStateOf<Size?>(null) }
     var availableJpegSizes by remember { mutableStateOf<List<Size>>(emptyList()) }
-    var availablePhotoResolutions by remember { mutableStateOf(listOf("8MP", "12MP")) }
+    var availablePhotoResolutions by remember { mutableStateOf(emptyList<String>()) }
     var availableVideoResolutions by remember { mutableStateOf(listOf("FHD")) }
     var availableVideoFpsByResolution by remember { mutableStateOf(mapOf("FHD" to listOf(30))) }
     var availableCameraFpsRanges by remember { mutableStateOf<List<Range<Int>>>(emptyList()) }
@@ -1146,8 +1148,8 @@ private fun CameraFoundationScreen() {
                         // FIX V3: ukuran mengikuti rasio + orientasi portrait (width < height untuk 9:16/3:4).
                         // Sebelumnya 9:16 pakai Size landscape 4032x2268 -> hasil keputar/stretch.
                         val native48MpSize = photo48MpSize
-                        val requestedMp = photoResolution.removeSuffix("MP").toFloatOrNull() ?: 12f
-                        val selectedJpegSize = availableJpegSizes.minByOrNull { size ->
+                        val requestedMp = photoResolution.removeSuffix("MP").toDoubleOrNull() ?: 12.0
+                        val selectedJpegSize = availableJpegSizes.minByOrNull { size: Size ->
                             val mp = size.width.toDouble() * size.height / 1_000_000.0
                             val aspect = size.width.toFloat() / size.height.toFloat()
                             val orientationPenalty = when (photoAspectRatio) {
@@ -1275,20 +1277,23 @@ private fun CameraFoundationScreen() {
                         }.getOrNull()
                         val jpegSizes = runCatching { streamMap?.getOutputSizes(ImageFormat.JPEG)?.toList().orEmpty() }
                             .getOrDefault(emptyList())
-                        if (jpegSizes.isNotEmpty()) {
-                            availableJpegSizes = jpegSizes.distinct().sortedBy { it.width.toLong() * it.height }
-                            val photoOptions = jpegSizes.map { ((it.width.toLong() * it.height) / 1_000_000.0).roundToInt() }
-                                .filter { it >= 1 }.distinct().sorted().map { "${it}MP" }
-                            if (photoOptions.isNotEmpty()) {
-                                availablePhotoResolutions = photoOptions
-                                if (photoResolution !in photoOptions) {
-                                    val currentMp = photoResolution.removeSuffix("MP").toIntOrNull() ?: 12
-                                    photoResolution = photoOptions.minByOrNull { kotlin.math.abs((it.removeSuffix("MP").toIntOrNull() ?: 0) - currentMp) } ?: photoOptions.last()
-                                    cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
-                                }
-                            }
+                        availableJpegSizes = jpegSizes.distinct().sortedBy { it.width.toLong() * it.height }
+                        val photoOptions = jpegSizes
+                            .map { ((it.width.toLong() * it.height) / 1_000_000.0).roundToInt() }
+                            .filter { it >= 1 }
+                            .distinct()
+                            .sorted()
+                            .map { "${it}MP" }
+                        availablePhotoResolutions = photoOptions
+                        if (photoOptions.isNotEmpty() && photoResolution !in photoOptions) {
+                            val currentMp = photoResolution.removeSuffix("MP").toIntOrNull() ?: 12
+                            photoResolution = photoOptions.minByOrNull {
+                                kotlin.math.abs((it.removeSuffix("MP").toIntOrNull() ?: 0) - currentMp)
+                            } ?: photoOptions.last()
+                            cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
                         }
-                        photo48MpSize = jpegSizes.filter { it.width.toLong() * it.height.toLong() >= 40_000_000L }
+                        photo48MpSize = jpegSizes
+                            .filter { it.width.toLong() * it.height.toLong() >= 40_000_000L }
                             .maxByOrNull { it.width.toLong() * it.height.toLong() }
 
                         val supportedQualities = runCatching {
@@ -1329,10 +1334,11 @@ private fun CameraFoundationScreen() {
                             }
                             val frameLimit = matchingSizes.mapNotNull { size ->
                                 runCatching { streamMap?.getOutputMinFrameDuration(MediaRecorder::class.java, size) ?: 0L }.getOrNull()
-                            }.filter { it > 0L }.minOrNull()?.let { (1_000_000_000L / it).toInt() } ?: if (matchingSizes.isEmpty()) 30 else 60
+                            }.filter { it > 0L }.minOrNull()?.let { (1_000_000_000L / it).toInt() }
                             listOf(24, 25, 30, 48, 50, 60).filter { fps ->
-                                fps <= frameLimit && availableCameraFpsRanges.any { it.lower == fps && it.upper == fps }
-                            }.ifEmpty { listOf(30).filter { fallback -> availableCameraFpsRanges.any { it.lower == fallback && it.upper == fallback } } }
+                                (frameLimit == null || fps <= frameLimit) &&
+                                    availableCameraFpsRanges.any { fps in it.lower..it.upper }
+                            }
                         }
                         if (fpsMap.isNotEmpty()) {
                             availableVideoFpsByResolution = fpsMap
@@ -2200,11 +2206,15 @@ private fun CameraFoundationScreen() {
                                 showFlashPopup = true
                                 cameraControlsExpanded = true
                             }
-                            TopCameraIcon("camera", false, photoResolution.removeSuffix("MP") + "M") {
+                            TopCameraIcon("camera", false, availablePhotoResolutions
+                                .firstOrNull { it == photoResolution }?.removeSuffix("MP")?.plus("M") ?: "AUTO",
+                                enabled = availablePhotoResolutions.isNotEmpty()) {
                                 val available = availablePhotoResolutions
-                                val currentIndex = available.indexOf(photoResolution).coerceAtLeast(0)
-                                photoResolution = available[(currentIndex + 1) % available.size]
-                                cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
+                                if (available.isNotEmpty()) {
+                                    val currentIndex = available.indexOf(photoResolution).coerceAtLeast(0)
+                                    photoResolution = available[(currentIndex + 1) % available.size]
+                                    cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
+                                }
                             }
                         }
                     }
@@ -2374,7 +2384,7 @@ private fun CameraFoundationScreen() {
                 }
 
                 if (showVideoResolutionPopup && selectedMode == "VIDEO") {
-                    val videoOptions = availableVideoResolutions.ifEmpty { listOf("FHD") }
+                    val videoOptions = availableVideoResolutions
                     val fpsOptions = availableVideoFpsByResolution[draftVideoResolution].orEmpty()
                     Box(
                         modifier = Modifier.fillMaxSize().zIndex(29f)
