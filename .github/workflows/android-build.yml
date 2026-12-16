@@ -1,8 +1,9 @@
+# Build workflow for main, fix, and work branches.
 name: Android Debug Build
 
 on:
   push:
-    branches: [main, 'fix/**']
+    branches: [main, 'fix/**', 'work/**']
   workflow_dispatch:
 
 permissions:
