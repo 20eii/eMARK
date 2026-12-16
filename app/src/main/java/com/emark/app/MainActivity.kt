@@ -2186,7 +2186,7 @@ private fun CameraFoundationScreen() {
                     }
 
                     // Pratinjau Watermark Timemark-style langsung di layar kamera
-                    if (wmConfig.enabled && selectedMode in listOf("PHOTO", "PORTRAIT") && !showTemplateEditor) {
+                    if (wmConfig.enabled && selectedMode in listOf("PHOTO", "PORTRAIT", "VIDEO") && !showTemplateEditor) {
                         WatermarkStampOverlay(
                             config = wmConfig,
                             logoBitmap = processedLogoBitmap,
@@ -5137,7 +5137,12 @@ private fun WatermarkTemplateEditorOverlay(
             text = {
                 OutlinedTextField(
                     value = editingFieldValue,
-                    onValueChange = { editingFieldValue = it },
+                    onValueChange = { input ->
+                        // Keep user-entered watermark text bounded and strip unsafe control chars.
+                        editingFieldValue = input
+                            .filter { it == '\\n' || it == '\\t' || !it.isISOControl() }
+                            .take(500)
+                    },
                     label = { Text(editingFieldLabel) },
                     singleLine = editingFieldKey != "address",
                     maxLines = if (editingFieldKey == "address") 3 else 1
@@ -5146,16 +5151,25 @@ private fun WatermarkTemplateEditorOverlay(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val value = editingFieldValue.trim()
-                        when (editingFieldKey) {
-                            "company" -> onUpdateConfig { it.copy(companyText = value, companyEnabled = value.isNotEmpty(), enabled = true) }
-                            "name" -> onUpdateConfig { it.copy(nameText = value, nameEnabled = value.isNotEmpty(), enabled = true) }
-                            "address" -> onUpdateConfig { it.copy(addressText = value, addressEnabled = value.isNotEmpty(), enabled = true) }
-                            "coord" -> onUpdateConfig { it.copy(coordText = value, coordEnabled = value.isNotEmpty(), enabled = true) }
-                            "weather" -> onUpdateConfig { it.copy(weatherText = value, weatherEnabled = value.isNotEmpty(), enabled = true) }
-                            "altitude" -> onUpdateConfig { it.copy(altitudeText = value, altitudeEnabled = value.isNotEmpty(), enabled = true) }
+                        val fieldKey = editingFieldKey ?: return@TextButton
+                        val value = editingFieldValue
+                            .filter { it == '\\n' || it == '\\t' || !it.isISOControl() }
+                            .take(500)
+                            .trim()
+                        try {
+                            when (fieldKey) {
+                                "company" -> onUpdateConfig { it.copy(companyText = value, companyEnabled = value.isNotEmpty(), enabled = true) }
+                                "name" -> onUpdateConfig { it.copy(nameText = value, nameEnabled = value.isNotEmpty(), enabled = true) }
+                                "address" -> onUpdateConfig { it.copy(addressText = value, addressEnabled = value.isNotEmpty(), enabled = true) }
+                                "coord" -> onUpdateConfig { it.copy(coordText = value, coordEnabled = value.isNotEmpty(), enabled = true) }
+                                "weather" -> onUpdateConfig { it.copy(weatherText = value, weatherEnabled = value.isNotEmpty(), enabled = true) }
+                                "altitude" -> onUpdateConfig { it.copy(altitudeText = value, altitudeEnabled = value.isNotEmpty(), enabled = true) }
+                                else -> return@TextButton
+                            }
+                            editingFieldKey = null
+                        } catch (error: Exception) {
+                            android.util.Log.e("eMARK-Watermark", "Gagal menyimpan teks watermark ($fieldKey)", error)
                         }
-                        editingFieldKey = null
                     }
                 ) {
                     Text("Simpan", color = BrandBlue, fontWeight = FontWeight.Bold)
