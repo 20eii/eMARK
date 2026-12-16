@@ -495,6 +495,8 @@ private fun CameraFoundationScreen() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
+    val mediaRecovery = remember(context) { PendingMediaRecovery(File(context.filesDir, "emark_recovery")) }
+    var recoverableMedia by remember { mutableStateOf<List<PendingMediaRecovery.Record>>(emptyList()) }
     var islandNotice by remember { mutableStateOf<String?>(null) }
     var islandNoticeKind by remember { mutableStateOf("INFO") }
     fun showIslandNotice(message: String) {
@@ -517,6 +519,9 @@ private fun CameraFoundationScreen() {
             delay(2600L)
             islandNotice = null
         }
+    }
+    LaunchedEffect(mediaRecovery) {
+        recoverableMedia = withContext(Dispatchers.IO) { mediaRecovery.listReady() }
     }
 
     var granted by remember {
@@ -1533,7 +1538,17 @@ private fun CameraFoundationScreen() {
             var outputFile: File? = null
             try {
                 val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
-                val file = File(context.cacheDir, "emark_video_$name.mp4")
+                val recoveryId = "video_$name"
+                val file = withContext(Dispatchers.IO) {
+                    mediaRecovery.begin(
+                        id = recoveryId,
+                        kind = PendingMediaRecovery.Kind.VIDEO,
+                        extension = "mp4",
+                        displayName = "eMARK_VID_$name.mp4",
+                        createdAtMillis = System.currentTimeMillis(),
+                        metadata = mapOf("watermark" to "false")
+                    )
+                }
                 outputFile = file
                 val fileOutput = FileOutputOptions.Builder(file).build()
                 val pendingRecording = vidCap.output.prepareRecording(context, fileOutput).apply {
@@ -1558,19 +1573,23 @@ private fun CameraFoundationScreen() {
                             if (!event.hasError() && file.exists() && file.length() > 0L) {
                                 coroutineScope.launch {
                                     try {
+                                        val ready = withContext(Dispatchers.IO) { mediaRecovery.markReady(recoveryId) }
+                                        if (!ready) throw java.io.IOException("Video belum aman untuk pemulihan")
                                         val savedUri = withContext(Dispatchers.IO) {
                                             saveVideoToMediaStore(context, file, "eMARK_VID_$name.mp4")
                                         }
+                                        withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
+                                        recoverableMedia = withContext(Dispatchers.IO) { mediaRecovery.listReady() }
                                         latestMediaUri = savedUri
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
                                         showIslandNotice("Video tersimpan")
                                     } catch (exception: Exception) {
-                                        showIslandNotice("Gagal menyimpan video: ${exception.localizedMessage ?: exception.javaClass.simpleName}")
-                                    } finally {
-                                        file.delete()
+                                        recoverableMedia = withContext(Dispatchers.IO) { mediaRecovery.listReady() }
+                                        showIslandNotice("Video belum tersimpan; salinan pemulihan dipertahankan")
                                     }
                                 }
                             } else {
+                                withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
                                 file.delete()
                                 val reason = event.cause?.localizedMessage ?: "kode ${event.error}"
                                 showIslandNotice("Perekaman gagal: $reason")
@@ -1579,7 +1598,12 @@ private fun CameraFoundationScreen() {
                     }
                 }
             } catch (exception: Exception) {
-                outputFile?.delete()
+                outputFile?.let { file ->
+                    withContext(Dispatchers.IO) {
+                        mediaRecovery.complete(file.nameWithoutExtension)
+                    }
+                    file.delete()
+                }
                 activeRecording = null
                 isRecording = false
                 isRecordingPaused = false
@@ -2938,6 +2962,49 @@ private fun CameraFoundationScreen() {
                 Text("Izin kamera diperlukan untuk membuka eMARK", color = Color.White)
             }
         }
+    }
+
+    val pendingVideo = recoverableMedia.firstOrNull { it.kind == PendingMediaRecovery.Kind.VIDEO }
+    if (pendingVideo != null) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Video belum tersimpan", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Ditemukan video selesai direkam yang belum masuk ke DCIM/eMARK. Pulihkan sekarang agar video tidak hilang.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val item = pendingVideo
+                        coroutineScope.launch {
+                            try {
+                                val uri = withContext(Dispatchers.IO) {
+                                    saveVideoToMediaStore(context, item.mediaFile, item.displayName).also {
+                                        mediaRecovery.complete(item.id)
+                                    }
+                                }
+                                latestMediaUri = uri
+                                latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
+                                recoverableMedia = withContext(Dispatchers.IO) { mediaRecovery.listReady() }
+                                showIslandNotice("Video berhasil dipulihkan")
+                            } catch (exception: Exception) {
+                                showIslandNotice("Pemulihan video gagal: ${exception.localizedMessage ?: "coba lagi"}")
+                            }
+                        }
+                    }
+                ) { Text("Pulihkan", color = BrandBlue, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            withContext(Dispatchers.IO) { mediaRecovery.complete(pendingVideo.id) }
+                            recoverableMedia = withContext(Dispatchers.IO) { mediaRecovery.listReady() }
+                        }
+                    }
+                ) { Text("Hapus") }
+            }
+        )
     }
 }
 
