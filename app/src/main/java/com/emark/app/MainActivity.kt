@@ -1575,27 +1575,28 @@ private fun CameraFoundationScreen() {
                                         val processedFile = if (videoWatermarkConfig.enabled) {
                                             val watermarked = File(context.cacheDir, "emark_video_watermarked_$name.mp4")
                                             try {
-                                                withContext(Dispatchers.IO) {
-                                                    createPhotoWatermarkOverlayForVideo(
-                                                        context = context,
-                                                        sourceFile = file,
-                                                        outputFile = watermarked,
-                                                        config = videoWatermarkConfig,
-                                                        logoBitmap = videoWatermarkLogo,
-                                                        captureDate = videoWatermarkDate,
-                                                        photoCode = videoWatermarkCode
-                                                    )
-                                                }
+                                                createPhotoWatermarkOverlayForVideo(
+                                                    context = context,
+                                                    sourceFile = file,
+                                                    outputFile = watermarked,
+                                                    config = videoWatermarkConfig,
+                                                    logoBitmap = videoWatermarkLogo,
+                                                    captureDate = videoWatermarkDate,
+                                                    photoCode = videoWatermarkCode
+                                                )
                                                 watermarked
                                             } catch (exception: Exception) {
                                                 watermarked.delete()
                                                 throw exception
                                             }
                                         } else file
-                                        val savedUri = withContext(Dispatchers.IO) {
-                                            saveVideoToMediaStore(context, processedFile, "eMARK_VID_$name.mp4")
+                                        val savedUri = try {
+                                            withContext(Dispatchers.IO) {
+                                                saveVideoToMediaStore(context, processedFile, "eMARK_VID_$name.mp4")
+                                            }
+                                        } finally {
+                                            if (processedFile != file) processedFile.delete()
                                         }
-                                        if (processedFile != file) processedFile.delete()
                                         latestMediaUri = savedUri
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
                                         showIslandNotice(if (videoWatermarkConfig.enabled) "Video dengan watermark tersimpan" else "Video tersimpan")
