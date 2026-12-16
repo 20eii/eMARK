@@ -6351,8 +6351,22 @@ private fun processLogoBitmap(
     return working
 }
 
+private fun photoDecodeSideForAvailableHeap(): Int {
+    val runtime = Runtime.getRuntime()
+    val availableHeap = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())
+    // Preserve full detail when memory allows; reduce working bitmap size before
+    // a filter/watermark pass can allocate a second full-size ARGB bitmap.
+    return when {
+        availableHeap < 96L * 1024L * 1024L -> 2048
+        availableHeap < 160L * 1024L * 1024L -> 3072
+        else -> MAX_PHOTO_DECODE_SIDE
+    }
+}
+
 private fun decodeRotatedBitmap(file: File): Bitmap? {
-    val decoded = decodeSampledFile(file.absolutePath) ?: return null
+    val decodeLimit = photoDecodeSideForAvailableHeap()
+    android.util.Log.d("eMARK-PhotoMemory", "decodeLimit=$decodeLimit")
+    val decoded = decodeSampledFile(file.absolutePath, decodeLimit) ?: return null
     val orientation = try {
         ExifInterface(file.absolutePath).getAttributeInt(
             ExifInterface.TAG_ORIENTATION,
