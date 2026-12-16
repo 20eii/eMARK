@@ -552,12 +552,16 @@ private fun CameraFoundationScreen() {
         )
     }
     var permissionRequested by remember { mutableStateOf(false) }
+    // Re-trigger CameraX binding after returning from background/settings even when
+    // the permission value itself has not changed.
+    var cameraLifecycleResumeVersion by remember { mutableIntStateOf(0) }
     val locationPermissionInitiallyGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     var showLocationPermissionCard by remember { mutableStateOf(!locationPermissionInitiallyGranted) }
     var showLocationLearnMore by remember { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                cameraLifecycleResumeVersion++
                 // Refresh runtime permissions after returning from Android Settings.
                 // This prevents stale Compose permission state from leaving CameraX
                 // bound (or the camera UI visible) after the permission changed.
@@ -1063,11 +1067,14 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, photoResolution, photo48MpSize, fullPreviewSize, isRecording, videoResolution, videoFps, superSteadyEnabled) {
+    LaunchedEffect(granted, cameraLifecycleResumeVersion, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, photoResolution, photo48MpSize, fullPreviewSize, isRecording, videoResolution, videoFps, superSteadyEnabled) {
         // FIX P1-10/11: jangan rebind (dan jangan stop recording) di tengah rekaman.
         // Mode/kamera sudah diblokir di UI saat recording, jadi ini jaring pengaman terakhir.
         if (isRecording) return@LaunchedEffect
         if (!granted) return@LaunchedEffect
+        // CameraX cannot bind reliably while the Activity is stopped. ON_RESUME
+        // increments cameraLifecycleResumeVersion and retries the bind.
+        if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@LaunchedEffect
 
         val bindVersion = ++cameraBindVersion
         videoCapture = null
@@ -1080,6 +1087,10 @@ private fun CameraFoundationScreen() {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         cameraProviderFuture.addListener(providerListener@{
             if (bindVersion != cameraBindVersion) return@providerListener
+            if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                android.util.Log.d("eMARK-CameraX", "Binding ditunda: Activity belum STARTED")
+                return@providerListener
+            }
 
             try {
                 val cameraProvider = cameraProviderFuture.get()
