@@ -724,7 +724,14 @@ private fun CameraFoundationScreen() {
         mutableStateOf(loadWatermarkConfig(cameraPreferences))
     }
     fun updateWatermark(transform: (WatermarkConfig) -> WatermarkConfig) {
-        val updated = transform(wmConfig)
+        val updated = transform(wmConfig).let { candidate ->
+            candidate.copy(
+                logoScale = candidate.logoScale.takeIf { it.isFinite() }?.coerceIn(0.5f, 1.8f) ?: 1.0f,
+                logoAlpha = candidate.logoAlpha.takeIf { it.isFinite() }?.coerceIn(0.25f, 1.0f) ?: 1.0f,
+                textSizeScale = candidate.textSizeScale.takeIf { it.isFinite() }?.coerceIn(0.7f, 1.6f) ?: 1.0f,
+                miniMapSize = candidate.miniMapSize.takeIf { it.isFinite() }?.coerceIn(0.14f, 0.36f) ?: 0.22f
+            )
+        }
         wmConfig = updated
         saveWatermarkConfig(cameraPreferences, updated)
     }
@@ -5900,8 +5907,12 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         enabled = prefs.getBoolean("wm_enabled", true),
         logoEnabled = prefs.getBoolean("wm_logo_enabled", true),
         logoPosition = prefs.getString("wm_logo_position", "FOLLOW") ?: "FOLLOW",
-        logoScale = prefs.getFloat("wm_logo_scale", 1.0f),
-        logoAlpha = prefs.getFloat("wm_logo_alpha", 1.0f),
+        // Clamp persisted values before they reach Compose layout/graphics modifiers.
+        // A malformed preference must never create negative or non-finite dimensions.
+        logoScale = prefs.getFloat("wm_logo_scale", 1.0f)
+            .takeIf { it.isFinite() }?.coerceIn(0.5f, 1.8f) ?: 1.0f,
+        logoAlpha = prefs.getFloat("wm_logo_alpha", 1.0f)
+            .takeIf { it.isFinite() }?.coerceIn(0.25f, 1.0f) ?: 1.0f,
         logoOutline = prefs.getBoolean("wm_logo_outline", true),
         logoRounded = prefs.getBoolean("wm_logo_rounded", true),
         logoRemoveBg = prefs.getBoolean("wm_logo_remove_bg", false),
