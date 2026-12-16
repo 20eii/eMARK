@@ -5906,7 +5906,8 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
     return WatermarkConfig(
         enabled = prefs.getBoolean("wm_enabled", true),
         logoEnabled = prefs.getBoolean("wm_logo_enabled", true),
-        logoPosition = prefs.getString("wm_logo_position", "FOLLOW") ?: "FOLLOW",
+        logoPosition = prefs.getString("wm_logo_position", "FOLLOW")
+            ?.takeIf { it in setOf("FOLLOW", "TOP_LEFT", "TOP_RIGHT", "CENTER") } ?: "FOLLOW",
         // Clamp persisted values before they reach Compose layout/graphics modifiers.
         // A malformed preference must never create negative or non-finite dimensions.
         logoScale = prefs.getFloat("wm_logo_scale", 1.0f)
@@ -5916,7 +5917,7 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         logoOutline = prefs.getBoolean("wm_logo_outline", true),
         logoRounded = prefs.getBoolean("wm_logo_rounded", true),
         logoRemoveBg = prefs.getBoolean("wm_logo_remove_bg", false),
-        brandColorHex = prefs.getLong("wm_brand_color", 0xFFF42A41L),
+        brandColorHex = prefs.getLong("wm_brand_color", 0xFFF42A41L) and 0xFFFFFFFFL,
         companyEnabled = prefs.getBoolean("wm_company_enabled", false),
         companyText = prefs.getString("wm_company_text", "") ?: "",
         nameEnabled = prefs.getBoolean("wm_name_enabled", false),
@@ -5931,15 +5932,17 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         altitudeEnabled = prefs.getBoolean("wm_altitude_enabled", false),
         altitudeText = prefs.getString("wm_altitude_text", "") ?: "",
         photoCodeEnabled = prefs.getBoolean("wm_photo_code_enabled", true),
-        textSizeScale = prefs.getFloat("wm_text_size_scale", 1.0f).coerceIn(0.7f, 1.6f),
-        textFont = prefs.getString("wm_text_font", "SANS") ?: "SANS",
-        textCase = prefs.getString("wm_text_case", "NORMAL") ?: "NORMAL",
-        textWeight = prefs.getString("wm_text_weight", "BOLD") ?: "BOLD",
-        textColorHex = prefs.getLong("wm_text_color", 0xFFFFFFFFL),
+        textSizeScale = prefs.getFloat("wm_text_size_scale", 1.0f)
+            .takeIf { it.isFinite() }?.coerceIn(0.7f, 1.6f) ?: 1.0f,
+        textFont = prefs.getString("wm_text_font", "SANS")?.takeIf { it in setOf("SANS", "SERIF", "MONO") } ?: "SANS",
+        textCase = prefs.getString("wm_text_case", "NORMAL")?.takeIf { it in setOf("NORMAL", "UPPER", "LOWER") } ?: "NORMAL",
+        textWeight = prefs.getString("wm_text_weight", "BOLD")?.takeIf { it in setOf("NORMAL", "BOLD", "ITALIC") } ?: "BOLD",
+        textColorHex = prefs.getLong("wm_text_color", 0xFFFFFFFFL) and 0xFFFFFFFFL,
         miniMapEnabled = prefs.getBoolean("wm_minimap_enabled", false),
         miniMapStyle = prefs.getString("wm_minimap_style", "STANDARD")?.takeIf { it == "STANDARD" || it == "SATELLITE" } ?: "STANDARD",
         miniMapShowDirection = prefs.getBoolean("wm_minimap_direction", false),
-        miniMapSize = prefs.getFloat("wm_minimap_size", 0.22f).coerceIn(0.14f, 0.36f),
+        miniMapSize = prefs.getFloat("wm_minimap_size", 0.22f)
+            .takeIf { it.isFinite() }?.coerceIn(0.14f, 0.36f) ?: 0.22f,
     )
 }
 
@@ -6195,7 +6198,11 @@ private fun decodeRotatedBitmap(file: File): Bitmap? {
 }
 
 private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, height: Float, config: WatermarkConfig) {
-    val side = (min(width, height) * config.miniMapSize).coerceIn(180f, min(width, height) * .36f)
+    val shortSide = min(width, height).coerceAtLeast(1f)
+    val safeFraction = config.miniMapSize.takeIf { it.isFinite() }?.coerceIn(0.14f, 0.36f) ?: 0.22f
+    // Keep the map within the image; a fixed 180px lower bound can exceed the upper
+    // bound on small images and throw IllegalArgumentException from coerceIn().
+    val side = (shortSide * safeFraction).coerceIn(1f, shortSide * 0.36f)
     val left = width - side - min(width, height) * .045f
     val top = min(width, height) * .045f
     val rect = RectF(left, top, left + side, top + side)
