@@ -4094,14 +4094,16 @@ private fun CameraQuickSettingsCard(
                 fontSize = 11.sp
             )
         } else Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             availableResolutions.forEach { option ->
                 val selected = option == resolution
                 Column(
                     modifier = Modifier
-                        .weight(1f)
+                        .widthIn(min = 88.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(
                             if (selected) AccentYellow.copy(alpha = 0.14f)
@@ -4118,13 +4120,13 @@ private fun CameraQuickSettingsCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = option,
+                        text = option.substringBefore(" · "),
                         color = if (selected) AccentYellow else Color.White,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = resolutionDescriptions[option] ?: "Resolusi foto",
+                        text = option.substringAfter(" · ", resolutionDescriptions[option] ?: "Resolusi foto"),
                         color = if (selected) AccentYellow.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.48f),
                         fontSize = 9.sp,
                         maxLines = 1
