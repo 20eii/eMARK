@@ -1261,24 +1261,90 @@ private fun CameraFoundationScreen() {
                             }.distinct()
                             "Aktif: ID $activeId ($activeFacing) • Terdeteksi: ${slots.joinToString(", ").ifBlank { "tidak tersedia" }}"
                         }.getOrElse { "ID kamera aktif gagal dibaca: ${it.javaClass.simpleName}" }
-                        val jpegSizes = runCatching {
-                            val streamMap = Camera2CameraInfo.from(boundCamera.cameraInfo)
-                                .getCameraCharacteristic(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-                            streamMap?.getOutputSizes(ImageFormat.JPEG)?.toList().orEmpty()
-                        }.getOrDefault(emptyList())
-                        photo48MpSize = jpegSizes
-                            .filter { it.width.toLong() * it.height.toLong() >= 40_000_000L }
+                        val activeCamera2 = Camera2CameraInfo.from(boundCamera.cameraInfo)
+                        val streamMap = runCatching {
+                            activeCamera2.getCameraCharacteristic(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                        }.getOrNull()
+                        val jpegSizes = runCatching { streamMap?.getOutputSizes(ImageFormat.JPEG)?.toList().orEmpty() }
+                            .getOrDefault(emptyList())
+                        if (jpegSizes.isNotEmpty()) {
+                            availableJpegSizes = jpegSizes.distinct().sortedBy { it.width.toLong() * it.height }
+                            val photoOptions = jpegSizes.map { ((it.width.toLong() * it.height) / 1_000_000.0).roundToInt() }
+                                .filter { it >= 1 }.distinct().sorted().map { "${it}MP" }
+                            if (photoOptions.isNotEmpty()) {
+                                availablePhotoResolutions = photoOptions
+                                if (photoResolution !in photoOptions) {
+                                    val currentMp = photoResolution.removeSuffix("MP").toIntOrNull() ?: 12
+                                    photoResolution = photoOptions.minByOrNull { kotlin.math.abs((it.removeSuffix("MP").toIntOrNull() ?: 0) - currentMp) } ?: photoOptions.last()
+                                    cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
+                                }
+                            }
+                        }
+                        photo48MpSize = jpegSizes.filter { it.width.toLong() * it.height.toLong() >= 40_000_000L }
                             .maxByOrNull { it.width.toLong() * it.height.toLong() }
-                        if (photoResolution == "48MP" && photo48MpSize == null) {
-                            photoResolution = "12MP"
-                            cameraPreferences.edit().putString("photo_resolution", "12MP").apply()
+
+                        val supportedQualities = runCatching {
+                            Recorder.getVideoCapabilities(boundCamera.cameraInfo).getSupportedQualities(DynamicRange.SDR)
+                        }.getOrDefault(emptyList())
+                        val qualityOptions = supportedQualities.mapNotNull { quality ->
+                            when (quality) {
+                                Quality.UHD -> "UHD"
+                                Quality.QHD -> "QHD"
+                                Quality.FHD -> "FHD"
+                                Quality.HD -> "HD"
+                                Quality.SD -> "SD"
+                                else -> null
+                            }
+                        }.distinct()
+                        if (qualityOptions.isNotEmpty()) {
+                            availableVideoResolutions = qualityOptions
+                            if (videoResolution !in qualityOptions) {
+                                videoResolution = qualityOptions.first()
+                                cameraPreferences.edit().putString("video_resolution", videoResolution).apply()
+                            }
+                        }
+                        availableCameraFpsRanges = runCatching {
+                            activeCamera2.getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.toList().orEmpty()
+                        }.getOrDefault(emptyList())
+                        val mediaRecorderSizes = runCatching { streamMap?.getOutputSizes(MediaRecorder::class.java)?.toList().orEmpty() }
+                            .getOrDefault(emptyList())
+                        val fpsMap = qualityOptions.associateWith { quality ->
+                            val target = when (quality) {
+                                "UHD" -> 3840 to 2160
+                                "QHD" -> 2560 to 1440
+                                "FHD" -> 1920 to 1080
+                                "HD" -> 1280 to 720
+                                else -> 640 to 480
+                            }
+                            val matchingSizes = mediaRecorderSizes.filter { size ->
+                                val ratio = size.width.toFloat() / size.height.toFloat()
+                                kotlin.math.abs(ratio - target.first.toFloat() / target.second) < 0.08f &&
+                                    size.width <= target.first && size.height <= target.second
+                            }
+                            val frameLimit = matchingSizes.mapNotNull { size ->
+                                runCatching { streamMap?.getOutputMinFrameDuration(MediaRecorder::class.java, size) ?: 0L }.getOrNull()
+                            }.filter { it > 0L }.minOrNull()?.let { (1_000_000_000L / it).toInt() } ?: 60
+                            listOf(24, 25, 30, 48, 50, 60).filter { fps ->
+                                fps <= frameLimit && availableCameraFpsRanges.any { it.lower <= fps && it.upper >= fps }
+                            }.ifEmpty { listOf(30).filter { fallback -> availableCameraFpsRanges.any { it.lower <= fallback && it.upper >= fallback } } }
+                        }
+                        if (fpsMap.isNotEmpty()) {
+                            availableVideoFpsByResolution = fpsMap
+                            val validFps = fpsMap[videoResolution].orEmpty()
+                            if (validFps.isNotEmpty() && videoFps !in validFps) {
+                                videoFps = validFps.first()
+                                cameraPreferences.edit().putInt("video_fps", videoFps).apply()
+                            }
                         }
                         imageCapture = binding.second
                         videoCapture = if (selectedMode == "VIDEO") builtVideoCapture else null
 
                         val zoomState = boundCamera.cameraInfo.zoomState.value
-                        val newMin = zoomState?.minZoomRatio ?: 1.0f
-                        val newMax = (zoomState?.maxZoomRatio ?: newMin).coerceAtLeast(newMin)
+                        val camera2ZoomRange = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            runCatching { activeCamera2.getCameraCharacteristic(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE) }.getOrNull()
+                        } else null
+                        val newMin = minOf(zoomState?.minZoomRatio ?: 1.0f, camera2ZoomRange?.lower ?: 1.0f)
+                        val newMax = maxOf(zoomState?.maxZoomRatio ?: newMin, camera2ZoomRange?.upper ?: newMin).coerceAtLeast(newMin)
                         minZoom = newMin
                         maxZoom = newMax
                         zoomRatio = zoomRatio.coerceIn(newMin, newMax)
