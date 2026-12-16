@@ -5931,7 +5931,8 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         altitudeEnabled = prefs.getBoolean("wm_altitude_enabled", false),
         altitudeText = prefs.getString("wm_altitude_text", "") ?: "",
         photoCodeEnabled = prefs.getBoolean("wm_photo_code_enabled", true),
-        textSizeScale = prefs.getFloat("wm_text_size_scale", 1.0f).coerceIn(0.7f, 1.6f),
+        textSizeScale = prefs.getFloat("wm_text_size_scale", 1.0f)
+            .takeIf { it.isFinite() }?.coerceIn(0.7f, 1.6f) ?: 1.0f,
         textFont = prefs.getString("wm_text_font", "SANS") ?: "SANS",
         textCase = prefs.getString("wm_text_case", "NORMAL") ?: "NORMAL",
         textWeight = prefs.getString("wm_text_weight", "BOLD") ?: "BOLD",
@@ -5939,7 +5940,8 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         miniMapEnabled = prefs.getBoolean("wm_minimap_enabled", false),
         miniMapStyle = prefs.getString("wm_minimap_style", "STANDARD")?.takeIf { it == "STANDARD" || it == "SATELLITE" } ?: "STANDARD",
         miniMapShowDirection = prefs.getBoolean("wm_minimap_direction", false),
-        miniMapSize = prefs.getFloat("wm_minimap_size", 0.22f).coerceIn(0.14f, 0.36f),
+        miniMapSize = prefs.getFloat("wm_minimap_size", 0.22f)
+            .takeIf { it.isFinite() }?.coerceIn(0.14f, 0.36f) ?: 0.22f,
     )
 }
 
