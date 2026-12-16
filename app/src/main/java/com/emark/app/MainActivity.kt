@@ -4194,8 +4194,9 @@ private fun CanvasGlyph(
 }
 
 @Composable
-private fun MiniMapStamp(style: String, showDirection: Boolean, sizeFraction: Float, coordinates: String, onDrag: ((Offset) -> Unit)? = null, modifier: Modifier = Modifier) {
+private fun MiniMapStamp(style: String, showDirection: Boolean, coordinates: String, onDrag: ((Offset) -> Unit)? = null, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
+    val latestOnDrag by rememberUpdatedState(onDrag)
     val point = remember(coordinates) {
         Regex("[-+]?(?:\\d+\\.?\\d*|\\.\\d+)").findAll(coordinates).mapNotNull { it.value.toDoubleOrNull() }.toList()
             .takeIf { it.size >= 2 && it[0] in -90.0..90.0 && it[1] in -180.0..180.0 }?.let { it[0] to it[1] }
@@ -4211,10 +4212,10 @@ private fun MiniMapStamp(style: String, showDirection: Boolean, sizeFraction: Fl
     val tile = miniMapTileBitmapState.value
     val shape = RoundedCornerShape(10.dp)
     Box(modifier
-        .then(if (onDrag != null) Modifier.pointerInput(onDrag) {
+        .then(if (onDrag != null) Modifier.pointerInput(onDrag != null) {
             detectDragGestures { change, dragAmount ->
                 change.consume()
-                onDrag(Offset(dragAmount.x / density.density, dragAmount.y / density.density))
+                latestOnDrag?.invoke(Offset(dragAmount.x / density.density, dragAmount.y / density.density))
             }
         } else Modifier)
         .clip(shape).background(Color(0xFF202A35)).border(1.dp, Color.White.copy(alpha=.86f), shape)) {
@@ -4414,7 +4415,6 @@ private fun WatermarkStampOverlay(
                 MiniMapStamp(
                     style = config.miniMapStyle,
                     showDirection = config.miniMapShowDirection,
-                    sizeFraction = config.miniMapSize,
                     coordinates = config.coordText,
                     onDrag = if (editableMiniMap) onMiniMapDrag else null,
                     modifier = Modifier.offset(x = (config.miniMapOffsetX * 360f).dp, y = (config.miniMapOffsetY * 360f).dp)
@@ -4786,7 +4786,10 @@ private fun WatermarkTemplateEditorOverlay(
                     hasValue = config.miniMapEnabled,
                     onCheckedChange = { enabled ->
                         onUpdateConfig { it.copy(miniMapEnabled = enabled, enabled = true) }
-                        if (enabled) showMiniMapSettings = true
+                        if (enabled) {
+                            showMiniMapSettings = true
+                            onRefreshLocation()
+                        }
                     },
                     onRowClick = { showMiniMapSettings = !showMiniMapSettings }
                 )
