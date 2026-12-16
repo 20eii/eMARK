@@ -287,6 +287,8 @@ private fun Modifier.liquidGlassSurface(
 private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(1f)
 // Diagnostik Camera2 runtime: diperbarui hanya setelah CameraX berhasil bind.
 private val camera2DiagnosticState = androidx.compose.runtime.mutableStateOf("Kamera belum terhubung")
+private val miniMapTileBitmapState = androidx.compose.runtime.mutableStateOf<Bitmap?>(null)
+private val miniMapTileKeyState = androidx.compose.runtime.mutableStateOf("")
 
 internal data class CameraFilterConfig(
     val preset:String="ORIGINAL",
@@ -4190,47 +4192,47 @@ private fun CanvasGlyph(
 }
 
 @Composable
-private fun MiniMapStamp(
-    style: String,
-    showDirection: Boolean,
-    sizeFraction: Float,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(12.dp))) {
-        val satellite = style == "SATELLITE"
-        drawRect(if (satellite) Color(0xFF465348) else Color(0xFFE4E8DC))
-        if (satellite) {
-            drawRect(Color(0xFF68765A).copy(alpha = .55f), topLeft = Offset(size.width * .06f, size.height * .08f), size = androidx.compose.ui.geometry.Size(size.width * .35f, size.height * .26f))
-            drawRect(Color(0xFF354B3A).copy(alpha = .65f), topLeft = Offset(size.width * .62f, size.height * .60f), size = androidx.compose.ui.geometry.Size(size.width * .30f, size.height * .32f))
-        } else {
-            drawRect(Color(0xFFB9D1A5), topLeft = Offset(size.width * .05f, size.height * .08f), size = androidx.compose.ui.geometry.Size(size.width * .30f, size.height * .22f))
-            drawRect(Color(0xFFC4D7B1), topLeft = Offset(size.width * .66f, size.height * .64f), size = androidx.compose.ui.geometry.Size(size.width * .25f, size.height * .25f))
-        }
-        val road = if (satellite) Color(0xFFD0C6A8) else Color(0xFFFAFAF4)
-        val edge = if (satellite) Color(0xFF343B35) else Color(0xFFB8BEB5)
-        val paths = listOf(
-            listOf(Offset(-size.width*.1f,size.height*.30f), Offset(size.width*.38f,size.height*.44f), Offset(size.width*.62f,size.height*.38f), Offset(size.width*1.1f,size.height*.62f)),
-            listOf(Offset(size.width*.24f,-size.height*.1f), Offset(size.width*.42f,size.height*.32f), Offset(size.width*.52f,size.height*.70f), Offset(size.width*.40f,size.height*1.1f)),
-            listOf(Offset(size.width*.78f,-size.height*.1f), Offset(size.width*.68f,size.height*.36f), Offset(size.width*.82f,size.height*.68f), Offset(size.width*1.1f,size.height*.86f))
-        )
-        paths.forEach { pts ->
-            val path = Path().apply { moveTo(pts.first().x, pts.first().y); pts.drop(1).forEach { lineTo(it.x,it.y) } }
-            drawPath(path, edge, style = Stroke(width = size.minDimension * .105f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-            drawPath(path, road, style = Stroke(width = size.minDimension * .072f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-        }
-        val center = Offset(size.width*.52f, size.height*.50f)
-        drawCircle(Color.White, radius = size.minDimension*.105f, center = center)
-        drawCircle(Color(0xFFE53935), radius = size.minDimension*.075f, center = center)
-        if (showDirection) {
-            val arrow = Path().apply {
-                moveTo(center.x, center.y-size.minDimension*.31f)
-                lineTo(center.x-size.minDimension*.075f, center.y-size.minDimension*.16f)
-                lineTo(center.x+size.minDimension*.075f, center.y-size.minDimension*.16f)
-                close()
-            }
-            drawPath(arrow, Color(0xFFFFD54F))
+private fun MiniMapStamp(style: String, showDirection: Boolean, sizeFraction: Float, coordinates: String, modifier: Modifier = Modifier) {
+    val point = remember(coordinates) {
+        Regex("[-+]?(?:\\d+\\.?\\d*|\\.\\d+)").findAll(coordinates).mapNotNull { it.value.toDoubleOrNull() }.toList()
+            .takeIf { it.size >= 2 && it[0] in -90.0..90.0 && it[1] in -180.0..180.0 }?.let { it[0] to it[1] }
+    }
+    LaunchedEffect(point) {
+        val p = point ?: return@LaunchedEffect
+        val key = String.format(Locale.US, "%.5f,%.5f", p.first, p.second)
+        if (miniMapTileKeyState.value != key) {
+            val tile = loadOpenStreetMapTile(p.first, p.second)
+            if (tile != null) { miniMapTileBitmapState.value = tile; miniMapTileKeyState.value = key }
         }
     }
+    val tile = miniMapTileBitmapState.value
+    val shape = RoundedCornerShape(10.dp)
+    Box(modifier.clip(shape).background(Color(0xFF202A35)).border(1.dp, Color.White.copy(alpha=.86f), shape)) {
+        if (tile != null) {
+            Image(bitmap=tile.asImageBitmap(),contentDescription="Peta online OpenStreetMap",contentScale=ContentScale.Crop,
+                colorFilter=if(style=="DARK") androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
+                    -.55f,0f,0f,0f,180f,0f,-.55f,0f,0f,180f,0f,0f,-.55f,0f,180f,0f,0f,0f,1f,0f
+                ))) else null,modifier=Modifier.fillMaxSize())
+        } else Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
+            Text(if(point==null)"MENUNGGU GPS" else "MEMUAT PETA",color=Color.White.copy(alpha=.82f),fontSize=9.sp,fontWeight=FontWeight.Bold)
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val center=Offset(size.width*.5f,size.height*.5f)
+            drawCircle(Color.White,size.minDimension*.085f,center);drawCircle(Color(0xFFE53935),size.minDimension*.06f,center)
+            if(showDirection) { val arrow=Path().apply { moveTo(center.x,center.y-size.minDimension*.30f);lineTo(center.x-size.minDimension*.07f,center.y-size.minDimension*.15f);lineTo(center.x+size.minDimension*.07f,center.y-size.minDimension*.15f);close() };drawPath(arrow,Color(0xFFFFD54F)) }
+        }
+        Text("© OpenStreetMap",color=Color.White,fontSize=6.sp,modifier=Modifier.align(Alignment.BottomEnd).background(Color.Black.copy(alpha=.48f),RoundedCornerShape(topStart=4.dp)).padding(horizontal=4.dp,vertical=2.dp))
+    }
+}
+
+private suspend fun loadOpenStreetMapTile(latitude: Double, longitude: Double): Bitmap? = withContext(Dispatchers.IO) {
+    val zoom=16; val latRad=Math.toRadians(latitude.coerceIn(-85.0511,85.0511)); val n=1 shl zoom
+    val x=(((longitude+180.0)/360.0)*n).toInt().coerceIn(0,n-1)
+    val y=(((1.0-Math.log(Math.tan(latRad)+1.0/Math.cos(latRad))/Math.PI)/2.0)*n).toInt().coerceIn(0,n-1)
+    val connection=try { (URL("https://tile.openstreetmap.org/$zoom/$x/$y.png").openConnection() as HttpURLConnection).apply {
+        connectTimeout=6000;readTimeout=6000;requestMethod="GET";setRequestProperty("User-Agent","eMARK-Android/1.0 (https://github.com/20eii/eMARK)")
+    } } catch (_:Exception) { return@withContext null }
+    try { connection.inputStream.use { BitmapFactory.decodeStream(it) } } catch (_:Exception) { null } finally { connection.disconnect() }
 }
 
 @Composable
@@ -4261,14 +4263,6 @@ private fun WatermarkStampOverlay(
     Box(
         modifier = modifier.padding(horizontal = 16.dp, vertical = 18.dp)
     ) {
-        if (config.miniMapEnabled) {
-            MiniMapStamp(
-                style = config.miniMapStyle,
-                showDirection = config.miniMapShowDirection,
-                sizeFraction = config.miniMapSize,
-                modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth(config.miniMapSize).aspectRatio(1f)
-            )
-        }
         // Logo di posisi terpisah jika bukan FOLLOW
         if (config.logoEnabled && logoBitmap != null && config.logoPosition != "FOLLOW") {
             val logoAlign = when (config.logoPosition) {
@@ -4402,6 +4396,11 @@ private fun WatermarkStampOverlay(
                     fontWeight = watermarkFontWeight,
                     style = TextStyle(shadow = textShadow, fontFamily = watermarkFontFamily, fontWeight = watermarkFontWeight, fontStyle = watermarkFontStyle)
                 )
+            }
+
+            if (config.miniMapEnabled) {
+                MiniMapStamp(style=config.miniMapStyle,showDirection=config.miniMapShowDirection,sizeFraction=config.miniMapSize,coordinates=config.coordText,
+                    modifier=Modifier.fillMaxWidth(config.miniMapSize).aspectRatio(1f))
             }
 
             if (config.photoCodeEnabled) {
@@ -4775,7 +4774,7 @@ private fun WatermarkTemplateEditorOverlay(
                     ) {
                         Text("Gaya ilustrasi", color = Color(0xFF1D3555), fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("STANDARD" to "Standar", "SATELLITE" to "Satelit").forEach { (value, label) ->
+                            listOf("STANDARD" to "Terang", "DARK" to "Gelap").forEach { (value, label) ->
                                 Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                                     .background(if (config.miniMapStyle == value) BrandBlue else Color(0xFFE8EEF6))
                                     .clickable { onUpdateConfig { it.copy(miniMapStyle = value) } }
@@ -5907,7 +5906,7 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         textWeight = prefs.getString("wm_text_weight", "BOLD") ?: "BOLD",
         textColorHex = prefs.getLong("wm_text_color", 0xFFFFFFFFL),
         miniMapEnabled = prefs.getBoolean("wm_minimap_enabled", false),
-        miniMapStyle = prefs.getString("wm_minimap_style", "STANDARD")?.takeIf { it == "STANDARD" || it == "SATELLITE" } ?: "STANDARD",
+        miniMapStyle = prefs.getString("wm_minimap_style", "STANDARD")?.takeIf { it == "STANDARD" || it == "DARK" } ?: "STANDARD",
         miniMapShowDirection = prefs.getBoolean("wm_minimap_direction", false),
         miniMapSize = prefs.getFloat("wm_minimap_size", 0.22f).coerceIn(0.14f, 0.36f),
     )
