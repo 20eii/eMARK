@@ -6,6 +6,8 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.nio.file.Files
+import java.io.File
 
 class LmcXmlArchiveTest {
 
@@ -40,4 +42,31 @@ class LmcXmlArchiveTest {
 
         assertEquals(0, output.size())
     }
+    @Test
+    fun cleanupRemovesTemporaryAndUnpairedArchiveFilesButKeepsCompletePairs() {
+        val directory = Files.createTempDirectory("emark-lmc-cleanup").toFile()
+        try {
+            val validXml = File(directory, "lmc_100_ab12cd34.xml").apply { writeText("<map/>") }
+            val validJson = File(directory, "lmc_100_ab12cd34.json").apply { writeText("{}") }
+            val orphanXml = File(directory, "lmc_101_ab12cd34.xml").apply { writeText("<map/>") }
+            val orphanJson = File(directory, "lmc_102_ab12cd34.json").apply { writeText("{}") }
+            val xmlTemp = File(directory, "lmc_103_ab12cd34.xml.tmp").apply { writeText("partial") }
+            val jsonTemp = File(directory, "lmc_103_ab12cd34.json.tmp").apply { writeText("partial") }
+            val unrelated = File(directory, "notes.txt").apply { writeText("keep") }
+
+            LmcXmlArchive.cleanupIncompleteArchives(directory)
+
+            assertEquals(true, validXml.exists())
+            assertEquals(true, validJson.exists())
+            assertEquals(false, orphanXml.exists())
+            assertEquals(false, orphanJson.exists())
+            assertEquals(false, xmlTemp.exists())
+            assertEquals(false, jsonTemp.exists())
+            assertEquals(true, unrelated.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
+
