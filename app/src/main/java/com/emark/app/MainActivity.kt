@@ -287,6 +287,12 @@ private fun Modifier.liquidGlassSurface(
 // FIX V3: jembatan sinkron pinch->zoomRatio (SafeTapFocus tidak punya akses langsung ke state parent).
 // Diisi dari pinch, dibaca LaunchedEffect di CameraFoundationScreen untuk update zoomRatio.
 private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(1f)
+
+private fun fpsRangeForTarget(ranges: List<Range<Int>>, fps: Int): Range<Int>? {
+    return ranges.firstOrNull { it.lower == fps && it.upper == fps }
+        ?: ranges.filter { it.lower <= fps && it.upper >= fps }
+            .minByOrNull { (it.upper - it.lower) + kotlin.math.abs(it.upper - fps) * 2 }
+}
 // Diagnostik Camera2 runtime: diperbarui hanya setelah CameraX berhasil bind.
 private val camera2DiagnosticState = androidx.compose.runtime.mutableStateOf("Kamera belum terhubung")
 private val miniMapTileBitmapState = androidx.compose.runtime.mutableStateOf<Bitmap?>(null)
@@ -2189,7 +2195,7 @@ private fun CameraFoundationScreen() {
                                 cameraControlsExpanded = true
                             }
                             TopCameraIcon("camera", false, photoResolution.removeSuffix("MP") + "M") {
-                                val available = if (photo48MpSize != null) listOf("8MP", "12MP", "48MP") else listOf("8MP", "12MP")
+                                val available = availablePhotoResolutions
                                 val currentIndex = available.indexOf(photoResolution).coerceAtLeast(0)
                                 photoResolution = available[(currentIndex + 1) % available.size]
                                 cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
@@ -2362,6 +2368,8 @@ private fun CameraFoundationScreen() {
                 }
 
                 if (showVideoResolutionPopup && selectedMode == "VIDEO") {
+                    val videoOptions = availableVideoResolutions.ifEmpty { listOf("FHD") }
+                    val fpsOptions = availableVideoFpsByResolution[draftVideoResolution].orEmpty()
                     Box(
                         modifier = Modifier.fillMaxSize().zIndex(29f)
                             .background(Color.Black.copy(alpha = 0.38f))
@@ -2387,7 +2395,7 @@ private fun CameraFoundationScreen() {
                         Box(Modifier.width(38.dp).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = .30f)).align(Alignment.CenterHorizontally))
                         Text("Resolusi Video", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            listOf("UHD", "FHD", "HD").forEach { option ->
+                            videoOptions.forEach { option ->
                                 val selected = draftVideoResolution == option
                                 Column(
                                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
@@ -2395,7 +2403,7 @@ private fun CameraFoundationScreen() {
                                         .border(1.dp, if (selected) AccentYellow else Color.White.copy(alpha = .12f), RoundedCornerShape(15.dp))
                                         .clickable {
                                             draftVideoResolution = option
-                                            if (option == "HD") draftVideoFps = 30
+                                            draftVideoFps = availableVideoFpsByResolution[option]?.firstOrNull() ?: 30
                                             videoPopupInteractionTick++
                                         }.padding(vertical = 14.dp, horizontal = 5.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -2404,7 +2412,9 @@ private fun CameraFoundationScreen() {
                                     Text(option, color = if (selected) AccentYellow else Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                                     Text(when (option) {
                                         "UHD" -> "Ultra HD"
-                                        "HD" -> "Hemat ruang"
+                                        "QHD" -> "Quad HD"
+                                        "HD" -> "HD"
+                                        "SD" -> "SD"
                                         else -> "Full HD"
                                     }, color = Color.White.copy(alpha = .62f), fontSize = 9.sp, maxLines = 1)
                                 }
@@ -2413,11 +2423,11 @@ private fun CameraFoundationScreen() {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("Frame rate", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text(if (draftVideoResolution == "HD") "HD menggunakan 30 FPS" else "Pilih kelancaran video", color = Color.White.copy(alpha = .55f), fontSize = 10.sp)
+                                Text(if (fpsOptions.isEmpty()) "FPS belum terdeteksi" else "Pilih frame rate yang didukung", color = Color.White.copy(alpha = .55f), fontSize = 10.sp)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                listOf(60, 30).forEach { fps ->
-                                    val enabled = draftVideoResolution != "HD"
+                                fpsOptions.forEach { fps ->
+                                    val enabled = true
                                     val selected = draftVideoFps == fps
                                     Box(
                                         Modifier.clip(RoundedCornerShape(11.dp))
@@ -2435,8 +2445,9 @@ private fun CameraFoundationScreen() {
                         Text(
                             when (draftVideoResolution) {
                                 "UHD" -> "Ultra HD • Frame rate mengikuti dukungan kamera perangkat."
-                                "HD" -> "Resolusi lebih rendah untuk menghemat penyimpanan • 30 FPS."
-                                else -> "Full HD • Frame rate mengikuti dukungan kamera perangkat."
+                                "HD" -> "Resolusi HD • FPS mengikuti kemampuan kamera."
+                                "SD" -> "Resolusi SD • FPS mengikuti kemampuan kamera."
+                                else -> "Resolusi video • FPS mengikuti kemampuan kamera."
                             },
                             color = Color.White.copy(alpha = .62f), fontSize = 10.sp
                         )
@@ -2916,7 +2927,7 @@ private fun CameraFoundationScreen() {
                 ) {
                     CameraQuickSettingsCard(
                         resolution = photoResolution,
-                        availableResolutions = if (photo48MpSize != null) listOf("8MP", "12MP", "48MP") else listOf("8MP", "12MP"),
+                        availableResolutions = availablePhotoResolutions,
                         onResolutionChange = { selected ->
                             photoResolution = selected
                             cameraPreferences.edit().putString("photo_resolution", selected).apply()
