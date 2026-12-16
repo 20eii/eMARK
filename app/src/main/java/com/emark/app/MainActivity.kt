@@ -6921,7 +6921,7 @@ private fun ZoomPresetSelector(
     }
 
     Row(
-        modifier = modifier.animateContentSize(animationSpec = tween(200)),
+        modifier = modifier.animateContentSize(animationSpec = tween(220, easing = FastOutSlowInEasing)),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Kapsul utama: 84dp x 28dp, tiga slot masing-masing 28dp.
@@ -6956,7 +6956,7 @@ private fun ZoomPresetSelector(
                     val isActive = index == activeMainIndex
                     val textColor by animateColorAsState(
                         targetValue = if (isActive) Color.Black else Color.White,
-                        animationSpec = tween(150),
+                        animationSpec = tween(180, easing = FastOutSlowInEasing),
                         label = "zoom_main_text"
                     )
                     Box(
@@ -6990,12 +6990,12 @@ private fun ZoomPresetSelector(
         // Preset tambahan: 7dp dari kapsul utama, 6dp antar-pill.
         AnimatedVisibility(
             visible = expanded && extraPresets.isNotEmpty(),
-            enter = fadeIn(tween(200)) + expandHorizontally(
-                animationSpec = tween(200),
+            enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + expandHorizontally(
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
                 expandFrom = Alignment.Start
             ),
-            exit = fadeOut(tween(200)) + shrinkHorizontally(
-                animationSpec = tween(200),
+            exit = fadeOut(tween(220, easing = FastOutSlowInEasing)) + shrinkHorizontally(
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
                 shrinkTowards = Alignment.Start
             )
         ) {
@@ -7007,7 +7007,7 @@ private fun ZoomPresetSelector(
                     val isActive = activeExtraPreset == preset
                     val textColor by animateColorAsState(
                         targetValue = if (isActive) Color.Black else Color.White,
-                        animationSpec = tween(150),
+                        animationSpec = tween(180, easing = FastOutSlowInEasing),
                         label = "zoom_extra_text"
                     )
                     Box(
@@ -7048,12 +7048,12 @@ private fun ZoomPresetSelector(
         // Pill zoom aktual adalah indikator non-interaktif.
         AnimatedVisibility(
             visible = showActualPill,
-            enter = fadeIn(tween(200)) + expandHorizontally(
-                animationSpec = tween(200),
+            enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + expandHorizontally(
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
                 expandFrom = Alignment.Start
             ),
-            exit = fadeOut(tween(200)) + shrinkHorizontally(
-                animationSpec = tween(200),
+            exit = fadeOut(tween(220, easing = FastOutSlowInEasing)) + shrinkHorizontally(
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
                 shrinkTowards = Alignment.Start
             )
         ) {
@@ -7368,8 +7368,8 @@ fun ModeSelectorLiquidGlass(
     val animatedProgress by animateFloatAsState(
         targetValue = targetProgress,
         animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = if (isDragging) Spring.StiffnessHigh else Spring.StiffnessMediumLow
+            dampingRatio = 0.92f,
+            stiffness = if (isDragging) Spring.StiffnessHigh else 260f
         ),
         label = "liquid_pill_slide"
     )
@@ -7382,8 +7382,8 @@ fun ModeSelectorLiquidGlass(
     val animatedStretch by animateFloatAsState(
         targetValue = stretchTarget,
         animationSpec = spring(
-            dampingRatio = 0.68f,
-            stiffness = Spring.StiffnessMedium
+            dampingRatio = 0.92f,
+            stiffness = 260f
         ),
         label = "liquid_pill_stretch"
     )
@@ -7434,8 +7434,8 @@ fun ModeSelectorLiquidGlass(
                 .offset { IntOffset((animatedProgress * travelPx).roundToInt(), 0) }
                 .size(pillWidth, pillHeight)
                 .graphicsLayer {
-                    scaleX = 1f + (0.09f * animatedStretch)
-                    scaleY = 1f - (0.06f * animatedStretch)
+                    scaleX = 1f + (0.04f * animatedStretch)
+                    scaleY = 1f - (0.03f * animatedStretch)
                 }
                 .clip(CircleShape)
                 .softGlassYellowIndicator()
@@ -7453,7 +7453,7 @@ fun ModeSelectorLiquidGlass(
                 }
                 val textColor by animateColorAsState(
                     targetValue = if (isSelected) ScreenBlack else Color.White.copy(alpha = 0.88f),
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    animationSpec = spring(dampingRatio = 0.92f, stiffness = 260f),
                     label = "pill_text_color_$mode"
                 )
 
