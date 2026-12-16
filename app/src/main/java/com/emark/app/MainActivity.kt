@@ -4417,7 +4417,7 @@ private fun WatermarkStampOverlay(
                     sizeFraction = config.miniMapSize,
                     coordinates = config.coordText,
                     onDrag = if (editableMiniMap) onMiniMapDrag else null,
-                    modifier = Modifier.offset(x = config.miniMapOffsetX.dp, y = config.miniMapOffsetY.dp)
+                    modifier = Modifier.offset(x = (config.miniMapOffsetX * 360f).dp, y = (config.miniMapOffsetY * 360f).dp)
                         .fillMaxWidth(config.miniMapSize).aspectRatio(1f)
                 )
             }
@@ -4539,8 +4539,8 @@ private fun WatermarkTemplateEditorOverlay(
                     editableMiniMap = true,
                     onMiniMapDrag = { delta ->
                         onUpdateConfig { it.copy(
-                            miniMapOffsetX = (it.miniMapOffsetX + delta.x).coerceIn(-160f, 160f),
-                            miniMapOffsetY = (it.miniMapOffsetY + delta.y).coerceIn(-160f, 160f)
+                            miniMapOffsetX = (it.miniMapOffsetX + delta.x / 360f).coerceIn(-0.30f, 0.30f),
+                            miniMapOffsetY = (it.miniMapOffsetY + delta.y / 360f).coerceIn(-0.30f, 0.30f)
                         ) }
                     }
                 )
@@ -5935,8 +5935,8 @@ private fun loadWatermarkConfig(prefs: android.content.SharedPreferences): Water
         miniMapStyle = prefs.getString("wm_minimap_style", "STANDARD")?.takeIf { it == "STANDARD" || it == "DARK" } ?: "STANDARD",
         miniMapShowDirection = prefs.getBoolean("wm_minimap_direction", false),
         miniMapSize = prefs.getFloat("wm_minimap_size", 0.22f).coerceIn(0.14f, 0.36f),
-        miniMapOffsetX = prefs.getFloat("wm_minimap_offset_x", 0f).coerceIn(-160f, 160f),
-        miniMapOffsetY = prefs.getFloat("wm_minimap_offset_y", 0f).coerceIn(-160f, 160f),
+        miniMapOffsetX = prefs.getFloat("wm_minimap_offset_x", 0f).coerceIn(-0.30f, 0.30f),
+        miniMapOffsetY = prefs.getFloat("wm_minimap_offset_y", 0f).coerceIn(-0.30f, 0.30f),
     )
 }
 
@@ -6197,7 +6197,9 @@ private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, bott
     val shortSide=min(width,bottomY.coerceAtLeast(1f))
     val side=(shortSide*config.miniMapSize).coerceIn(180f,shortSide*.36f)
     val margin=shortSide*.042f
-    val rect=RectF(margin,bottomY-side-shortSide*.012f,margin+side,bottomY-shortSide*.012f)
+    val left=(margin+width*config.miniMapOffsetX).coerceIn(margin,(width-side-margin).coerceAtLeast(margin))
+    val top=(bottomY-side-shortSide*.012f+bottomY*config.miniMapOffsetY).coerceIn(margin,(bottomY-side).coerceAtLeast(margin))
+    val rect=RectF(left,top,left+side,top+side)
     val radius=side*.055f
     val clip=android.graphics.Path().apply { addRoundRect(rect,radius,radius,android.graphics.Path.Direction.CW) }
     val save=canvas.save();canvas.clipPath(clip)
