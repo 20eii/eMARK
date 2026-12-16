@@ -4590,32 +4590,18 @@ private fun WatermarkStampOverlay(
             } else Modifier)
             .padding(horizontal = 16.dp, vertical = 18.dp)
     ) {
-        // Logo di posisi terpisah jika bukan FOLLOW
-        if (config.logoEnabled && logoBitmap != null && config.logoPosition != "FOLLOW") {
-            val logoAlign = when (config.logoPosition) {
-                "TOP_LEFT" -> Alignment.TopStart
-                "TOP_RIGHT" -> Alignment.TopEnd
-                "CENTER" -> Alignment.Center
-                else -> Alignment.TopStart
-            }
-            Image(
-                bitmap = logoBitmap.asImageBitmap(),
-                contentDescription = "Logo watermark",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .align(logoAlign)
-                    .widthIn(max = (92f * config.logoScale).dp)
-                    .heightIn(max = (54f * config.logoScale).dp)
-                    .alpha(config.logoAlpha)
-            )
-        }
-
         // Blok timestamp & informasi di kiri bawah (gaya Timemark)
+        val groupAlignment = when (config.logoPosition) {
+            "TOP_LEFT" -> Alignment.TopStart
+            "TOP_RIGHT" -> Alignment.TopEnd
+            "CENTER" -> Alignment.Center
+            else -> Alignment.BottomStart
+        }
         Column(
-            modifier = Modifier.align(Alignment.BottomStart),
+            modifier = Modifier.align(groupAlignment).widthIn(max = 320.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            if (config.logoEnabled && logoBitmap != null && config.logoPosition == "FOLLOW") {
+            if (config.logoEnabled && logoBitmap != null) {
                 Image(
                     bitmap = logoBitmap.asImageBitmap(),
                     contentDescription = "Logo watermark",
@@ -6089,10 +6075,10 @@ private fun LogoStudioScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        LogoToolAction("outline", "Garis tepi", config.logoOutline) {
+                        LogoToolAction("outline", "Outline", config.logoOutline) {
                             onUpdateConfig { it.copy(logoOutline = !it.logoOutline) }
                         }
-                        LogoToolAction("rounded", "Sudut Bulat", config.logoRounded) {
+                        LogoToolAction("rounded", "Rounded", config.logoRounded) {
                             onUpdateConfig { it.copy(logoRounded = !it.logoRounded) }
                         }
                         LogoToolAction("remove-bg", "Hapus latar", config.logoRemoveBg) {
