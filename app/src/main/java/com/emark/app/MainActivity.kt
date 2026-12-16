@@ -6753,21 +6753,44 @@ private fun savePhotoWithWatermarkTemplate(
         scaledLogo.recycle()
     }
 
+    val processedFile = File(sourceFile.parentFile, "${sourceFile.name}.watermarked.tmp")
+    val backupFile = File(sourceFile.parentFile, "${sourceFile.name}.raw-backup")
     return try {
-        java.io.FileOutputStream(sourceFile, false).use { output ->
+        // Never truncate the only captured JPEG while encoding the permanent watermark.
+        java.io.FileOutputStream(processedFile, false).use { output ->
             if (!filteredBitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)) {
                 throw java.io.IOException("Gagal mengompres foto watermark")
             }
             output.fd.sync()
         }
+        if (!processedFile.isFile || processedFile.length() <= 0L) {
+            throw java.io.IOException("Hasil foto watermark kosong")
+        }
+        if (backupFile.exists() && !backupFile.delete()) {
+            throw java.io.IOException("Tidak dapat membersihkan cadangan foto")
+        }
+        if (!sourceFile.renameTo(backupFile)) {
+            throw java.io.IOException("Tidak dapat mengamankan foto asli")
+        }
+        if (!processedFile.renameTo(sourceFile)) {
+            backupFile.renameTo(sourceFile)
+            throw java.io.IOException("Tidak dapat memasang hasil watermark")
+        }
         if (!mediaRecovery.markReady(recoveryId)) {
+            sourceFile.delete()
+            backupFile.renameTo(sourceFile)
             throw java.io.IOException("Hasil foto watermark belum aman untuk pemulihan")
         }
+        backupFile.delete()
         publishPhotoRecoveryToMediaStore(context, sourceFile, displayName)
     } catch (_: Exception) {
         null
+    } catch (_: OutOfMemoryError) {
+        null
     } finally {
-        filteredBitmap.recycle()
+        if (!filteredBitmap.isRecycled) filteredBitmap.recycle()
+        if (processedFile.exists()) processedFile.delete()
+        if (backupFile.exists() && !sourceFile.exists()) backupFile.renameTo(sourceFile)
     }
 }
 
