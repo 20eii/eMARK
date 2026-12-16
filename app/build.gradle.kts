@@ -37,6 +37,8 @@ dependencies {
     implementation("androidx.camera:camera-view:1.4.1")
     // Camera core dipakai langsung oleh implementasi kamera.
     implementation("androidx.camera:camera-core:1.4.1")
+    implementation(libs.androidx.media3.transformer)
+    implementation(libs.androidx.media3.effect)
     // Samakan versi coroutine dengan version catalog.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
