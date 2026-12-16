@@ -90,15 +90,18 @@ internal object LmcProfileResolver {
         parameters: List<LmcXmlParameter>,
         profile: LmcCameraProfile
     ): List<LmcXmlParameter> {
+        fun hasProfileSuffix(key: String, suffix: String): Boolean =
+            key.endsWith("_key$suffix", ignoreCase = true)
+
         val profileSuffixes = LmcCameraProfile.entries
             .filter { it != LmcCameraProfile.MAIN }
             .map { it.suffix }
         return parameters.filter { parameter ->
             val key = parameter.key
             if (profile == LmcCameraProfile.MAIN) {
-                profileSuffixes.none { key.endsWith(it, ignoreCase = true) }
+                profileSuffixes.none { hasProfileSuffix(key, it) }
             } else {
-                key.endsWith(profile.suffix, ignoreCase = true)
+                hasProfileSuffix(key, profile.suffix)
             }
         }
     }
