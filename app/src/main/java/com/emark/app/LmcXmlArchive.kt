@@ -132,7 +132,7 @@ internal object LmcXmlArchive {
      */
     internal fun cleanupIncompleteArchives(directory: File) {
         val files = directory.listFiles() ?: return
-        val archiveName = Regex("""lmc_[0-9]+_[a-fA-F0-9]+\\.(xml|json)(\\.tmp)?""")
+        val archiveName = Regex("""lmc_[0-9]+_[a-fA-F0-9]+\.(xml|json)(\.tmp)?""")
 
         files.forEach { file ->
             if (!file.isFile || !archiveName.matches(file.name)) return@forEach
