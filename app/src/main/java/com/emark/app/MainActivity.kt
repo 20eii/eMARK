@@ -699,7 +699,7 @@ private fun CameraFoundationScreen() {
     var availableJpegSizes by remember { mutableStateOf<List<Size>>(emptyList()) }
     var availablePhotoResolutions by remember { mutableStateOf(emptyList<String>()) }
     var availableVideoResolutions by remember { mutableStateOf(emptyList<String>()) }
-    var availableVideoFpsByResolution by remember { mutableStateOf(mapOf("FHD" to listOf(30))) }
+    var availableVideoFpsByResolution by remember { mutableStateOf(emptyMap<String, List<Int>>()) }
     var availableCameraFpsRanges by remember { mutableStateOf<List<Range<Int>>>(emptyList()) }
     var photoResolution by remember {
         mutableStateOf(
@@ -1343,13 +1343,11 @@ private fun CameraFoundationScreen() {
                                     availableCameraFpsRanges.any { fps in it.lower..it.upper }
                             }
                         }
-                        if (fpsMap.isNotEmpty()) {
-                            availableVideoFpsByResolution = fpsMap
-                            val validFps = fpsMap[videoResolution].orEmpty()
-                            if (validFps.isNotEmpty() && videoFps !in validFps) {
-                                videoFps = validFps.first()
-                                cameraPreferences.edit().putInt("video_fps", videoFps).apply()
-                            }
+                        availableVideoFpsByResolution = fpsMap
+                        val validFps = fpsMap[videoResolution].orEmpty()
+                        if (validFps.isNotEmpty() && videoFps !in validFps) {
+                            videoFps = validFps.first()
+                            cameraPreferences.edit().putInt("video_fps", videoFps).apply()
                         }
                         imageCapture = binding.second
                         videoCapture = if (selectedMode == "VIDEO") builtVideoCapture else null
