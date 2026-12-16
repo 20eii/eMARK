@@ -888,7 +888,7 @@ private fun CameraFoundationScreen() {
                 }
                 if (source != null && !source.isRecycled) {
                     val thumbnail = try {
-                        withContext(Dispatchers.Default) { Bitmap.createScaledBitmap(source, 144, 192, true) }
+                        withContext(Dispatchers.Default) { Bitmap.createScaledBitmap(source, 108, 144, true) }
                     } catch (_: Exception) {
                         null
                     } finally {
@@ -905,7 +905,7 @@ private fun CameraFoundationScreen() {
                         }
                     }
                 }
-                delay(350L)
+                delay(280L)
             }
         } else {
             filterPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
@@ -2460,8 +2460,11 @@ private fun CameraFoundationScreen() {
 
                         AnimatedVisibility(
                             visible = showFilterPanel && selectedMode == "PHOTO" && !isRecording,
-                            enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) + expandVertically(spring(dampingRatio = 0.92f, stiffness = 260f)) + scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.92f, stiffness = 260f)),
-                            exit = fadeOut(tween(210, easing = FastOutSlowInEasing)) + shrinkVertically(spring(dampingRatio = 0.92f, stiffness = 260f))
+                            enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                                expandVertically(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Bottom) +
+                                scaleIn(initialScale = 0.97f, animationSpec = tween(240, easing = FastOutSlowInEasing)),
+                            exit = fadeOut(tween(220, easing = FastOutSlowInEasing)) +
+                                shrinkVertically(tween(260, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Bottom)
                         ) {
                             val filterName = when (cameraFilter.preset) {
                                 "VIVID" -> "Vivid"
@@ -2503,13 +2506,23 @@ private fun CameraFoundationScreen() {
                                 }
 
                             }
+                            val animatedRulerHeight by animateDpAsState(
+                                targetValue = if (filterAdjustmentExpanded) 48.dp else 24.dp,
+                                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                label = "filter_ruler_height"
+                            )
+                            val tickHeightProgress by animateFloatAsState(
+                                targetValue = if (filterAdjustmentExpanded) 1f else 0f,
+                                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                label = "filter_tick_height"
+                            )
                             Column(
                                 modifier = Modifier.fillMaxWidth()
                                     .clip(RoundedCornerShape(22.dp))
                                     .background(Color(0xF2171A20))
                                     .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(22.dp))
                                     .onGloballyPositioned { filterPanelBoundsInRoot = it.boundsInRoot() }
-                                    .animateContentSize(spring(dampingRatio = 0.92f, stiffness = 260f))
+                                    .animateContentSize(tween(260, easing = FastOutSlowInEasing))
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -2585,7 +2598,7 @@ private fun CameraFoundationScreen() {
                                 Canvas(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(if (filterAdjustmentExpanded) 48.dp else 24.dp)
+                                        .height(animatedRulerHeight)
                                         .clickable(enabled = !filterAdjustmentExpanded) {
                                             filterAdjustmentExpanded = true
                                         }
@@ -2621,9 +2634,9 @@ private fun CameraFoundationScreen() {
                                         val major = index % 5 == 0
                                         val center = kotlin.math.abs(index - centerIndex) < 0.18f
                                         val tickHeight = when {
-                                            major -> size.height * 0.78f
-                                            else -> size.height * 0.38f
-                                        }
+                                             major -> size.height * (0.48f + 0.30f * tickHeightProgress)
+                                             else -> size.height * (0.20f + 0.18f * tickHeightProgress)
+                                         }
                                         drawLine(
                                             brush = Brush.horizontalGradient(gradientColors),
                                             start = Offset(x, centerY - tickHeight / 2f),
@@ -3653,7 +3666,85 @@ private fun ExperimentalFilterSlider(label: String, value: Float, range: ClosedF
             Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Text(String.format(Locale.US, "%.2f", value), color = AccentYellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
-        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onValueChange, valueRange = range, colors = SliderDefaults.colors(thumbColor = AccentYellow, activeTrackColor = AccentYellow, inactiveTrackColor = Color.White.copy(alpha = 0.18f)))
+        ExperimentalFilterTickSlider(value = value, range = range, onValueChange = onValueChange)
+    }
+}
+
+@Composable
+private fun ExperimentalFilterTickSlider(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit
+) {
+    val span = (range.endInclusive - range.start).coerceAtLeast(0.0001f)
+    val fraction = ((value.coerceIn(range.start, range.endInclusive) - range.start) / span).coerceIn(0f, 1f)
+    var dragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableFloatStateOf(fraction) }
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    val latestRange by rememberUpdatedState(range)
+    LaunchedEffect(fraction) {
+        if (!dragging) dragFraction = fraction
+    }
+    val displayedFraction by animateFloatAsState(
+        targetValue = if (dragging) dragFraction else fraction,
+        animationSpec = spring(dampingRatio = 0.92f, stiffness = 420f),
+        label = "studio_filter_tick_position"
+    )
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .pointerInput(range) {
+                detectTapGestures { point ->
+                    val next = (point.x / size.width).coerceIn(0f, 1f)
+                    latestOnValueChange(latestRange.start + (latestRange.endInclusive - latestRange.start) * next)
+                }
+            }
+            .pointerInput(range) {
+                detectHorizontalDragGestures(
+                    onDragStart = { point ->
+                        dragging = true
+                        dragFraction = (point.x / size.width).coerceIn(0f, 1f)
+                        latestOnValueChange(latestRange.start + (latestRange.endInclusive - latestRange.start) * dragFraction)
+                    },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        dragFraction = (dragFraction + dragAmount / size.width).coerceIn(0f, 1f)
+                        latestOnValueChange(latestRange.start + (latestRange.endInclusive - latestRange.start) * dragFraction)
+                    },
+                    onDragEnd = { dragging = false },
+                    onDragCancel = { dragging = false }
+                )
+            }
+    ) {
+        val tickSpacing = 8.dp.toPx()
+        val centerIndex = displayedFraction * 100f
+        val firstTick = kotlin.math.floor(centerIndex - size.width / (2f * tickSpacing)).toInt() - 1
+        val lastTick = kotlin.math.ceil(centerIndex + size.width / (2f * tickSpacing)).toInt() + 1
+        val centerY = size.height * 0.52f
+        for (index in firstTick..lastTick) {
+            val x = size.width / 2f + (index - centerIndex) * tickSpacing
+            if (x < -tickSpacing || x > size.width + tickSpacing) continue
+            val major = index % 5 == 0
+            val center = kotlin.math.abs(index - centerIndex) < 0.18f
+            val proximity = (1f - kotlin.math.abs(index - centerIndex)).coerceIn(0f, 1f)
+            val baseHeight = if (major) size.height * 0.72f else size.height * 0.36f
+            val tickHeight = baseHeight * (0.82f + proximity * 0.18f)
+            drawLine(
+                color = if (center) AccentYellow else if (major) Color.White.copy(alpha = 0.78f) else Color.White.copy(alpha = 0.34f),
+                start = Offset(x, centerY - tickHeight / 2f),
+                end = Offset(x, centerY + tickHeight / 2f),
+                strokeWidth = if (center) 3.2f else if (major) 2.1f else 1.3f,
+                cap = StrokeCap.Round
+            )
+        }
+        drawLine(
+            color = AccentYellow,
+            start = Offset(size.width / 2f, 1.dp.toPx()),
+            end = Offset(size.width / 2f, size.height - 1.dp.toPx()),
+            strokeWidth = 2.2f,
+            cap = StrokeCap.Round
+        )
     }
 }
 
@@ -5518,7 +5609,7 @@ private fun LogoStudioScreen(
                             studioTitleCharacters = 0
                             studioTitleDots = 0
                             studioCursorVisible = true
-                            while (studioTitleCharacters < "eMARK".length) {
+                            while (studioTitleCharacters < "eMARK STUDIO".length) {
                                 delay(150L)
                                 studioTitleCharacters++
                             }
@@ -5541,7 +5632,7 @@ private fun LogoStudioScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "eMARK".take(studioTitleCharacters) + ".".repeat(studioTitleDots) + if (studioCursorVisible) "|" else "",
+                            text = "eMARK STUDIO".take(studioTitleCharacters) + ".".repeat(studioTitleDots) + if (studioCursorVisible) "|" else "",
                             color = Color(0xFF111827),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
