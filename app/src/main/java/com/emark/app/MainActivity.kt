@@ -1967,7 +1967,7 @@ private fun CameraFoundationScreen() {
                             logoBitmap = processedLogoBitmap,
                             currentTimeMillis = currentTimeMillis,
                             photoCode = previewPhotoCode,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize().zIndex(2f)
                         )
                     }
 
