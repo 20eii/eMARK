@@ -5140,7 +5140,7 @@ private fun WatermarkTemplateEditorOverlay(
                     onValueChange = { input ->
                         // Keep user-entered watermark text bounded and strip unsafe control chars.
                         editingFieldValue = input
-                            .filter { it == '\\n' || it == '\\t' || !it.isISOControl() }
+                            .filter { it == '\n' || it == '\t' || !it.isISOControl() }
                             .take(500)
                     },
                     label = { Text(editingFieldLabel) },
@@ -5153,7 +5153,7 @@ private fun WatermarkTemplateEditorOverlay(
                     onClick = {
                         val fieldKey = editingFieldKey ?: return@TextButton
                         val value = editingFieldValue
-                            .filter { it == '\\n' || it == '\\t' || !it.isISOControl() }
+                            .filter { it == '\n' || it == '\t' || !it.isISOControl() }
                             .take(500)
                             .trim()
                         try {
