@@ -348,3 +348,91 @@ internal object LmcParameterMapper {
             .joinToString(" · ")
     }
 }
+
+
+/**
+ * Converts only explicitly verified XML keys into eMARK filter controls.
+ * Unknown keys and unsupported encodings remain in the lossless XML archive.
+ */
+internal data class LmcFilterImportMapping(
+    val config: CameraFilterConfig,
+    val recognized: Int,
+    val skipped: Int,
+    val recognizedKeys: Set<String>
+)
+
+internal object LmcFilterImportMapper {
+    private fun parseFilterValue(key: String, rawValue: String): Float? {
+        rawValue.trim().toFloatOrNull()?.let { return it.takeIf(Float::isFinite) }
+        // Only this exact key has a verified IEEE-754 little-endian double encoding.
+        if (!key.equals("lib_contrast_1_key", ignoreCase = true) ||
+            !rawValue.trim().matches(Regex("[0-9A-Fa-f]{16}"))
+        ) return null
+        return runCatching {
+            val bytes = rawValue.trim().chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+            java.nio.ByteBuffer.wrap(bytes)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                .double.toFloat()
+        }.getOrNull()?.takeIf { it.isFinite() && it in -0.3f..0.4f }
+    }
+
+    fun map(parameters: List<LmcXmlParameter>): LmcFilterImportMapping {
+        val values = linkedMapOf<String, String>()
+        parameters.forEach { parameter ->
+            if (!values.containsKey(parameter.key.lowercase(java.util.Locale.ROOT))) {
+                values[parameter.key.lowercase(java.util.Locale.ROOT)] = parameter.value
+            }
+        }
+
+        var config = CameraFilterConfig()
+        val recognizedKeys = mutableSetOf<String>()
+        fun apply(keys: Array<out String>, transform: (Float) -> CameraFilterConfig) {
+            val pair = values.entries.firstOrNull { entry ->
+                keys.any { alias -> entry.key.equals(alias, ignoreCase = true) }
+            }?.let { entry ->
+                parseFilterValue(entry.key, entry.value)?.let { entry.key to it }
+            }
+            if (pair != null) {
+                config = transform(pair.second)
+                recognizedKeys += pair.first
+            }
+        }
+
+        // Direct aliases map to eMARK values; the validated LMC contrast payload is an adjustment.
+        apply(arrayOf("lib_contrast_1", "lib_contrast")) {
+            config.copy(contrast = it.coerceIn(0.7f, 1.4f))
+        }
+        apply(arrayOf("lib_contrast_1_key")) {
+            config.copy(contrast = (1f + it).coerceIn(0.7f, 1.4f))
+        }
+        apply(arrayOf("lib_saturation_1", "lib_saturation")) {
+            config.copy(saturation = it.coerceIn(0f, 1.8f))
+        }
+        apply(arrayOf("lib_gpu_warmth", "lib_warmth")) {
+            config.copy(warmth = it.coerceIn(-0.3f, 0.3f))
+        }
+        apply(arrayOf("lib_gpu_tint", "lib_tint")) {
+            config.copy(tint = it.coerceIn(-0.3f, 0.3f))
+        }
+        // Only exact MAIN-profile gains and the controlled _0 color matrix are applied.
+        apply(arrayOf("red_key_main")) { config.copy(redGain = it.coerceIn(0.5f, 1.5f)) }
+        apply(arrayOf("green_key_main")) { config.copy(greenGain = it.coerceIn(0.5f, 1.5f)) }
+        apply(arrayOf("blue_key_main")) { config.copy(blueGain = it.coerceIn(0.5f, 1.5f)) }
+        apply(arrayOf("rr_0_key")) { config.copy(colorRr = it.coerceIn(-4f, 4f)) }
+        apply(arrayOf("rg_0_key")) { config.copy(colorRg = it.coerceIn(-4f, 4f)) }
+        apply(arrayOf("rb_0_key")) { config.copy(colorRb = it.coerceIn(-4f, 4f)) }
+        apply(arrayOf("gr_0_key")) { config.copy(colorGr = it.coerceIn(-4f, 4f)) }
+        apply(arrayOf("gg_0_key")) { config.copy(colorGg = it.coerceIn(-4f, 4f)) }
+        apply(arrayOf("gb_0_key")) { config.copy(colorGb = it.coerceIn(-4f, 4f)) }
+        apply(arrayOf("br_0_key")) { config.copy(colorBr = it.coerceIn(-4f, 4f)) }
+        apply(arrayOf("bg_0_key")) { config.copy(colorBg = it.coerceIn(-4f, 4f)) }
+        apply(arrayOf("bb_0_key")) { config.copy(colorBb = it.coerceIn(-4f, 4f)) }
+
+        return LmcFilterImportMapping(
+            config = config.copy(preset = "ORIGINAL"),
+            recognized = recognizedKeys.size,
+            skipped = (parameters.size - recognizedKeys.size).coerceAtLeast(0),
+            recognizedKeys = recognizedKeys
+        )
+    }
+}
