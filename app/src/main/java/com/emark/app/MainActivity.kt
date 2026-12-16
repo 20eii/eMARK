@@ -808,12 +808,16 @@ private fun CameraFoundationScreen() {
                 cameraFlipRotation.snapTo(0f)
                 cameraFlipScale.snapTo(1f)
                 cameraFlipBlur.snapTo(0f)
-                // Keep blur and flip animations in the same coroutine so cleanup
-                // cannot race an untracked child animation.
-                cameraFlipBlur.animateTo(6f, animationSpec = tween(180, easing = FastOutSlowInEasing))
-                cameraFlipScale.animateTo(0.88f, animationSpec = tween(180, easing = FastOutSlowInEasing))
-                cameraFlipRotation.animateTo(90f, animationSpec = tween(180, easing = FastOutSlowInEasing))
-                cameraFlipBlur.animateTo(0f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                // Keep the blur animation structured and join it before cleanup.
+                kotlinx.coroutines.coroutineScope {
+                    val blurAnimation = launch {
+                        cameraFlipBlur.animateTo(6f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                        cameraFlipBlur.animateTo(0f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                    }
+                    cameraFlipScale.animateTo(0.88f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                    cameraFlipRotation.animateTo(90f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                    blurAnimation.join()
+                }
                 if (targetFront && nightModeEnabled) nightModeEnabled = false
                 useFrontCamera = targetFront
                 val neutralZoom = 1.0f
