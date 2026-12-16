@@ -71,6 +71,19 @@ import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
+import androidx.media3.common.Effects
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
+import com.google.common.collect.ImmutableList
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -1522,6 +1535,11 @@ private fun CameraFoundationScreen() {
             return
         }
         if (isPreparingVideo) return
+        val videoWatermarkConfig = wmConfig
+        val videoWatermarkLogo = processedLogoBitmap
+        val videoCaptureDate = Date()
+        val videoPhotoCode = generatePhotoCode()
+        previewPhotoCode = videoPhotoCode
         val vidCap = videoCapture
         if (vidCap == null) {
             showIslandNotice("Kamera video sedang disiapkan. Coba lagi.")
@@ -1559,7 +1577,25 @@ private fun CameraFoundationScreen() {
                                 coroutineScope.launch {
                                     try {
                                         val savedUri = withContext(Dispatchers.IO) {
-                                            saveVideoToMediaStore(context, file, "eMARK_VID_$name.mp4")
+                                            if (videoWatermarkConfig.enabled) {
+                                                val watermarkedFile = File(context.cacheDir, "emark_video_wm_$name.mp4")
+                                                try {
+                                                    applyVideoWatermark(
+                                                        context = context,
+                                                        sourceFile = file,
+                                                        outputFile = watermarkedFile,
+                                                        config = videoWatermarkConfig,
+                                                        logoBitmap = videoWatermarkLogo,
+                                                        captureDate = videoCaptureDate,
+                                                        photoCode = videoPhotoCode
+                                                    )
+                                                    saveVideoToMediaStore(context, watermarkedFile, "eMARK_VID_$name.mp4")
+                                                } finally {
+                                                    watermarkedFile.delete()
+                                                }
+                                            } else {
+                                                saveVideoToMediaStore(context, file, "eMARK_VID_$name.mp4")
+                                            }
                                         }
                                         latestMediaUri = savedUri
                                         latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
@@ -1917,7 +1953,7 @@ private fun CameraFoundationScreen() {
                     }
 
                     // Pratinjau Watermark Timemark-style langsung di layar kamera
-                    if (wmConfig.enabled && selectedMode in listOf("PHOTO", "PORTRAIT") && !showTemplateEditor) {
+                    if (wmConfig.enabled && selectedMode in listOf("PHOTO", "PORTRAIT", "VIDEO") && !showTemplateEditor) {
                         WatermarkStampOverlay(
                             config = wmConfig,
                             logoBitmap = processedLogoBitmap,
@@ -6569,6 +6605,81 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
     }
 }
 
+
+
+@OptIn(UnstableApi::class)
+private suspend fun applyVideoWatermark(
+    context: Context,
+    sourceFile: File,
+    outputFile: File,
+    config: WatermarkConfig,
+    logoBitmap: Bitmap?,
+    captureDate: Date,
+    photoCode: String
+) {
+    if (!sourceFile.exists() || sourceFile.length() <= 0L) {
+        throw java.io.IOException("Video sumber kosong atau tidak tersedia")
+    }
+
+    val retriever = android.media.MediaMetadataRetriever()
+    val overlayBitmap: Bitmap
+    try {
+        retriever.setDataSource(sourceFile.absolutePath)
+        val width = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+            ?.toIntOrNull() ?: throw java.io.IOException("Resolusi video tidak terbaca")
+        val height = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+            ?.toIntOrNull() ?: throw java.io.IOException("Resolusi video tidak terbaca")
+        require(width > 0 && height > 0) { "Resolusi video tidak valid" }
+        overlayBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    } finally {
+        retriever.release()
+    }
+
+    try {
+        val stampCanvas = android.graphics.Canvas(overlayBitmap)
+        drawPhotoWatermarkStamp(
+            canvas = stampCanvas,
+            width = overlayBitmap.width.toFloat(),
+            height = overlayBitmap.height.toFloat(),
+            config = config,
+            logoBitmap = logoBitmap,
+            captureDate = captureDate,
+            photoCode = photoCode
+        )
+
+        suspendCancellableCoroutine<Unit> { continuation ->
+            val listener = object : Transformer.Listener {
+                override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: ExportResult) {
+                    if (continuation.isActive) continuation.resume(Unit)
+                }
+
+                override fun onError(
+                    composition: androidx.media3.transformer.Composition,
+                    exportResult: ExportResult,
+                    exportException: ExportException
+                ) {
+                    if (continuation.isActive) continuation.resumeWithException(exportException)
+                }
+            }
+            val transformer = Transformer.Builder(context)
+                .addListener(listener)
+                .build()
+            continuation.invokeOnCancellation { runCatching { transformer.cancel() } }
+
+            val overlay = BitmapOverlay.createStaticBitmapOverlay(overlayBitmap)
+            val overlayEffect = OverlayEffect(ImmutableList.of(overlay))
+            val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(sourceFile)))
+                .setEffects(Effects(emptyList(), listOf(overlayEffect)))
+                .build()
+            transformer.start(editedItem, outputFile.absolutePath)
+        }
+        if (!outputFile.exists() || outputFile.length() <= 0L) {
+            throw java.io.IOException("Hasil ekspor video watermark kosong")
+        }
+    } finally {
+        overlayBitmap.recycle()
+    }
+}
 
 private fun saveVideoToMediaStore(context: Context, sourceFile: File, displayName: String): Uri {
     if (!sourceFile.exists() || !sourceFile.isFile || sourceFile.length() <= 0L) {
