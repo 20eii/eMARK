@@ -2827,26 +2827,6 @@ private fun CameraFoundationScreen() {
                                 val adjustmentFraction = ((adjustmentValue - adjustmentRange.start) / adjustmentSpan).coerceIn(0f, 1f)
                                 val latestAdjustmentFraction by rememberUpdatedState(adjustmentFraction)
                                 val latestApplyRulerValue by rememberUpdatedState(applyRulerValue)
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    if (!filterAdjustmentPreviewEnabled) {
-                                        Text(
-                                            "Preview",
-                                            color = AccentYellow,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { filterAdjustmentPreviewEnabled = true }.padding(horizontal = 8.dp, vertical = 5.dp)
-                                        )
-                                    } else if (!filterAdjustmentExpanded) {
-                                        Box(
-                                            Modifier.fillMaxWidth().height(18.dp).clip(RoundedCornerShape(6.dp))
-                                                .background(Brush.horizontalGradient(gradientColors))
-                                                .clickable { filterAdjustmentExpanded = true },
-                                            contentAlignment = Alignment.Center
-                                        ) { Text("Expand tick", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
-                                    } else {
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                            Text("Tutup", color = AccentYellow, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { filterAdjustmentExpanded = false }.padding(horizontal = 8.dp, vertical = 3.dp))
-                                        }
                                 Canvas(
                                     modifier = Modifier
                                         .fillMaxWidth()
