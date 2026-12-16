@@ -2174,7 +2174,7 @@ private fun CameraFoundationScreen() {
                                     "FLASH" -> {
                                         val opts = listOf("ON", "OFF", "AUTO"); val iw = 56.dp; val gap = 2.dp
                                         val idx = opts.indexOf(flashMode).coerceAtLeast(0)
-                                        val anim by animateFloatAsState(idx.toFloat(), spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow), label = "flash_idx")
+                                        val anim by animateFloatAsState(idx.toFloat(), spring(dampingRatio = 0.92f, stiffness = 260f), label = "flash_idx")
                                         Box(Modifier.fillMaxSize().padding(4.dp)) {
                                             Box(Modifier.offset(x = (iw + gap) * anim).size(iw, 36.dp).clip(CircleShape).softGlassYellowIndicator())
                                             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
@@ -2189,7 +2189,7 @@ private fun CameraFoundationScreen() {
                                     "TIMER" -> {
                                         val opts=listOf(0,3,5,10); val labels=listOf("OFF","3s","5s","10s"); val iw=52.dp; val gap=2.dp
                                         val idx=opts.indexOf(timerSeconds).coerceAtLeast(0)
-                                        val anim by animateFloatAsState(idx.toFloat(),spring(dampingRatio=.72f,stiffness=Spring.StiffnessMediumLow),label="timer_idx")
+                                        val anim by animateFloatAsState(idx.toFloat(),spring(dampingRatio = 0.92f, stiffness = 260f),label="timer_idx")
                                         Box(Modifier.fillMaxSize().padding(4.dp)){
                                             Box(Modifier.offset(x=(iw+gap)*anim).size(iw,36.dp).clip(CircleShape).softGlassYellowIndicator())
                                             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(gap),verticalAlignment=Alignment.CenterVertically){
@@ -2202,7 +2202,7 @@ private fun CameraFoundationScreen() {
                                     "RATIO" -> {
                                         val opts=listOf("3:4","9:16","1:1","FULL");val iw=60.dp;val gap=2.dp
                                         val idx=opts.indexOf(photoAspectRatio).coerceAtLeast(0)
-                                        val anim by animateFloatAsState(idx.toFloat(),spring(dampingRatio=.72f,stiffness=Spring.StiffnessMediumLow),label="ratio_idx")
+                                        val anim by animateFloatAsState(idx.toFloat(),spring(dampingRatio = 0.92f, stiffness = 260f),label="ratio_idx")
                                         Box(Modifier.fillMaxSize().padding(4.dp)){
                                             Box(Modifier.offset(x=(iw+gap)*anim).size(iw,36.dp).clip(CircleShape).softGlassYellowIndicator())
                                             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(gap),verticalAlignment=Alignment.CenterVertically){
