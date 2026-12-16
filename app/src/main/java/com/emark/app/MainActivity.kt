@@ -6857,8 +6857,9 @@ private fun createPhotoWatermarkOverlay(
             }
         }
         if (maxX >= minX && maxY >= minY) {
-            val contentW = (maxX - minX + 1).toFloat()
-            val contentH = (maxY - minY + 1).toFloat()
+            val content = Bitmap.createBitmap(groupLayer, minX, minY, maxX - minX + 1, maxY - minY + 1)
+            val contentW = content.width.toFloat()
+            val contentH = content.height.toFloat()
             val targetX = when (config.logoPosition) {
                 "TOP_RIGHT" -> w - margin - contentW
                 "CENTER" -> (w - contentW) / 2f
@@ -6875,7 +6876,8 @@ private fun createPhotoWatermarkOverlay(
                 groupLayer, dx, dy,
                 Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             )
-         }
+            content.recycle()
+        }
         groupLayer.recycle()
 
         return overlay
