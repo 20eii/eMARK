@@ -6101,6 +6101,9 @@ private fun savePhotoWithWatermarkTemplate(
     }
     canvas.drawRect(0f, h * 0.74f, w, h, scrimPaint)
 
+    // Keep the permanent photo watermark in sync with the live preview.
+    if (config.miniMapEnabled) drawMiniMapStamp(canvas, w, h, config)
+
     val localeId = Locale("id", "ID")
     fun formatWatermarkText(value: String): String = when (config.textCase) {
         "UPPER" -> value.uppercase(localeId)
