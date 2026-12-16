@@ -1589,10 +1589,12 @@ private fun CameraFoundationScreen() {
                                     }
                                 }
                             } else {
-                                withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
-                                file.delete()
-                                val reason = event.cause?.localizedMessage ?: "kode ${event.error}"
-                                showIslandNotice("Perekaman gagal: $reason")
+                                coroutineScope.launch {
+                                    withContext(Dispatchers.IO) { mediaRecovery.complete(recoveryId) }
+                                    file.delete()
+                                    val reason = event.cause?.localizedMessage ?: "kode ${event.error}"
+                                    showIslandNotice("Perekaman gagal: $reason")
+                                }
                             }
                         }
                     }
