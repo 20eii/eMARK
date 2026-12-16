@@ -6163,38 +6163,33 @@ private fun decodeRotatedBitmap(file: File): Bitmap? {
     return rotated
 }
 
-private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, height: Float, config: WatermarkConfig) {
-    val side = (min(width, height) * config.miniMapSize).coerceIn(180f, min(width, height) * .36f)
-    val left = width - side - min(width, height) * .045f
-    val top = min(width, height) * .045f
-    val rect = RectF(left, top, left + side, top + side)
-    val sat = config.miniMapStyle == "SATELLITE"
-    val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (sat) android.graphics.Color.rgb(68,82,68) else android.graphics.Color.rgb(228,234,220) }
-    canvas.drawRoundRect(rect, side*.055f, side*.055f, bg)
-    val park = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (sat) android.graphics.Color.rgb(92,112,78) else android.graphics.Color.rgb(184,211,160) }
-    canvas.drawRect(left+side*.06f, top+side*.08f, left+side*.34f, top+side*.29f, park)
-    canvas.drawRect(left+side*.66f, top+side*.65f, left+side*.92f, top+side*.91f, park)
-    val roads = listOf(
-        floatArrayOf(-.1f,.30f,.38f,.44f,.62f,.38f,1.1f,.62f),
-        floatArrayOf(.24f,-.1f,.42f,.32f,.52f,.70f,.40f,1.1f),
-        floatArrayOf(.78f,-.1f,.68f,.36f,.82f,.68f,1.1f,.86f)
-    )
-    val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (sat) android.graphics.Color.rgb(44,51,44) else android.graphics.Color.rgb(180,188,177); style = Paint.Style.STROKE; strokeWidth = side*.105f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-    val road = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (sat) android.graphics.Color.rgb(211,200,173) else android.graphics.Color.rgb(250,250,244); style = Paint.Style.STROKE; strokeWidth = side*.072f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-    roads.forEach { p ->
-        val path = android.graphics.Path().apply { moveTo(left+side*p[0],top+side*p[1]); lineTo(left+side*p[2],top+side*p[3]); lineTo(left+side*p[4],top+side*p[5]); lineTo(left+side*p[6],top+side*p[7]) }
-        canvas.drawPath(path,edge); canvas.drawPath(path,road)
+private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, bottomY: Float, config: WatermarkConfig) {
+    val shortSide=min(width,bottomY.coerceAtLeast(1f))
+    val side=(shortSide*config.miniMapSize).coerceIn(180f,shortSide*.36f)
+    val margin=shortSide*.042f
+    val rect=RectF(margin,bottomY-side-shortSide*.012f,margin+side,bottomY-shortSide*.012f)
+    val radius=side*.055f
+    val clip=android.graphics.Path().apply { addRoundRect(rect,radius,radius,android.graphics.Path.Direction.CW) }
+    val save=canvas.save();canvas.clipPath(clip)
+    val tile=miniMapTileBitmapState.value
+    if(tile!=null&&!tile.isRecycled) {
+        canvas.drawBitmap(tile,null,rect,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        if(config.miniMapStyle=="DARK") canvas.drawRect(rect,Paint(Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.argb(88,5,12,22) })
+    } else {
+        canvas.drawRect(rect,Paint(Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.rgb(32,42,53) })
+        val label=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.WHITE;textSize=side*.075f;textAlign=Paint.Align.CENTER;typeface=Typeface.create("sans-serif",Typeface.BOLD) }
+        canvas.drawText("MEMUAT PETA",rect.centerX(),rect.centerY(),label)
     }
-    val cx=left+side*.52f; val cy=top+side*.50f
+    val cx=rect.centerX();val cy=rect.centerY()
     val marker=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.WHITE }
-    canvas.drawCircle(cx,cy,side*.105f,marker)
-    marker.color=android.graphics.Color.rgb(229,57,53); canvas.drawCircle(cx,cy,side*.075f,marker)
+    canvas.drawCircle(cx,cy,side*.105f,marker);marker.color=android.graphics.Color.rgb(229,57,53);canvas.drawCircle(cx,cy,side*.075f,marker)
     if(config.miniMapShowDirection) {
-        val arrow=android.graphics.Path().apply { moveTo(cx,cy-side*.31f); lineTo(cx-side*.075f,cy-side*.16f); lineTo(cx+side*.075f,cy-side*.16f); close() }
-        marker.color=android.graphics.Color.rgb(255,213,79); canvas.drawPath(arrow,marker)
+        val arrow=android.graphics.Path().apply { moveTo(cx,cy-side*.31f);lineTo(cx-side*.075f,cy-side*.16f);lineTo(cx+side*.075f,cy-side*.16f);close() }
+        marker.color=android.graphics.Color.rgb(255,213,79);canvas.drawPath(arrow,marker)
     }
-    val border=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.WHITE; style=Paint.Style.STROKE; strokeWidth=side*.012f }
-    canvas.drawRoundRect(rect,side*.055f,side*.055f,border)
+    canvas.restoreToCount(save)
+    canvas.drawRoundRect(rect,radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.WHITE;style=Paint.Style.STROKE;strokeWidth=side*.012f })
+    canvas.drawText("© OpenStreetMap",rect.right-side*.04f,rect.bottom-side*.035f,Paint(Paint.ANTI_ALIAS_FLAG).apply { color=android.graphics.Color.WHITE;textSize=side*.045f;textAlign=Paint.Align.RIGHT;setShadowLayer(2f,0f,1f,android.graphics.Color.BLACK) })
 }
 
 private fun createPhotoWatermarkOverlay(
@@ -6226,9 +6221,6 @@ private fun createPhotoWatermarkOverlay(
             )
         }
         canvas.drawRect(0f, h * 0.74f, w, h, scrimPaint)
-    
-        // Keep the permanent photo watermark in sync with the live preview.
-        if (config.miniMapEnabled) drawMiniMapStamp(canvas, w, h, config)
     
         val localeId = Locale("id", "ID")
         fun formatWatermarkText(value: String): String = when (config.textCase) {
@@ -6269,6 +6261,11 @@ private fun createPhotoWatermarkOverlay(
     
         // Gambar blok teks dari bawah ke atas (di kiri bawah)
         var cursorBottomY = h - margin
+         if (config.miniMapEnabled) {
+             val mapSide=(shortSide*config.miniMapSize).coerceIn(180f,shortSide*.36f)
+             drawMiniMapStamp(canvas,w,cursorBottomY,config)
+             cursorBottomY-=mapSide+shortSide*.018f
+         }
     
         val codePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.argb(210, 255, 255, 255)
