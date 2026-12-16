@@ -8069,8 +8069,8 @@ private fun TopCameraIcon(
     }
     Box(
         modifier = Modifier
-            .width(if (valueLabel != null) 46.dp else 28.dp)
-            .height(28.dp)
+            .width(if (valueLabel != null) 46.dp else 44.dp)
+            .height(44.dp)
             .clip(CircleShape)
             .clickable(
                 enabled = enabled,
