@@ -39,6 +39,7 @@ private data class StudioTab(val label: String, val symbol: String)
 
 @Composable
 internal fun LmcStudioDashboardScreen(
+    modifier: Modifier = Modifier,
     cameraFilter: CameraFilterConfig,
     livePreview: Bitmap?,
     presetPreviews: Map<String, Bitmap>,
@@ -65,7 +66,7 @@ internal fun LmcStudioDashboardScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
