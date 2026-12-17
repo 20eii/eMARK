@@ -28,8 +28,8 @@ object Neon {
     val Yellow = Color(0xFFFFC300)
     val Purple = Color(0xFF7C4DFF)
     val BgBlack = Color(0xFF050508)
-    val CardBg = Color(0xFF0A0F24)
-    val CardBg2 = Color(0xFF101733)
+    val CardBg = Color(0xFF0B1120)
+    val CardBg2 = Color(0xFF111832)
     val SurfaceDark = Color(0xFF070B19)
     val BorderMuted = Color(0xFF1F2B52)
     val TextMuted = Color(0xFF8C98BA)
@@ -37,11 +37,11 @@ object Neon {
 
 fun Modifier.neonCard(
     glowColor: Color,
-    corner: Dp = 18.dp
+    corner: Dp = 16.dp
 ): Modifier = this.then(
     Modifier
         .shadow(
-            elevation = 16.dp,
+            elevation = 10.dp,
             shape = RoundedCornerShape(corner),
             ambientColor = glowColor,
             spotColor = glowColor
