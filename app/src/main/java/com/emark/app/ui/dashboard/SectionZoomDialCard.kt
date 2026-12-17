@@ -48,7 +48,13 @@ internal fun SectionZoomDialCard(
 
     NeonCard(glowColor = Neon.Yellow, modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            SectionHeading("04", "ZOOM DIAL", Neon.Yellow, "CAMERA")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("04", Modifier.clip(RoundedCornerShape(6.dp)).background(Neon.Yellow.copy(alpha = 0.14f)).border(1.dp, Neon.Yellow.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(horizontal = 9.dp, vertical = 5.dp), color = Neon.Yellow, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("ZOOM DIAL", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("CAMERA", color = Neon.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
