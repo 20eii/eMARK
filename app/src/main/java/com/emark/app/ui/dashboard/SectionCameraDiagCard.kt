@@ -32,12 +32,12 @@ private data class PhoneTelemetry(val frameMs: Long = 0L, val cpu: Int? = null, 
 @Composable
 internal fun SectionCameraDiagCard(diagnostic: String, modifier: Modifier = Modifier) {
     val activeId = remember(diagnostic) {
-        Regex("""Aktif:\\s*ID\\s*([^\\s(]+)""", RegexOption.IGNORE_CASE).find(diagnostic)?.groupValues?.get(1)
+        Regex("""Aktif:\s*ID\s*([^\s(]+)""", RegexOption.IGNORE_CASE).find(diagnostic)?.groupValues?.get(1)
     }
     val cameras = remember(diagnostic, activeId) {
         diagnostic.substringAfter("Terdeteksi:", "").split(',')
             .mapNotNull { entry ->
-                val m = Regex("""^\\s*ID\\s+(\\S+)\\s+([^•]+?)(?:\\s*•\\s*(.*))?\\s*$""", RegexOption.IGNORE_CASE).matchEntire(entry)
+                val m = Regex("""^\s*ID\s+(\S+)\s+([^•]+?)(?:\s*•\s*(.*))?\s*$""", RegexOption.IGNORE_CASE).matchEntire(entry)
                     ?: return@mapNotNull null
                 RuntimeCameraItem(m.groupValues[1], m.groupValues[2].trim(), m.groupValues[3].trim(), m.groupValues[1].equals(activeId, true))
             }.distinctBy { it.id }
@@ -80,8 +80,8 @@ internal fun SectionCameraDiagCard(diagnostic: String, modifier: Modifier = Modi
         }
     }
 
-    val api = remember(diagnostic) { Regex("""API:\\s*([^•\\n]+)""", RegexOption.IGNORE_CASE).find(diagnostic)?.groupValues?.get(1)?.trim() ?: "Camera2" }
-    val hal = remember(diagnostic) { Regex("""HAL\\s*([0-9.]+)""", RegexOption.IGNORE_CASE).find(diagnostic)?.groupValues?.get(1)?.let { "HAL$it" } ?: "HAL —" }
+    val api = remember(diagnostic) { Regex("""API:\s*([^•\n]+)""", RegexOption.IGNORE_CASE).find(diagnostic)?.groupValues?.get(1)?.trim() ?: "Camera2" }
+    val hal = remember(diagnostic) { Regex("""HAL\s*([0-9.]+)""", RegexOption.IGNORE_CASE).find(diagnostic)?.groupValues?.get(1)?.let { "HAL$it" } ?: "HAL —" }
     val level = remember(diagnostic) { Regex("""LEVEL[_ ]?([0-9]+)""", RegexOption.IGNORE_CASE).find(diagnostic)?.value?.uppercase() ?: "LEVEL —" }
     val fps = if (telemetry.frameMs > 0) (1000f / telemetry.frameMs).toInt().coerceIn(1, 999) else 0
     val accents = listOf(Color(0xFFFF245D), Color(0xFF00DDF5), Color(0xFF8B4DFF), Color(0xFFFFC400))
