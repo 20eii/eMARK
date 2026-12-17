@@ -80,6 +80,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.RgbMatrix
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.Composition
@@ -1783,6 +1784,7 @@ private fun CameraFoundationScreen() {
         val videoWatermarkLogo = processedLogoBitmap
         val videoWatermarkDate = Date()
         val videoWatermarkCode = generatePhotoCode()
+        val videoCameraFilter = cameraFilter
 
         coroutineScope.launch {
             var outputFile: File? = null
@@ -1813,21 +1815,22 @@ private fun CameraFoundationScreen() {
                             if (!event.hasError() && file.exists() && file.length() > 0L) {
                                 coroutineScope.launch {
                                     try {
-                                        val processedFile = if (videoWatermarkConfig.enabled) {
-                                            val watermarked = File(context.cacheDir, "emark_video_watermarked_$name.mp4")
+                                        val processedFile = if (videoWatermarkConfig.enabled || !videoCameraFilter.isOriginal) {
+                                            val processed = File(context.cacheDir, "emark_video_processed_$name.mp4")
                                             try {
                                                 createPhotoWatermarkOverlayForVideo(
                                                     context = context,
                                                     sourceFile = file,
-                                                    outputFile = watermarked,
+                                                    outputFile = processed,
                                                     config = videoWatermarkConfig,
                                                     logoBitmap = videoWatermarkLogo,
                                                     captureDate = videoWatermarkDate,
-                                                    photoCode = videoWatermarkCode
+                                                    photoCode = videoWatermarkCode,
+                                                    filter = videoCameraFilter
                                                 )
-                                                watermarked
+                                                processed
                                             } catch (exception: Exception) {
-                                                watermarked.delete()
+                                                processed.delete()
                                                 throw exception
                                             }
                                         } else file
@@ -7458,36 +7461,62 @@ private suspend fun createPhotoWatermarkOverlayForVideo(
     config: WatermarkConfig,
     logoBitmap: Bitmap?,
     captureDate: Date,
-    photoCode: String
+    photoCode: String,
+    filter: CameraFilterConfig = CameraFilterConfig()
 ) {
     if (!sourceFile.exists() || sourceFile.length() <= 0L) {
         throw IOException("File video sumber kosong")
     }
-    val retriever = android.media.MediaMetadataRetriever()
-    val dimensions = try {
-        retriever.setDataSource(sourceFile.absolutePath)
-        val sourceWidth = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
-            ?: throw IOException("Lebar video tidak terbaca")
-        val sourceHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
-            ?: throw IOException("Tinggi video tidak terbaca")
-        val rotation = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-        if (rotation == 90 || rotation == 270) sourceHeight to sourceWidth else sourceWidth to sourceHeight
-    } finally {
-        retriever.release()
-    }
-    val overlayBitmap = createPhotoWatermarkOverlay(
-        width = dimensions.first,
-        height = dimensions.second,
-        config = config,
-        logoBitmap = logoBitmap,
-        captureDate = captureDate,
-        photoCode = photoCode
-    )
+
+    val overlayBitmap = if (config.enabled) {
+        val retriever = android.media.MediaMetadataRetriever()
+        val dimensions = try {
+            retriever.setDataSource(sourceFile.absolutePath)
+            val sourceWidth = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+                ?: throw IOException("Lebar video tidak terbaca")
+            val sourceHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+                ?: throw IOException("Tinggi video tidak terbaca")
+            val rotation = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            if (rotation == 90 || rotation == 270) sourceHeight to sourceWidth else sourceWidth to sourceHeight
+        } finally {
+            retriever.release()
+        }
+        createPhotoWatermarkOverlay(
+            width = dimensions.first,
+            height = dimensions.second,
+            config = config,
+            logoBitmap = logoBitmap,
+            captureDate = captureDate,
+            photoCode = photoCode
+        )
+    } else null
+
     try {
         outputFile.delete()
-        val overlayEffect = OverlayEffect(listOf(BitmapOverlay.createStaticBitmapOverlay(overlayBitmap)))
+        val videoEffects = buildList<androidx.media3.common.Effect> {
+            if (!filter.isOriginal) {
+                val androidMatrix = cameraFilterMatrix(filter).array
+                // Android ColorMatrix is 4x5 row-major; Media3 RgbMatrix is a
+                // 4x4 OpenGL column-major matrix. The fifth Android column
+                // becomes the fourth Media3 column (translation).
+                val media3Matrix = floatArrayOf(
+                    androidMatrix[0], androidMatrix[5], androidMatrix[10], androidMatrix[15],
+                    androidMatrix[1], androidMatrix[6], androidMatrix[11], androidMatrix[16],
+                    androidMatrix[2], androidMatrix[7], androidMatrix[12], androidMatrix[17],
+                    androidMatrix[4], androidMatrix[9], androidMatrix[14], androidMatrix[19]
+                )
+                add(object : RgbMatrix {
+                    override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray =
+                        media3Matrix
+                })
+            }
+            overlayBitmap?.let { bitmap ->
+                add(OverlayEffect(listOf(BitmapOverlay.createStaticBitmapOverlay(bitmap))))
+            }
+        }
+
         val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(sourceFile)))
-            .setEffects(Effects(emptyList(), listOf(overlayEffect)))
+            .setEffects(Effects(emptyList(), videoEffects))
             .build()
         kotlinx.coroutines.suspendCancellableCoroutine<Unit> { continuation ->
             val transformer = Transformer.Builder(context)
@@ -7507,10 +7536,10 @@ private suspend fun createPhotoWatermarkOverlayForVideo(
             }
         }
         if (!outputFile.exists() || outputFile.length() <= 0L) {
-            throw IOException("Hasil video watermark kosong")
+            throw IOException("Hasil pemrosesan video kosong")
         }
     } finally {
-        overlayBitmap.recycle()
+        overlayBitmap?.recycle()
     }
 }
 
