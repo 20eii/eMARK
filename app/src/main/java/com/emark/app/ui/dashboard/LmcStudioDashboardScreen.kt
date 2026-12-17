@@ -1,5 +1,6 @@
 package com.emark.app.ui.dashboard
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,9 @@ import com.emark.app.ui.theme.Neon
 @Composable
 internal fun LmcStudioDashboardScreen(
     cameraFilter: CameraFilterConfig,
+    livePreview: Bitmap?,
+    presetPreviews: Map<String, Bitmap>,
+    onCapture: () -> Unit,
     importMetrics: LmcImportResult?,
     importStatus: String,
     cameraDiagnostic: String,
@@ -92,7 +96,13 @@ internal fun LmcStudioDashboardScreen(
             )
         }
 
-        SectionStudioFilterCard(config = cameraFilter, onChange = onCameraFilterChange)
+        SectionStudioFilterCard(
+            config = cameraFilter,
+            livePreview = livePreview,
+            presetPreviews = presetPreviews,
+            onChange = onCameraFilterChange,
+            onCapture = onCapture
+        )
         SectionImportXmlCard(metrics = importMetrics, status = importStatus, onImport = onImportXml)
         SectionCameraDiagCard(diagnostic = cameraDiagnostic)
         SectionZoomDialCard(zoom = zoom, minZoom = minZoom, maxZoom = maxZoom)

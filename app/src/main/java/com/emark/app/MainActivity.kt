@@ -405,6 +405,23 @@ private fun applyCameraFilterBitmap(src:Bitmap,c:CameraFilterConfig):Bitmap {
     android.graphics.Canvas(out).drawBitmap(src,0f,0f,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{colorFilter=android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(c))})
     return out
 }
+
+private val studioPreviewPresetConfigs = listOf(
+    "ORIGINAL" to CameraFilterConfig(preset = "ORIGINAL", intensity = 1f, warmth = 0f, contrast = 1f, saturation = 1f),
+    "VIVID NIGHT" to CameraFilterConfig(preset = "VIVID", intensity = 0.82f, warmth = 0.02f, contrast = 1.18f, saturation = 1.45f),
+    "CINEMATIC" to CameraFilterConfig(preset = "FILM", intensity = 0.72f, warmth = 0.04f, contrast = 1.22f, saturation = 0.82f),
+    "NEON POP" to CameraFilterConfig(preset = "VIVID", intensity = 1f, warmth = -0.02f, contrast = 1.32f, saturation = 1.8f),
+    "WARM FILM" to CameraFilterConfig(preset = "WARM", intensity = 0.78f, warmth = 0.18f, contrast = 1.08f, saturation = 1.2f),
+    "MONO X" to CameraFilterConfig(preset = "MONO", intensity = 0.9f, warmth = 0f, contrast = 1.25f, saturation = 0f)
+)
+
+private fun createStudioPreviewBitmap(source: Bitmap, config: CameraFilterConfig, targetWidth: Int, targetHeight: Int): Bitmap {
+    val scaled = Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true)
+    val filtered = applyCameraFilterBitmap(scaled, config)
+    if (filtered !== scaled && !scaled.isRecycled) scaled.recycle()
+    return filtered
+}
+
 private fun savePhotoWithFilter(context:Context,file:File,name:String,filter:CameraFilterConfig):Uri? {
     val decoded = decodeRotatedBitmap(file) ?: return null
     val bitmap = applyCameraFilterBitmap(decoded, filter)
@@ -3098,6 +3115,8 @@ private fun CameraFoundationScreen() {
                     exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 0.94f, animationSpec = tween(180, easing = FastOutSlowInEasing))
                 ) {
                     CameraQuickSettingsCard(
+                        previewView = previewView,
+                        onCapturePhoto = { requestPhotoCapture() },
                         resolution = photoResolution,
                         availableResolutions = availablePhotoResolutions,
                         onResolutionChange = { selected ->
@@ -4048,6 +4067,8 @@ private fun ExperimentalFeatureRow(
 
 @Composable
 private fun CameraQuickSettingsCard(
+    previewView: PreviewView,
+    onCapturePhoto: () -> Unit,
     resolution: String,
     availableResolutions: List<String>,
     onResolutionChange: (String) -> Unit,
@@ -4068,6 +4089,42 @@ private fun CameraQuickSettingsCard(
     var showLmcConfig by remember { mutableStateOf(false) }
     var showETag by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    var studioLivePreview by remember { mutableStateOf<Bitmap?>(null) }
+    var studioPresetPreviews by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
+    val latestStudioFilter by rememberUpdatedState(cameraFilter)
+    LaunchedEffect(showLmcConfig, previewView) {
+        if (!showLmcConfig) {
+            studioLivePreview?.let { if (!it.isRecycled) it.recycle() }
+            studioPresetPreviews.values.forEach { if (!it.isRecycled) it.recycle() }
+            studioLivePreview = null
+            studioPresetPreviews = emptyMap()
+            return@LaunchedEffect
+        }
+        while (true) {
+            val source = runCatching { previewView.bitmap }.getOrNull()
+            if (source != null && !source.isRecycled) {
+                val generated = withContext(Dispatchers.Default) {
+                    try {
+                        val live = createStudioPreviewBitmap(source, latestStudioFilter, 540, 360)
+                        val thumbs = studioPreviewPresetConfigs.associate { (title, presetConfig) ->
+                            title to createStudioPreviewBitmap(source, presetConfig, 144, 96)
+                        }
+                        live to thumbs
+                    } finally {
+                        if (!source.isRecycled) source.recycle()
+                    }
+                }
+                val oldLive = studioLivePreview
+                val oldThumbs = studioPresetPreviews
+                studioLivePreview = generated.first
+                studioPresetPreviews = generated.second
+                delay(350L)
+                oldLive?.let { if (!it.isRecycled) it.recycle() }
+                oldThumbs.values.forEach { if (!it.isRecycled) it.recycle() }
+            }
+            delay(850L)
+        }
+    }
     var lmcImportStatus by remember { mutableStateOf("") }
     var lmcImportMetrics by remember { mutableStateOf<LmcImportResult?>(null) }
     val lmcXmlLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -4162,6 +4219,9 @@ private fun CameraQuickSettingsCard(
         if (showLmcConfig) {
             LmcStudioDashboardScreen(
                 cameraFilter = cameraFilter,
+                livePreview = studioLivePreview,
+                presetPreviews = studioPresetPreviews,
+                onCapture = onCapturePhoto,
                 importMetrics = lmcImportMetrics,
                 importStatus = lmcImportStatus,
                 cameraDiagnostic = camera2DiagnosticState.value,
