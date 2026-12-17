@@ -2247,7 +2247,7 @@ private fun CameraFoundationScreen() {
                     if (!isRecording) Row(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(top = 42.dp, end = 14.dp)
+                            .padding(top = 36.dp, end = 14.dp)
                             .zIndex(12f),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -2283,18 +2283,6 @@ private fun CameraFoundationScreen() {
                                 }
                             }
                         } else {
-                            if (selectedMode == "PHOTO") TopCameraIcon("filter",cameraFilter.preset!="ORIGINAL" || showFilterPanel) {
-                                if (!showFilterPanel) {
-                                    filterAdjustmentExpanded = false
-
-                                }
-                                showFilterPanel = !showFilterPanel
-                                showZoomDial = false
-                                zoomPresetsExpanded = false
-                                showRatioPopup = false
-                                showFlashPopup = false
-                                showTimerPopup = false
-                            }
                             TopCameraIcon("flash", flashMode != "OFF") {
                                 showSettings = false
                                 showRatioPopup = false
@@ -2302,16 +2290,33 @@ private fun CameraFoundationScreen() {
                                 showFlashPopup = true
                                 cameraControlsExpanded = true
                             }
-                            TopCameraIcon("camera", false, availablePhotoResolutions
-                                .firstOrNull { it == photoResolution }
-                                    ?.substringBefore("MP")?.plus("M") ?: "AUTO",
-                                enabled = availablePhotoResolutions.isNotEmpty()) {
-                                val available = availablePhotoResolutions
-                                if (available.isNotEmpty()) {
-                                    val currentIndex = available.indexOf(photoResolution).coerceAtLeast(0)
-                                    photoResolution = available[(currentIndex + 1) % available.size]
-                                    cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
-                                }
+                            Box(
+                                modifier = Modifier.width(42.dp).height(44.dp).clip(CircleShape)
+                                    .clickable(enabled = availablePhotoResolutions.isNotEmpty()) {
+                                        val available = availablePhotoResolutions
+                                        if (available.isNotEmpty()) {
+                                            val currentIndex = available.indexOf(photoResolution).coerceAtLeast(0)
+                                            photoResolution = available[(currentIndex + 1) % available.size]
+                                            cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    availablePhotoResolutions.firstOrNull { it == photoResolution }
+                                        ?.substringBefore("MP")?.plus("MP") ?: "AUTO",
+                                    color = if (availablePhotoResolutions.isNotEmpty()) Color.White else Color.Gray,
+                                    fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
+                                )
+                            }
+                            if (selectedMode == "PHOTO") TopCameraIcon("filter", cameraFilter.preset != "ORIGINAL" || showFilterPanel) {
+                                if (!showFilterPanel) filterAdjustmentExpanded = false
+                                showFilterPanel = !showFilterPanel
+                                showZoomDial = false
+                                zoomPresetsExpanded = false
+                                showRatioPopup = false
+                                showFlashPopup = false
+                                showTimerPopup = false
                             }
                         }
                     }
@@ -2874,7 +2879,8 @@ private fun CameraFoundationScreen() {
                                 val latestApplyRulerValue by rememberUpdatedState(applyRulerValue)
                                 Canvas(
                                     modifier = Modifier
-                                        .fillMaxWidth()
+                                        .fillMaxWidth(0.5f)
+                                        .align(Alignment.CenterHorizontally)
                                         .height(animatedRulerHeight)
                                         .clickable(enabled = !filterAdjustmentExpanded) {
                                             filterAdjustmentExpanded = true
@@ -5125,22 +5131,30 @@ private fun WatermarkTemplateEditorOverlay(
                     iconKind = "location",
                     hasValue = config.miniMapEnabled,
                     onCheckedChange = { enabled ->
-                        onUpdateConfig { it.copy(miniMapEnabled = enabled, enabled = true) }
-                        if (enabled) {
-                            showMiniMapSettings = true
-                            onRefreshLocation()
-                        }
+                        showMiniMapSettings = true
+                        if (enabled && !config.miniMapEnabled) onRefreshLocation()
                     },
-                    onRowClick = { showMiniMapSettings = !showMiniMapSettings }
+                    onRowClick = { showMiniMapSettings = true }
                 )
                 if (showMiniMapSettings) {
+                    androidx.compose.ui.window.Dialog(onDismissRequest = { showMiniMapSettings = false }) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.88f))
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 340.dp).clip(RoundedCornerShape(16.dp))
+                            .background(Color.White.copy(alpha = 0.96f))
                             .border(1.dp, Color(0xFFD8E3F1), RoundedCornerShape(16.dp))
-                            .padding(12.dp),
+                            .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Peta Mini", modifier = Modifier.weight(1f), color = Color(0xFF1D3555), fontWeight = FontWeight.Bold)
+                            Switch(
+                                checked = config.miniMapEnabled,
+                                onCheckedChange = { enabled ->
+                                    onUpdateConfig { it.copy(miniMapEnabled = enabled, enabled = true) }
+                                    if (enabled) onRefreshLocation()
+                                }
+                            )
+                        }
                         Text("Gaya ilustrasi", color = Color(0xFF1D3555), fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("STANDARD" to "Terang", "DARK" to "Gelap").forEach { (value, label) ->
@@ -5169,6 +5183,10 @@ private fun WatermarkTemplateEditorOverlay(
                         Text("Ukuran peta", color = Color(0xFF26364A), fontSize = 13.sp)
                         Slider(value = config.miniMapSize, onValueChange = { v -> onUpdateConfig { it.copy(miniMapSize = v.coerceIn(0.14f, 0.36f)) } }, valueRange = 0.14f..0.36f)
                         Text("Peta online OpenStreetMap • Seret peta di pratinjau untuk mengatur posisi.", color = Color(0xFF78889B), fontSize = 10.sp)
+                        TextButton(onClick = { showMiniMapSettings = false }, modifier = Modifier.align(Alignment.End)) {
+                            Text("Selesai", color = BrandBlue, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     }
                 }
 
@@ -8208,6 +8226,7 @@ private fun TopCameraIcon(
                 "timer" -> R.drawable.ic_emark_timer
                 "night" -> R.drawable.ic_emark_night
                 "grid" -> R.drawable.ic_emark_grid
+                "resolution" -> R.drawable.ic_emark_resolution
                 else -> 0
             }
             if (drawableId != 0) {
