@@ -6236,13 +6236,20 @@ private fun CameraSettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    EMarkVectorIcon("watermark", AccentYellow, 22) { }
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Watermark", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text(
                         "Tampilkan stempel waktu, alamat & logo di foto",
                         color = Color.White.copy(alpha = 0.6f),
                         fontSize = 12.sp
                     )
+                    }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Switch(
@@ -6297,7 +6304,9 @@ private fun CameraSettingsScreen(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                CanvasGlyph(kind = "chevron-right", color = AccentYellow, size = 15)
+                EMarkVectorIcon("chevron-right", AccentYellow, 15) {
+                    CanvasGlyph(kind = "chevron-right", color = AccentYellow, size = 15)
+                }
             }
         }
     }
