@@ -289,6 +289,8 @@ private fun Modifier.liquidGlassSurface(
 // FIX V3: jembatan sinkron pinch->zoomRatio (SafeTapFocus tidak punya akses langsung ke state parent).
 // Diisi dari pinch, dibaca LaunchedEffect di CameraFoundationScreen untuk update zoomRatio.
 private val zoomRatioStateHolder = androidx.compose.runtime.mutableFloatStateOf(1f)
+private val cameraMinZoomStateHolder = androidx.compose.runtime.mutableFloatStateOf(1f)
+private val cameraMaxZoomStateHolder = androidx.compose.runtime.mutableFloatStateOf(1f)
 
 private fun fpsRangeForTarget(ranges: List<Range<Int>>, fps: Int): Range<Int>? {
     return ranges
@@ -1426,6 +1428,8 @@ private fun CameraFoundationScreen() {
                         val newMax = (zoomState?.maxZoomRatio ?: newMin).coerceAtLeast(newMin)
                         minZoom = newMin
                         maxZoom = newMax
+                        cameraMinZoomStateHolder.floatValue = newMin
+                        cameraMaxZoomStateHolder.floatValue = newMax
                         zoomRatio = zoomRatio.coerceIn(newMin, newMax)
                         try {
                             boundCamera.cameraControl.setZoomRatio(zoomRatio)
@@ -3834,12 +3838,12 @@ private fun ExperimentalSettingsContent(
     onOpenStudioFilter: () -> Unit,
     onImportLmcXml: () -> Unit,
     importStatus: String,
-    importMetrics: LmcImportResult?,
-    cameraMinZoom: Float,
-    cameraMaxZoom: Float
+    importMetrics: LmcImportResult?
 ) {
     val camera2Diagnostic = camera2DiagnosticState.value
     val zoom = zoomRatioStateHolder.floatValue
+    val cameraMinZoom = cameraMinZoomStateHolder.floatValue
+    val cameraMaxZoom = cameraMaxZoomStateHolder.floatValue
     val zoomProgress = if (cameraMaxZoom > cameraMinZoom) {
         ((zoom - cameraMinZoom) / (cameraMaxZoom - cameraMinZoom)).coerceIn(0f, 1f)
     } else 0f
@@ -4313,9 +4317,7 @@ private fun CameraQuickSettingsCard(
                 onOpenStudioFilter = { showStudioFilter = true },
                 onImportLmcXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) },
                 importStatus = lmcImportStatus,
-                importMetrics = lmcImportMetrics,
-                cameraMinZoom = minZoom,
-                cameraMaxZoom = maxZoom
+                importMetrics = lmcImportMetrics
             )
         } else if (showETag) {
             Column(
