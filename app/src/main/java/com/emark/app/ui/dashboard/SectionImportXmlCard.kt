@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -278,7 +279,7 @@ private fun XmlToneCurvePanel(ranges: List<CurveRange>, modifier: Modifier = Mod
 }
 
 @Composable
-private fun XmlMiniPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun XmlMiniPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(15.dp))
