@@ -3124,7 +3124,9 @@ private fun CameraFoundationScreen() {
                         zoomRatio = zoomRatio,
                         minZoom = minZoom,
                         maxZoom = maxZoom,
-                        onZoomChange = { value -> zoomRatio = value.coerceIn(minZoom, maxZoom) },
+                        onZoomChange = { value ->
+                            zoomRatioStateHolder.floatValue = value.coerceIn(minZoom, maxZoom)
+                        },
                         onCapturePhoto = { requestPhotoCapture() },
                         resolution = photoResolution,
                         availableResolutions = availablePhotoResolutions,
