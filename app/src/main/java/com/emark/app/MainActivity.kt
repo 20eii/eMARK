@@ -4305,9 +4305,10 @@ private fun CameraQuickSettingsCard(
                 importMetrics = lmcImportMetrics,
                 importStatus = lmcImportStatus,
                 cameraDiagnostic = camera2DiagnosticState.value,
-                zoom = zoomRatioStateHolder.floatValue,
-                minZoom = cameraMinZoomStateHolder.floatValue,
-                maxZoom = cameraMaxZoomStateHolder.floatValue,
+                zoom = zoomRatio,
+                minZoom = minZoom,
+                maxZoom = maxZoom,
+                onZoomChange = { value -> zoomRatio = value.coerceIn(minZoom, maxZoom) },
                 onCameraFilterChange = onCameraFilterChange,
                 onImportXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) }
             )
