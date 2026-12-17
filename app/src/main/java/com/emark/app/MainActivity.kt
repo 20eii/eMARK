@@ -4251,6 +4251,7 @@ private fun CameraQuickSettingsCard(
         "48MP" to "Paling detail"
     )
 
+    if (!showLmcConfig) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -4523,6 +4524,52 @@ private fun CameraQuickSettingsCard(
         }
         }
     }
+    }
+
+    if (showLmcConfig) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showLmcConfig = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF070B19))
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("LMC STUDIO", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                    TextButton(onClick = { showLmcConfig = false }) {
+                        Text("TUTUP", color = Color(0xFF42E8F5), fontWeight = FontWeight.Bold)
+                    }
+                }
+                LmcStudioDashboardScreen(
+                    modifier = Modifier.weight(1f),
+                    cameraFilter = cameraFilter,
+                    livePreview = studioLivePreview,
+                    presetPreviews = studioPresetPreviews,
+                    onCapture = onCapturePhoto,
+                    importMetrics = lmcImportMetrics,
+                    importStatus = lmcImportStatus,
+                    cameraDiagnostic = camera2DiagnosticState.value,
+                    zoom = zoomRatio,
+                    minZoom = minZoom,
+                    maxZoom = maxZoom,
+                    onZoomChange = onZoomChange,
+                    onCameraFilterChange = onCameraFilterChange,
+                    onImportXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) }
+                )
+            }
+        }
+    }
+
 }
 
 @Composable
