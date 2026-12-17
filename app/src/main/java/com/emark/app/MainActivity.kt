@@ -3661,6 +3661,8 @@ private fun TextTickerSettingsSection(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            EMarkVectorIcon("marquee-text", Color.White, 18) { SettingsIcon(kind = "text", size = 18) }
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Teks Berjalan", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text("Tampil di luar kartu Tambah Template", color = Color.White.copy(alpha = 0.58f), fontSize = 11.sp)
@@ -4304,7 +4306,7 @@ private fun CameraQuickSettingsCard(
                 .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SettingsIcon(kind = "edit", size = 20)
+            EMarkVectorIcon("experimental", Color.White, 20) { SettingsIcon(kind = "edit", size = 20) }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Eksperimental", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -4406,7 +4408,7 @@ private fun SettingsSwitchRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SettingsIcon(kind = iconKind)
+            EMarkVectorIcon(iconKind, Color.White, 18) { SettingsIcon(kind = iconKind) }
             Spacer(modifier = Modifier.width(12.dp))
             Text(text = label, color = Color.White, fontSize = 14.sp)
         }
@@ -5346,6 +5348,9 @@ private fun EMarkVectorIcon(
         "remove-bg" -> R.drawable.ic_emark_remove_bg
         "type", "text" -> R.drawable.ic_emark_text
         "chevron-right" -> R.drawable.ic_emark_chevron_right
+        "sound", "shutter-sound" -> R.drawable.ic_emark_shutter_sound
+        "marquee-text", "ticker" -> R.drawable.ic_emark_marquee_text
+        "experimental" -> R.drawable.ic_emark_experimental
         else -> 0
     }
     if (drawableId != 0) {
