@@ -3834,7 +3834,7 @@ private fun TemplateTickerBrandPill(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ExperimentalStudioFilterContent(
+internal fun ExperimentalStudioFilterContent(
     config: CameraFilterConfig,
     onChange: (CameraFilterConfig) -> Unit
 ) {
@@ -4053,7 +4053,6 @@ private fun CameraQuickSettingsCard(
     var showExperimental by remember { mutableStateOf(false) }
     var showLmcConfig by remember { mutableStateOf(false) }
     var showETag by remember { mutableStateOf(false) }
-    var showStudioFilter by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var lmcImportStatus by remember { mutableStateOf("") }
     var lmcImportMetrics by remember { mutableStateOf<LmcImportResult?>(null) }
@@ -4113,7 +4112,6 @@ private fun CameraQuickSettingsCard(
                         .clip(CircleShape)
                         .clickable {
                             when {
-                                showStudioFilter -> showStudioFilter = false
                                 showLmcConfig -> showLmcConfig = false
                                 showETag -> showETag = false
                                 showExperimental -> showExperimental = false
@@ -4126,7 +4124,6 @@ private fun CameraQuickSettingsCard(
                 }
                 Text(
                     text = when {
-                        showStudioFilter -> "Studio Filter Live"
                         showLmcConfig -> "LMC config"
                         showETag -> "e-Tag"
                         showExperimental -> "Experimental"
@@ -4148,9 +4145,7 @@ private fun CameraQuickSettingsCard(
             }
         }
 
-        if (showStudioFilter) {
-            ExperimentalStudioFilterContent(config = cameraFilter, onChange = onCameraFilterChange)
-        } else if (showLmcConfig) {
+        if (showLmcConfig) {
             LmcStudioDashboardScreen(
                 cameraFilter = cameraFilter,
                 importMetrics = lmcImportMetrics,
@@ -4159,7 +4154,7 @@ private fun CameraQuickSettingsCard(
                 zoom = zoomRatioStateHolder.floatValue,
                 minZoom = cameraMinZoomStateHolder.floatValue,
                 maxZoom = cameraMaxZoomStateHolder.floatValue,
-                onOpenStudioFilter = { showStudioFilter = true },
+                onCameraFilterChange = onCameraFilterChange,
                 onImportXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) }
             )
         } else if (showETag) {
