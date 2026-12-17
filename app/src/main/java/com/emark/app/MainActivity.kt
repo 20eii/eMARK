@@ -3116,6 +3116,10 @@ private fun CameraFoundationScreen() {
                 ) {
                     CameraQuickSettingsCard(
                         previewView = previewView,
+                        granted = granted,
+                        cameraInstance = cameraInstance,
+                        cameraBindVersion = cameraBindVersion,
+                        isCameraFlipAnimating = isCameraFlipAnimating,
                         onCapturePhoto = { requestPhotoCapture() },
                         resolution = photoResolution,
                         availableResolutions = availablePhotoResolutions,
@@ -4068,6 +4072,10 @@ private fun ExperimentalFeatureRow(
 @Composable
 private fun CameraQuickSettingsCard(
     previewView: PreviewView,
+    granted: Boolean,
+    cameraInstance: Camera?,
+    cameraBindVersion: Int,
+    isCameraFlipAnimating: Boolean,
     onCapturePhoto: () -> Unit,
     resolution: String,
     availableResolutions: List<String>,
@@ -4089,52 +4097,109 @@ private fun CameraQuickSettingsCard(
     var showLmcConfig by remember { mutableStateOf(false) }
     var showETag by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
     var studioLivePreview by remember { mutableStateOf<Bitmap?>(null) }
-    var studioPresetPreviews by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
+    var studioPresetPreviews by remember {
+        mutableStateOf<Map<String, Bitmap>>(emptyMap())
+    }
     val latestStudioFilter by rememberUpdatedState(cameraFilter)
-    LaunchedEffect(showLmcConfig, previewView) {
-        if (!showLmcConfig) {
-            studioLivePreview?.let { if (!it.isRecycled) it.recycle() }
-            studioPresetPreviews.values.forEach { if (!it.isRecycled) it.recycle() }
+
+    var isLifecycleStarted by remember(lifecycleOwner) {
+        mutableStateOf(
+            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        )
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> isLifecycleStarted = true
+                Lifecycle.Event.ON_STOP -> isLifecycleStarted = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(
+        showLmcConfig,
+        isLifecycleStarted,
+        granted,
+        previewView,
+        cameraBindVersion,
+        cameraInstance,
+        isCameraFlipAnimating
+    ) {
+        val shouldRunSnapshot = showLmcConfig &&
+            isLifecycleStarted &&
+            granted &&
+            !isCameraFlipAnimating &&
+            cameraInstance != null
+
+        if (!shouldRunSnapshot) {
             studioLivePreview = null
             studioPresetPreviews = emptyMap()
             return@LaunchedEffect
         }
-        while (true) {
-            val snapshotFilter = latestStudioFilter
-            previewView.setLayerType(android.view.View.LAYER_TYPE_NONE, null)
-            val source = try {
-                runCatching { previewView.bitmap }.getOrNull()
-            } finally {
-                if (!snapshotFilter.isOriginal) {
-                    previewView.setLayerType(
-                        android.view.View.LAYER_TYPE_HARDWARE,
-                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            colorFilter = android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(snapshotFilter))
-                        }
-                    )
-                }
-            }
-            if (source != null && !source.isRecycled) {
-                val generated = withContext(Dispatchers.Default) {
+
+        delay(100L)
+
+        while (isActive) {
+            val readyForSnapshot = previewView.isAttachedToWindow &&
+                previewView.width > 0 &&
+                previewView.height > 0 &&
+                cameraInstance != null &&
+                !isCameraFlipAnimating
+
+            if (readyForSnapshot) {
+                val source = runCatching { previewView.bitmap }.getOrNull()
+                if (source != null && !source.isRecycled) {
+                    var live: Bitmap? = null
+                    val thumbs = linkedMapOf<String, Bitmap>()
+                    var committedToState = false
+
                     try {
-                        val live = createStudioPreviewBitmap(source, latestStudioFilter, 540, 360)
-                        val thumbs = studioPreviewPresetConfigs.associate { (title, presetConfig) ->
-                            title to createStudioPreviewBitmap(source, presetConfig, 144, 96)
+                        try {
+                            withContext(Dispatchers.Default) {
+                                live = createStudioPreviewBitmap(
+                                    source = source,
+                                    config = latestStudioFilter,
+                                    targetWidth = 540,
+                                    targetHeight = 360
+                                )
+                                studioPreviewPresetConfigs.forEach { (title, presetConfig) ->
+                                    thumbs[title] = createStudioPreviewBitmap(
+                                        source = source,
+                                        config = presetConfig,
+                                        targetWidth = 144,
+                                        targetHeight = 96
+                                    )
+                                }
+                            }
+
+                            // Bitmap yang sudah diserahkan ke Compose tidak di-recycle manual.
+                            studioLivePreview = live
+                            studioPresetPreviews = thumbs.toMap()
+                            committedToState = true
+                        } finally {
+                            if (!source.isRecycled) source.recycle()
                         }
-                        live to thumbs
                     } finally {
-                        if (!source.isRecycled) source.recycle()
+                        // Bersihkan hasil parsial jika pembuatan gagal atau coroutine dibatalkan.
+                        if (!committedToState) {
+                            live?.let { if (!it.isRecycled) it.recycle() }
+                            thumbs.values.forEach {
+                                if (!it.isRecycled) it.recycle()
+                            }
+                        }
                     }
                 }
-                val oldLive = studioLivePreview
-                val oldThumbs = studioPresetPreviews
-                studioLivePreview = generated.first
-                studioPresetPreviews = generated.second
-                delay(60L)
-                oldLive?.let { if (!it.isRecycled) it.recycle() }
-                oldThumbs.values.forEach { if (!it.isRecycled) it.recycle() }
             }
+
             delay(220L)
         }
     }
