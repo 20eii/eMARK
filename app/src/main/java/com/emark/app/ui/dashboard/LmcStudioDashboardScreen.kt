@@ -83,18 +83,24 @@ internal fun LmcStudioDashboardScreen(
                     letterSpacing = 1.15.sp
                 )
             }
-            Text(
-                "EXPERIMENTAL",
+            Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(Neon.Yellow.copy(alpha = 0.10f))
-                    .border(1.dp, Neon.Yellow.copy(alpha = 0.68f), RoundedCornerShape(50))
-                    .padding(horizontal = 9.dp, vertical = 6.dp),
-                color = Neon.Yellow,
-                fontSize = 8.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.35.sp
-            )
+                    .background(Color(0xFF1A1608))
+                    .border(1.dp, Neon.Yellow.copy(alpha = 0.75f), RoundedCornerShape(50))
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text("♛", color = Neon.Yellow, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                Text(
+                    "PRO",
+                    color = Neon.Yellow,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.2.sp
+                )
+            }
         }
 
         SectionStudioFilterCard(
