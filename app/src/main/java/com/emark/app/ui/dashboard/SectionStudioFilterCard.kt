@@ -88,6 +88,7 @@ internal fun SectionStudioFilterCard(
     val previewRequester = remember { BringIntoViewRequester() }
     val adjustmentRequester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
+    val hasLivePreview = livePreview != null && !livePreview.isRecycled
     var overlayVisible by remember { mutableStateOf(false) }
     var advancedAdjustmentsVisible by remember { mutableStateOf(false) }
 
@@ -102,12 +103,12 @@ internal fun SectionStudioFilterCard(
                 Text("01", color = Neon.Pink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                 Text("STUDIO FILTER", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "LIVE",
+                    if (hasLivePreview) "LIVE" else "WAIT",
                     modifier = Modifier.clip(RoundedCornerShape(3.dp))
-                        .background(Neon.Pink.copy(alpha = 0.20f))
-                        .border(1.dp, Neon.Pink.copy(alpha = 0.72f), RoundedCornerShape(3.dp))
+                        .background((if (hasLivePreview) Neon.Green else Neon.Yellow).copy(alpha = 0.16f))
+                        .border(1.dp, (if (hasLivePreview) Neon.Green else Neon.Yellow).copy(alpha = 0.65f), RoundedCornerShape(3.dp))
                         .padding(horizontal = 6.dp, vertical = 1.dp),
-                    color = Neon.Pink,
+                    color = if (hasLivePreview) Neon.Green else Neon.Yellow,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -132,7 +133,7 @@ internal fun SectionStudioFilterCard(
                         .background(Brush.verticalGradient(listOf(Color(0xFF18253B), Color(0xFF101827), Color(0xFF090F1C))))
                         .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(11.dp))
                 ) {
-                    if (livePreview != null && !livePreview.isRecycled) {
+                    if (hasLivePreview) {
                         Image(
                             bitmap = livePreview.asImageBitmap(),
                             contentDescription = "Live preview kamera dengan filter aktif",
@@ -194,9 +195,9 @@ internal fun SectionStudioFilterCard(
                             .padding(horizontal = 7.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(5.dp).clip(CircleShape).background(if (livePreview != null) Neon.Green else Neon.Yellow))
+                        Box(Modifier.size(5.dp).clip(CircleShape).background(if (hasLivePreview) Neon.Green else Neon.Yellow))
                         Text(
-                            if (livePreview != null) "CAMERA LIVE" else "CAMERA OFFLINE",
+                            if (hasLivePreview) "CAMERA LIVE" else "CAMERA OFFLINE",
                             modifier = Modifier.padding(start = 4.dp),
                             color = Color.White,
                             fontSize = 7.sp,
