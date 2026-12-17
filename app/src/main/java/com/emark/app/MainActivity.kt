@@ -5123,7 +5123,17 @@ private fun WatermarkTemplateEditorOverlay(
                                     .background(if (config.miniMapStyle == value) BrandBlue else Color(0xFFE8EEF6))
                                     .clickable { onUpdateConfig { it.copy(miniMapStyle = value) } }
                                     .padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                                    Text(label, color = if (config.miniMapStyle == value) Color.White else Color(0xFF26364A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        EMarkVectorIcon(
+                                            if (value == "STANDARD") "map-light" else "map-dark",
+                                            if (config.miniMapStyle == value) Color.White else Color(0xFF26364A),
+                                            16
+                                        ) { Spacer(Modifier.size(16.dp)) }
+                                        Text(label, color = if (config.miniMapStyle == value) Color.White else Color(0xFF26364A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
                                 }
                             }
                         }
@@ -5330,6 +5340,8 @@ private fun EMarkVectorIcon(
     fallback: @Composable () -> Unit
 ) {
     val drawableId = when (kind) {
+        "map-light" -> R.drawable.ic_emark_map_light
+        "map-dark" -> R.drawable.ic_emark_map_dark
         "watermark", "logo" -> R.drawable.ic_emark_watermark
         "time" -> R.drawable.ic_emark_time
         "refresh", "location" -> R.drawable.ic_emark_refresh
