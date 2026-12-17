@@ -445,12 +445,14 @@ private fun savePhotoWithFilter(
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
         }
+        val outputBitmap = filtered ?: return null
         val resolver = context.contentResolver
-        uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        val destinationUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
             ?: return null
+        uri = destinationUri
 
-        val compressed = resolver.openOutputStream(uri, "w")?.use { output ->
-            filtered.compress(Bitmap.CompressFormat.JPEG, 95, output)
+        val compressed = resolver.openOutputStream(destinationUri, "w")?.use { output ->
+            outputBitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)
         } ?: throw java.io.IOException("Tidak dapat membuka lokasi penyimpanan foto")
         if (!compressed) throw java.io.IOException("Gagal mengompres foto")
 
@@ -458,11 +460,11 @@ private fun savePhotoWithFilter(
             val ready = ContentValues().apply {
                 put(MediaStore.MediaColumns.IS_PENDING, 0)
             }
-            if (resolver.update(uri, ready, null, null) <= 0) {
+            if (resolver.update(destinationUri, ready, null, null) <= 0) {
                 throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
             }
         }
-        return uri
+        return destinationUri
     } catch (_: Exception) {
         uri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
         return null
@@ -7205,10 +7207,11 @@ private fun savePhotoWithWatermarkTemplate(
             workingBitmap.recycle()
             workingBitmap = filteredBitmap
         }
+        val outputBitmap = workingBitmap
 
         overlay = createPhotoWatermarkOverlay(
-            width = workingBitmap.width,
-            height = workingBitmap.height,
+            width = outputBitmap.width,
+            height = outputBitmap.height,
             config = config,
             logoBitmap = logoBitmap,
             captureDate = captureDate,
@@ -7228,11 +7231,12 @@ private fun savePhotoWithWatermarkTemplate(
         }
 
         val resolver = context.contentResolver
-        uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
+        val destinationUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
             ?: return null
+        uri = destinationUri
 
-        val compressed = resolver.openOutputStream(uri)?.use { output ->
-            workingBitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)
+        val compressed = resolver.openOutputStream(destinationUri)?.use { output ->
+            outputBitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)
         } ?: throw java.io.IOException("Tidak dapat membuka file hasil")
         if (!compressed) throw java.io.IOException("Gagal mengompres foto")
 
@@ -7240,11 +7244,11 @@ private fun savePhotoWithWatermarkTemplate(
             val doneValues = ContentValues().apply {
                 put(MediaStore.MediaColumns.IS_PENDING, 0)
             }
-            if (resolver.update(uri, doneValues, null, null) <= 0) {
+            if (resolver.update(destinationUri, doneValues, null, null) <= 0) {
                 throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
             }
         }
-        return uri
+        return destinationUri
     } catch (_: Exception) {
         uri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
         return null
