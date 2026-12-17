@@ -78,7 +78,8 @@ internal fun SectionImportXmlCard(metrics: LmcImportResult?, status: String, onI
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text("XML TERSIMPAN • ARSIP ASLI DIPERTAHANKAN", color = Neon.Green, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
-                        XmlDiagnostic("FILE", metrics.originalFile.substringAfterLast('/'))
+                        XmlDiagnostic("FILE ASLI", metrics.originalFile.substringAfterLast('/'))
+                        XmlDiagnostic("ARSIP", metrics.archiveFile.substringAfterLast('/'))
                         XmlDiagnostic("KATEGORI", metrics.categorySummary)
                         XmlDiagnostic("ENCODING", metrics.encodingDiagnostics)
                         XmlDiagnostic("PROFIL", metrics.profileDiagnostics)
