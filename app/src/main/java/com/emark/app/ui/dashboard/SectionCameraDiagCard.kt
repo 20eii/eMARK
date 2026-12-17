@@ -178,3 +178,26 @@ internal fun SectionCameraDiagCard(
         }
     }
 }
+
+
+@Composable
+internal fun SectionHeading(number: String, title: String, accent: Color, tag: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(number, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Black)
+        Text(title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+        Text(
+            tag,
+            modifier = Modifier.clip(RoundedCornerShape(4.dp))
+                .background(accent.copy(alpha = 0.12f))
+                .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
+                .padding(horizontal = 6.dp, vertical = 3.dp),
+            color = accent,
+            fontSize = 7.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
