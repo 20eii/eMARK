@@ -25,7 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.emark.app.ui.theme.Neon
 
 private data class RuntimeCameraItem(val id: String, val facing: String, val details: String, val active: Boolean)
 private data class PhoneTelemetry(val frameMs: Long = 0L, val cpu: Int? = null, val ramMb: Int? = null, val temp: String = "--", val thermal: String = "N/A")
