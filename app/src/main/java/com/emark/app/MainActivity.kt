@@ -3951,9 +3951,9 @@ private fun ExperimentalSettingsContent(
 
         Panel("03 / Camera2 Runtime", neonCyan) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(if (camera2Diagnostic.contains("belum", true)) neonPink else Color(0xFF65F0B2)))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(neonCyan))
                 Spacer(Modifier.width(8.dp))
-                Text(if (camera2Diagnostic.contains("belum", true)) "MENUNGGU KAMERA" else "RUNTIME TERDETEKSI", color = neonCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text("STATUS DIAGNOSTIK", color = neonCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
             Text(camera2Diagnostic, color = Color.White, fontSize = 11.sp)
             Text("Menampilkan status runtime yang tersedia. FPS, latency, CPU, dan RAM tidak ditampilkan jika belum disediakan runtime.", color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
