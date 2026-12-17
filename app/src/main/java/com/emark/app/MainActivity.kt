@@ -3834,10 +3834,15 @@ private fun ExperimentalSettingsContent(
     onOpenStudioFilter: () -> Unit,
     onImportLmcXml: () -> Unit,
     importStatus: String,
-    importMetrics: LmcImportResult?
+    importMetrics: LmcImportResult?,
+    cameraMinZoom: Float,
+    cameraMaxZoom: Float
 ) {
     val camera2Diagnostic = camera2DiagnosticState.value
     val zoom = zoomRatioStateHolder.floatValue
+    val zoomProgress = if (cameraMaxZoom > cameraMinZoom) {
+        ((zoom - cameraMinZoom) / (cameraMaxZoom - cameraMinZoom)).coerceIn(0f, 1f)
+    } else 0f
     val neonCyan = Color(0xFF42E8FF)
     val neonPink = Color(0xFFFF4FD8)
     val neonPurple = Color(0xFF9A72FF)
@@ -3964,14 +3969,14 @@ private fun ExperimentalSettingsContent(
                 Canvas(Modifier.size(width = 118.dp, height = 64.dp)) {
                     val stroke = 7.dp.toPx()
                     drawArc(Color.White.copy(alpha = 0.12f), 180f, 180f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                    drawArc(neonPurple, 180f, (zoom.coerceIn(0.5f, 10f) - 0.5f) / 9.5f * 180f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    drawArc(neonPurple, 180f, zoomProgress * 180f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(String.format(Locale.US, "%.1fx", zoom), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
                     Text("Nilai zoom runtime", color = Color.White.copy(alpha = 0.52f), fontSize = 9.sp)
                 }
             }
-            Text("Dial ini membaca nilai zoom yang tersinkron dari kamera. Batas visual 1–10x hanya skala tampilan.", color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
+            Text("Dial membaca nilai zoom aktual dan memetakan busur berdasarkan rentang kamera: ${String.format(Locale.US, "%.1f", cameraMinZoom)}–${String.format(Locale.US, "%.1f", cameraMaxZoom)}x.", color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
         }
     }
 }
@@ -4308,7 +4313,9 @@ private fun CameraQuickSettingsCard(
                 onOpenStudioFilter = { showStudioFilter = true },
                 onImportLmcXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) },
                 importStatus = lmcImportStatus,
-                importMetrics = lmcImportMetrics
+                importMetrics = lmcImportMetrics,
+                cameraMinZoom = minZoom,
+                cameraMaxZoom = maxZoom
             )
         } else if (showETag) {
             Column(
