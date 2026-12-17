@@ -7529,6 +7529,12 @@ private suspend fun createPhotoWatermarkOverlayForVideo(
                     }
                 })
                 .build()
+            continuation.invokeOnCancellation {
+                // Transformer is bound to its application looper; cancel on the main executor.
+                context.mainExecutor.execute {
+                    runCatching { transformer.cancel() }
+                }
+            }
             try {
                 transformer.start(editedItem, outputFile.absolutePath)
             } catch (exception: Exception) {
