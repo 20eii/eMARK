@@ -3833,72 +3833,118 @@ private fun ExperimentalSettingsContent(
     onCameraFilterChange: (CameraFilterConfig) -> Unit,
     onOpenStudioFilter: () -> Unit,
     onImportLmcXml: () -> Unit,
-    importStatus: String
+    importStatus: String,
+    importMetrics: LmcImportResult?
 ) {
     val camera2Diagnostic = camera2DiagnosticState.value
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            text = "Area uji coba fitur yang belum masuk ke kamera utama.",
-            color = Color.White.copy(alpha = 0.62f),
-            fontSize = 12.sp
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                .background(Color.White.copy(alpha = 0.07f))
-                .border(1.dp, AccentYellow.copy(alpha = 0.32f), RoundedCornerShape(16.dp))
-                .clickable(onClick = onOpenStudioFilter).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(AccentYellow.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Tune, contentDescription = null, tint = AccentYellow)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Studio Filter Live", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Atur warna langsung pada preview kamera aktif", color = Color.White.copy(alpha = 0.58f), fontSize = 11.sp)
-                Text("AKTIF • ${cameraFilter.preset}", color = AccentYellow, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            }
-            SettingsIcon(kind = "chevron-right", size = 20)
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.06f))
-                .clickable(onClick = onImportLmcXml).padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Rounded.FileOpen, contentDescription = null, tint = AccentYellow)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Import XML LMC", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Impor parameter yang dikenali; XML asli tetap disimpan.", color = Color.White.copy(alpha = 0.58f), fontSize = 10.sp)
-            }
-            SettingsIcon(kind = "chevron-right", size = 18)
-        }
-        if (importStatus.isNotBlank()) Text(importStatus, color = AccentYellow, fontSize = 10.sp)
+    val zoom = zoomRatioStateHolder.floatValue.coerceAtLeast(1f)
+    val neonCyan = Color(0xFF42E8FF)
+    val neonPink = Color(0xFFFF4FD8)
+    val neonPurple = Color(0xFF9A72FF)
+    val panelShape = RoundedCornerShape(18.dp)
+
+    @Composable
+    fun Panel(title: String, accent: Color, content: @Composable ColumnScope.() -> Unit) {
         Column(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .background(Color.White.copy(alpha = 0.055f)).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            Modifier.fillMaxWidth().clip(panelShape)
+                .background(Color(0xE8101725))
+                .border(1.dp, accent.copy(alpha = 0.42f), panelShape)
+                .padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.CameraAlt, contentDescription = null, tint = AccentYellow, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Diagnostik Camera2 Runtime", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Text(camera2Diagnostic, color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp)
-            Text("ID aktif berasal dari kamera yang berhasil di-bind; daftar lain berasal dari CameraX.", color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
+            Text(title.uppercase(), color = accent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
         }
-        ExperimentalFeatureRow(
-            icon = Icons.Rounded.ZoomIn,
-            title = "Uji Zoom Dial",
-            description = "Area pengujian kontrol zoom sebelum diintegrasikan ke kamera utama.",
-            status = "TAHAP BERIKUTNYA"
-        )
-        Text(
-            text = "Studio Filter mengubah tampilan preview dan pengaturan filter yang sama dengan kamera PHOTO.",
-            color = AccentYellow.copy(alpha = 0.86f),
-            fontSize = 11.sp
-        )
+    }
+
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("LMC CONFIG • EXPERIMENTAL DASHBOARD", color = Color.White.copy(alpha = 0.62f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+
+        Panel("01 / Studio Filter", neonPurple) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Studio Filter Live", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Preset aktif: ${cameraFilter.preset}", color = Color.White.copy(alpha = 0.58f), fontSize = 10.sp)
+                }
+                Box(Modifier.clip(RoundedCornerShape(10.dp)).background(neonPurple.copy(alpha = 0.16f))
+                    .clickable(onClick = onOpenStudioFilter).padding(horizontal = 14.dp, vertical = 9.dp)) {
+                    Text("BUKA", color = neonPurple, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(Color(0xFF24D9FF), Color(0xFF9B70FF), Color(0xFFFF4FD8), Color(0xFFFFB84D), Color(0xFF65F0B2)).forEach { tone ->
+                    Box(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(tone))
+                }
+            }
+        }
+
+        Panel("02 / LMC XML • Import analytics", neonPink) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val stroke = 13.dp.toPx()
+                        drawArc(Color.White.copy(alpha = 0.10f), -90f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        val total = (importMetrics?.totalParameters ?: 0).coerceAtLeast(0)
+                        val recognized = (importMetrics?.recognized ?: 0).coerceIn(0, total)
+                        val sweep = if (total > 0) 360f * recognized / total.toFloat() else 0f
+                        if (sweep > 0f) drawArc(neonCyan, -90f, sweep, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                        if (sweep < 360f && total > 0) drawArc(neonPink, -90f + sweep, 360f - sweep, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("${importMetrics?.recognized ?: "—"}", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                        Text("DITERAPKAN", color = Color.White.copy(alpha = 0.55f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MetricLine("Total parameter", importMetrics?.totalParameters?.toString() ?: "Belum ada data", neonCyan)
+                    MetricLine("Diterapkan", importMetrics?.recognized?.toString() ?: "—", neonCyan)
+                    MetricLine("Belum dipetakan", importMetrics?.skipped?.toString() ?: "—", neonPink)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(neonCyan.copy(alpha = 0.10f))
+                    .clickable(onClick = onImportLmcXml).padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                    Text("IMPORT XML", color = neonCyan, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Text("Grafik mengikuti hasil impor aktual", Modifier.weight(1f).align(Alignment.CenterVertically),
+                    color = Color.White.copy(alpha = 0.48f), fontSize = 9.sp)
+            }
+            if (importStatus.isNotBlank()) Text(importStatus, color = Color.White.copy(alpha = 0.70f), fontSize = 9.sp)
+            if (importMetrics == null) Text("Belum ada XML yang diimpor. Grafik akan terisi setelah impor.", color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
+        }
+
+        Panel("03 / Camera2 Runtime", neonCyan) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(if (camera2Diagnostic.contains("belum", true)) neonPink else Color(0xFF65F0B2)))
+                Spacer(Modifier.width(8.dp))
+                Text(if (camera2Diagnostic.contains("belum", true)) "MENUNGGU KAMERA" else "RUNTIME TERDETEKSI", color = neonCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(camera2Diagnostic, color = Color.White, fontSize = 11.sp)
+            Text("Menampilkan status runtime yang tersedia. FPS, latency, CPU, dan RAM tidak ditampilkan jika belum disediakan runtime.", color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
+        }
+
+        Panel("04 / Zoom Dial", neonPurple) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Canvas(Modifier.size(width = 118.dp, height = 64.dp)) {
+                    val stroke = 7.dp.toPx()
+                    drawArc(Color.White.copy(alpha = 0.12f), 180f, 180f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                    drawArc(neonPurple, 180f, (zoom.coerceIn(1f, 10f) - 1f) / 9f * 180f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(String.format(Locale.US, "%.1fx", zoom), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                    Text("Nilai zoom runtime", color = Color.White.copy(alpha = 0.52f), fontSize = 9.sp)
+                }
+            }
+            Text("Dial ini membaca nilai zoom yang tersinkron dari kamera. Batas visual 1–10x hanya skala tampilan.", color = Color.White.copy(alpha = 0.45f), fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable
+private fun MetricLine(label: String, value: String, accent: Color) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color.White.copy(alpha = 0.58f), fontSize = 9.sp)
+        Text(value, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -4125,10 +4171,12 @@ private fun CameraQuickSettingsCard(
     var showStudioFilter by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var lmcImportStatus by remember { mutableStateOf("") }
+    var lmcImportMetrics by remember { mutableStateOf<LmcImportResult?>(null) }
     val lmcXmlLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
                 val imported = importLmcXml(context, uri)
+                lmcImportMetrics = imported
                 if (imported.recognized > 0) onCameraFilterChange(imported.config)
                 lmcImportStatus = listOf(
                     "Disimpan: ${imported.totalParameters} • Diterapkan: ${imported.recognized} • Belum dipetakan: ${imported.skipped}",
@@ -4223,7 +4271,8 @@ private fun CameraQuickSettingsCard(
                 onCameraFilterChange = onCameraFilterChange,
                 onOpenStudioFilter = { showStudioFilter = true },
                 onImportLmcXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) },
-                importStatus = lmcImportStatus
+                importStatus = lmcImportStatus,
+                importMetrics = lmcImportMetrics
             )
         } else if (showETag) {
             Column(
