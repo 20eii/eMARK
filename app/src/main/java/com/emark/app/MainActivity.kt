@@ -6033,7 +6033,17 @@ private fun LogoStudioScreen(
                         Text("Pengaturan Teks", color = Color(0xFF111827), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text("Selesai", color = BrandBlue, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { activeSubPanel = null })
                     }
-                    Text("Ukuran teks · ${(config.textSizeScale * 100).roundToInt()}%", color = Color(0xFF374151), fontSize = 12.sp)
+                    val watermarkFontScales = listOf(0.7f, 0.8f, 0.9f, 1.0f, 1.1f, 1.2f, 1.3f, 1.4f, 1.6f)
+                    val selectedWatermarkFontIndex = watermarkFontScales.indices.minByOrNull {
+                        kotlin.math.abs(watermarkFontScales[it] - config.textSizeScale)
+                    } ?: 3
+                    Text("Ukuran teks · ${(watermarkFontScales[selectedWatermarkFontIndex] * 100).roundToInt()}%", color = Color(0xFF374151), fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        watermarkFontScales.forEachIndexed { index, scale ->
+                            Text("${(scale * 100).roundToInt()}", color = if (index == selectedWatermarkFontIndex) BrandBlue else Color(0xFF9CA3AF),
+                                fontSize = 9.sp, fontWeight = if (index == selectedWatermarkFontIndex) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
                     var textSizeTickExpanded by remember { mutableStateOf(true) }
                     ExperimentalFilterTickSlider(
                         value = config.textSizeScale,
@@ -6041,7 +6051,10 @@ private fun LogoStudioScreen(
                         gradientColors = listOf(BrandBlue.copy(alpha = 0.45f), BrandBlue, BrandBlue.copy(alpha = 0.75f)),
                         expanded = textSizeTickExpanded,
                         onExpand = { textSizeTickExpanded = true },
-                        onValueChange = { v -> onUpdateConfig { it.copy(textSizeScale = v.coerceIn(0.7f, 1.6f)) } }
+                        onValueChange = { v ->
+                            val stepped = watermarkFontScales.minByOrNull { kotlin.math.abs(it - v) } ?: 1.0f
+                            onUpdateConfig { it.copy(textSizeScale = stepped) }
+                        }
                     )
                     Text("Jenis teks", color = Color(0xFF374151), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
