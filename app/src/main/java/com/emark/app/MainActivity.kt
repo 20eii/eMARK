@@ -2547,13 +2547,23 @@ private fun CameraFoundationScreen() {
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Text(option, color = if (selected) AccentYellow else Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text(when (option) {
-                                        "UHD" -> "Ultra HD"
-                                        "HD" -> "HD"
-                                        "SD" -> "SD"
-                                        else -> "Full HD"
-                                    }, color = Color.White.copy(alpha = .62f), fontSize = 9.sp, maxLines = 1)
+                                    val longEdge = when (option) {
+                                        "UHD" -> 3840
+                                        "FHD" -> 1920
+                                        "HD" -> 1280
+                                        else -> 640
+                                    }
+                                    val frameSize = when (videoAspectRatio) {
+                                        "9:16" -> (longEdge * 9 / 16) to longEdge
+                                        "3:4" -> (longEdge * 3 / 4) to longEdge
+                                        "1:1" -> longEdge to longEdge
+                                        else -> longEdge to (longEdge * 9 / 16)
+                                    }
+                                    Text(if (option == "UHD") "4K ($videoAspectRatio)" else "$option ($videoAspectRatio)",
+                                        color = if (selected) AccentYellow else Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("${frameSize.first} × ${frameSize.second}", color = Color.White.copy(alpha = .72f), fontSize = 10.sp, maxLines = 1)
+                                    Text(if (draftVideoFps > 0) "$draftVideoFps FPS" else "FPS —",
+                                        color = if (selected) AccentYellow else Color.White.copy(alpha = .62f), fontSize = 9.sp, maxLines = 1)
                                 }
                             }
                         }
@@ -3745,7 +3755,7 @@ private fun TextTickerSettingsSection(
             Text("Ukuran font · ${fontSizes[selectedFontIndex]} sp", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 fontSizes.forEachIndexed { index, size ->
-                    Text("$" + "size", color = if (index == selectedFontIndex) AccentYellow else Color.White.copy(alpha = 0.48f),
+                    Text("$size", color = if (index == selectedFontIndex) AccentYellow else Color.White.copy(alpha = 0.48f),
                         fontSize = 9.sp, fontWeight = if (index == selectedFontIndex) FontWeight.Bold else FontWeight.Normal)
                 }
             }
