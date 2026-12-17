@@ -39,6 +39,7 @@ internal fun LmcStudioDashboardScreen(
     zoom: Float,
     minZoom: Float,
     maxZoom: Float,
+    onZoomChange: (Float) -> Unit,
     onCameraFilterChange: (CameraFilterConfig) -> Unit,
     onImportXml: () -> Unit
 ) {
@@ -105,7 +106,7 @@ internal fun LmcStudioDashboardScreen(
         )
         SectionImportXmlCard(metrics = importMetrics, status = importStatus, onImport = onImportXml)
         SectionCameraDiagCard(diagnostic = cameraDiagnostic)
-        SectionZoomDialCard(zoom = zoom, minZoom = minZoom, maxZoom = maxZoom)
+        SectionZoomDialCard(zoom = zoom, minZoom = minZoom, maxZoom = maxZoom, onZoomChange = onZoomChange)
 
         Spacer(Modifier.size(2.dp))
     }
