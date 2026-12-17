@@ -61,6 +61,7 @@ internal fun SectionCameraDiagCard(
             }
         detected.distinctBy { it.id }
     }
+    val statusColor = if (activeId != null) Neon.Green else Neon.Yellow
 
     NeonCard(
         glowColor = Neon.Cyan,
