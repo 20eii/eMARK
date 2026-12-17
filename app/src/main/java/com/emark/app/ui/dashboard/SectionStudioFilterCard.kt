@@ -62,7 +62,6 @@ private data class StudioPreset(
 )
 
 private val studioPresets = listOf(
-    StudioPreset("ORIGINAL", "ORIGINAL", listOf(Color(0xFF202630), Color(0xFF9299A5), Color(0xFFE8EBF0)), 1.0f, 0f, 1.0f, 1.0f),
     StudioPreset("VIVID NIGHT", "VIVID", listOf(Color(0xFF101B35), Color(0xFF4B347D), Color(0xFF00A88A)), 0.82f, 0.02f, 1.18f, 1.45f),
     StudioPreset("CINEMATIC", "FILM", listOf(Color(0xFF25202B), Color(0xFF8B654D), Color(0xFFC7A982)), 0.72f, 0.04f, 1.22f, 0.82f),
     StudioPreset("NEON POP", "VIVID", listOf(Color(0xFF27134C), Color(0xFFCA277D), Color(0xFF00C8E8)), 1.0f, -0.02f, 1.32f, 1.8f),
@@ -120,71 +119,12 @@ internal fun SectionStudioFilterCard(
                 )
             }
 
-            // Enam thumbnail preview preset di kiri, feed kamera live yang besar di kanan.
+            // Viewfinder utama di kiri, lima preset vertikal di kanan seperti referensi dashboard.
             Row(
                 modifier = Modifier.fillMaxWidth().bringIntoViewRequester(previewRequester),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Column(
-                    modifier = Modifier.width(76.dp).height(178.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xFF121B2A).copy(alpha = .9f))
-                        .border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(9.dp))
-                        .padding(3.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    studioPresets.forEach { preset ->
-                        val selected = selectedPreset?.title == preset.title
-                        val thumbnail = presetPreviews[preset.title] ?: livePreview
-                        Box(
-                            modifier = Modifier.weight(1f).fillMaxWidth()
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(Color(0xFF080D17))
-                                .border(
-                                    if (selected) 1.dp else 0.5.dp,
-                                    if (selected) Neon.Cyan else Color.White.copy(alpha = .12f),
-                                    RoundedCornerShape(5.dp)
-                                )
-                                .clickable {
-                                    onChange(
-                                        config.copy(
-                                            preset = preset.key,
-                                            intensity = preset.intensity,
-                                            warmth = preset.warmth,
-                                            contrast = preset.contrast,
-                                            saturation = preset.saturation
-                                        )
-                                    )
-                                }
-                        ) {
-                            if (thumbnail != null && !thumbnail.isRecycled) {
-                                Image(
-                                    bitmap = thumbnail.asImageBitmap(),
-                                    contentDescription = "Preview preset ${preset.title}",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                )
-                            }
-                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .34f)))
-                            Text(
-                                preset.title,
-                                modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 3.dp, vertical = 2.dp),
-                                color = if (selected) Neon.Cyan else Color.White,
-                                fontSize = 6.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
-                            )
-                            if (selected) {
-                                Box(
-                                    Modifier.align(Alignment.TopEnd).padding(3.dp).size(5.dp)
-                                        .clip(CircleShape).background(Neon.Cyan)
-                                )
-                            }
-                        }
-                    }
-                }
-
                 Box(
                     modifier = Modifier.weight(1f).height(178.dp)
                         .clip(RoundedCornerShape(11.dp))
@@ -213,14 +153,39 @@ internal fun SectionStudioFilterCard(
                             Text("MENUNGGU PREVIEW KAMERA", color = Color.White.copy(alpha = .7f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    if (overlayVisible) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            val grid = Color.White.copy(alpha = .42f)
-                            drawLine(grid, androidx.compose.ui.geometry.Offset(size.width / 3f, 0f), androidx.compose.ui.geometry.Offset(size.width / 3f, size.height), 0.8.dp.toPx())
-                            drawLine(grid, androidx.compose.ui.geometry.Offset(size.width * 2f / 3f, 0f), androidx.compose.ui.geometry.Offset(size.width * 2f / 3f, size.height), 0.8.dp.toPx())
-                            drawLine(grid, androidx.compose.ui.geometry.Offset(0f, size.height / 3f), androidx.compose.ui.geometry.Offset(size.width, size.height / 3f), 0.8.dp.toPx())
-                            drawLine(grid, androidx.compose.ui.geometry.Offset(0f, size.height * 2f / 3f), androidx.compose.ui.geometry.Offset(size.width, size.height * 2f / 3f), 0.8.dp.toPx())
-                        }
+                    Canvas(Modifier.fillMaxSize()) {
+                        val grid = Color.White.copy(alpha = if (overlayVisible) 0.42f else 0.22f)
+                        drawLine(grid, androidx.compose.ui.geometry.Offset(size.width / 3f, 0f), androidx.compose.ui.geometry.Offset(size.width / 3f, size.height), 0.8.dp.toPx())
+                        drawLine(grid, androidx.compose.ui.geometry.Offset(size.width * 2f / 3f, 0f), androidx.compose.ui.geometry.Offset(size.width * 2f / 3f, size.height), 0.8.dp.toPx())
+                        drawLine(grid, androidx.compose.ui.geometry.Offset(0f, size.height / 3f), androidx.compose.ui.geometry.Offset(size.width, size.height / 3f), 0.8.dp.toPx())
+                        drawLine(grid, androidx.compose.ui.geometry.Offset(0f, size.height * 2f / 3f), androidx.compose.ui.geometry.Offset(size.width, size.height * 2f / 3f), 0.8.dp.toPx())
+                        val bracket = Color.White.copy(alpha = 0.9f)
+                        val corner = 8.dp.toPx()
+                        val arm = 12.dp.toPx()
+                        val stroke = 1.8.dp.toPx()
+                        // Four viewfinder corner brackets.
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(corner, corner + arm), androidx.compose.ui.geometry.Offset(corner, corner), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(corner, corner), androidx.compose.ui.geometry.Offset(corner + arm, corner), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(size.width - corner - arm, corner), androidx.compose.ui.geometry.Offset(size.width - corner, corner), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(size.width - corner, corner), androidx.compose.ui.geometry.Offset(size.width - corner, corner + arm), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(corner, size.height - corner - arm), androidx.compose.ui.geometry.Offset(corner, size.height - corner), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(corner, size.height - corner), androidx.compose.ui.geometry.Offset(corner + arm, size.height - corner), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(size.width - corner - arm, size.height - corner), androidx.compose.ui.geometry.Offset(size.width - corner, size.height - corner), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(size.width - corner, size.height - corner - arm), androidx.compose.ui.geometry.Offset(size.width - corner, size.height - corner), stroke)
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val reticle = 7.dp.toPx()
+                        val gap = 3.dp.toPx()
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(cx - reticle, cy - reticle), androidx.compose.ui.geometry.Offset(cx - gap, cy - reticle), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(cx - reticle, cy - reticle), androidx.compose.ui.geometry.Offset(cx - reticle, cy - gap), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(cx + gap, cy - reticle), androidx.compose.ui.geometry.Offset(cx + reticle, cy - reticle), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(cx + reticle, cy - reticle), androidx.compose.ui.geometry.Offset(cx + reticle, cy - gap), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(cx + reticle, cy + gap), androidx.compose.ui.geometry.Offset(cx + reticle, cy + reticle), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(cx + gap, cy + reticle), androidx.compose.ui.geometry.Offset(cx + reticle, cy + reticle), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(cx - reticle, cy + gap), androidx.compose.ui.geometry.Offset(cx - reticle, cy + reticle), stroke)
+                        drawLine(bracket, androidx.compose.ui.geometry.Offset(cx - reticle, cy + reticle), androidx.compose.ui.geometry.Offset(cx - gap, cy + reticle), stroke)
+                        drawLine(bracket.copy(alpha = 0.75f), androidx.compose.ui.geometry.Offset(cx - 4.dp.toPx(), cy), androidx.compose.ui.geometry.Offset(cx + 4.dp.toPx(), cy), 1.dp.toPx())
+                        drawLine(bracket.copy(alpha = 0.75f), androidx.compose.ui.geometry.Offset(cx, cy - 4.dp.toPx()), androidx.compose.ui.geometry.Offset(cx, cy + 4.dp.toPx()), 1.dp.toPx())
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth().align(Alignment.TopStart)
@@ -248,6 +213,57 @@ internal fun SectionStudioFilterCard(
                         fontSize = 7.sp,
                         fontWeight = FontWeight.Bold
                     )
+                }
+
+                Column(
+                    modifier = Modifier.width(74.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    studioPresets.forEach { preset ->
+                        val selected = selectedPreset?.title == preset.title
+                        val thumbnail = presetPreviews[preset.title] ?: livePreview
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFF0A0F1F))
+                                .border(
+                                    if (selected) 1.5.dp else 1.dp,
+                                    if (selected) Neon.Cyan else Color.White.copy(alpha = .10f),
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .clickable {
+                                    onChange(
+                                        config.copy(
+                                            preset = preset.key,
+                                            intensity = preset.intensity,
+                                            warmth = preset.warmth,
+                                            contrast = preset.contrast,
+                                            saturation = preset.saturation
+                                        )
+                                    )
+                                }
+                                .padding(1.dp)
+                        ) {
+                            Box(Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF080D17))) {
+                                if (thumbnail != null && !thumbnail.isRecycled) {
+                                    Image(
+                                        bitmap = thumbnail.asImageBitmap(),
+                                        contentDescription = "Preview preset ${preset.title}",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                    )
+                                }
+                            }
+                            Text(
+                                preset.title,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp),
+                                color = if (selected) Neon.Cyan else Color.White.copy(alpha = 0.8f),
+                                fontSize = 7.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
 
