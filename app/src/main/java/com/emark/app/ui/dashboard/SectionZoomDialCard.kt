@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,8 +27,13 @@ import com.emark.app.ui.theme.Neon
 import com.emark.app.ui.theme.NeonCard
 
 @Composable
-internal fun SectionZoomDialCard(zoom: Float, minZoom: Float, maxZoom: Float) {
-    val safeMin = minZoom.coerceAtLeast(1f)
+internal fun SectionZoomDialCard(
+    zoom: Float,
+    minZoom: Float,
+    maxZoom: Float,
+    onZoomChange: (Float) -> Unit
+) {
+    val safeMin = minZoom.coerceAtLeast(0.1f)
     val safeMax = maxZoom.coerceAtLeast(safeMin)
     val range = (safeMax - safeMin).coerceAtLeast(0f)
     val progress = if (range > 0f) ((zoom - safeMin) / range).coerceIn(0f, 1f) else 0f
@@ -67,6 +73,16 @@ internal fun SectionZoomDialCard(zoom: Float, minZoom: Float, maxZoom: Float) {
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
+            }
+            if (range > 0.001f) {
+                Slider(
+                    value = zoom.coerceIn(safeMin, safeMax),
+                    onValueChange = onZoomChange,
+                    valueRange = safeMin..safeMax,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                Text("Rentang zoom perangkat tidak tersedia", color = Neon.TextMuted, fontSize = 9.sp)
             }
         }
     }
