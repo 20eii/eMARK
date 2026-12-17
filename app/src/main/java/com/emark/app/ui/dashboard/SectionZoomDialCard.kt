@@ -1,16 +1,23 @@
 package com.emark.app.ui.dashboard
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -20,23 +27,47 @@ import com.emark.app.ui.theme.NeonCard
 
 @Composable
 internal fun SectionZoomDialCard(zoom: Float, minZoom: Float, maxZoom: Float) {
-    val range = (maxZoom - minZoom).coerceAtLeast(0f)
-    val progress = if (range > 0f) ((zoom - minZoom) / range).coerceIn(0f, 1f) else 0f
-    NeonCard(glowColor = Neon.Purple, modifier = Modifier.fillMaxWidth(), contentPadding = 15.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("04 / ZOOM DIAL", color = Neon.Purple, fontSize = 10.sp, letterSpacing = 1.1.sp)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Canvas(Modifier.size(width = 118.dp, height = 64.dp)) {
-                    val stroke = 7.dp.toPx()
-                    drawArc(Color.White.copy(alpha = 0.12f), 180f, 180f, false, style = Stroke(stroke))
-                    drawArc(Neon.Purple, 180f, progress * 180f, false, style = Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+    val safeMin = minZoom.coerceAtLeast(1f)
+    val safeMax = maxZoom.coerceAtLeast(safeMin)
+    val range = (safeMax - safeMin).coerceAtLeast(0f)
+    val progress = if (range > 0f) ((zoom - safeMin) / range).coerceIn(0f, 1f) else 0f
+    NeonCard(glowColor = Neon.Yellow, modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            SectionHeading("04", "ZOOM DIAL", Neon.Yellow, "RUNTIME")
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Neon.CardBg2.copy(alpha = 0.60f))
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Canvas(Modifier.size(width = 116.dp, height = 68.dp)) {
+                        val stroke = 7.dp.toPx()
+                        drawArc(Color.White.copy(alpha = 0.12f), 180f, 180f, false, style = Stroke(stroke, cap = StrokeCap.Round))
+                        if (progress > 0f) {
+                            drawArc(Neon.Yellow, 180f, progress * 180f, false, style = Stroke(stroke, cap = StrokeCap.Round))
+                        }
+                    }
+                    Text("ZOOM AKTIF", color = Neon.TextMuted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("%.1fx".format(java.util.Locale.US, zoom), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                    Text("Zoom runtime", color = Neon.TextMuted, fontSize = 9.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("%.1fx".format(java.util.Locale.US, zoom), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
+                    Text(
+                        "Rentang perangkat",
+                        color = Neon.TextMuted,
+                        fontSize = 8.sp
+                    )
+                    Text(
+                        "%.1f×  —  %.1f×".format(java.util.Locale.US, safeMin, safeMax),
+                        color = Neon.Yellow,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
                 }
             }
-            Text("Rentang perangkat: %.1f–%.1fx".format(java.util.Locale.US, minZoom, maxZoom), color = Neon.TextMuted, fontSize = 9.sp)
         }
     }
 }
