@@ -3841,15 +3841,15 @@ private fun ExperimentalSettingsContent(
     val neonCyan = Color(0xFF42E8FF)
     val neonPink = Color(0xFFFF4FD8)
     val neonPurple = Color(0xFF9A72FF)
-    val panelShape = RoundedCornerShape(18.dp)
+    val panelShape = RoundedCornerShape(22.dp)
 
     @Composable
     fun Panel(title: String, accent: Color, content: @Composable ColumnScope.() -> Unit) {
         Column(
             Modifier.fillMaxWidth().clip(panelShape)
                 .background(Color(0xE8101725))
-                .border(1.dp, accent.copy(alpha = 0.42f), panelShape)
-                .padding(13.dp),
+                .border(1.dp, accent.copy(alpha = 0.48f), panelShape)
+                .padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(title.uppercase(), color = accent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
@@ -3857,8 +3857,25 @@ private fun ExperimentalSettingsContent(
         }
     }
 
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("LMC CONFIG • EXPERIMENTAL DASHBOARD", color = Color.White.copy(alpha = 0.62f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("LMC STUDIO", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+                Text("FILTER  •  XML  •  CAMERA", color = neonCyan.copy(alpha = 0.78f), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.15.sp)
+            }
+            Box(
+                Modifier.clip(RoundedCornerShape(50))
+                    .background(neonPurple.copy(alpha = 0.16f))
+                    .border(1.dp, neonPurple.copy(alpha = 0.55f), RoundedCornerShape(50))
+                    .padding(horizontal = 11.dp, vertical = 7.dp)
+            ) {
+                Text("EXPERIMENTAL", color = neonPurple, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp)
+            }
+        }
 
         Panel("01 / Studio Filter", neonPurple) {
             Row(verticalAlignment = Alignment.CenterVertically) {
