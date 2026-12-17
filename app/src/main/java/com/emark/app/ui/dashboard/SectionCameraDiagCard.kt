@@ -97,7 +97,7 @@ internal fun SectionCameraDiagCard(diagnostic: String, modifier: Modifier = Modi
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("03", Modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF003D2D)).border(1.dp, Color(0xFF00D987), RoundedCornerShape(7.dp)).padding(horizontal = 10.dp, vertical = 5.dp), color = Color(0xFF00E994), fontSize = 20.sp, fontWeight = FontWeight.Black)
             Text("DIAGNOSTIK KAMERA2 RUNTIME", Modifier.weight(1f), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (fps >= 55) "∿ STABLE ${fps} FPS" else if (fps > 0) "∿ ${fps} FPS" else "∿ -- FPS",
+            Text(if (fps >= 55) "∿ UI STABLE ${fps} FPS" else if (fps > 0) "∿ UI ${fps} FPS" else "∿ -- FPS",
                 Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF003D2D)).border(1.dp, Color(0xFF008E62), RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 6.dp),
                 color = Color(0xFF00E994), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
@@ -147,7 +147,7 @@ internal fun SectionCameraDiagCard(diagnostic: String, modifier: Modifier = Modi
         }
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF202633)))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-            PhoneMetric("∿", "Latency", if (telemetry.frameMs > 0) "${telemetry.frameMs} ms" else "--", Color(0xFFFF245D))
+            PhoneMetric("∿", "UI Frame", if (telemetry.frameMs > 0) "${telemetry.frameMs} ms" else "--", Color(0xFFFF245D))
             PhoneMetric("▤", "CPU", telemetry.cpu?.let { "$it%" } ?: "--", Color(0xFF00DDF5))
             PhoneMetric("▥", "RAM", telemetry.ramMb?.let { "$it MB" } ?: "--", Color(0xFF8B4DFF))
             PhoneMetric("♨", "Temp", telemetry.temp, Color(0xFFFFC400))
