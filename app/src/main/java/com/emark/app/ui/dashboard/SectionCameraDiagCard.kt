@@ -62,6 +62,44 @@ internal fun SectionCameraDiagCard(
         detected.distinctBy { it.id }
     }
     val statusColor = if (activeId != null) Neon.Green else Neon.Yellow
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val telemetry by androidx.compose.runtime.produceState(PhoneTelemetry(), diagnostic) {
+        var oldCpu = android.os.Process.getElapsedCpuTime()
+        var oldWall = android.os.SystemClock.elapsedRealtime()
+        var oldFrame = 0L
+        while (true) {
+            val frame = androidx.compose.runtime.withFrameNanos { it }
+            if (oldFrame != 0L) {
+                val frameMs = ((frame - oldFrame) / 1_000_000L).coerceAtLeast(1L)
+                val cpuNow = android.os.Process.getElapsedCpuTime()
+                val wallNow = android.os.SystemClock.elapsedRealtime()
+                val cpu = (((cpuNow - oldCpu).coerceAtLeast(0L).toDouble() /
+                    (wallNow - oldWall).coerceAtLeast(1L).toDouble()) * 100.0).toInt().coerceIn(0, 100)
+                val memory = android.os.Debug.MemoryInfo()
+                android.os.Debug.getMemoryInfo(memory)
+                val battery = runCatching {
+                    context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+                }.getOrNull()
+                val rawTemp = battery?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+                val temp = if (rawTemp > 0) String.format(java.util.Locale.US, "%.1f°C", rawTemp / 10f) else "--"
+                val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+                val thermal = if (android.os.Build.VERSION.SDK_INT >= 29 && pm != null) when (pm.currentThermalStatus) {
+                    android.os.PowerManager.THERMAL_STATUS_NONE -> "NORMAL"
+                    android.os.PowerManager.THERMAL_STATUS_LIGHT -> "LIGHT"
+                    android.os.PowerManager.THERMAL_STATUS_MODERATE -> "MODERATE"
+                    android.os.PowerManager.THERMAL_STATUS_SEVERE -> "SEVERE"
+                    android.os.PowerManager.THERMAL_STATUS_CRITICAL -> "CRITICAL"
+                    android.os.PowerManager.THERMAL_STATUS_EMERGENCY -> "EMERGENCY"
+                    android.os.PowerManager.THERMAL_STATUS_SHUTDOWN -> "SHUTDOWN"
+                    else -> "N/A"
+                } else "N/A"
+                value = PhoneTelemetry(frameMs, cpu, memory.totalPss / 1024, temp, thermal)
+                oldCpu = cpuNow
+                oldWall = wallNow
+            }
+            oldFrame = frame
+        }
+    }
 
     NeonCard(
         glowColor = Neon.Cyan,
@@ -170,6 +208,23 @@ internal fun SectionCameraDiagCard(
                     }
                 }
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PhoneMetric("∿", "Latency", if (telemetry.frameMs > 0) "${telemetry.frameMs} ms" else "--", Neon.Pink)
+                PhoneMetric("▤", "CPU", "${telemetry.cpu}%", Neon.Cyan)
+                PhoneMetric("▥", "RAM", "${telemetry.ramMb} MB", Neon.Purple)
+                PhoneMetric("♨", "Temp", telemetry.temp, Neon.Yellow)
+            }
+            Text(
+                "Latency = interval frame UI • CPU/RAM = proses eMARK • Temp = sensor baterai • Thermal: ${telemetry.thermal}",
+                color = Neon.TextMuted,
+                fontSize = 7.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             Text(
                 "Hanya kamera yang dilaporkan runtime perangkat yang ditampilkan; tidak ada ID contoh.",
                 color = Neon.TextMuted,
@@ -199,5 +254,24 @@ internal fun SectionHeading(number: String, title: String, accent: Color, tag: S
             fontSize = 7.sp,
             fontWeight = FontWeight.Bold
         )
+    }
+}
+
+private data class PhoneTelemetry(
+    val frameMs: Long = 0L,
+    val cpu: Int = 0,
+    val ramMb: Int = 0,
+    val temp: String = "--",
+    val thermal: String = "N/A"
+)
+
+@Composable
+private fun PhoneMetric(symbol: String, label: String, value: String, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(symbol, color = color, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            Text(label, color = Neon.TextMuted, fontSize = 7.sp)
+        }
+        Text(value, color = color, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
