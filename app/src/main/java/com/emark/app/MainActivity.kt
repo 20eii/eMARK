@@ -1331,15 +1331,15 @@ private fun CameraFoundationScreen() {
                                     size.height
                                 )
                             }
-                            .sortedBy { option ->
+                            .sortedByDescending { option ->
                                 option.substringBefore("MP").toDoubleOrNull() ?: 0.0
                             }
+                            .take(4) // Tampilkan hanya empat resolusi JPEG tertinggi perangkat.
                         availablePhotoResolutions = photoOptions
                         if (photoOptions.isNotEmpty() && photoResolution !in photoOptions) {
-                            val currentMp = photoResolution.substringBefore("MP").toDoubleOrNull() ?: 12.0
-                            photoResolution = photoOptions.minByOrNull {
-                                kotlin.math.abs((it.substringBefore("MP").toDoubleOrNull() ?: 0.0) - currentMp)
-                            } ?: photoOptions.last()
+                            // Jika pilihan tersimpan tidak lagi tersedia dalam empat teratas,
+                            // pindah ke resolusi tertinggi yang benar-benar didukung.
+                            photoResolution = photoOptions.first()
                             cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
                         }
                         photo48MpSize = jpegSizes
