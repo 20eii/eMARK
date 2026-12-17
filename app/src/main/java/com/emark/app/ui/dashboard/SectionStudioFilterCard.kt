@@ -52,6 +52,7 @@ private data class StudioPreset(
 )
 
 private val studioPresets = listOf(
+    StudioPreset("ORIGINAL", "ORIGINAL", listOf(Color(0xFF202630), Color(0xFF9299A5), Color(0xFFE8EBF0)), 1.0f, 0f, 1.0f, 1.0f),
     StudioPreset("VIVID NIGHT", "VIVID", listOf(Color(0xFF101B35), Color(0xFF4B347D), Color(0xFF00A88A)), 0.82f, 0.02f, 1.18f, 1.45f),
     StudioPreset("CINEMATIC", "FILM", listOf(Color(0xFF25202B), Color(0xFF8B654D), Color(0xFFC7A982)), 0.72f, 0.04f, 1.22f, 0.82f),
     StudioPreset("NEON POP", "VIVID", listOf(Color(0xFF27134C), Color(0xFFCA277D), Color(0xFF00C8E8)), 1.0f, -0.02f, 1.32f, 1.8f),
@@ -61,7 +62,6 @@ private val studioPresets = listOf(
 
 @Composable
 internal fun SectionStudioFilterCard(config: CameraFilterConfig, onChange: (CameraFilterConfig) -> Unit) {
-    var advancedExpanded by remember { mutableStateOf(false) }
     val selectedPreset = studioPresets.firstOrNull {
         it.key == config.preset &&
             kotlin.math.abs(it.intensity - config.intensity) < 0.015f &&
@@ -191,26 +191,25 @@ internal fun SectionStudioFilterCard(config: CameraFilterConfig, onChange: (Came
             StudioAdjustmentRow("WARMTH", config.warmth, -0.3f..0.3f) { onChange(config.copy(warmth = it)) }
             StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
-                    .background(Color.White.copy(alpha = .045f))
-                    .clickable { advancedExpanded = !advancedExpanded }
-                    .padding(horizontal = 9.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("KONTROL LANJUTAN", color = Neon.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
-                Spacer(Modifier.weight(1f))
-                Text(if (advancedExpanded) "−" else "+", color = Neon.Pink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
-            if (advancedExpanded) {
-                ExperimentalStudioFilterContent(
-                    config = config,
-                    onChange = onChange,
-                    showPresetSelector = false,
-                    showPrimaryControls = false,
-                    showLiveStatus = false,
-                    showReset = true
-                )
+            // Tiga kontrol utama tetap terlihat pertama; kontrol lainnya berlanjut
+            // di bawahnya dan dapat dijangkau dengan scroll dashboard.
+            StudioAdjustmentRow("TINT", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
+            StudioAdjustmentRow("SATURATION", config.saturation, 0f..1.8f) { onChange(config.copy(saturation = it)) }
+            StudioAdjustmentRow("RED GAIN", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
+            StudioAdjustmentRow("GREEN GAIN", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
+            StudioAdjustmentRow("BLUE GAIN", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
+            Text("COLOR TRANSFORM 3×3", color = Neon.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+            StudioAdjustmentRow("RED → R", config.colorRr, -2f..2f) { onChange(config.copy(colorRr = it)) }
+            StudioAdjustmentRow("RED → G", config.colorRg, -2f..2f) { onChange(config.copy(colorRg = it)) }
+            StudioAdjustmentRow("RED → B", config.colorRb, -2f..2f) { onChange(config.copy(colorRb = it)) }
+            StudioAdjustmentRow("GREEN → R", config.colorGr, -2f..2f) { onChange(config.copy(colorGr = it)) }
+            StudioAdjustmentRow("GREEN → G", config.colorGg, -2f..2f) { onChange(config.copy(colorGg = it)) }
+            StudioAdjustmentRow("GREEN → B", config.colorGb, -2f..2f) { onChange(config.copy(colorGb = it)) }
+            StudioAdjustmentRow("BLUE → R", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
+            StudioAdjustmentRow("BLUE → G", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
+            StudioAdjustmentRow("BLUE → B", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
+            androidx.compose.material3.TextButton(onClick = { onChange(CameraFilterConfig()) }, modifier = Modifier.fillMaxWidth()) {
+                Text("RESET KE ASLI", color = Neon.Pink, fontWeight = FontWeight.Bold)
             }
         }
     }
