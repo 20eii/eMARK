@@ -3837,7 +3837,7 @@ private fun ExperimentalSettingsContent(
     importMetrics: LmcImportResult?
 ) {
     val camera2Diagnostic = camera2DiagnosticState.value
-    val zoom = zoomRatioStateHolder.floatValue.coerceAtLeast(1f)
+    val zoom = zoomRatioStateHolder.floatValue
     val neonCyan = Color(0xFF42E8FF)
     val neonPink = Color(0xFFFF4FD8)
     val neonPurple = Color(0xFF9A72FF)
@@ -3964,7 +3964,7 @@ private fun ExperimentalSettingsContent(
                 Canvas(Modifier.size(width = 118.dp, height = 64.dp)) {
                     val stroke = 7.dp.toPx()
                     drawArc(Color.White.copy(alpha = 0.12f), 180f, 180f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                    drawArc(neonPurple, 180f, (zoom.coerceIn(1f, 10f) - 1f) / 9f * 180f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    drawArc(neonPurple, 180f, (zoom.coerceIn(0.5f, 10f) - 0.5f) / 9.5f * 180f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(String.format(Locale.US, "%.1fx", zoom), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
