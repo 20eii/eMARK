@@ -4164,10 +4164,11 @@ private fun CameraQuickSettingsCard(
 
                     try {
                         try {
+                            val activeFilter = latestStudioFilter
                             withContext(Dispatchers.Default) {
                                 live = createStudioPreviewBitmap(
                                     source = source,
-                                    config = latestStudioFilter,
+                                    config = activeFilter,
                                     targetWidth = 540,
                                     targetHeight = 360
                                 )
