@@ -3,16 +3,21 @@ package com.emark.app.ui.dashboard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,27 +38,65 @@ internal fun LmcStudioDashboardScreen(
     onOpenStudioFilter: () -> Unit,
     onImportXml: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("LMC STUDIO", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
-                Text("FILTER  •  XML  •  CAMERA", color = Neon.Cyan.copy(alpha = 0.78f), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.15.sp)
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.sweepGradient(
+                            listOf(Neon.Pink, Neon.Purple, Neon.Cyan, Neon.Pink)
+                        )
+                    )
+                    .padding(2.dp)
+                    .background(Neon.SurfaceDark, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("◎", color = Neon.Cyan, fontSize = 25.sp, fontWeight = FontWeight.Black)
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "LMC STUDIO",
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.2.sp
+                )
+                Text(
+                    "FILTER  •  XML  •  CAMERA",
+                    color = Neon.Cyan.copy(alpha = 0.86f),
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.15.sp
+                )
             }
             Text(
                 "EXPERIMENTAL",
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Neon.Purple.copy(alpha = 0.16f))
-                    .border(1.dp, Neon.Purple.copy(alpha = 0.55f), RoundedCornerShape(50))
-                    .padding(horizontal = 11.dp, vertical = 7.dp),
-                color = Neon.Purple, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Neon.Yellow.copy(alpha = 0.10f))
+                    .border(1.dp, Neon.Yellow.copy(alpha = 0.68f), RoundedCornerShape(50))
+                    .padding(horizontal = 9.dp, vertical = 6.dp),
+                color = Neon.Yellow,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.35.sp
             )
         }
+
         SectionStudioFilterCard(config = cameraFilter, onOpen = onOpenStudioFilter)
         SectionImportXmlCard(metrics = importMetrics, status = importStatus, onImport = onImportXml)
         SectionCameraDiagCard(diagnostic = cameraDiagnostic)
         SectionZoomDialCard(zoom = zoom, minZoom = minZoom, maxZoom = maxZoom)
+
+        Spacer(Modifier.size(2.dp))
     }
 }
