@@ -3888,9 +3888,28 @@ private fun ExperimentalSettingsContent(
                     Text("BUKA", color = neonPurple, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(Color(0xFF24D9FF), Color(0xFF9B70FF), Color(0xFFFF4FD8), Color(0xFFFFB84D), Color(0xFF65F0B2)).forEach { tone ->
-                    Box(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(tone))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf(
+                    "INT" to cameraFilter.intensity,
+                    "TEMP" to cameraFilter.warmth,
+                    "CON" to cameraFilter.contrast,
+                    "SAT" to cameraFilter.saturation
+                ).forEach { (label, value) ->
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                            .background(Color.White.copy(alpha = 0.055f))
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(label, color = Color.White.copy(alpha = 0.48f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            String.format(Locale.US, "%.2f", value),
+                            color = neonPurple,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
