@@ -5342,6 +5342,12 @@ private fun EMarkVectorIcon(
     val drawableId = when (kind) {
         "map-light" -> R.drawable.ic_emark_map_light
         "map-dark" -> R.drawable.ic_emark_map_dark
+        "settings" -> R.drawable.ic_emark_settings
+        "timer", "timer-off" -> R.drawable.ic_emark_timer
+        "night" -> R.drawable.ic_emark_night
+        "grid" -> R.drawable.ic_emark_grid
+        "gallery" -> R.drawable.ic_emark_gallery
+        "logo-text" -> R.drawable.ic_emark_logo_text
         "watermark", "logo" -> R.drawable.ic_emark_watermark
         "time" -> R.drawable.ic_emark_time
         "refresh", "location" -> R.drawable.ic_emark_refresh
@@ -5551,12 +5557,12 @@ private fun AddLogoScreen(
                     )
                     AddLogoOptionCard(
                         title = "Pilih dari album",
-                        iconKind = "image",
+                        iconKind = "gallery",
                         onClick = { albumLauncher.launch("image/*") }
                     )
                     AddLogoOptionCard(
                         title = "Hasilkan logo dengan teks",
-                        iconKind = "text",
+                        iconKind = "logo-text",
                         onClick = { showTextLogoDialog = true }
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -8160,6 +8166,10 @@ private fun TopCameraIcon(
                 "flash" -> R.drawable.ic_emark_flash
                 "filter" -> R.drawable.ic_emark_effects
                 "steady" -> R.drawable.ic_emark_super_steady
+                "settings" -> R.drawable.ic_emark_settings
+                "timer" -> R.drawable.ic_emark_timer
+                "night" -> R.drawable.ic_emark_night
+                "grid" -> R.drawable.ic_emark_grid
                 else -> 0
             }
             if (drawableId != 0) {
