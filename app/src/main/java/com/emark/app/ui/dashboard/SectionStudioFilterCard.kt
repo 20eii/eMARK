@@ -197,7 +197,7 @@ internal fun SectionStudioFilterCard(
                     ) {
                         Box(Modifier.size(5.dp).clip(CircleShape).background(if (hasLivePreview) Neon.Green else Neon.Yellow))
                         Text(
-                            if (hasLivePreview) "CAMERA LIVE" else "CAMERA OFFLINE",
+                            if (hasLivePreview) "CAMERA LIVE" else "PREVIEW WAIT",
                             modifier = Modifier.padding(start = 4.dp),
                             color = Color.White,
                             fontSize = 7.sp,
