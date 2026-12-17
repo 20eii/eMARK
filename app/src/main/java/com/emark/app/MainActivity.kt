@@ -3850,10 +3850,10 @@ private fun ExperimentalSettingsContent(
                 .background(Color(0xE8101725))
                 .border(1.dp, accent.copy(alpha = 0.42f), panelShape)
                 .padding(13.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = content
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(title.uppercase(), color = accent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+            content()
         }
     }
 
