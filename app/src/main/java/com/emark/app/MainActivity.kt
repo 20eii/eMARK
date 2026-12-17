@@ -707,6 +707,7 @@ private fun CameraFoundationScreen() {
     var availableVideoResolutions by remember { mutableStateOf(emptyList<String>()) }
     var availableVideoAspectRatios by remember { mutableStateOf(emptyList<String>()) }
     var availableVideoFpsByResolution by remember { mutableStateOf(emptyMap<String, List<Int>>()) }
+    var availableVideoFpsChoices by remember { mutableStateOf(listOf(30, 60)) }
     var availableCameraFpsRanges by remember { mutableStateOf<List<Range<Int>>>(emptyList()) }
     var photoResolution by remember {
         mutableStateOf(
@@ -1360,7 +1361,7 @@ private fun CameraFoundationScreen() {
                         }.distinct()
                         availableVideoResolutions = qualityOptions
                         if (qualityOptions.isNotEmpty() && videoResolution !in qualityOptions) {
-                            videoResolution = qualityOptions.first()
+                            videoResolution = qualityOptions.firstOrNull { it == "FHD" } ?: qualityOptions.first()
                             cameraPreferences.edit().putString("video_resolution", videoResolution).apply()
                         }
                         availableCameraFpsRanges = runCatching {
@@ -1402,15 +1403,19 @@ private fun CameraFoundationScreen() {
                                 }.getOrNull()?.takeIf { it > 0L }
                             }
                             val frameLimit = frameDurationNs?.let { (1_000_000_000L / it).toInt() }
-                            if (frameLimit == null) emptyList() else listOf(24, 25, 30, 48, 50, 60).filter { fps ->
+                            // Kandidat FPS tinggi hanya lolos jika durasi output dan rentang AE kamera mendukungnya.
+                            val fpsCandidates = listOf(30, 60, 90, 120, 144, 180, 240, 300, 480)
+                            if (frameLimit == null) emptyList() else fpsCandidates.filter { fps ->
                                 fps <= frameLimit &&
                                     availableCameraFpsRanges.any { fps in it.lower..it.upper }
                             }
                         }
+                        val highestSupportedFps = fpsMap.values.flatten().maxOrNull() ?: 60
+                        availableVideoFpsChoices = listOf(30, 60, highestSupportedFps).distinct().sorted()
                         availableVideoFpsByResolution = fpsMap
                         val validFps = fpsMap[videoResolution].orEmpty()
                         if (validFps.isNotEmpty() && videoFps !in validFps) {
-                            videoFps = validFps.first()
+                            videoFps = if (30 in validFps) 30 else validFps.maxOrNull() ?: 30
                             cameraPreferences.edit().putInt("video_fps", videoFps).apply()
                         }
                         imageCapture = binding.second
@@ -2276,8 +2281,9 @@ private fun CameraFoundationScreen() {
                             TopCameraIcon("resolution", false, videoResolution, enabled = !superSteadyEnabled) {
                                 if (!superSteadyEnabled) {
                                     draftVideoResolution = videoResolution
-                                    draftVideoFps = availableVideoFpsByResolution[videoResolution]?.firstOrNull { it == videoFps }
-                                        ?: availableVideoFpsByResolution[videoResolution]?.firstOrNull() ?: -1
+                                    draftVideoFps = videoFps.takeIf { it in availableVideoFpsByResolution[videoResolution].orEmpty() }
+                                        ?: if (30 in availableVideoFpsByResolution[videoResolution].orEmpty()) 30
+                                        else availableVideoFpsByResolution[videoResolution]?.maxOrNull() ?: -1
                                     showVideoResolutionPopup = true
                                     videoPopupInteractionTick++
                                 }
@@ -2493,7 +2499,8 @@ private fun CameraFoundationScreen() {
 
                 if (showVideoResolutionPopup && selectedMode == "VIDEO") {
                     val videoOptions = availableVideoResolutions
-                    val fpsOptions = availableVideoFpsByResolution[draftVideoResolution].orEmpty()
+                    val supportedFpsForResolution = availableVideoFpsByResolution[draftVideoResolution].orEmpty()
+                    val fpsOptions = availableVideoFpsChoices
                     Box(
                         modifier = Modifier.fillMaxSize().zIndex(29f)
                             .background(Color.Black.copy(alpha = 0.38f))
@@ -2533,7 +2540,14 @@ private fun CameraFoundationScreen() {
                                         .border(1.dp, if (selected) AccentYellow else Color.White.copy(alpha = .12f), RoundedCornerShape(15.dp))
                                         .clickable {
                                             draftVideoResolution = option
-                                            draftVideoFps = availableVideoFpsByResolution[option]?.firstOrNull() ?: -1
+                                            val supportedForNewResolution = availableVideoFpsByResolution[option].orEmpty()
+                                            val previousFps = draftVideoFps
+                                            draftVideoFps = when {
+                                                previousFps in supportedForNewResolution -> previousFps
+                                                30 in supportedForNewResolution -> 30
+                                                else -> supportedForNewResolution.maxOrNull() ?: -1
+                                            }
+                                            if (previousFps > 30 && draftVideoFps == 30) showIslandNotice("FPS diubah otomatis ke 30")
                                             videoPopupInteractionTick++
                                         }.padding(vertical = 14.dp, horizontal = 5.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -2549,24 +2563,30 @@ private fun CameraFoundationScreen() {
                                 }
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Frame rate", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text(if (fpsOptions.isEmpty()) "FPS belum terdeteksi" else "Pilih frame rate yang didukung", color = Color.White.copy(alpha = .55f), fontSize = 10.sp)
-                            }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Frame rate", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 fpsOptions.forEach { fps ->
-                                    val enabled = true
-                                    val selected = draftVideoFps == fps
-                                    Box(
-                                        Modifier.clip(RoundedCornerShape(11.dp))
+                                    val enabled = fps in supportedFpsForResolution
+                                    val selected = draftVideoFps == fps && enabled
+                                    Column(
+                                        modifier = Modifier.weight(1f)
+                                            .clip(RoundedCornerShape(11.dp))
                                             .background(if (selected) AccentYellow else Color.White.copy(alpha = if (enabled) .08f else .035f))
                                             .clickable(enabled = enabled) {
                                                 draftVideoFps = fps
                                                 videoPopupInteractionTick++
-                                            }.padding(horizontal = 15.dp, vertical = 10.dp)
+                                            }.padding(horizontal = 5.dp, vertical = 9.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Text("$fps FPS", color = if (selected) Color.Black else if (enabled) Color.White else Color.Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text("$fps", color = if (selected) Color.Black else if (enabled) Color.White else Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            if (enabled) "FPS" else if (availableCameraFpsRanges.none { fps in it.lower..it.upper }) "HP tidak support" else "Terlalu berat",
+                                            color = if (selected) Color.Black.copy(alpha = .68f) else Color.Gray,
+                                            fontSize = 8.sp,
+                                            maxLines = 1
+                                        )
                                     }
                                 }
                             }
