@@ -424,29 +424,33 @@ private fun createStudioPreviewBitmap(source: Bitmap, config: CameraFilterConfig
     return filtered
 }
 
-private fun savePhotoWithFilter(context:Context,file:File,name:String,filter:CameraFilterConfig):Uri? {
+private fun savePhotoWithFilter(
+    context: Context,
+    file: File,
+    name: String,
+    filter: CameraFilterConfig
+): Uri? {
     val decoded = decodeRotatedBitmap(file) ?: return null
-    val bitmap = applyCameraFilterBitmap(decoded, filter)
-    if (bitmap !== decoded) decoded.recycle()
+    var filtered: Bitmap? = null
+    var uri: Uri? = null
+    try {
+        filtered = applyCameraFilterBitmap(decoded, filter)
+        if (filtered !== decoded) decoded.recycle()
 
-    val values = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
-            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
         }
-    }
-    val resolver = context.contentResolver
-    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-        ?: run {
-            bitmap.recycle()
-            return null
-        }
+        val resolver = context.contentResolver
+        uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: return null
 
-    return try {
         val compressed = resolver.openOutputStream(uri, "w")?.use { output ->
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)
+            filtered.compress(Bitmap.CompressFormat.JPEG, 95, output)
         } ?: throw java.io.IOException("Tidak dapat membuka lokasi penyimpanan foto")
         if (!compressed) throw java.io.IOException("Gagal mengompres foto")
 
@@ -458,12 +462,14 @@ private fun savePhotoWithFilter(context:Context,file:File,name:String,filter:Cam
                 throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
             }
         }
-        uri
+        return uri
     } catch (_: Exception) {
-        resolver.delete(uri, null, null)
-        null
+        uri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+        return null
     } finally {
-        bitmap.recycle()
+        if (filtered !== decoded && !decoded.isRecycled) decoded.recycle()
+        filtered?.let { if (!it.isRecycled) it.recycle() }
+        if (filtered == null && !decoded.isRecycled) decoded.recycle()
     }
 }
 private data class TextTickerConfig(
@@ -7182,43 +7188,54 @@ private fun savePhotoWithWatermarkTemplate(
     filter: CameraFilterConfig = CameraFilterConfig()
 ): Uri? {
     val baseBitmap = decodeRotatedBitmap(sourceFile) ?: return null
-    val mutableBitmap = if (baseBitmap.isMutable && baseBitmap.config == Bitmap.Config.ARGB_8888) baseBitmap else baseBitmap.copy(Bitmap.Config.ARGB_8888,true).also{baseBitmap.recycle()} ?: return null
-    val filteredBitmap = applyCameraFilterBitmap(mutableBitmap,filter)
-    if(filteredBitmap !== mutableBitmap) mutableBitmap.recycle()
-    val overlay = createPhotoWatermarkOverlay(
-        width = filteredBitmap.width,
-        height = filteredBitmap.height,
-        config = config,
-        logoBitmap = logoBitmap,
-        captureDate = captureDate,
-        photoCode = photoCode
-    )
-    android.graphics.Canvas(filteredBitmap).drawBitmap(overlay, 0f, 0f, null)
-    overlay.recycle()
-
-    val contentValues = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
-        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
-            put(MediaStore.Images.Media.IS_PENDING, 1)
+    var workingBitmap: Bitmap? = null
+    var overlay: Bitmap? = null
+    var uri: Uri? = null
+    try {
+        workingBitmap = if (baseBitmap.isMutable && baseBitmap.config == Bitmap.Config.ARGB_8888) {
+            baseBitmap
+        } else {
+            baseBitmap.copy(Bitmap.Config.ARGB_8888, true)
+                ?: throw java.io.IOException("Tidak dapat menyiapkan bitmap foto")
         }
-    }
+        if (workingBitmap !== baseBitmap) baseBitmap.recycle()
 
-    val resolver = context.contentResolver
-    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
-    if (uri == null) {
-        filteredBitmap.recycle()
-        return null
-    }
-
-    return try {
-        val output = resolver.openOutputStream(uri)
-            ?: throw java.io.IOException("Tidak dapat membuka file hasil")
-        val compressed = output.use { out ->
-            filteredBitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+        val filteredBitmap = applyCameraFilterBitmap(workingBitmap, filter)
+        if (filteredBitmap !== workingBitmap) {
+            workingBitmap.recycle()
+            workingBitmap = filteredBitmap
         }
+
+        overlay = createPhotoWatermarkOverlay(
+            width = workingBitmap.width,
+            height = workingBitmap.height,
+            config = config,
+            logoBitmap = logoBitmap,
+            captureDate = captureDate,
+            photoCode = photoCode
+        )
+        android.graphics.Canvas(workingBitmap).drawBitmap(overlay, 0f, 0f, null)
+        overlay.recycle()
+        overlay = null
+
+        val contentValues = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+        }
+
+        val resolver = context.contentResolver
+        uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
+            ?: return null
+
+        val compressed = resolver.openOutputStream(uri)?.use { output ->
+            workingBitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)
+        } ?: throw java.io.IOException("Tidak dapat membuka file hasil")
         if (!compressed) throw java.io.IOException("Gagal mengompres foto")
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val doneValues = ContentValues().apply {
                 put(MediaStore.MediaColumns.IS_PENDING, 0)
@@ -7227,15 +7244,17 @@ private fun savePhotoWithWatermarkTemplate(
                 throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
             }
         }
-        uri
+        return uri
     } catch (_: Exception) {
-        resolver.delete(uri, null, null)
-        null
+        uri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+        return null
     } finally {
-        filteredBitmap.recycle()
+        overlay?.let { if (!it.isRecycled) it.recycle() }
+        workingBitmap?.let { if (!it.isRecycled) it.recycle() }
+        if (workingBitmap !== baseBitmap && !baseBitmap.isRecycled) baseBitmap.recycle()
+        if (workingBitmap == null && !baseBitmap.isRecycled) baseBitmap.recycle()
     }
 }
-
 private data class WatermarkLocationData(
     val address: String,
     val coordinates: String,
