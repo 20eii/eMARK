@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.emark.app.LmcImportResult
@@ -34,9 +35,9 @@ internal fun SectionImportXmlCard(metrics: LmcImportResult?, status: String, onI
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             SectionHeading("02", "LMC XML • IMPORT", Neon.Cyan, "IMPORT")
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                Box(Modifier.size(102.dp), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.size(102.dp)) {
-                        val stroke = 10.dp.toPx()
+                Box(Modifier.size(82.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.size(82.dp)) {
+                        val stroke = 8.dp.toPx()
                         drawArc(Color.White.copy(alpha = 0.10f), -90f, 360f, false, style = Stroke(stroke))
                         val total = (metrics?.totalParameters ?: 0).coerceAtLeast(0)
                         val recognized = (metrics?.recognized ?: 0).coerceIn(0, total)
@@ -45,7 +46,7 @@ internal fun SectionImportXmlCard(metrics: LmcImportResult?, status: String, onI
                         if (total > 0 && sweep < 360f) drawArc(Neon.Pink, -90f + sweep, 360f - sweep, false, style = Stroke(stroke, cap = StrokeCap.Round))
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(metrics?.recognized?.toString() ?: "—", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                        Text(metrics?.recognized?.toString() ?: "—", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
                         Text("DITERAPKAN", color = Neon.TextMuted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -63,10 +64,28 @@ internal fun SectionImportXmlCard(metrics: LmcImportResult?, status: String, onI
             ) {
                 Text("PILIH FILE XML", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp)
             }
-            if (status.isNotBlank()) {
-                Text(status, color = Color.White.copy(alpha = 0.76f), fontSize = 9.sp)
-            } else if (metrics == null) {
-                Text("Belum ada XML yang diimpor.", color = Neon.TextMuted, fontSize = 9.sp)
+            when {
+                status.startsWith("Import gagal:", ignoreCase = true) -> {
+                    Text(status, color = Neon.Pink, fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                metrics != null -> {
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(Neon.CardBg2.copy(alpha = 0.48f))
+                            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(9.dp))
+                            .padding(horizontal = 9.dp, vertical = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text("XML TERSIMPAN • ARSIP ASLI DIPERTAHANKAN", color = Neon.Green, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                        XmlDiagnostic("FILE", metrics.originalFile.substringAfterLast('/'))
+                        XmlDiagnostic("KATEGORI", metrics.categorySummary)
+                        XmlDiagnostic("ENCODING", metrics.encodingDiagnostics)
+                        XmlDiagnostic("PROFIL", metrics.profileDiagnostics)
+                    }
+                }
+                status.isNotBlank() -> Text(status, color = Color.White.copy(alpha = 0.76f), fontSize = 9.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                else -> Text("Belum ada XML yang diimpor.", color = Neon.TextMuted, fontSize = 9.sp)
             }
         }
     }
@@ -77,6 +96,19 @@ private fun XmlMetric(label: String, value: String, accent: Color) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, color = Neon.TextMuted, fontSize = 7.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.35.sp)
         Text(value, color = accent, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+private fun XmlDiagnostic(label: String, value: String) {
+    if (value.isBlank()) return
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(label, modifier = Modifier.size(width = 58.dp, height = 14.dp), color = Neon.TextMuted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+        Text(value, modifier = Modifier.weight(1f), color = Color.White.copy(alpha = 0.78f), fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

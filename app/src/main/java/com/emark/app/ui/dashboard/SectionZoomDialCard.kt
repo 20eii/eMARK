@@ -48,7 +48,7 @@ internal fun SectionZoomDialCard(
 
     NeonCard(glowColor = Neon.Yellow, modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            SectionHeading("04", "ZOOM DIAL", Neon.Yellow, "RUNTIME")
+            SectionHeading("04", "ZOOM DIAL", Neon.Yellow, "CAMERA")
             Row(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
@@ -59,7 +59,7 @@ internal fun SectionZoomDialCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Canvas(Modifier.size(width = 116.dp, height = 68.dp)) {
+                    Canvas(Modifier.size(width = 108.dp, height = 62.dp)) {
                         val stroke = 7.dp.toPx()
                         drawArc(Color.White.copy(alpha = 0.12f), 180f, 180f, false, style = Stroke(stroke, cap = StrokeCap.Round))
                         if (progress > 0f) {
@@ -67,13 +67,17 @@ internal fun SectionZoomDialCard(
                         }
                     }
                     Text("ZOOM AKTIF", color = Neon.TextMuted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("%.1f×".format(Locale.US, safeMin), color = Neon.TextMuted, fontSize = 7.sp)
+                        Text("%.1f×".format(Locale.US, safeMax), color = Neon.TextMuted, fontSize = 7.sp)
+                    }
                 }
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Rentang perangkat", color = Neon.TextMuted, fontSize = 8.sp)
+                    Text("ZOOM REAL-TIME", color = Neon.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "%.1f×".format(Locale.US, safeZoom),
                         color = Color.White,

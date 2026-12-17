@@ -40,6 +40,10 @@ internal fun SectionCameraDiagCard(
         Regex("""Aktif:\s*ID\s*([^\s(]+)""", RegexOption.IGNORE_CASE)
             .find(diagnostic)?.groupValues?.getOrNull(1)
     }
+    val activeFacing = remember(diagnostic) {
+        Regex("""Aktif:\\s*ID\\s*[^\\s(]+\\s*\\(([^)]+)\\)""", RegexOption.IGNORE_CASE)
+            .find(diagnostic)?.groupValues?.getOrNull(1)?.trim()
+    }
     val cameras = remember(diagnostic, activeId) {
         val detected = diagnostic.substringAfter("Terdeteksi:", "")
             .split(',')
@@ -67,42 +71,18 @@ internal fun SectionCameraDiagCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    "03",
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Neon.Cyan.copy(alpha = 0.16f))
-                        .border(1.dp, Neon.Cyan.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                    color = Neon.Cyan,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "DIAGNOSTIK KAMERA2",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.4.sp
-                    )
-                    Text(
-                        "Camera ID dari runtime CameraX / Camera2",
-                        color = Neon.TextMuted,
-                        fontSize = 9.sp
-                    )
-                }
+                SectionHeading("03", "DIAGNOSTIK KAMERA2", Neon.Cyan, "RUNTIME")
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 Text(
                     text = activeId?.let { "AKTIF $it" } ?: "MENUNGGU",
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Neon.Green.copy(alpha = 0.12f))
-                        .border(1.dp, Neon.Green.copy(alpha = 0.55f), RoundedCornerShape(50))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = Neon.Green,
-                    fontSize = 8.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(statusColor.copy(alpha = 0.12f))
+                        .border(1.dp, statusColor.copy(alpha = 0.55f), RoundedCornerShape(50))
+                        .padding(horizontal = 7.dp, vertical = 4.dp),
+                    color = statusColor,
+                    fontSize = 7.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -128,6 +108,12 @@ internal fun SectionCameraDiagCard(
                         fontSize = 9.sp
                     )
                 } else {
+                    if (activeId != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("KAMERA AKTIF", color = Neon.Green, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(listOfNotNull(activeId, activeFacing).joinToString(" • "), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     cameras.forEach { camera ->
                         Row(
                             modifier = Modifier.fillMaxWidth()
