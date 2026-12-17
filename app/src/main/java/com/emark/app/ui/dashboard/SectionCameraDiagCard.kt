@@ -131,83 +131,105 @@ internal fun SectionCameraDiagCard(
                 )
             }
 
-            Column(
-                modifier = Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Neon.CardBg2.copy(alpha = 0.60f))
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            // Layout gambar 03: topology diagram kiri, runtime camera list kanan.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                if (cameras.isEmpty()) {
-                    Text(
-                        diagnostic.ifBlank { "Belum ada informasi diagnostik kamera." },
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        "Daftar ID kamera akan muncul setelah kamera berhasil di-bind.",
-                        color = Neon.TextMuted,
-                        fontSize = 9.sp
-                    )
-                } else {
-                    if (activeId != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("KAMERA AKTIF", color = Neon.Green, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
-                            Text(listOfNotNull(activeId, activeFacing).joinToString(" • "), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Column(
+                    modifier = Modifier.weight(0.82f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF080F1D))
+                        .border(1.dp, Color(0xFF26364D), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 7.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text("CAMERA TOPOLOGY", color = Neon.Cyan, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                    Box(
+                        modifier = Modifier.size(width = 82.dp, height = 118.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(Color(0xFF111B2C))
+                            .border(1.5.dp, Color(0xFF52647C), RoundedCornerShape(13.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Box(Modifier.size(5.dp).clip(CircleShape).background(Neon.Cyan))
+                                Box(Modifier.size(5.dp).clip(CircleShape).background(Neon.Cyan.copy(alpha = .5f)))
+                            }
+                            Box(
+                                Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF080D17))
+                                    .border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("LENS", color = Neon.TextMuted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                                    Box(Modifier.size(29.dp).clip(CircleShape).background(Color(0xFF172B43)).border(2.dp, Neon.Cyan.copy(alpha = .8f), CircleShape), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(13.dp).clip(CircleShape).background(Color(0xFF050A12)).border(1.dp, Neon.Cyan, CircleShape))
+                                    }
+                                    Text("${cameras.size} MODULE", color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 20.dp, height = 3.dp).clip(CircleShape).background(Color.White.copy(alpha = .22f)))
                         }
                     }
-                    cameras.forEach { camera ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(
-                                    if (camera.active) Neon.Green.copy(alpha = 0.10f)
-                                    else Color.White.copy(alpha = 0.035f)
-                                )
-                                .border(
-                                    1.dp,
-                                    if (camera.active) Neon.Green.copy(alpha = 0.45f)
-                                    else Neon.BorderMuted,
-                                    RoundedCornerShape(7.dp)
-                                )
-                                .padding(horizontal = 9.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            androidx.compose.foundation.layout.Box(
-                                Modifier.size(7.dp).clip(CircleShape)
-                                    .background(if (camera.active) Neon.Green else Neon.TextMuted)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "CAMERA ID ${camera.id}",
-                                    color = Color.White,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    buildString {
-                                        append(camera.facing)
-                                        if (camera.focalLengths.isNotBlank()) {
-                                            append(" • ")
-                                            append(camera.focalLengths)
-                                        }
-                                    },
-                                    color = Neon.TextMuted,
-                                    fontSize = 9.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (camera.active) {
-                                Text(
-                                    "ACTIVE",
-                                    color = Neon.Green,
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
+                    Text("${cameras.size} CAMERA ID", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("REAR ${cameras.count { it.facing.contains("BACK", true) || it.facing.contains("REAR", true) }}  •  FRONT ${cameras.count { it.facing.contains("FRONT", true) }}", color = Neon.TextMuted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.size(5.dp).clip(CircleShape).background(statusColor))
+                        Text(if (activeId != null) "ONLINE" else "SCANNING", color = statusColor, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1.18f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF080F1D))
+                        .border(1.dp, Color(0xFF26364D), RoundedCornerShape(10.dp))
+                        .padding(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("RUNTIME CAMERAS", color = Neon.Cyan, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                    if (cameras.isEmpty()) {
+                        Text(
+                            diagnostic.ifBlank { "Menunggu data kamera…" },
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text("Data perangkat tampil setelah kamera terdeteksi.", color = Neon.TextMuted, fontSize = 7.sp)
+                    } else {
+                        cameras.forEach { camera ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(if (camera.active) Neon.Green.copy(alpha = .10f) else Color.White.copy(alpha = .035f))
+                                    .border(1.dp, if (camera.active) Neon.Green.copy(alpha = .45f) else Neon.BorderMuted, RoundedCornerShape(7.dp))
+                                    .padding(horizontal = 6.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(Modifier.size(6.dp).clip(CircleShape).background(if (camera.active) Neon.Green else Neon.TextMuted))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("ID ${camera.id}", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        buildString {
+                                            append(camera.facing)
+                                            if (camera.focalLengths.isNotBlank()) append(" • ${camera.focalLengths}")
+                                        },
+                                        color = Neon.TextMuted,
+                                        fontSize = 7.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (camera.active) Text("ACTIVE", color = Neon.Green, fontSize = 6.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }
