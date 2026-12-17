@@ -41,7 +41,7 @@ internal fun SectionCameraDiagCard(
             .find(diagnostic)?.groupValues?.getOrNull(1)
     }
     val activeFacing = remember(diagnostic) {
-        Regex("""Aktif:\\s*ID\\s*[^\\s(]+\\s*\\(([^)]+)\\)""", RegexOption.IGNORE_CASE)
+        Regex("""Aktif:\s*ID\s*[^\s(]+\s*\(([^)]+)\)""", RegexOption.IGNORE_CASE)
             .find(diagnostic)?.groupValues?.getOrNull(1)?.trim()
     }
     val cameras = remember(diagnostic, activeId) {

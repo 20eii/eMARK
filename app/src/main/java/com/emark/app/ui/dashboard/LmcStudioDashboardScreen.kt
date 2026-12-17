@@ -73,7 +73,7 @@ internal fun LmcStudioDashboardScreen(
                     color = Color.White,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Black,
-                    letterSpacing = 0.2.sp
+                    letterSpacing = 0.1.sp
                 )
                 Text(
                     "FILTER  •  XML  •  CAMERA",
@@ -94,7 +94,7 @@ internal fun LmcStudioDashboardScreen(
             ) {
                 Text("♛", color = Neon.Yellow, fontSize = 10.sp, fontWeight = FontWeight.Black)
                 Text(
-                    "PRO",
+                    "v2.4.1 PRO",
                     color = Neon.Yellow,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.ExtraBold,
