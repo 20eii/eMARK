@@ -4101,7 +4101,20 @@ private fun CameraQuickSettingsCard(
             return@LaunchedEffect
         }
         while (true) {
-            val source = runCatching { previewView.bitmap }.getOrNull()
+            val snapshotFilter = latestStudioFilter
+            previewView.setLayerType(android.view.View.LAYER_TYPE_NONE, null)
+            val source = try {
+                runCatching { previewView.bitmap }.getOrNull()
+            } finally {
+                if (!snapshotFilter.isOriginal) {
+                    previewView.setLayerType(
+                        android.view.View.LAYER_TYPE_HARDWARE,
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            colorFilter = android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(snapshotFilter))
+                        }
+                    )
+                }
+            }
             if (source != null && !source.isRecycled) {
                 val generated = withContext(Dispatchers.Default) {
                     try {
