@@ -64,8 +64,10 @@ internal fun SectionCameraDiagCard(
     }
     val statusColor = if (activeId != null) Neon.Green else Neon.Yellow
     val context = androidx.compose.ui.platform.LocalContext.current
-    val telemetry by androidx.compose.runtime.produceState(PhoneTelemetry(), diagnostic) {
-        value = PhoneTelemetry()
+    var telemetry by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(PhoneTelemetry())
+    }
+    androidx.compose.runtime.LaunchedEffect(diagnostic) {
         var oldCpu = android.os.Process.getElapsedCpuTime()
         var oldWall = android.os.SystemClock.elapsedRealtime()
         var oldFrame = 0L
@@ -95,7 +97,7 @@ internal fun SectionCameraDiagCard(
                     android.os.PowerManager.THERMAL_STATUS_SHUTDOWN -> "SHUTDOWN"
                     else -> "N/A"
                 } else "N/A"
-                value = PhoneTelemetry(frameMs, cpu, memory.totalPss / 1024, temp, thermal)
+                telemetry = PhoneTelemetry(frameMs, cpu, memory.totalPss / 1024, temp, thermal)
                 oldCpu = cpuNow
                 oldWall = wallNow
             }
