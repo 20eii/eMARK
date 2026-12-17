@@ -1,306 +1,176 @@
 package com.emark.app.ui.dashboard
 
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Debug
+import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.emark.app.ui.theme.Neon
-import com.emark.app.ui.theme.NeonCard
 
-private data class RuntimeCameraItem(
-    val id: String,
-    val facing: String,
-    val focalLengths: String,
-    val active: Boolean
-)
+private data class RuntimeCameraItem(val id: String, val facing: String, val details: String, val active: Boolean)
+private data class PhoneTelemetry(val frameMs: Long = 0L, val cpu: Int? = null, val ramMb: Int? = null, val temp: String = "--", val thermal: String = "N/A")
 
 @Composable
-internal fun SectionCameraDiagCard(
-    diagnostic: String,
-    modifier: Modifier = Modifier
-) {
+internal fun SectionCameraDiagCard(diagnostic: String, modifier: Modifier = Modifier) {
     val activeId = remember(diagnostic) {
-        Regex("""Aktif:\s*ID\s*([^\s(]+)""", RegexOption.IGNORE_CASE)
-            .find(diagnostic)?.groupValues?.getOrNull(1)
-    }
-    val activeFacing = remember(diagnostic) {
-        Regex("""Aktif:\s*ID\s*[^\s(]+\s*\(([^)]+)\)""", RegexOption.IGNORE_CASE)
-            .find(diagnostic)?.groupValues?.getOrNull(1)?.trim()
+        Regex("""Aktif:\\s*ID\\s*([^\\s(]+)""", RegexOption.IGNORE_CASE).find(diagnostic)?.groupValues?.get(1)
     }
     val cameras = remember(diagnostic, activeId) {
-        val detected = diagnostic.substringAfter("Terdeteksi:", "")
-            .split(',')
+        diagnostic.substringAfter("Terdeteksi:", "").split(',')
             .mapNotNull { entry ->
-                val match = Regex(
-                    """^\s*ID\s+(\S+)\s+([^•]+?)(?:\s*•\s*(.*))?\s*$""",
-                    RegexOption.IGNORE_CASE
-                ).matchEntire(entry) ?: return@mapNotNull null
-                RuntimeCameraItem(
-                    id = match.groupValues[1],
-                    facing = match.groupValues[2].trim(),
-                    focalLengths = match.groupValues[3].trim(),
-                    active = match.groupValues[1].equals(activeId, ignoreCase = true)
-                )
-            }
-        detected.distinctBy { it.id }
+                val m = Regex("""^\\s*ID\\s+(\\S+)\\s+([^•]+?)(?:\\s*•\\s*(.*))?\\s*$""", RegexOption.IGNORE_CASE).matchEntire(entry)
+                    ?: return@mapNotNull null
+                RuntimeCameraItem(m.groupValues[1], m.groupValues[2].trim(), m.groupValues[3].trim(), m.groupValues[1].equals(activeId, true))
+            }.distinctBy { it.id }
     }
-    val statusColor = if (activeId != null) Neon.Green else Neon.Yellow
     val context = androidx.compose.ui.platform.LocalContext.current
-    var telemetry by androidx.compose.runtime.remember {
-        androidx.compose.runtime.mutableStateOf(PhoneTelemetry())
-    }
-    androidx.compose.runtime.LaunchedEffect(diagnostic) {
-        var oldCpu = android.os.Process.getElapsedCpuTime()
-        var oldWall = android.os.SystemClock.elapsedRealtime()
-        var oldFrame = 0L
+    var telemetry by remember { mutableStateOf(PhoneTelemetry()) }
+    LaunchedEffect(diagnostic) {
+        var previousCpu = Process.getElapsedCpuTime()
+        var previousWall = SystemClock.elapsedRealtime()
+        var previousFrame = 0L
         while (true) {
-            val frame = androidx.compose.runtime.withFrameNanos { it }
-            if (oldFrame != 0L) {
-                val frameMs = ((frame - oldFrame) / 1_000_000L).coerceAtLeast(1L)
-                val cpuNow = android.os.Process.getElapsedCpuTime()
-                val wallNow = android.os.SystemClock.elapsedRealtime()
-                val cpu = (((cpuNow - oldCpu).coerceAtLeast(0L).toDouble() /
-                    (wallNow - oldWall).coerceAtLeast(1L).toDouble()) * 100.0).toInt().coerceIn(0, 100)
-                val memory = android.os.Debug.MemoryInfo()
-                android.os.Debug.getMemoryInfo(memory)
-                val battery = runCatching {
-                    context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
-                }.getOrNull()
-                val rawTemp = battery?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+            val frame = withFrameNanos { it }
+            if (previousFrame != 0L) {
+                val frameMs = ((frame - previousFrame) / 1_000_000L).coerceAtLeast(1L)
+                val cpuNow = Process.getElapsedCpuTime()
+                val wallNow = SystemClock.elapsedRealtime()
+                val cpu = (((cpuNow - previousCpu).coerceAtLeast(0L).toDouble() /
+                    (wallNow - previousWall).coerceAtLeast(1L).toDouble()) * 100.0).toInt().coerceIn(0, 100)
+                val memory = Debug.MemoryInfo()
+                Debug.getMemoryInfo(memory)
+                val battery = runCatching { context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull()
+                val rawTemp = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
                 val temp = if (rawTemp > 0) String.format(java.util.Locale.US, "%.1f°C", rawTemp / 10f) else "--"
-                val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+                val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
                 val thermal = if (android.os.Build.VERSION.SDK_INT >= 29 && pm != null) when (pm.currentThermalStatus) {
-                    android.os.PowerManager.THERMAL_STATUS_NONE -> "NORMAL"
-                    android.os.PowerManager.THERMAL_STATUS_LIGHT -> "LIGHT"
-                    android.os.PowerManager.THERMAL_STATUS_MODERATE -> "MODERATE"
-                    android.os.PowerManager.THERMAL_STATUS_SEVERE -> "SEVERE"
-                    android.os.PowerManager.THERMAL_STATUS_CRITICAL -> "CRITICAL"
-                    android.os.PowerManager.THERMAL_STATUS_EMERGENCY -> "EMERGENCY"
-                    android.os.PowerManager.THERMAL_STATUS_SHUTDOWN -> "SHUTDOWN"
+                    PowerManager.THERMAL_STATUS_NONE -> "NORMAL"
+                    PowerManager.THERMAL_STATUS_LIGHT -> "LIGHT"
+                    PowerManager.THERMAL_STATUS_MODERATE -> "MODERATE"
+                    PowerManager.THERMAL_STATUS_SEVERE -> "SEVERE"
+                    PowerManager.THERMAL_STATUS_CRITICAL -> "CRITICAL"
+                    PowerManager.THERMAL_STATUS_EMERGENCY -> "EMERGENCY"
+                    PowerManager.THERMAL_STATUS_SHUTDOWN -> "SHUTDOWN"
                     else -> "N/A"
                 } else "N/A"
                 telemetry = PhoneTelemetry(frameMs, cpu, memory.totalPss / 1024, temp, thermal)
-                oldCpu = cpuNow
-                oldWall = wallNow
+                previousCpu = cpuNow
+                previousWall = wallNow
             }
-            oldFrame = frame
+            previousFrame = frame
         }
     }
 
-    NeonCard(
-        glowColor = Neon.Cyan,
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = 10.dp
+    val api = remember(diagnostic) { Regex("""API:\\s*([^•\\n]+)""", RegexOption.IGNORE_CASE).find(diagnostic)?.groupValues?.get(1)?.trim() ?: "Camera2" }
+    val hal = remember(diagnostic) { Regex("""HAL\\s*([0-9.]+)""", RegexOption.IGNORE_CASE).find(diagnostic)?.groupValues?.get(1)?.let { "HAL$it" } ?: "HAL —" }
+    val level = remember(diagnostic) { Regex("""LEVEL[_ ]?([0-9]+)""", RegexOption.IGNORE_CASE).find(diagnostic)?.value?.uppercase() ?: "LEVEL —" }
+    val fps = if (telemetry.frameMs > 0) (1000f / telemetry.frameMs).toInt().coerceIn(1, 999) else 0
+    val accents = listOf(Color(0xFFFF245D), Color(0xFF00DDF5), Color(0xFF8B4DFF), Color(0xFFFFC400))
+
+    Column(
+        modifier = modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(30.dp))
+            .background(Color(0xFF050B15))
+            .border(2.dp, Color(0xFF00D987), RoundedCornerShape(30.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                SectionHeading("03", "DIAGNOSTIK KAMERA2", Neon.Cyan, "RUNTIME")
-                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                Text(
-                    text = activeId?.let { "AKTIF $it" } ?: "MENUNGGU",
-                    modifier = Modifier.clip(RoundedCornerShape(50))
-                        .background(statusColor.copy(alpha = 0.12f))
-                        .border(1.dp, statusColor.copy(alpha = 0.55f), RoundedCornerShape(50))
-                        .padding(horizontal = 7.dp, vertical = 4.dp),
-                    color = statusColor,
-                    fontSize = 7.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("03", Modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF003D2D)).border(1.dp, Color(0xFF00D987), RoundedCornerShape(7.dp)).padding(horizontal = 10.dp, vertical = 5.dp), color = Color(0xFF00E994), fontSize = 20.sp, fontWeight = FontWeight.Black)
+            Text("DIAGNOSTIK KAMERA2 RUNTIME", Modifier.weight(1f), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (fps >= 55) "∿ STABLE ${fps} FPS" else if (fps > 0) "∿ ${fps} FPS" else "∿ -- FPS",
+                Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF003D2D)).border(1.dp, Color(0xFF008E62), RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 6.dp),
+                color = Color(0xFF00E994), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        Text("$api • $hal • $level", color = Color(0xFF9299A8), fontSize = 11.sp)
 
-            // Layout gambar 03: topology diagram kiri, runtime camera list kanan.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(
-                    modifier = Modifier.weight(0.82f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF080F1D))
-                        .border(1.dp, Color(0xFF26364D), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 7.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Text("CAMERA TOPOLOGY", color = Neon.Cyan, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
-                    Box(
-                        modifier = Modifier.size(width = 82.dp, height = 118.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(Color(0xFF111B2C))
-                            .border(1.5.dp, Color(0xFF52647C), RoundedCornerShape(13.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize().padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Box(Modifier.size(5.dp).clip(CircleShape).background(Neon.Cyan))
-                                Box(Modifier.size(5.dp).clip(CircleShape).background(Neon.Cyan.copy(alpha = .5f)))
-                            }
-                            Box(
-                                Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF080D17))
-                                    .border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text("LENS", color = Neon.TextMuted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                                    Box(Modifier.size(29.dp).clip(CircleShape).background(Color(0xFF172B43)).border(2.dp, Neon.Cyan.copy(alpha = .8f), CircleShape), contentAlignment = Alignment.Center) {
-                                        Box(Modifier.size(13.dp).clip(CircleShape).background(Color(0xFF050A12)).border(1.dp, Neon.Cyan, CircleShape))
-                                    }
-                                    Text("${cameras.size} MODULE", color = Color.White, fontSize = 6.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 20.dp, height = 3.dp).clip(CircleShape).background(Color.White.copy(alpha = .22f)))
+        Row(Modifier.fillMaxWidth().heightIn(min = 174.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).height(174.dp).clip(RoundedCornerShape(21.dp)).background(Color(0xFF0B1120)).border(1.dp, Color(0xFF202A3B), RoundedCornerShape(21.dp)).padding(8.dp)) {
+                // Four live camera endpoints connected to the Camera2 API hub.
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val endpoints = listOf(
+                        0f to 0f, size.width to 0f, 0f to size.height, size.width to size.height
+                    )
+                    endpoints.forEachIndexed { index, p ->
+                        val path = Path().apply {
+                            moveTo(cx, cy)
+                            quadraticTo((cx + p.first) / 2f, (cy + p.second) / 2f, p.first, p.second)
                         }
-                    }
-                    Text("${cameras.size} CAMERA ID", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("REAR ${cameras.count { it.facing.contains("BACK", true) || it.facing.contains("REAR", true) }}  •  FRONT ${cameras.count { it.facing.contains("FRONT", true) }}", color = Neon.TextMuted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(Modifier.size(5.dp).clip(CircleShape).background(statusColor))
-                        Text(if (activeId != null) "ONLINE" else "SCANNING", color = statusColor, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                        drawPath(path, accents[index], style = Stroke(width = 2.2.dp.toPx()))
                     }
                 }
-
-                Column(
-                    modifier = Modifier.weight(1.18f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF080F1D))
-                        .border(1.dp, Color(0xFF26364D), RoundedCornerShape(10.dp))
-                        .padding(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text("RUNTIME CAMERAS", color = Neon.Cyan, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
-                    if (cameras.isEmpty()) {
-                        Text(
-                            diagnostic.ifBlank { "Menunggu data kamera…" },
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text("Data perangkat tampil setelah kamera terdeteksi.", color = Neon.TextMuted, fontSize = 7.sp)
-                    } else {
-                        cameras.forEach { camera ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(if (camera.active) Neon.Green.copy(alpha = .10f) else Color.White.copy(alpha = .035f))
-                                    .border(1.dp, if (camera.active) Neon.Green.copy(alpha = .45f) else Neon.BorderMuted, RoundedCornerShape(7.dp))
-                                    .padding(horizontal = 6.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Box(Modifier.size(6.dp).clip(CircleShape).background(if (camera.active) Neon.Green else Neon.TextMuted))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("ID ${camera.id}", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        buildString {
-                                            append(camera.facing)
-                                            if (camera.focalLengths.isNotBlank()) append(" • ${camera.focalLengths}")
-                                        },
-                                        color = Neon.TextMuted,
-                                        fontSize = 7.sp,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                if (camera.active) Text("ACTIVE", color = Neon.Green, fontSize = 6.sp, fontWeight = FontWeight.ExtraBold)
-                            }
+                Box(Modifier.align(Alignment.Center).size(54.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF101E30)).border(2.dp, Color(0xFF00DDF5), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(27.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF063A4A)).border(1.dp, Color(0xFF00DDF5), RoundedCornerShape(5.dp)))
+                }
+                Text("Camera2 API", Modifier.align(Alignment.Center).offset(y = 39.dp), color = Color(0xFFB9C3D2), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                val nodePositions = listOf(Alignment.TopStart, Alignment.TopEnd, Alignment.BottomStart, Alignment.BottomEnd)
+                cameras.take(4).forEachIndexed { index, camera ->
+                    CameraTopologyNode(camera, accents[index], Modifier.align(nodePositions[index]))
+                }
+                if (cameras.isEmpty()) Text("Menunggu kamera terdeteksi", Modifier.align(Alignment.Center).offset(y = 54.dp), color = Color(0xFF9299A8), fontSize = 8.sp)
+            }
+            Column(Modifier.weight(0.96f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                cameras.take(4).forEachIndexed { index, camera ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF0D1424)).border(1.dp, accents[index].copy(alpha = .65f), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Camera ID ${camera.id}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(camera.details.ifBlank { camera.facing }, color = Color(0xFF9299A8), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                        Text(if (camera.active) "● Aktif" else "● Standby", color = if (camera.active) Color(0xFF00E994) else Color(0xFFFFC400), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+                if (cameras.isEmpty()) Text("Belum ada data runtime kamera", color = Color(0xFF9299A8), fontSize = 10.sp)
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PhoneMetric("∿", "Latency", if (telemetry.frameMs > 0) "${telemetry.frameMs} ms" else "--", Neon.Pink)
-                PhoneMetric("▤", "CPU", "${telemetry.cpu}%", Neon.Cyan)
-                PhoneMetric("▥", "RAM", "${telemetry.ramMb} MB", Neon.Purple)
-                PhoneMetric("♨", "Temp", telemetry.temp, Neon.Yellow)
-            }
-            Text(
-                "Latency = interval frame UI • CPU/RAM = proses eMARK • Temp = sensor baterai • Thermal: ${telemetry.thermal}",
-                color = Neon.TextMuted,
-                fontSize = 7.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                "Hanya kamera yang dilaporkan runtime perangkat yang ditampilkan; tidak ada ID contoh.",
-                color = Neon.TextMuted,
-                fontSize = 8.sp
-            )
+        }
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF202633)))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
+            PhoneMetric("∿", "Latency", if (telemetry.frameMs > 0) "${telemetry.frameMs} ms" else "--", Color(0xFFFF245D))
+            PhoneMetric("▤", "CPU", telemetry.cpu?.let { "$it%" } ?: "--", Color(0xFF00DDF5))
+            PhoneMetric("▥", "RAM", telemetry.ramMb?.let { "$it MB" } ?: "--", Color(0xFF8B4DFF))
+            PhoneMetric("♨", "Temp", telemetry.temp, Color(0xFFFFC400))
         }
     }
 }
-
 
 @Composable
-internal fun SectionHeading(number: String, title: String, accent: Color, tag: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(number, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Black)
-        Text(title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-        Text(
-            tag,
-            modifier = Modifier.clip(RoundedCornerShape(4.dp))
-                .background(accent.copy(alpha = 0.12f))
-                .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
-                .padding(horizontal = 6.dp, vertical = 3.dp),
-            color = accent,
-            fontSize = 7.sp,
-            fontWeight = FontWeight.Bold
-        )
+private fun CameraTopologyNode(camera: RuntimeCameraItem, accent: Color, modifier: Modifier = Modifier) {
+    Column(modifier.widthIn(min = 54.dp, max = 78.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF101827)).border(1.5.dp, accent, RoundedCornerShape(8.dp)).padding(horizontal = 5.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text("CAM ${camera.id}", color = accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Text(camera.facing.uppercase(), color = Color(0xFF9299A8), fontSize = 5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
-
-private data class PhoneTelemetry(
-    val frameMs: Long = 0L,
-    val cpu: Int = 0,
-    val ramMb: Int = 0,
-    val temp: String = "--",
-    val thermal: String = "N/A"
-)
 
 @Composable
 private fun PhoneMetric(symbol: String, label: String, value: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(symbol, color = color, fontSize = 10.sp, fontWeight = FontWeight.Black)
-            Text(label, color = Neon.TextMuted, fontSize = 7.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(symbol, color = color, fontSize = 12.sp, fontWeight = FontWeight.Black)
+            Text(label, color = Color(0xFF9299A8), fontSize = 9.sp)
         }
-        Text(value, color = color, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+        Text(value, color = color, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
