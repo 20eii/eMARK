@@ -7496,15 +7496,7 @@ private suspend fun createPhotoWatermarkOverlayForVideo(
         val videoEffects = buildList<androidx.media3.common.Effect> {
             if (!filter.isOriginal) {
                 val androidMatrix = cameraFilterMatrix(filter).array
-                // Android ColorMatrix is 4x5 row-major; Media3 RgbMatrix is a
-                // 4x4 OpenGL column-major matrix. The fifth Android column
-                // becomes the fourth Media3 column (translation).
-                val media3Matrix = floatArrayOf(
-                    androidMatrix[0], androidMatrix[5], androidMatrix[10], androidMatrix[15],
-                    androidMatrix[1], androidMatrix[6], androidMatrix[11], androidMatrix[16],
-                    androidMatrix[2], androidMatrix[7], androidMatrix[12], androidMatrix[17],
-                    androidMatrix[4], androidMatrix[9], androidMatrix[14], androidMatrix[19]
-                )
+                val media3Matrix = colorMatrix4x5ToOpenGl4x4(androidMatrix)
                 add(object : RgbMatrix {
                     override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray =
                         media3Matrix
