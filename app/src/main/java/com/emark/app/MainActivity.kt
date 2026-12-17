@@ -4120,6 +4120,8 @@ private fun CameraQuickSettingsCard(
     onDismiss: () -> Unit
 ) {
     var showExperimental by remember { mutableStateOf(false) }
+    var showLmcConfig by remember { mutableStateOf(false) }
+    var showETag by remember { mutableStateOf(false) }
     var showStudioFilter by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var lmcImportStatus by remember { mutableStateOf("") }
@@ -4176,13 +4178,27 @@ private fun CameraQuickSettingsCard(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .clickable { if (showStudioFilter) showStudioFilter = false else if (showExperimental) showExperimental = false else onDismiss() },
+                        .clickable {
+                            when {
+                                showStudioFilter -> showStudioFilter = false
+                                showLmcConfig -> showLmcConfig = false
+                                showETag -> showETag = false
+                                showExperimental -> showExperimental = false
+                                else -> onDismiss()
+                            }
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     SettingsIcon(kind = "back", size = 18)
                 }
                 Text(
-                    text = if (showStudioFilter) "Studio Filter Live" else if (showExperimental) "Eksperimental" else "Pengaturan",
+                    text = when {
+                        showStudioFilter -> "Studio Filter Live"
+                        showLmcConfig -> "LMC config"
+                        showETag -> "e-Tag"
+                        showExperimental -> "Experimental"
+                        else -> "Pengaturan"
+                    },
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
@@ -4201,7 +4217,7 @@ private fun CameraQuickSettingsCard(
 
         if (showStudioFilter) {
             ExperimentalStudioFilterContent(config = cameraFilter, onChange = onCameraFilterChange)
-        } else if (showExperimental) {
+        } else if (showLmcConfig) {
             ExperimentalSettingsContent(
                 cameraFilter = cameraFilter,
                 onCameraFilterChange = onCameraFilterChange,
@@ -4209,6 +4225,44 @@ private fun CameraQuickSettingsCard(
                 onImportLmcXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) },
                 importStatus = lmcImportStatus
             )
+        } else if (showETag) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("e-Tag", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Coming soon...", color = Color.White.copy(alpha = 0.58f), fontSize = 12.sp)
+            }
+        } else if (showExperimental) {
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                listOf("e-Tag", "LMC").forEach { item ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White.copy(alpha = 0.07f))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                            .clickable {
+                                if (item == "e-Tag") showETag = true else showLmcConfig = true
+                            }
+                            .padding(vertical = 22.dp, horizontal = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        EMarkVectorIcon(
+                            if (item == "e-Tag") "experimental" else "experimental",
+                            Color.White,
+                            24
+                        ) { SettingsIcon(kind = "edit", size = 24) }
+                        Text(item, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
         } else {
         Spacer(modifier = Modifier.height(16.dp))
         Text(
