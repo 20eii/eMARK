@@ -36,7 +36,7 @@ internal fun SectionCameraDiagCard(
     modifier: Modifier = Modifier
 ) {
     val activeId = remember(diagnostic) {
-        Regex("""Aktif:\\s*ID\\s*([^\\s(]+)""", RegexOption.IGNORE_CASE)
+        Regex("""Aktif:\s*ID\s*([^\s(]+)""", RegexOption.IGNORE_CASE)
             .find(diagnostic)?.groupValues?.getOrNull(1)
     }
     val cameras = remember(diagnostic, activeId) {
@@ -44,7 +44,7 @@ internal fun SectionCameraDiagCard(
             .split(',')
             .mapNotNull { entry ->
                 val match = Regex(
-                    """^\\s*ID\\s+(\\S+)\\s+([^•]+?)(?:\\s*•\\s*(.*))?\\s*$""",
+                    """^\s*ID\s+(\S+)\s+([^•]+?)(?:\s*•\s*(.*))?\s*$""",
                     RegexOption.IGNORE_CASE
                 ).matchEntire(entry) ?: return@mapNotNull null
                 RuntimeCameraItem(
