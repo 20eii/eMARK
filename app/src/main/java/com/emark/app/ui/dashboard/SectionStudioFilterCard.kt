@@ -89,6 +89,7 @@ internal fun SectionStudioFilterCard(
     val adjustmentRequester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     var overlayVisible by remember { mutableStateOf(false) }
+    var advancedAdjustmentsVisible by remember { mutableStateOf(false) }
 
     NeonCard(glowColor = Neon.Pink, modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -221,7 +222,7 @@ internal fun SectionStudioFilterCard(
                 ) {
                     studioPresets.forEach { preset ->
                         val selected = selectedPreset?.title == preset.title
-                        val thumbnail = presetPreviews[preset.title] ?: livePreview
+                        val thumbnail = presetPreviews[preset.title]
                         Column(
                             modifier = Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
@@ -244,7 +245,11 @@ internal fun SectionStudioFilterCard(
                                 }
                                 .padding(1.dp)
                         ) {
-                            Box(Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF080D17))) {
+                            Box(
+                                Modifier.fillMaxWidth().height(26.dp)
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(Brush.horizontalGradient(preset.colors))
+                            ) {
                                 if (thumbnail != null && !thumbnail.isRecycled) {
                                     Image(
                                         bitmap = thumbnail.asImageBitmap(),
@@ -276,21 +281,24 @@ internal fun SectionStudioFilterCard(
                 StudioAdjustmentRow("WARMTH", config.warmth, -0.3f..0.3f) { onChange(config.copy(warmth = it)) }
                 StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
 
-                StudioAdjustmentRow("TINT", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
-                StudioAdjustmentRow("SATURATION", config.saturation, 0f..1.8f) { onChange(config.copy(saturation = it)) }
-                StudioAdjustmentRow("RED GAIN", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
-                StudioAdjustmentRow("GREEN GAIN", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
-                StudioAdjustmentRow("BLUE GAIN", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
-                Text("COLOR TRANSFORM 3×3", color = Neon.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
-                StudioAdjustmentRow("RED → R", config.colorRr, -2f..2f) { onChange(config.copy(colorRr = it)) }
-                StudioAdjustmentRow("RED → G", config.colorRg, -2f..2f) { onChange(config.copy(colorRg = it)) }
-                StudioAdjustmentRow("RED → B", config.colorRb, -2f..2f) { onChange(config.copy(colorRb = it)) }
-                StudioAdjustmentRow("GREEN → R", config.colorGr, -2f..2f) { onChange(config.copy(colorGr = it)) }
-                StudioAdjustmentRow("GREEN → G", config.colorGg, -2f..2f) { onChange(config.copy(colorGg = it)) }
-                StudioAdjustmentRow("GREEN → B", config.colorGb, -2f..2f) { onChange(config.copy(colorGb = it)) }
-                StudioAdjustmentRow("BLUE → R", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
-                StudioAdjustmentRow("BLUE → G", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
-                StudioAdjustmentRow("BLUE → B", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
+                if (advancedAdjustmentsVisible) {
+                    StudioAdjustmentRow("TINT", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
+                    StudioAdjustmentRow("SATURATION", config.saturation, 0f..1.8f) { onChange(config.copy(saturation = it)) }
+                    StudioAdjustmentRow("RED GAIN", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
+                    StudioAdjustmentRow("GREEN GAIN", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
+                    StudioAdjustmentRow("BLUE GAIN", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
+                    Text("COLOR TRANSFORM 3×3", color = Neon.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+                    StudioAdjustmentRow("RED → R", config.colorRr, -2f..2f) { onChange(config.copy(colorRr = it)) }
+                    StudioAdjustmentRow("RED → G", config.colorRg, -2f..2f) { onChange(config.copy(colorRg = it)) }
+                    StudioAdjustmentRow("RED → B", config.colorRb, -2f..2f) { onChange(config.copy(colorRb = it)) }
+                    StudioAdjustmentRow("GREEN → R", config.colorGr, -2f..2f) { onChange(config.copy(colorGr = it)) }
+                    StudioAdjustmentRow("GREEN → G", config.colorGg, -2f..2f) { onChange(config.copy(colorGg = it)) }
+                    StudioAdjustmentRow("GREEN → B", config.colorGb, -2f..2f) { onChange(config.copy(colorGb = it)) }
+                    StudioAdjustmentRow("BLUE → R", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
+                    StudioAdjustmentRow("BLUE → G", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
+                    StudioAdjustmentRow("BLUE → B", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
+                }
+
             }
 
             Row(
@@ -298,8 +306,15 @@ internal fun SectionStudioFilterCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StudioActionButton("ADJUST", R.drawable.ic_studio_adjust, Modifier.weight(1f)) {
-                    scope.launch { adjustmentRequester.bringIntoView() }
+                StudioActionButton(
+                    if (advancedAdjustmentsVisible) "CLOSE" else "ADJUST",
+                    R.drawable.ic_studio_adjust,
+                    Modifier.weight(1f)
+                ) {
+                    advancedAdjustmentsVisible = !advancedAdjustmentsVisible
+                    if (advancedAdjustmentsVisible) {
+                        scope.launch { adjustmentRequester.bringIntoView() }
+                    }
                 }
                 StudioActionButton("PRESET", R.drawable.ic_studio_preset, Modifier.weight(1f)) {
                     scope.launch { previewRequester.bringIntoView() }
