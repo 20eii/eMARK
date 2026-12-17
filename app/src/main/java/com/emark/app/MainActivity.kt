@@ -4131,11 +4131,11 @@ private fun CameraQuickSettingsCard(
                 val oldThumbs = studioPresetPreviews
                 studioLivePreview = generated.first
                 studioPresetPreviews = generated.second
-                delay(350L)
+                delay(60L)
                 oldLive?.let { if (!it.isRecycled) it.recycle() }
                 oldThumbs.values.forEach { if (!it.isRecycled) it.recycle() }
             }
-            delay(850L)
+            delay(220L)
         }
     }
     var lmcImportStatus by remember { mutableStateOf("") }

@@ -2,7 +2,6 @@ package com.emark.app.ui.dashboard
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,7 +46,6 @@ import androidx.compose.ui.unit.sp
 import com.emark.app.CameraFilterConfig
 import com.emark.app.R
 import com.emark.app.ui.theme.Neon
-import com.emark.app.ui.theme.NeonCard
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -70,7 +68,6 @@ private val studioPresets = listOf(
     StudioPreset("MONO X", "MONO", listOf(Color(0xFF17191D), Color(0xFF777D86), Color(0xFFE5E7EB)), 0.9f, 0f, 1.25f, 0f)
 )
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SectionStudioFilterCard(
     config: CameraFilterConfig,
@@ -140,7 +137,7 @@ internal fun SectionStudioFilterCard(
                         Box(
                             modifier = Modifier.weight(1f).fillMaxWidth()
                                 .clip(RoundedCornerShape(5.dp))
-                                .background(Color(0xFF080D17))
+                                .background(Brush.horizontalGradient(preset.colors))
                                 .border(
                                     if (selected) 1.dp else 0.5.dp,
                                     if (selected) Neon.Cyan else Color.White.copy(alpha = .12f),
