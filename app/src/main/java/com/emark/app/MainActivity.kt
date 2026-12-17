@@ -711,7 +711,7 @@ private fun CameraFoundationScreen() {
     var availableCameraFpsRanges by remember { mutableStateOf<List<Range<Int>>>(emptyList()) }
     var photoResolution by remember {
         mutableStateOf(
-            cameraPreferences.getString("photo_resolution", "12MP")
+            cameraPreferences.getString("photo_resolution", "8MP")
                 ?.let { if (it == "4K") "8MP" else it }
                 ?.takeIf { it.contains("×") && it.contains("MP") } ?: "12MP"
         )
@@ -1317,30 +1317,24 @@ private fun CameraFoundationScreen() {
                         val jpegSizes = runCatching { streamMap?.getOutputSizes(ImageFormat.JPEG)?.toList().orEmpty() }
                             .getOrDefault(emptyList())
                         availableJpegSizes = jpegSizes.distinct().sortedBy { it.width.toLong() * it.height }
-                        // Pertahankan resolusi sensor dengan presisi dua desimal.
-                        // Pembulatan ke integer sebelumnya menyatukan, misalnya, dua
-                        // ukuran JPEG berbeda menjadi satu pilihan "8MP" atau "12MP".
-                        val photoOptions = jpegSizes
-                            .distinct()
-                            .map { size ->
-                                val mp = size.width.toDouble() * size.height.toDouble() / 1_000_000.0
-                                String.format(
-                                    Locale.US,
-                                    "%.2fMP · %d×%d",
-                                    mp,
-                                    size.width,
-                                    size.height
-                                )
+                        // MP bulat + rasio + dimensi asli; rasio membedakan MP yang sama.
+                        val photoOptions = jpegSizes.distinct().map { size ->
+                            val mp = (size.width.toLong() * size.height.toLong() / 1_000_000.0).roundToInt()
+                            val longSide = maxOf(size.width, size.height).toDouble()
+                            val shortSide = minOf(size.width, size.height).toDouble()
+                            val ratio = when {
+                                kotlin.math.abs(longSide / shortSide - 4.0 / 3.0) < 0.035 -> "4:3"
+                                kotlin.math.abs(longSide / shortSide - 16.0 / 9.0) < 0.035 -> "16:9"
+                                kotlin.math.abs(longSide / shortSide - 2.0) < 0.035 -> "2:1"
+                                kotlin.math.abs(longSide / shortSide - 1.0) < 0.035 -> "1:1"
+                                else -> String.format(Locale.US, "%.2f:1", longSide / shortSide)
                             }
-                            .sortedByDescending { option ->
-                                option.substringBefore("MP").toDoubleOrNull() ?: 0.0
-                            }
-                            .take(4) // Tampilkan hanya empat resolusi JPEG tertinggi perangkat.
+                            "$mp" + "MP ($ratio) · ${size.width}×${size.height}"
+                        }.sortedByDescending { it.substringBefore("MP").toIntOrNull() ?: 0 }
+                            .take(4) // Empat resolusi JPEG terbesar perangkat.
                         availablePhotoResolutions = photoOptions
                         if (photoOptions.isNotEmpty() && photoResolution !in photoOptions) {
-                            // Jika pilihan tersimpan tidak lagi tersedia dalam empat teratas,
-                            // pindah ke resolusi tertinggi yang benar-benar didukung.
-                            photoResolution = photoOptions.first()
+                            photoResolution = photoOptions.firstOrNull { it.startsWith("8MP (4:3)") } ?: photoOptions.first()
                             cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
                         }
                         photo48MpSize = jpegSizes
@@ -3745,12 +3739,21 @@ private fun TextTickerSettingsSection(
                     }
                 }
             }
-            Text("Ukuran · ${config.size} sp", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
+            val fontSizes = listOf(12, 14, 16, 18, 20, 24, 28, 32, 40)
+            val selectedFontIndex = fontSizes.indexOf(config.size).takeIf { it >= 0 }
+                ?: fontSizes.indices.minByOrNull { kotlin.math.abs(fontSizes[it] - config.size) } ?: 2
+            Text("Ukuran font · ${fontSizes[selectedFontIndex]} sp", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                fontSizes.forEachIndexed { index, size ->
+                    Text("$" + "size", color = if (index == selectedFontIndex) AccentYellow else Color.White.copy(alpha = 0.48f),
+                        fontSize = 9.sp, fontWeight = if (index == selectedFontIndex) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
             Slider(
-                value = config.size.toFloat(),
-                onValueChange = { onConfigChange(config.copy(size = it.roundToInt().coerceIn(10, 22))) },
-                valueRange = 10f..22f,
-                steps = 11,
+                value = selectedFontIndex.toFloat(),
+                onValueChange = { index -> onConfigChange(config.copy(size = fontSizes[index.roundToInt().coerceIn(fontSizes.indices)])) },
+                valueRange = 0f..fontSizes.lastIndex.toFloat(),
+                steps = fontSizes.size - 2,
                 colors = SliderDefaults.colors(thumbColor = AccentYellow, activeTrackColor = AccentYellow)
             )
             Text("Kecepatan", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
@@ -3991,9 +3994,11 @@ private fun ExperimentalFilterTickSlider(
     val span = (range.endInclusive - range.start).coerceAtLeast(0.0001f)
     val fraction = ((value.coerceIn(range.start, range.endInclusive) - range.start) / span).coerceIn(0f, 1f)
     var dragging by remember { mutableStateOf(false) }
+    var dragStartedOnThumb by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(fraction) }
     val latestOnValueChange by rememberUpdatedState(onValueChange)
     val latestRange by rememberUpdatedState(range)
+    val hapticFeedback = androidx.compose.ui.platform.LocalHapticFeedback.current
     LaunchedEffect(fraction) { if (!dragging) dragFraction = fraction }
     val displayedFraction by animateFloatAsState(
         targetValue = if (dragging) dragFraction else fraction,
@@ -4003,30 +4008,27 @@ private fun ExperimentalFilterTickSlider(
     Canvas(
         modifier = Modifier.fillMaxWidth().height(if (expanded) 48.dp else 24.dp)
             .pointerInput(range, expanded) {
-                detectTapGestures { point ->
-                    if (!expanded) {
-                        onExpand()
-                    } else {
-                        val next = (point.x / size.width).coerceIn(0f, 1f)
-                        latestOnValueChange(latestRange.start + (latestRange.endInclusive - latestRange.start) * next)
-                    }
-                }
+                detectTapGestures { if (!expanded) onExpand() }
             }
-            .pointerInput(range) {
+            .pointerInput(range, expanded) {
                 detectHorizontalDragGestures(
                     onDragStart = { point ->
-                        if (!expanded) onExpand()
-                        dragging = true
-                        dragFraction = (point.x / size.width).coerceIn(0f, 1f)
-                        latestOnValueChange(latestRange.start + (latestRange.endInclusive - latestRange.start) * dragFraction)
+                        val hitRadius = 16.dp.toPx()
+                        dragStartedOnThumb = expanded && kotlin.math.abs(point.x - size.width / 2f) <= hitRadius
+                        if (dragStartedOnThumb) {
+                            dragging = true
+                            hapticFeedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        }
                     },
                     onHorizontalDrag = { change, dragAmount ->
-                        change.consume()
-                        dragFraction = (dragFraction + dragAmount / size.width).coerceIn(0f, 1f)
-                        latestOnValueChange(latestRange.start + (latestRange.endInclusive - latestRange.start) * dragFraction)
+                        if (dragStartedOnThumb) {
+                            change.consume()
+                            dragFraction = (dragFraction + dragAmount / size.width).coerceIn(0f, 1f)
+                            latestOnValueChange(latestRange.start + (latestRange.endInclusive - latestRange.start) * dragFraction)
+                        }
                     },
-                    onDragEnd = { dragging = false },
-                    onDragCancel = { dragging = false }
+                    onDragEnd = { dragging = false; dragStartedOnThumb = false },
+                    onDragCancel = { dragging = false; dragStartedOnThumb = false }
                 )
             }
     ) {
@@ -4052,7 +4054,9 @@ private fun ExperimentalFilterTickSlider(
                 cap = StrokeCap.Round
             )
         }
-        drawLine(color = Color.White, start = Offset(size.width / 2f, 1.dp.toPx()), end = Offset(size.width / 2f, size.height - 1.dp.toPx()), strokeWidth = 2.2f, cap = StrokeCap.Round)
+        drawLine(color = Color.White.copy(alpha = 0.55f), start = Offset(size.width / 2f, 1.dp.toPx()), end = Offset(size.width / 2f, size.height - 1.dp.toPx()), strokeWidth = 2.2f, cap = StrokeCap.Round)
+        drawCircle(color = AccentYellow, radius = 14.dp.toPx(), center = Offset(size.width / 2f, centerY))
+        drawCircle(color = Color(0xFF202329), radius = 5.dp.toPx(), center = Offset(size.width / 2f, centerY))
     }
 }
 
