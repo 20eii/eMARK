@@ -3749,21 +3749,12 @@ private fun TextTickerSettingsSection(
                     }
                 }
             }
-            val fontSizes = listOf(12, 14, 16, 18, 20, 24, 28, 32, 40)
-            val selectedFontIndex = fontSizes.indexOf(config.size).takeIf { it >= 0 }
-                ?: fontSizes.indices.minByOrNull { kotlin.math.abs(fontSizes[it] - config.size) } ?: 2
-            Text("Ukuran font · ${fontSizes[selectedFontIndex]} sp", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                fontSizes.forEachIndexed { index, size ->
-                    Text("$size", color = if (index == selectedFontIndex) AccentYellow else Color.White.copy(alpha = 0.48f),
-                        fontSize = 9.sp, fontWeight = if (index == selectedFontIndex) FontWeight.Bold else FontWeight.Normal)
-                }
-            }
+            Text("Ukuran · ${config.size} sp", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
             Slider(
-                value = selectedFontIndex.toFloat(),
-                onValueChange = { index -> onConfigChange(config.copy(size = fontSizes[index.roundToInt().coerceIn(fontSizes.indices)])) },
-                valueRange = 0f..fontSizes.lastIndex.toFloat(),
-                steps = fontSizes.size - 2,
+                value = config.size.toFloat(),
+                onValueChange = { onConfigChange(config.copy(size = it.roundToInt().coerceIn(10, 22))) },
+                valueRange = 10f..22f,
+                steps = 11,
                 colors = SliderDefaults.colors(thumbColor = AccentYellow, activeTrackColor = AccentYellow)
             )
             Text("Kecepatan", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
