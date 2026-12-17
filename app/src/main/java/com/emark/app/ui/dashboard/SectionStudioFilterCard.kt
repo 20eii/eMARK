@@ -27,11 +27,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.emark.app.CameraFilterConfig
+import com.emark.app.ExperimentalStudioFilterContent
 import com.emark.app.ui.theme.Neon
 import com.emark.app.ui.theme.NeonCard
 
 @Composable
-internal fun SectionStudioFilterCard(config: CameraFilterConfig, onOpen: () -> Unit) {
+internal fun SectionStudioFilterCard(config: CameraFilterConfig, onChange: (CameraFilterConfig) -> Unit) {
     NeonCard(glowColor = Neon.Pink, modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -121,14 +122,14 @@ internal fun SectionStudioFilterCard(config: CameraFilterConfig, onOpen: () -> U
                 FilterValueTile("SATURATION", config.saturation, Modifier.weight(1f))
             }
 
-            Button(
-                onClick = onOpen,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(9.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Neon.Pink.copy(alpha = 0.16f), contentColor = Neon.Pink)
-            ) {
-                Text("BUKA STUDIO FILTER", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp)
-            }
+            Text(
+                "STUDIO FILTER • KONTROL LANGSUNG",
+                color = Neon.Pink,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.7.sp
+            )
+            ExperimentalStudioFilterContent(config = config, onChange = onChange)
         }
     }
 }
