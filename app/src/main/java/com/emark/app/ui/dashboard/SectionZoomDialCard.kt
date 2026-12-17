@@ -3,6 +3,7 @@ package com.emark.app.ui.dashboard
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.emark.app.ui.theme.Neon
 import com.emark.app.ui.theme.NeonCard
+import java.util.Locale
 
 @Composable
 internal fun SectionZoomDialCard(
@@ -35,8 +37,15 @@ internal fun SectionZoomDialCard(
 ) {
     val safeMin = minZoom.coerceAtLeast(0.1f)
     val safeMax = maxZoom.coerceAtLeast(safeMin)
+    val safeZoom = zoom.coerceIn(safeMin, safeMax)
     val range = (safeMax - safeMin).coerceAtLeast(0f)
-    val progress = if (range > 0f) ((zoom - safeMin) / range).coerceIn(0f, 1f) else 0f
+    val progress = if (range > 0f) ((safeZoom - safeMin) / range).coerceIn(0f, 1f) else 0f
+    val step = (safeZoom * 0.1f).coerceAtLeast(0.1f)
+    val presets = listOf(safeMin, 1f, 2f, 5f, safeMax)
+        .filter { it in safeMin..safeMax }
+        .distinct()
+        .sorted()
+
     NeonCard(glowColor = Neon.Yellow, modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             SectionHeading("04", "ZOOM DIAL", Neon.Yellow, "RUNTIME")
@@ -59,24 +68,41 @@ internal fun SectionZoomDialCard(
                     }
                     Text("ZOOM AKTIF", color = Neon.TextMuted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("%.1fx".format(java.util.Locale.US, zoom), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Rentang perangkat", color = Neon.TextMuted, fontSize = 8.sp)
                     Text(
-                        "Rentang perangkat",
-                        color = Neon.TextMuted,
-                        fontSize = 8.sp
+                        "%.1f×".format(Locale.US, safeZoom),
+                        color = Color.White,
+                        fontSize = 27.sp,
+                        fontWeight = FontWeight.Black
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ZoomStepButton("−", enabled = safeZoom > safeMin) {
+                            onZoomChange((safeZoom - step).coerceAtLeast(safeMin))
+                        }
+                        ZoomStepButton("+", enabled = safeZoom < safeMax) {
+                            onZoomChange((safeZoom + step).coerceAtMost(safeMax))
+                        }
+                    }
                     Text(
-                        "%.1f×  —  %.1f×".format(java.util.Locale.US, safeMin, safeMax),
+                        "%.1f× — %.1f×".format(Locale.US, safeMin, safeMax),
                         color = Neon.Yellow,
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
             if (range > 0.001f) {
                 Slider(
-                    value = zoom.coerceIn(safeMin, safeMax),
+                    value = safeZoom,
                     onValueChange = onZoomChange,
                     valueRange = safeMin..safeMax,
                     modifier = Modifier.fillMaxWidth()
@@ -84,6 +110,49 @@ internal fun SectionZoomDialCard(
             } else {
                 Text("Rentang zoom perangkat tidak tersedia", color = Neon.TextMuted, fontSize = 9.sp)
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                presets.forEach { preset ->
+                    val selected = kotlin.math.abs(safeZoom - preset) < 0.05f
+                    Text(
+                        text = "%.1f×".format(Locale.US, preset),
+                        modifier = Modifier.weight(1f)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if (selected) Neon.Yellow.copy(alpha = 0.18f) else Neon.CardBg2)
+                            .border(
+                                1.dp,
+                                if (selected) Neon.Yellow else Color.White.copy(alpha = 0.10f),
+                                RoundedCornerShape(7.dp)
+                            )
+                            .clickable { onZoomChange(preset) }
+                            .padding(vertical = 7.dp),
+                        color = if (selected) Neon.Yellow else Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun ZoomStepButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+    Text(
+        text = label,
+        modifier = Modifier
+            .size(width = 38.dp, height = 28.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (enabled) Neon.Yellow.copy(alpha = 0.14f) else Neon.CardBg2)
+            .border(1.dp, Neon.Yellow.copy(alpha = if (enabled) 0.55f else 0.16f), RoundedCornerShape(7.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 3.dp),
+        color = if (enabled) Neon.Yellow else Neon.TextMuted,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Bold,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+    )
 }
