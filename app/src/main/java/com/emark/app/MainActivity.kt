@@ -5321,6 +5321,46 @@ private fun WatermarkTemplateEditorOverlay(
 }
 
 @Composable
+private fun EMarkVectorIcon(
+    kind: String,
+    color: Color,
+    size: Int,
+    fallback: @Composable () -> Unit
+) {
+    val drawableId = when (kind) {
+        "watermark", "logo" -> R.drawable.ic_emark_watermark
+        "time" -> R.drawable.ic_emark_time
+        "refresh", "location" -> R.drawable.ic_emark_refresh
+        "address" -> R.drawable.ic_emark_address
+        "coord" -> R.drawable.ic_emark_coordinate
+        "weather" -> R.drawable.ic_emark_weather
+        "altitude" -> R.drawable.ic_emark_altitude
+        "minimap" -> R.drawable.ic_emark_mini_map
+        "code" -> R.drawable.ic_emark_photo_code
+        "position" -> R.drawable.ic_emark_position
+        "size" -> R.drawable.ic_emark_size
+        "opacity" -> R.drawable.ic_emark_opacity
+        "image" -> R.drawable.ic_emark_replace_logo
+        "outline" -> R.drawable.ic_emark_border
+        "rounded" -> R.drawable.ic_emark_corner_radius
+        "remove-bg" -> R.drawable.ic_emark_remove_bg
+        "type", "text" -> R.drawable.ic_emark_text
+        "chevron-right" -> R.drawable.ic_emark_chevron_right
+        else -> 0
+    }
+    if (drawableId != 0) {
+        Image(
+            painter = painterResource(id = drawableId),
+            contentDescription = null,
+            modifier = Modifier.size(size.dp),
+            colorFilter = ColorFilter.tint(color)
+        )
+    } else {
+        fallback()
+    }
+}
+
+@Composable
 private fun TemplateToggleRow(
     checked: Boolean,
     label: String,
@@ -5359,7 +5399,9 @@ private fun TemplateToggleRow(
                 .background(Brush.linearGradient(listOf(Color(0xFFE4EEFF), Color(0xFFD4E3FA)))),
             contentAlignment = Alignment.Center
         ) {
-            Text(iconGlyph, color = Color(0xFF316CC4), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            EMarkVectorIcon(iconKind, Color(0xFF316CC4), 21) {
+                Text(iconGlyph, color = Color(0xFF316CC4), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            }
         }
         Spacer(modifier = Modifier.width(11.dp))
         Text(
@@ -5543,7 +5585,9 @@ private fun AddLogoOptionCard(
                 .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.07f)))),
             contentAlignment = Alignment.Center
         ) {
-            CanvasGlyph(kind = iconKind, color = Color.White.copy(alpha = 0.92f), size = 21)
+            EMarkVectorIcon(iconKind, Color.White.copy(alpha = 0.92f), 21) {
+                CanvasGlyph(kind = iconKind, color = Color.White.copy(alpha = 0.92f), size = 21)
+            }
         }
         Spacer(modifier = Modifier.width(11.dp))
         Text(
@@ -5553,7 +5597,9 @@ private fun AddLogoOptionCard(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f)
         )
-        CanvasGlyph(kind = "chevron-right", color = Color.White.copy(alpha = 0.72f), size = 20)
+        EMarkVectorIcon("chevron-right", Color.White.copy(alpha = 0.72f), 20) {
+            CanvasGlyph(kind = "chevron-right", color = Color.White.copy(alpha = 0.72f), size = 20)
+        }
     }
 }
 
@@ -6114,11 +6160,9 @@ private fun LogoToolAction(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        CanvasGlyph(
-            kind = iconKind,
-            color = if (active) BrandBlue else Color(0xFF374151),
-            size = 21
-        )
+        EMarkVectorIcon(iconKind, if (active) BrandBlue else Color(0xFF374151), 21) {
+            CanvasGlyph(kind = iconKind, color = if (active) BrandBlue else Color(0xFF374151), size = 21)
+        }
         Text(
             text = label,
             color = if (active) BrandBlue else Color(0xFF4B5563),
