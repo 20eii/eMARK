@@ -208,9 +208,8 @@ internal fun SectionStudioFilterCard(
                             modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Color.Black.copy(alpha = .35f)).padding(horizontal = 6.dp, vertical = 3.dp))
                     }
                     Text(
-                        if (overlayVisible) "OVERLAY ON" else "LIVE PREVIEW",
+                        "LIVE PREVIEW",
                         modifier = Modifier.align(Alignment.BottomEnd)
-                            .clickable(onClick = onCapture)
                             .background(Color.Black.copy(alpha = .55f), RoundedCornerShape(topStart = 6.dp))
                             .padding(horizontal = 6.dp, vertical = 4.dp),
                         color = Color.White.copy(alpha = .88f),
@@ -276,6 +275,32 @@ internal fun SectionStudioFilterCard(
             }
 
             Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color(0xFF080D1B))
+                        .border(1.dp, Color(0xFF26304A), RoundedCornerShape(9.dp))
+                        .padding(horizontal = 7.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StudioActionButton("▦", "Overlay", Neon.Cyan) {
+                        overlayVisible = !overlayVisible
+                    }
+                    StudioActionButton("◎", "Capture", Neon.Pink, onCapture)
+                    StudioActionButton("↶", "Reset", Neon.Cyan) {
+                        onChange(CameraFilterConfig())
+                        overlayVisible = false
+                    }
+                }
+                Spacer(Modifier.width(110.dp))
+            }
+
+            Row(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp))
                     .background(Color(0xFF080D1B))
@@ -287,8 +312,6 @@ internal fun SectionStudioFilterCard(
                 Text("ADJUST", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Box(Modifier.padding(start = 8.dp).width(20.dp).height(2.dp).background(Neon.Pink))
                 Spacer(Modifier.weight(1f))
-                Text("XML ⌄", color = Neon.Pink, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable(onClick = onImportXml).padding(horizontal = 5.dp))
                 Image(painter = painterResource(R.drawable.ic_studio_adjust), contentDescription = "Pengaturan slider",
                     modifier = Modifier.size(17.dp), colorFilter = ColorFilter.tint(Neon.Pink))
             }
