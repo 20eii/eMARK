@@ -319,6 +319,7 @@ internal fun SectionStudioFilterCard(
                 }
             }
 
+            if (hasImportedXml) {
             Row(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp))
@@ -382,6 +383,7 @@ internal fun SectionStudioFilterCard(
                     StudioAdjustmentRow("BLUE → R", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
                     StudioAdjustmentRow("BLUE → G", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
                     StudioAdjustmentRow("BLUE → B", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
+                }
                 }
             }
         }
