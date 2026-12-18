@@ -78,6 +78,7 @@ internal fun SectionStudioFilterCard(
     onChange: (CameraFilterConfig) -> Unit,
     onCapture: () -> Unit,
     onImportXml: () -> Unit,
+    onExtractPreset: () -> Boolean,
     onSavePreset: () -> Unit,
     onDeletePreset: () -> Unit,
     onDeleteImportedXml: () -> Unit,
@@ -238,7 +239,11 @@ internal fun SectionStudioFilterCard(
                             DropdownMenu(expanded = presetMenuExpanded, onDismissRequest = { presetMenuExpanded = false }) {
                                 DropdownMenuItem(text = { Text("Ekstrak preset dari XML") }, onClick = {
                                     presetMenuExpanded = false
-                                    menuMessage = "XML impor belum menyediakan struktur preset bernama yang dapat diekstrak. Tidak ada preset yang dibuat."
+                                    menuMessage = if (onExtractPreset()) {
+                                        "Satu preset berhasil diekstrak dari parameter XML yang dikenali dan disimpan secara lokal."
+                                    } else {
+                                        "Tidak ada parameter XML yang dikenali. Tidak ada preset yang dibuat."
+                                    }
                                 })
                                 DropdownMenuItem(text = { Text("Simpan preset aktif") }, onClick = {
                                     presetMenuExpanded = false
