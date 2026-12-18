@@ -78,7 +78,8 @@ internal fun SectionStudioFilterCard(
     livePreview: Bitmap?,
     presetPreviews: Map<String, Bitmap>,
     onChange: (CameraFilterConfig) -> Unit,
-    onCapture: () -> Unit
+    onCapture: () -> Unit,
+    onImportXml: () -> Unit
 ) {
     val selectedPreset = studioPresets.firstOrNull {
         it.key == config.preset &&
@@ -93,34 +94,33 @@ internal fun SectionStudioFilterCard(
     val scope = rememberCoroutineScope()
     val hasLivePreview = livePreview != null && !livePreview.isRecycled
     var overlayVisible by remember { mutableStateOf(false) }
-    var advancedAdjustmentsVisible by remember { mutableStateOf(false) }
+    var advancedAdjustmentsVisible by remember { mutableStateOf(true) }
 
-    NeonCard(glowColor = Neon.Pink, modifier = Modifier.fillMaxWidth(), contentPadding = 10.dp) {
+    NeonCard(glowColor = Neon.Pink, modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 1.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
+                Box(
+                    Modifier.size(25.dp).clip(RoundedCornerShape(5.dp))
+                        .background(Color(0xFF100B1B))
+                        .border(1.dp, Neon.Pink.copy(alpha = .8f), RoundedCornerShape(5.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("01", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                Text("STUDIO FILTER", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                Text("LIVE", color = Neon.Pink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                 Box(Modifier.size(7.dp).clip(CircleShape).background(Neon.Pink))
-                Text("01", color = Neon.Pink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                Text("STUDIO FILTER", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    if (hasLivePreview) "LIVE" else "WAIT",
-                    modifier = Modifier.clip(RoundedCornerShape(3.dp))
-                        .background((if (hasLivePreview) Neon.Green else Neon.Yellow).copy(alpha = 0.16f))
-                        .border(1.dp, (if (hasLivePreview) Neon.Green else Neon.Yellow).copy(alpha = 0.65f), RoundedCornerShape(3.dp))
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                    color = if (hasLivePreview) Neon.Green else Neon.Yellow,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold
-                )
                 Spacer(Modifier.weight(1f))
-                Image(
-                    painter = painterResource(R.drawable.ic_studio_capture),
-                    contentDescription = "Kamera",
-                    modifier = Modifier.size(17.dp),
-                    colorFilter = ColorFilter.tint(Color(0xFFCBD5E1))
+                Text(
+                    "☷  XML",
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onImportXml)
+                        .padding(horizontal = 7.dp, vertical = 6.dp),
+                    color = Neon.Pink, fontSize = 11.sp, fontWeight = FontWeight.Bold
                 )
             }
 
@@ -131,7 +131,7 @@ internal fun SectionStudioFilterCard(
                 verticalAlignment = Alignment.Top
             ) {
                 Box(
-                    modifier = Modifier.weight(1f).height(178.dp)
+                    modifier = Modifier.weight(1f).height(407.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .background(Brush.verticalGradient(listOf(Color(0xFF18253B), Color(0xFF101827), Color(0xFF090F1C))))
                         .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(11.dp))
@@ -221,7 +221,7 @@ internal fun SectionStudioFilterCard(
                 }
 
                 Column(
-                    modifier = Modifier.width(74.dp),
+                    modifier = Modifier.width(110.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     studioPresets.forEach { preset ->
@@ -250,7 +250,7 @@ internal fun SectionStudioFilterCard(
                                 .padding(1.dp)
                         ) {
                             Box(
-                                Modifier.fillMaxWidth().height(26.dp)
+                                Modifier.fillMaxWidth().height(56.dp)
                                     .clip(RoundedCornerShape(5.dp))
                                     .background(Brush.horizontalGradient(preset.colors))
                             ) {
@@ -267,7 +267,7 @@ internal fun SectionStudioFilterCard(
                                 preset.title,
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp),
                                 color = if (selected) Neon.Cyan else Color.White.copy(alpha = 0.8f),
-                                fontSize = 7.sp,
+                                fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
@@ -276,24 +276,35 @@ internal fun SectionStudioFilterCard(
                 }
             }
 
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp))
+                    .background(Color(0xFF080D1B))
+                    .border(1.dp, Color(0xFF26304A), RoundedCornerShape(11.dp))
+                    .clickable { advancedAdjustmentsVisible = !advancedAdjustmentsVisible }
+                    .padding(horizontal = 11.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("ADJUST", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Box(Modifier.padding(start = 8.dp).width(20.dp).height(2.dp).background(Neon.Pink))
+                Spacer(Modifier.weight(1f))
+                Text("XML ⌄", color = Neon.Pink, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable(onClick = onImportXml).padding(horizontal = 5.dp))
+                Image(painter = painterResource(R.drawable.ic_studio_adjust), contentDescription = "Pengaturan slider",
+                    modifier = Modifier.size(17.dp), colorFilter = ColorFilter.tint(Neon.Pink))
+            }
             if (advancedAdjustmentsVisible) {
-                // Nested scroll: adjustment panel consumes vertical gestures first;
-                // remaining scroll is naturally handed to the dashboard parent.
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(210.dp)
+                    modifier = Modifier.fillMaxWidth()
+                        .height(155.dp)
+                        .clip(RoundedCornerShape(bottomStart = 11.dp, bottomEnd = 11.dp))
+                        .background(Color(0xFF080D1B))
+                        .border(1.dp, Color(0xFF26304A), RoundedCornerShape(bottomStart = 11.dp, bottomEnd = 11.dp))
                         .bringIntoViewRequester(adjustmentRequester)
-                        .verticalScroll(adjustmentScrollState),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                        .verticalScroll(adjustmentScrollState)
+                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        "BASIC • 8 SLIDER",
-                        color = Neon.TextMuted,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = .6.sp
-                    )
                     StudioAdjustmentRow("FILTER", config.intensity, 0f..1f) { onChange(config.copy(intensity = it)) }
                     StudioAdjustmentRow("WARMTH", config.warmth, -0.3f..0.3f) { onChange(config.copy(warmth = it)) }
                     StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
@@ -302,14 +313,7 @@ internal fun SectionStudioFilterCard(
                     StudioAdjustmentRow("RED GAIN", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
                     StudioAdjustmentRow("GREEN GAIN", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
                     StudioAdjustmentRow("BLUE GAIN", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
-
-                    Text(
-                        "COLOR TRANSFORM 3×3 • 9 SLIDER",
-                        color = Neon.TextMuted,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = .6.sp
-                    )
+                    Text("COLOR TRANSFORM 3×3", color = Neon.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     StudioAdjustmentRow("RED → R", config.colorRr, -2f..2f) { onChange(config.copy(colorRr = it)) }
                     StudioAdjustmentRow("RED → G", config.colorRg, -2f..2f) { onChange(config.copy(colorRg = it)) }
                     StudioAdjustmentRow("RED → B", config.colorRb, -2f..2f) { onChange(config.copy(colorRb = it)) }
@@ -319,41 +323,6 @@ internal fun SectionStudioFilterCard(
                     StudioAdjustmentRow("BLUE → R", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
                     StudioAdjustmentRow("BLUE → G", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
                     StudioAdjustmentRow("BLUE → B", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
-
-                    Text(
-                        "17 / 17 SLIDER",
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                        color = Neon.TextMuted,
-                        fontSize = 8.sp,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                StudioActionButton(
-                    if (advancedAdjustmentsVisible) "CLOSE" else "ADJUST",
-                    R.drawable.ic_studio_adjust,
-                    Modifier.weight(1f)
-                ) {
-                    advancedAdjustmentsVisible = !advancedAdjustmentsVisible
-                    if (advancedAdjustmentsVisible) {
-                        scope.launch { adjustmentRequester.bringIntoView() }
-                    }
-                }
-                StudioActionButton("PRESET", R.drawable.ic_studio_preset, Modifier.weight(1f)) {
-                    scope.launch { previewRequester.bringIntoView() }
-                }
-                StudioActionButton("OVERLAY", R.drawable.ic_studio_overlay, Modifier.weight(1f)) {
-                    overlayVisible = !overlayVisible
-                }
-                StudioActionButton("CAPTURE", R.drawable.ic_studio_capture, Modifier.weight(1f), onClick = onCapture)
-                StudioActionButton("RESET", R.drawable.ic_studio_reset, Modifier.weight(1f)) {
-                    onChange(CameraFilterConfig())
                 }
             }
         }
