@@ -5377,6 +5377,66 @@ private fun WatermarkStampOverlay(
     }
 }
 
+
+@Composable
+private fun TemplateReferenceCard(
+    title: String,
+    iconKind: String,
+    iconColor: Color,
+    iconBackground: Color,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+) {
+    Column(
+        modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFFFFFCF6))
+            .border(1.dp, Color(0xFFECE3D6), RoundedCornerShape(20.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(iconBackground), contentAlignment = Alignment.Center) {
+                EMarkVectorIcon(iconKind, iconColor, 19) {}
+            }
+            Text(title, Modifier.weight(1f), color = Color(0xFF172D4A), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            EMarkVectorIcon("more", Color(0xFF172D4A), 18) {}
+        }
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFEDE5D9)))
+        content()
+    }
+}
+
+@Composable
+private fun TemplateReferenceValue(
+    label: String,
+    value: String,
+    onClick: () -> Unit = {},
+    enabled: Boolean? = null,
+    onEnabledChange: ((Boolean) -> Unit)? = null,
+    onCopy: (() -> Unit)? = null
+) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label.uppercase(Locale.ROOT), color = Color(0xFF8B8175), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .3.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(value, Modifier.weight(1f), color = Color(0xFF172D4A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (onCopy != null) {
+                Box(Modifier.clip(RoundedCornerShape(7.dp)).clickable { onCopy() }.padding(4.dp)) {
+                    EMarkVectorIcon("copy", Color(0xFF263B5B), 15) {}
+                }
+            }
+            if (enabled != null && onEnabledChange != null) {
+                Switch(checked = enabled, onCheckedChange = onEnabledChange, modifier = Modifier.scale(.62f))
+            }
+        }
+    }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF0EBE3)))
+}
+
 @Composable
 private fun WatermarkTemplateEditorOverlay(
     previewView: PreviewView,
@@ -5416,29 +5476,38 @@ private fun WatermarkTemplateEditorOverlay(
         .border(1.dp, Color(0xFFF0E9DE), RoundedCornerShape(16.dp))
         .padding(11.dp)
 
-    // Root sengaja transparan: preview kamera utama tetap terlihat melalui area tengah.
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Row(
-            Modifier.fillMaxWidth()
-                .background(Color(0xFFFFF8E7))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    // Layout direkonstruksi mengikuti screenshot referensi: preview lebar,
+    // dua kolom kartu, dan tombol aksi merah di footer.
+    Column(
+        Modifier.fillMaxSize()
+            .background(Color(0xFFFFF8EE))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        Box(
+            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                "EDIT TEMPLATE",
-                Modifier.clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFFFF3D6))
-                    .border(1.dp, Color(0xFFF0D9A8), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                color = Color(0xFF493019), fontWeight = FontWeight.Bold, fontSize = 16.sp
-            )
+            Row(
+                Modifier.clip(RoundedCornerShape(17.dp))
+                    .background(Color(0xFFFFFCF5))
+                    .border(1.dp, Color(0xFFE9DCC8), RoundedCornerShape(17.dp))
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                EMarkVectorIcon("edit", Color(0xFF182D4A), 21) {}
+                Text("EDIT TEMPLATE", color = Color(0xFF182D4A), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .4.sp)
+            }
         }
-        // Area preview transparan; PreviewView utama sudah memakai FILL_CENTER saat dibuat.
+
+        // Transparan agar live PreviewView kamera di layar utama tetap terlihat.
         Box(
             Modifier.fillMaxWidth()
-                .height(280.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .padding(horizontal = 14.dp)
+                .height(238.dp)
+                .clip(RoundedCornerShape(23.dp))
+                .border(2.dp, Color(0xFFE7DDCF), RoundedCornerShape(23.dp))
         ) {
             if (config.enabled) {
                 WatermarkCameraPreview(
@@ -5449,261 +5518,109 @@ private fun WatermarkTemplateEditorOverlay(
                     modifier = Modifier.fillMaxSize().zIndex(1f)
                 )
             }
-            Text(
-                "LIVE",
-                Modifier.align(Alignment.TopStart).padding(10.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color.Black.copy(alpha = 0.6f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold
-            )
+            Row(
+                Modifier.align(Alignment.TopStart).padding(12.dp)
+                    .clip(CircleShape).background(Color(0xFFE52E32))
+                    .padding(horizontal = 13.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Box(Modifier.size(8.dp).background(Color.White, CircleShape))
+                Text("LIVE", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(12.dp)
+                    .size(42.dp).clip(CircleShape).background(Color(0xFFFDFBF6)),
+                contentAlignment = Alignment.Center
+            ) { EMarkVectorIcon("focus", Color(0xFF182D4A), 21) {} }
         }
+
         Column(
             Modifier.weight(1f).fillMaxWidth()
-                .background(Color(0xFFFFF8E7))
                 .verticalScroll(rememberScrollState())
-                .padding(12.dp),
+                .padding(horizontal = 12.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top) {
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.fillMaxWidth().then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("watermark",Color(0xFF2468B7),22) {} }
-                        Text("IDENTITAS",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
-                    }
-                    TemplateIdentityRow(
-                        label = "Logo",
-                        sub = if (processedLogo == null) "Tambah Logo" else "Ubah Logo",
-                        iconKind = "logo",
-                        checked = config.logoEnabled,
-                        onChecked = { v -> if (v && processedLogo == null) onOpenAddLogo() else onUpdateConfig { it.copy(logoEnabled = v, enabled = true) } },
-                        onSubClick = { if (processedLogo == null) onOpenAddLogo() else onOpenLogoStudio() },
-                        trailingContent = {
-                            if (processedLogo != null) Image(
-                                processedLogo.asImageBitmap(), "Logo eMARK",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(28.dp).clickable { onOpenLogoStudio() }
-                            )
-                        }
-                    )
-                    TemplateIdentityRow(
-                        label = "Perusahaan", sub = "Ubah Perusahaan", iconKind = "company",
-                        checked = config.companyEnabled,
-                        onChecked = { v -> onUpdateConfig { it.copy(companyEnabled = v, enabled = true) } },
-                        onSubClick = { editingFieldKey = "company"; editingFieldLabel = "Perusahaan"; editingFieldValue = config.companyText }
-                    )
-                    TemplateIdentityRow(
-                        label = "Nama", sub = "Ubah Nama", iconKind = "name",
-                        checked = config.nameEnabled,
-                        onChecked = { v -> onUpdateConfig { it.copy(nameEnabled = v, enabled = true) } },
-                        onSubClick = { editingFieldKey = "name"; editingFieldLabel = "Nama"; editingFieldValue = config.nameText }
-                    )
-                    TemplateIdentityRow(
-                        label = "Waktu", sub = "Ubah Waktu", iconKind = "time",
-                        checked = config.timeEnabled,
-                        onChecked = { v -> onUpdateConfig { it.copy(timeEnabled = v, enabled = true) } },
-                        onSubClick = { onUpdateConfig { it.copy(timeEnabled = !it.timeEnabled, enabled = true) } }
-                    )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                TemplateReferenceCard("IDENTITAS", "name", Color(0xFF263B5B), Color(0xFFFFE8D2), Modifier.weight(1f)) {
+                    TemplateReferenceValue("Nama", config.nameText.ifBlank { "Belum diatur" }, onClick = { editingFieldKey = "name"; editingFieldLabel = "Nama"; editingFieldValue = config.nameText })
+                    TemplateReferenceValue("Perusahaan", config.companyText.ifBlank { "Belum diatur" }, onClick = { editingFieldKey = "company"; editingFieldLabel = "Perusahaan"; editingFieldValue = config.companyText })
+                    TemplateReferenceValue("Waktu", dateLabel, enabled = config.timeEnabled, onEnabledChange = { v -> onUpdateConfig { it.copy(timeEnabled = v, enabled = true) } })
+                    TemplateReferenceValue("Logo", if (processedLogo == null) "Tambah logo" else "Logo tersedia", onClick = { if (processedLogo == null) onOpenAddLogo() else onOpenLogoStudio() }, enabled = config.logoEnabled, onEnabledChange = { v -> if (v && processedLogo == null) onOpenAddLogo() else onUpdateConfig { it.copy(logoEnabled = v, enabled = true) } })
                 }
-                    Column(Modifier.fillMaxWidth().then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFF0D3)),contentAlignment=Alignment.Center) { EMarkVectorIcon("address",Color(0xFFC88625),22) {} }
-                        Text("LOKASI & GPS",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
+
+                TemplateReferenceCard("CUACA & PETA", "weather", Color(0xFF2C75A9), Color(0xFFDCEBFA), Modifier.weight(1f)) {
+                    TemplateReferenceValue("Cuaca terkini", config.weatherText.ifBlank { "Data cuaca belum tersedia" }, onClick = { editingFieldKey = "weather"; editingFieldLabel = "Cuaca"; editingFieldValue = config.weatherText }, enabled = config.weatherEnabled, onEnabledChange = { v -> onUpdateConfig { it.copy(weatherEnabled = v, enabled = true) } })
+                    MiniMapStamp(
+                        style = config.miniMapStyle,
+                        showDirection = config.miniMapShowDirection,
+                        coordinates = config.coordText,
+                        modifier = Modifier.fillMaxWidth().height(126.dp)
+                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Peta mini", Modifier.weight(1f), color = Color(0xFF596273), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Switch(checked = config.miniMapEnabled, onCheckedChange = { v -> onUpdateConfig { it.copy(miniMapEnabled = v, enabled = true) }; if (v) onRefreshLocation() }, modifier = Modifier.scale(.72f))
                     }
-                    TemplateIdentityRow(
-                        label = "Alamat",
-                        sub = config.addressText.ifBlank { "Alamat belum tersedia" },
-                        iconKind = "address",
-                        checked = config.addressEnabled,
-                        onChecked = { v -> onUpdateConfig { it.copy(addressEnabled = v, enabled = true) } },
-                        onSubClick = { editingFieldKey = "address"; editingFieldLabel = "Alamat"; editingFieldValue = config.addressText }
-                    )
-                    TemplateIdentityRow(
-                        label = "Koordinat",
-                        sub = config.coordText.ifBlank { "Koordinat belum tersedia" },
-                        iconKind = "coord",
-                        checked = config.coordEnabled,
-                        onChecked = { v -> onUpdateConfig { it.copy(coordEnabled = v, enabled = true) } },
-                        onSubClick = { editingFieldKey = "coord"; editingFieldLabel = "Koordinat"; editingFieldValue = config.coordText },
-                        trailingContent = {
-                            Box(
-                                Modifier.clip(RoundedCornerShape(8.dp))
-                                    .clickable { if (config.coordText.isNotBlank()) copyText(config.coordText) }
-                                    .padding(5.dp)
-                            ) { EMarkVectorIcon("copy", Color(0xFF8B8175), 17) {} }
-                        }
-                    )
-                    TemplateIdentityRow(
-                        label = "Ketinggian",
-                        sub = config.altitudeText.ifBlank { "Ketinggian belum tersedia" },
-                        iconKind = "altitude",
-                        checked = config.altitudeEnabled,
-                        onChecked = { v -> onUpdateConfig { it.copy(altitudeEnabled = v, enabled = true) } },
-                        onSubClick = { editingFieldKey = "altitude"; editingFieldLabel = "Ketinggian"; editingFieldValue = config.altitudeText }
-                    )
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFFFFD66E)).clickable(enabled=!isFetchingLocation){onRefreshLocation()}.padding(vertical=12.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-                        EMarkVectorIcon("refresh",Color(0xFF493116),18) {}
-                        Text(if(isFetchingLocation)"Mengambil data GPS & cuaca…" else "Perbarui data GPS & cuaca",color=Color(0xFF493116),fontSize=13.sp,fontWeight=FontWeight.Bold)
+                    Text("ATUR PETA MINI", Modifier.align(Alignment.End).clip(RoundedCornerShape(9.dp)).background(Color(0xFFEAF1FA)).clickable { showMiniMapSettings = true }.padding(horizontal = 10.dp, vertical = 7.dp), color = Color(0xFF2468B7), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                TemplateReferenceCard("LOKASI & GPS", "address", Color(0xFF39835A), Color(0xFFE1F1E2), Modifier.weight(1f)) {
+                    TemplateReferenceValue("Alamat", config.addressText.ifBlank { "Alamat belum tersedia" }, onClick = { editingFieldKey = "address"; editingFieldLabel = "Alamat"; editingFieldValue = config.addressText }, enabled = config.addressEnabled, onEnabledChange = { v -> onUpdateConfig { it.copy(addressEnabled = v, enabled = true) } })
+                    TemplateReferenceValue("Koordinat", config.coordText.ifBlank { "Belum tersedia" }, onClick = { editingFieldKey = "coord"; editingFieldLabel = "Koordinat"; editingFieldValue = config.coordText }, enabled = config.coordEnabled, onEnabledChange = { v -> onUpdateConfig { it.copy(coordEnabled = v, enabled = true) } }, onCopy = { if (config.coordText.isNotBlank()) copyText(config.coordText) })
+                    TemplateReferenceValue("Ketinggian", config.altitudeText.ifBlank { "Belum tersedia" }, onClick = { editingFieldKey = "altitude"; editingFieldLabel = "Ketinggian"; editingFieldValue = config.altitudeText }, enabled = config.altitudeEnabled, onEnabledChange = { v -> onUpdateConfig { it.copy(altitudeEnabled = v, enabled = true) } })
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFF1E7)).clickable(enabled = !isFetchingLocation) { onRefreshLocation() }.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        EMarkVectorIcon("navigation", Color(0xFFD34B3E), 16) {}
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (isFetchingLocation) "Memperbarui GPS…" else "Buka / Perbarui Lokasi", color = Color(0xFFB83D35), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                }
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.fillMaxWidth().then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("weather",Color(0xFF2875B9),22) {} }
-                        Text("CUACA & PETA",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
-                    }
-                    TemplateIdentityRow(
-                        label = "Cuaca",
-                        sub = config.weatherText.ifBlank { "Data cuaca belum tersedia" },
-                        iconKind = "weather",
-                        checked = config.weatherEnabled,
-                        onChecked = { v -> onUpdateConfig { it.copy(weatherEnabled = v, enabled = true) } },
-                        onSubClick = { editingFieldKey = "weather"; editingFieldLabel = "Cuaca"; editingFieldValue = config.weatherText }
+
+                TemplateReferenceCard("KODE & WARNA", "code", Color(0xFF7651A1), Color(0xFFEDE3FA), Modifier.weight(1f)) {
+                    TemplateReferenceValue("Kode Foto", photoCode, onClick = { copyText(photoCode) }, enabled = config.photoCodeEnabled, onEnabledChange = { v ->
+                        if (v) onUpdateConfig { it.copy(photoCodeEnabled = true, enabled = true) }
+                        else { photoCodeTokenInput = ""; photoCodeTokenError = ""; showPhotoCodeTokenDialog = true }
+                    }, onCopy = { copyText(photoCode) })
+                    Text("Warna Tema", color = Color(0xFF77716A), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    val brandChoices = listOf(
+                        0xFFD7263DL to "Red",
+                        0xFFFF6A00L to "Orange",
+                        0xFF183153L to "Navy",
+                        0xFF7CA17CL to "Green",
+                        0xFFE8D9BFL to "Cream"
                     )
-                    Text(
-                        "Informasi cuaca dari lokasi terakhir • ketuk teks untuk edit",
-                        color = Color(0xFF8B8175), fontSize = 10.sp,
-                        modifier = Modifier.padding(start = 8.dp)
-                    )
-                    TemplateIdentityRow(
-                        label = "Peta Mini",
-                        sub = "Atur tampilan dan ukuran peta mini",
-                        iconKind = "minimap",
-                        checked = config.miniMapEnabled,
-                        onChecked = { v ->
-                            onUpdateConfig { it.copy(miniMapEnabled = v, enabled = true) }
-                            if (v) onRefreshLocation()
-                        },
-                        onSubClick = { showMiniMapSettings = true }
-                    )
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                        MiniMapStamp(
-                            style = config.miniMapStyle,
-                            showDirection = config.miniMapShowDirection,
-                            coordinates = config.coordText,
-                            modifier = Modifier.fillMaxWidth(config.miniMapSize.coerceIn(0.14f, 0.36f)).aspectRatio(1f)
-                        )
-                    }
-                    Text("ATUR PETA MINI",Modifier.align(Alignment.End).clip(RoundedCornerShape(9.dp)).background(Color(0xFFEAF1FA)).clickable{showMiniMapSettings=true}.padding(horizontal=11.dp,vertical=8.dp),color=Color(0xFF2468B7),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=.5.sp)
-                }
-                    Column(Modifier.fillMaxWidth().then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF2E8FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("code",Color(0xFF8754B5),22) {} }
-                        Text(
-                            "KODE & WARNA",
-                            modifier = Modifier.weight(1f),
-                            color = Color(0xFF452D19),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    TemplateIdentityRow(
-                        label = "Kode Foto",
-                        sub = photoCode,
-                        iconKind = "code",
-                        checked = config.photoCodeEnabled,
-                        onChecked = { enabled ->
-                            if (enabled) onUpdateConfig { it.copy(photoCodeEnabled = true, enabled = true) }
-                            else {
-                                photoCodeTokenInput = ""
-                                photoCodeTokenError = ""
-                                showPhotoCodeTokenDialog = true
-                            }
-                        },
-                        onSubClick = { copyText(photoCode) },
-                        trailingContent = {
-                            Box(
-                                Modifier.clip(RoundedCornerShape(8.dp))
-                                    .clickable { copyText(photoCode) }
-                                    .padding(5.dp)
-                            ) { EMarkVectorIcon("copy", Color(0xFF756657), 17) {} }
-                        }
-                    )
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFFFFF8E7))
-                            .border(1.dp, Color(0xFFF0D9A8), RoundedCornerShape(16.dp))
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(100.dp))
-                                .background(Color.White).padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            EMarkVectorIcon("effects", Color(0xFF493522), 18) {}
-                            Text("Warna Brand", color = Color(0xFF493522), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                .background(Color.White).padding(9.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(Modifier.size(37.dp).clip(CircleShape).background(Color(config.brandColorHex)).border(2.dp, Color.White, CircleShape))
-                            Text(
-                                String.format("#%06X", 0xFFFFFF and config.brandColorHex.toInt()),
-                                Modifier.weight(1f).padding(start = 9.dp),
-                                color = Color(0xFF493522), fontSize = 13.sp, fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                .background(Color.White).padding(horizontal = 8.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            listOf(0xFFF42A41L, 0xFFFF9800L, 0xFF1976D2L, 0xFF343A40L).forEach { c ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        brandChoices.forEach { (hex, label) ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Box(
-                                    Modifier.size(28.dp).clip(CircleShape).background(Color(c))
-                                        .border(if (config.brandColorHex == c) 2.dp else 0.dp, Color.White, CircleShape)
-                                        .clickable { onUpdateConfig { it.copy(brandColorHex = c, enabled = true) } }
+                                    Modifier.size(27.dp).clip(CircleShape).background(Color(hex))
+                                        .border(if (config.brandColorHex == hex) 2.dp else 1.dp, if (config.brandColorHex == hex) Color(0xFF263B5B) else Color(0xFFD9D0C4), CircleShape)
+                                        .clickable { onUpdateConfig { it.copy(brandColorHex = hex, enabled = true) } }
                                 )
+                                Text(label, color = Color(0xFF5D5960), fontSize = 8.sp, maxLines = 1)
                             }
-                            Box(
-                                Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFEDEAE4))
-                                    .clickable {
-                                        val c = if (config.brandColorHex == 0xFFF42A41L) 0xFFFF9800L
-                                        else if (config.brandColorHex == 0xFFFF9800L) 0xFF1976D2L
-                                        else if (config.brandColorHex == 0xFF1976D2L) 0xFF343A40L
-                                        else 0xFFF42A41L
-                                        onUpdateConfig { it.copy(brandColorHex = c, enabled = true) }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) { Text("+", color = Color(0xFF62594E), fontSize = 20.sp) }
                         }
                     }
-                }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xFFF3F0EA)).padding(horizontal = 9.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("#", color = Color(0xFF55515A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(String.format(Locale.US, "%06X", 0xFFFFFF and config.brandColorHex.toInt()), Modifier.weight(1f).padding(start = 5.dp), color = Color(0xFF55515A), fontSize = 11.sp)
+                        Text("✓ Tersimpan", color = Color(0xFF4C8C68), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
-        // Tombol aksi utama berada di footer; tampilannya mengikuti tombol merah Ambil Foto
-        // pada referensi, tetapi aksi tetap menyelesaikan editor template.
+
         Box(
-            Modifier.fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
-                .height(54.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFFF42A41))
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)
+                .height(58.dp).clip(RoundedCornerShape(20.dp))
+                .background(Color(0xFFE52E32))
                 .clickable { onUpdateConfig { it.copy(enabled = true) }; onClose() },
             contentAlignment = Alignment.Center
         ) {
-            Row(
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Image(painter = painterResource(id = R.drawable.ic_studio_capture), contentDescription = null, modifier = Modifier.size(20.dp), colorFilter = ColorFilter.tint(Color.White))
-                Spacer(Modifier.width(9.dp))
-                Text("Ambil Foto", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painter = painterResource(id = R.drawable.ic_studio_capture), contentDescription = null, modifier = Modifier.size(24.dp), colorFilter = ColorFilter.tint(Color.White))
+                Text("AMBIL FOTO", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .4.sp)
             }
         }
     }
