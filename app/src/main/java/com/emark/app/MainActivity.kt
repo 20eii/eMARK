@@ -5407,31 +5407,44 @@ private fun WatermarkTemplateEditorOverlay(
         .border(1.dp, Color(0xFFF0E9DE), RoundedCornerShape(16.dp))
         .padding(11.dp)
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF101010)).padding(start=10.dp,top=8.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Text("EDIT TEMPLATE", Modifier.clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFFFFF0D6)).border(1.dp,Color(0xFFF0DDBB),RoundedCornerShape(14.dp))
-                    .padding(horizontal=17.dp,vertical=10.dp), color=Color(0xFF493019),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
-            }
-            Text("Atur elemen watermark sesuai kebutuhan",color=Color(0xFF8B7358),fontSize=11.sp)
+    // Root sengaja transparan: preview kamera utama tetap terlihat melalui area tengah.
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Box(
+            Modifier.fillMaxWidth()
+                .background(Color(0xFFFFF8E7))
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Text(
+                "EDIT TEMPLATE",
+                Modifier.clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFFFF3D6))
+                    .border(1.dp, Color(0xFFF0D9A8), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                color = Color(0xFF493019), fontWeight = FontWeight.Bold, fontSize = 16.sp
+            )
         }
-        Column(Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement=Arrangement.spacedBy(10.dp), horizontalAlignment=Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth().weight(0.37f).fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .border(1.dp,Color(0xFFF0E6D7),RoundedCornerShape(24.dp)).padding(8.dp)
-                .clip(RoundedCornerShape(18.dp))) {
-                WatermarkStampOverlay(config=config,logoBitmap=processedLogo,currentTimeMillis=currentTimeMillis,photoCode=photoCode,
-                    modifier=Modifier.align(Alignment.BottomStart).padding(8.dp).fillMaxWidth(.92f))
-                Text("LIVE",Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha=.62f)).padding(horizontal=8.dp,vertical=5.dp),
-                    color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
-            }
-            Column(Modifier.weight(0.63f).fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF101010))
+        // Lubang transparan 280dp; bukan PreviewView kedua dan bukan LIVE palsu.
+        Box(
+            Modifier.fillMaxWidth()
+                .height(280.dp)
+                .clip(RoundedCornerShape(20.dp))
+        ) {
+            Text(
+                "LIVE",
+                Modifier.align(Alignment.TopStart).padding(10.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold
+            )
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth()
+                .background(Color(0xFFFFF8E7))
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 2.dp, vertical = 2.dp),
-                verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top) {
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.fillMaxWidth().then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
