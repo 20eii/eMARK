@@ -5452,13 +5452,39 @@ private fun WatermarkTemplateEditorOverlay(
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("watermark",Color(0xFF2468B7),22) {} }
                         Text("IDENTITAS",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
                     }
-                    TemplateToggleRow(config.logoEnabled,"Logo eMARK",processedLogo!=null,{v->if(v&&processedLogo==null)onOpenAddLogo()else onUpdateConfig{it.copy(logoEnabled=v,enabled=true)}},{if(processedLogo==null)onOpenAddLogo()else onOpenLogoStudio()},trailingContent={
-                        if(processedLogo==null) Text("Tambah",color=Color(0xFF2468B7),fontSize=12.sp,fontWeight=FontWeight.Bold,modifier=Modifier.clickable{onOpenAddLogo()}.padding(4.dp))
-                        else Image(processedLogo.asImageBitmap(),"Logo eMARK",contentScale=ContentScale.Fit,modifier=Modifier.size(27.dp).clickable{onOpenLogoStudio()})
-                    },iconKind="logo")
-                    TemplateToggleRow(config.companyEnabled,"Perusahaan",config.companyText.isNotBlank(),{v->onUpdateConfig{it.copy(companyEnabled=v,enabled=true)}},{editingFieldKey="company";editingFieldLabel="Perusahaan";editingFieldValue=config.companyText},iconKind="company")
-                    TemplateToggleRow(config.nameEnabled,"Nama",config.nameText.isNotBlank(),{v->onUpdateConfig{it.copy(nameEnabled=v,enabled=true)}},{editingFieldKey="name";editingFieldLabel="Nama";editingFieldValue=config.nameText},iconKind="name")
-                    TemplateToggleRow(config.timeEnabled,"Waktu\n$dateLabel",config.timeEnabled,{v->onUpdateConfig{it.copy(timeEnabled=v,enabled=true)}},{onUpdateConfig{it.copy(timeEnabled=!it.timeEnabled,enabled=true)}},iconKind="time")
+                    TemplateIdentityRow(
+                        label = "Logo",
+                        sub = if (processedLogo == null) "Tambah Logo" else "Ubah Logo",
+                        iconKind = "logo",
+                        checked = config.logoEnabled,
+                        onChecked = { v -> if (v && processedLogo == null) onOpenAddLogo() else onUpdateConfig { it.copy(logoEnabled = v, enabled = true) } },
+                        onSubClick = { if (processedLogo == null) onOpenAddLogo() else onOpenLogoStudio() },
+                        trailingContent = {
+                            if (processedLogo != null) Image(
+                                processedLogo.asImageBitmap(), "Logo eMARK",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(28.dp).clickable { onOpenLogoStudio() }
+                            )
+                        }
+                    )
+                    TemplateIdentityRow(
+                        label = "Perusahaan", sub = "Ubah Perusahaan", iconKind = "company",
+                        checked = config.companyEnabled,
+                        onChecked = { v -> onUpdateConfig { it.copy(companyEnabled = v, enabled = true) } },
+                        onSubClick = { editingFieldKey = "company"; editingFieldLabel = "Perusahaan"; editingFieldValue = config.companyText }
+                    )
+                    TemplateIdentityRow(
+                        label = "Nama", sub = "Ubah Nama", iconKind = "name",
+                        checked = config.nameEnabled,
+                        onChecked = { v -> onUpdateConfig { it.copy(nameEnabled = v, enabled = true) } },
+                        onSubClick = { editingFieldKey = "name"; editingFieldLabel = "Nama"; editingFieldValue = config.nameText }
+                    )
+                    TemplateIdentityRow(
+                        label = "Waktu", sub = "Ubah Waktu", iconKind = "time",
+                        checked = config.timeEnabled,
+                        onChecked = { v -> onUpdateConfig { it.copy(timeEnabled = v, enabled = true) } },
+                        onSubClick = { onUpdateConfig { it.copy(timeEnabled = !it.timeEnabled, enabled = true) } }
+                    )
                 }
                     Column(Modifier.fillMaxWidth().then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
@@ -5730,6 +5756,63 @@ private fun EMarkVectorIcon(
         )
     } else {
         fallback()
+    }
+}
+
+@Composable
+private fun TemplateIdentityRow(
+    label: String,
+    sub: String,
+    iconKind: String,
+    checked: Boolean,
+    onChecked: (Boolean) -> Unit,
+    onSubClick: () -> Unit,
+    trailingContent: (@Composable () -> Unit)? = null
+) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFFFFF8E7))
+            .border(1.dp, Color(0xFFF0D9A8), RoundedCornerShape(16.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(100.dp))
+                .background(Color.White)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            EMarkVectorIcon(iconKind, Color(0xFF493522), 18) {}
+            Text(label, color = Color(0xFF493522), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+            if (trailingContent != null) {
+                Spacer(Modifier.weight(1f))
+                trailingContent()
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                sub,
+                Modifier.weight(1f).clickable(onClick = onSubClick).padding(vertical = 6.dp),
+                fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                color = Color(0xFF8A7A5A), maxLines = 2, overflow = TextOverflow.Clip
+            )
+            Switch(
+                checked = checked,
+                onCheckedChange = onChecked,
+                modifier = Modifier.scale(0.8f),
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = Color(0xFF3979D5)
+                )
+            )
+        }
     }
 }
 
