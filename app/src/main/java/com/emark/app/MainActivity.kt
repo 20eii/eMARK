@@ -5352,7 +5352,7 @@ private fun WatermarkTemplateEditorOverlay(
             Text("Gaya peta",color=Color(0xFF493522),fontWeight=FontWeight.SemiBold)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("STANDARD" to "Terang","DARK" to "Gelap").forEach{(v,l)->Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if(config.miniMapStyle==v)Color(0xFF2474D2)else Color(0xFFF0ECE5)).clickable{onUpdateConfig{it.copy(miniMapStyle=v)}}.padding(10.dp),contentAlignment=Alignment.Center){Text(l,color=if(config.miniMapStyle==v)Color.White else Color(0xFF493522),fontSize=12.sp)}}}
             Text("Ukuran peta",color=Color(0xFF493522),fontSize=13.sp)
-            Slider(config.miniMapSize,{v->onUpdateConfig{it.copy(miniMapSize=v.coerceIn(.14f,.36f))}},valueRange=.14f.. .36f)
+            Slider(config.miniMapSize,{v->onUpdateConfig{it.copy(miniMapSize=v.coerceIn(.14f,.36f))}},valueRange=0.14f..0.36f)
             TextButton(onClick={showMiniMapSettings=false},modifier=Modifier.align(Alignment.End)){Text("Selesai",color=Color(0xFF2474D2))}
         }
     }
