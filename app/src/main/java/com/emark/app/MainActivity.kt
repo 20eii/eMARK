@@ -4415,7 +4415,7 @@ private fun CameraQuickSettingsCard(
                     lmcImportMetrics = null
                     lmcImportStatus = "Data import XML eMARK telah dihapus"
                 },
-                hasImportedXml = lmcImportMetrics != null
+                hasImportedXml = (lmcImportMetrics?.recognized ?: 0) > 0
             )
         } else if (showETag) {
             Column(
@@ -4670,7 +4670,7 @@ private fun CameraQuickSettingsCard(
                         removeStudioPreset("XML IMPORT")
                         lmcImportStatus = "Data import XML eMARK telah dihapus"
                     },
-                    hasImportedXml = lmcImportMetrics != null
+                    hasImportedXml = (lmcImportMetrics?.recognized ?: 0) > 0
                 )
             }
         }
