@@ -329,62 +329,36 @@ internal fun SectionStudioFilterCard(
                         .clip(RoundedCornerShape(bottomStart = 11.dp, bottomEnd = 11.dp))
                         .background(Color(0xFF080D1B))
                         .border(1.dp, Color(0xFF26304A), RoundedCornerShape(bottomStart = 11.dp, bottomEnd = 11.dp))
-                        .padding(horizontal = 9.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    // Tiga kontrol utama selalu langsung terlihat saat panel dibuka.
+                    StudioAdjustmentRow("FILTER", config.intensity, 0f..1f) { onChange(config.copy(intensity = it)) }
+                    StudioAdjustmentRow("WARMTH", config.warmth, -0.3f..0.3f) { onChange(config.copy(warmth = it)) }
+                    StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
+
+                    // Empat belas kontrol lanjutan berada di nested scroll.
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .height(190.dp)
+                            .verticalScroll(adjustmentScrollState),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("FILTER SLIDER", modifier = Modifier.width(88.dp), color = Color.White.copy(alpha = .9f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            selectedPreset?.title ?: "Vivid Night 02",
-                            modifier = Modifier.clip(RoundedCornerShape(5.dp))
-                                .background(Color(0xFF252039))
-                                .border(1.dp, Neon.Pink.copy(alpha = .65f), RoundedCornerShape(5.dp))
-                                .padding(horizontal = 7.dp, vertical = 4.dp),
-                            color = Color.White,
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                        Slider(
-                            value = config.contrast.coerceIn(0.7f, 1.4f),
-                            onValueChange = { onChange(config.copy(contrast = it)) },
-                            valueRange = 0.7f..1.4f,
-                            modifier = Modifier.weight(1f).height(28.dp),
-                            colors = SliderDefaults.colors(
-                                thumbColor = Neon.Pink,
-                                activeTrackColor = Neon.Pink,
-                                inactiveTrackColor = Color(0xFF53304D)
-                            )
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("FILTER INTENSITY", modifier = Modifier.width(104.dp), color = Color.White.copy(alpha = .9f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Slider(
-                            value = config.intensity.coerceIn(0f, 1f),
-                            onValueChange = { onChange(config.copy(intensity = it)) },
-                            valueRange = 0f..1f,
-                            modifier = Modifier.weight(1f).height(28.dp),
-                            colors = SliderDefaults.colors(
-                                thumbColor = Neon.Cyan,
-                                activeTrackColor = Neon.Cyan,
-                                inactiveTrackColor = Color.White.copy(alpha = .18f)
-                            )
-                        )
-                        Text(
-                            "${(config.intensity * 100).toInt()}%",
-                            color = Neon.Cyan,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.width(34.dp)
-                        )
+                        StudioAdjustmentRow("TINT", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
+                        StudioAdjustmentRow("SATURATION", config.saturation, 0f..1.8f) { onChange(config.copy(saturation = it)) }
+                        StudioAdjustmentRow("RED GAIN", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
+                        StudioAdjustmentRow("GREEN GAIN", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
+                        StudioAdjustmentRow("BLUE GAIN", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
+                        Text("COLOR TRANSFORM 3×3", color = Neon.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        StudioAdjustmentRow("RED → R", config.colorRr, -2f..2f) { onChange(config.copy(colorRr = it)) }
+                        StudioAdjustmentRow("RED → G", config.colorRg, -2f..2f) { onChange(config.copy(colorRg = it)) }
+                        StudioAdjustmentRow("RED → B", config.colorRb, -2f..2f) { onChange(config.copy(colorRb = it)) }
+                        StudioAdjustmentRow("GREEN → R", config.colorGr, -2f..2f) { onChange(config.copy(colorGr = it)) }
+                        StudioAdjustmentRow("GREEN → G", config.colorGg, -2f..2f) { onChange(config.copy(colorGg = it)) }
+                        StudioAdjustmentRow("GREEN → B", config.colorGb, -2f..2f) { onChange(config.copy(colorGb = it)) }
+                        StudioAdjustmentRow("BLUE → R", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
+                        StudioAdjustmentRow("BLUE → G", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
+                        StudioAdjustmentRow("BLUE → B", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
                     }
                 }
             }
