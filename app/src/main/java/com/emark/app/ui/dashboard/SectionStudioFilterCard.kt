@@ -22,6 +22,8 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -87,6 +89,7 @@ internal fun SectionStudioFilterCard(
     }
     val previewRequester = remember { BringIntoViewRequester() }
     val adjustmentRequester = remember { BringIntoViewRequester() }
+    val adjustmentScrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val hasLivePreview = livePreview != null && !livePreview.isRecycled
     var overlayVisible by remember { mutableStateOf(false) }
@@ -273,22 +276,40 @@ internal fun SectionStudioFilterCard(
                 }
             }
 
-            Column(
-                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(adjustmentRequester),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                // Tiga slider utama tetap tampil; seluruh kontrol tambahan langsung menyusul di bawahnya.
-                StudioAdjustmentRow("FILTER", config.intensity, 0f..1f) { onChange(config.copy(intensity = it)) }
-                StudioAdjustmentRow("WARMTH", config.warmth, -0.3f..0.3f) { onChange(config.copy(warmth = it)) }
-                StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
-
-                if (advancedAdjustmentsVisible) {
+            if (advancedAdjustmentsVisible) {
+                // Nested scroll: adjustment panel consumes vertical gestures first;
+                // remaining scroll is naturally handed to the dashboard parent.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(210.dp)
+                        .bringIntoViewRequester(adjustmentRequester)
+                        .verticalScroll(adjustmentScrollState),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        "BASIC • 8 SLIDER",
+                        color = Neon.TextMuted,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = .6.sp
+                    )
+                    StudioAdjustmentRow("FILTER", config.intensity, 0f..1f) { onChange(config.copy(intensity = it)) }
+                    StudioAdjustmentRow("WARMTH", config.warmth, -0.3f..0.3f) { onChange(config.copy(warmth = it)) }
+                    StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
                     StudioAdjustmentRow("TINT", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
                     StudioAdjustmentRow("SATURATION", config.saturation, 0f..1.8f) { onChange(config.copy(saturation = it)) }
                     StudioAdjustmentRow("RED GAIN", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
                     StudioAdjustmentRow("GREEN GAIN", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
                     StudioAdjustmentRow("BLUE GAIN", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
-                    Text("COLOR TRANSFORM 3×3", color = Neon.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+
+                    Text(
+                        "COLOR TRANSFORM 3×3 • 9 SLIDER",
+                        color = Neon.TextMuted,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = .6.sp
+                    )
                     StudioAdjustmentRow("RED → R", config.colorRr, -2f..2f) { onChange(config.copy(colorRr = it)) }
                     StudioAdjustmentRow("RED → G", config.colorRg, -2f..2f) { onChange(config.copy(colorRg = it)) }
                     StudioAdjustmentRow("RED → B", config.colorRb, -2f..2f) { onChange(config.copy(colorRb = it)) }
@@ -298,8 +319,15 @@ internal fun SectionStudioFilterCard(
                     StudioAdjustmentRow("BLUE → R", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
                     StudioAdjustmentRow("BLUE → G", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
                     StudioAdjustmentRow("BLUE → B", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
-                }
 
+                    Text(
+                        "17 / 17 SLIDER",
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        color = Neon.TextMuted,
+                        fontSize = 8.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
             }
 
             Row(
