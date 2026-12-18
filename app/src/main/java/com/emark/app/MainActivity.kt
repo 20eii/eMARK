@@ -4382,7 +4382,6 @@ private fun CameraQuickSettingsCard(
                             when {
                                 showLmcConfig -> showLmcConfig = false
                                 showETag -> showETag = false
-                                showExperimental -> showExperimental = false
                                 else -> onDismiss()
                             }
                         },
@@ -4394,7 +4393,6 @@ private fun CameraQuickSettingsCard(
                     text = when {
                         showLmcConfig -> "LMC config"
                         showETag -> "e-Tag"
-                        showExperimental -> "Experimental"
                         else -> "Pengaturan"
                     },
                     color = Color.White,
@@ -4459,35 +4457,6 @@ private fun CameraQuickSettingsCard(
             ) {
                 Text("e-Tag", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text("Coming soon...", color = Color.White.copy(alpha = 0.58f), fontSize = 12.sp)
-            }
-        } else if (showExperimental) {
-            Spacer(Modifier.height(18.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                listOf("e-Tag", "LMC").forEach { item ->
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.07f))
-                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                            .clickable {
-                                if (item == "e-Tag") showETag = true else showLmcConfig = true
-                            }
-                            .padding(vertical = 22.dp, horizontal = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        EMarkVectorIcon(
-                            if (item == "e-Tag") "experimental" else "experimental",
-                            Color.White,
-                            24
-                        ) { SettingsIcon(kind = "edit", size = 24) }
-                        Text(item, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
             }
         } else {
         Spacer(modifier = Modifier.height(16.dp))
@@ -4642,6 +4611,104 @@ private fun CameraQuickSettingsCard(
         }
         }
     }
+    }
+
+
+    if (showExperimental) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showExperimental = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .background(Color(0xFF07070B))
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("EXPERIMENTAL", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                        Text("FITUR UJI COBA eMARK", color = Color(0xFFFF6678), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    }
+                    TextButton(onClick = { showExperimental = false }) {
+                        Text("TUTUP", color = Color(0xFFFF5368), fontWeight = FontWeight.Bold)
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Color(0xFF090D16))
+                        .border(2.dp, Color(0xFFFF334F), RoundedCornerShape(28.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
+                                .background(Color(0x33FF334F))
+                                .border(1.dp, Color(0xFFFF5368), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            EMarkVectorIcon("experimental", Color(0xFFFF6678), 23) { SettingsIcon(kind = "edit", size = 23) }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("EXPERIMENTAL LAB", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Eksplorasi fitur dan konfigurasi uji", color = Color(0xFF9AA6BA), fontSize = 10.sp)
+                        }
+                        Text("BETA", Modifier.clip(RoundedCornerShape(50)).background(Color(0x33FF334F)).padding(horizontal = 9.dp, vertical = 5.dp),
+                            color = Color(0xFFFF6678), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    HorizontalDivider(color = Color(0xFF3A2029), thickness = 1.dp)
+                    if (showETag) {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                .background(Color(0xFF101521))
+                                .border(1.dp, Color(0x66FF5368), RoundedCornerShape(18.dp))
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("e-Tag", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("Coming soon...", color = Color(0xFFFF8492), fontSize = 12.sp)
+                        }
+                    } else {
+                        Text("PILIH MODUL", color = Color(0xFF9AA6BA), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf("e-Tag", "LMC").forEach { item ->
+                                Column(
+                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                                        .background(Color(0xFF101521))
+                                        .border(1.dp, Color(0x88FF5368), RoundedCornerShape(20.dp))
+                                        .clickable {
+                                            if (item == "e-Tag") {
+                                                showETag = true
+                                            } else {
+                                                showExperimental = false
+                                                showLmcConfig = true
+                                            }
+                                        }
+                                        .padding(vertical = 26.dp, horizontal = 12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    EMarkVectorIcon("experimental", Color(0xFFFF6678), 27) { SettingsIcon(kind = "edit", size = 27) }
+                                    Text(item, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (item == "LMC") "LMC config" else "Coming soon", color = Color(0xFF9AA6BA), fontSize = 9.sp)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("Fitur eksperimental dapat berubah selama pengembangan.", color = Color(0xFF7D899D), fontSize = 9.sp)
+                }
+            }
+        }
     }
 
     if (showLmcConfig) {
