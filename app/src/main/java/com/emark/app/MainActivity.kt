@@ -4590,7 +4590,33 @@ private fun CameraQuickSettingsCard(
                     maxZoom = maxZoom,
                     onZoomChange = onZoomChange,
                     onCameraFilterChange = onCameraFilterChange,
-                    onImportXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) }
+                    onImportXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) },
+                    onSavePreset = {
+                        val c = cameraFilter
+                        val saved = org.json.JSONObject()
+                            .put("preset", c.preset).put("intensity", c.intensity)
+                            .put("warmth", c.warmth).put("tint", c.tint)
+                            .put("contrast", c.contrast).put("saturation", c.saturation)
+                            .put("redGain", c.redGain).put("greenGain", c.greenGain).put("blueGain", c.blueGain)
+                            .put("colorRr", c.colorRr).put("colorRg", c.colorRg).put("colorRb", c.colorRb)
+                            .put("colorGr", c.colorGr).put("colorGg", c.colorGg).put("colorGb", c.colorGb)
+                            .put("colorBr", c.colorBr).put("colorBg", c.colorBg).put("colorBb", c.colorBb)
+                        context.getSharedPreferences("lmc_studio_presets", Context.MODE_PRIVATE)
+                            .edit().putString("saved_active_preset", saved.toString()).apply()
+                    },
+                    onDeletePreset = {
+                        context.getSharedPreferences("lmc_studio_presets", Context.MODE_PRIVATE)
+                            .edit().remove("saved_active_preset").apply()
+                    },
+                    onDeleteImportedXml = {
+                        val directory = File(context.filesDir, "emark_lmc_imports")
+                        directory.listFiles()?.forEach { file ->
+                            if (file.isFile && Regex("lmc_[0-9]+_[a-fA-F0-9]+\\\\.(xml|json)(\\\\.tmp)?").matches(file.name)) file.delete()
+                        }
+                        lmcImportMetrics = null
+                        lmcImportStatus = "Data import XML eMARK telah dihapus"
+                    },
+                    hasImportedXml = lmcImportMetrics != null
                 )
             }
         }
