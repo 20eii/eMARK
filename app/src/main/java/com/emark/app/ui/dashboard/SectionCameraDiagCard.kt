@@ -161,10 +161,11 @@ internal fun SectionCameraDiagCard(diagnostic: String, modifier: Modifier = Modi
             }
         }
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF202633)))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            PhoneMetric("▦", "GPU", gpuMode, Color(0xFF00DDF5))
             PhoneMetric("∿", "UI Frame", if (telemetry.frameMs > 0) "${telemetry.frameMs} ms" else "--", Color(0xFFFF245D))
-            PhoneMetric("▤", "CPU", telemetry.cpu?.let { "$it%" } ?: "--", Color(0xFF00DDF5))
-            PhoneMetric("▥", "RAM", telemetry.ramMb?.let { "$it MB" } ?: "--", Color(0xFF8B4DFF))
+            PhoneMetric("▤", "CPU", telemetry.cpu?.let { "${it}%" } ?: "--", Color(0xFF00DDF5))
+            PhoneMetric("▥", "RAM", telemetry.ramMb?.let { "${it} MB" } ?: "--", Color(0xFF8B4DFF))
             PhoneMetric("♨", "Temp", telemetry.temp, Color(0xFFFFC400))
         }
     }
