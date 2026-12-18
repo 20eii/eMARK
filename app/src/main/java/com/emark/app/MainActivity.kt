@@ -5433,14 +5433,6 @@ private fun WatermarkTemplateEditorOverlay(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 color = Color(0xFF493019), fontWeight = FontWeight.Bold, fontSize = 16.sp
             )
-            Box(
-                Modifier.clip(RoundedCornerShape(9.dp))
-                    .background(Color(0xFF2474D2))
-                    .clickable { onUpdateConfig { it.copy(enabled = true) }; onClose() }
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            ) {
-                Text("Selesai", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
         }
         // Area preview transparan; PreviewView utama sudah memakai FILL_CENTER saat dibuat.
         Box(
@@ -5692,6 +5684,26 @@ private fun WatermarkTemplateEditorOverlay(
                     }
                 }
                 }
+            }
+        }
+        // Tombol aksi utama berada di footer; tampilannya mengikuti tombol merah Ambil Foto
+        // pada referensi, tetapi aksi tetap menyelesaikan editor template.
+        Box(
+            Modifier.fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .height(54.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFFF42A41))
+                .clickable { onUpdateConfig { it.copy(enabled = true) }; onClose() },
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                EMarkVectorIcon("camera", Color.White, 20) {}
+                Spacer(Modifier.width(9.dp))
+                Text("Ambil Foto", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
     }
