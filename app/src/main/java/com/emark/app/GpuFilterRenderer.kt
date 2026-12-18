@@ -6,7 +6,7 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.ColorSpace
 import android.graphics.HardwareBufferRenderer
-import android.graphics.HardwareBuffer
+import android.hardware.HardwareBuffer
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RenderNode
