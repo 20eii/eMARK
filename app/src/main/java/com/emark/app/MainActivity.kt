@@ -5412,7 +5412,7 @@ private fun WatermarkTemplateEditorOverlay(
         }
         Column(Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement=Arrangement.spacedBy(10.dp), horizontalAlignment=Alignment.CenterHorizontally) {
-            Box(Modifier.weight(0.38f).fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            Box(Modifier.fillMaxWidth().height(421.dp).clip(RoundedCornerShape(24.dp))
                 .border(1.dp,Color(0xFFF0E6D7),RoundedCornerShape(24.dp)).padding(8.dp)
                 .clip(RoundedCornerShape(18.dp))) {
                 WatermarkStampOverlay(config=config,logoBitmap=processedLogo,currentTimeMillis=currentTimeMillis,photoCode=photoCode,
@@ -5420,7 +5420,7 @@ private fun WatermarkTemplateEditorOverlay(
                 Text("LIVE",Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha=.62f)).padding(horizontal=8.dp,vertical=5.dp),
                     color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
             }
-            Column(Modifier.weight(0.62f).fillMaxWidth()
+            Column(Modifier.weight(1f).fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color(0xFF101010))
                 .verticalScroll(rememberScrollState())
