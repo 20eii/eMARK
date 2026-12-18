@@ -5701,7 +5701,7 @@ private fun WatermarkTemplateEditorOverlay(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                EMarkVectorIcon("camera", Color.White, 20) {}
+                Image(painter = painterResource(id = R.drawable.ic_studio_capture), contentDescription = null, modifier = Modifier.size(20.dp), colorFilter = ColorFilter.tint(Color.White))
                 Spacer(Modifier.width(9.dp))
                 Text("Ambil Foto", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
             }
