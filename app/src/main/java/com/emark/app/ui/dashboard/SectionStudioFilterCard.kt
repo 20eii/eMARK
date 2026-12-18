@@ -137,8 +137,12 @@ internal fun SectionStudioFilterCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Top
             ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                 Box(
-                    modifier = Modifier.weight(1f).height(407.dp)
+                    modifier = Modifier.fillMaxWidth().height(407.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .background(Brush.verticalGradient(listOf(Color(0xFF18253B), Color(0xFF101827), Color(0xFF090F1C))))
                         .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(11.dp))
@@ -225,6 +229,33 @@ internal fun SectionStudioFilterCard(
                     )
                 }
 
+                Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color(0xFF080D1B))
+                        .border(1.dp, Color(0xFF26304A), RoundedCornerShape(9.dp))
+                        .padding(horizontal = 7.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StudioActionButton(R.drawable.ic_studio_overlay, "Overlay") {
+                        overlayVisible = !overlayVisible
+                    }
+                    StudioActionButton(R.drawable.ic_studio_capture, "Capture", onCapture)
+                    StudioActionButton(R.drawable.ic_studio_reset, "Reset") {
+                        onChange(CameraFilterConfig())
+                        overlayVisible = false
+                    }
+                }
+                Spacer(Modifier.width(110.dp))
+                }
+                }
+
                 Column(
                     modifier = Modifier.width(110.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -279,35 +310,7 @@ internal fun SectionStudioFilterCard(
                         }
                     }
                 }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xFF080D1B))
-                        .border(1.dp, Color(0xFF26304A), RoundedCornerShape(9.dp))
-                        .padding(horizontal = 7.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    StudioActionButton(R.drawable.ic_studio_overlay, "Overlay") {
-                        overlayVisible = !overlayVisible
-                    }
-                    StudioActionButton(R.drawable.ic_studio_capture, "Capture", onCapture)
-                    StudioActionButton(R.drawable.ic_studio_reset, "Reset") {
-                        onChange(CameraFilterConfig())
-                        overlayVisible = false
-                    }
-                }
-                Spacer(Modifier.width(110.dp))
-            }
-
-            Row(
+            }            Row(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp))
                     .background(Color(0xFF080D1B))
