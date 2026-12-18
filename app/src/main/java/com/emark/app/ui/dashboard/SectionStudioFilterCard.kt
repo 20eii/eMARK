@@ -228,6 +228,27 @@ internal fun SectionStudioFilterCard(
                         fontWeight = FontWeight.Bold
                     )
                 }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            StudioActionButton(R.drawable.ic_studio_overlay, "Overlay") {
+                                overlayVisible = !overlayVisible
+                            }
+                        }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            StudioActionButton(R.drawable.ic_studio_capture, "Capture", onCapture)
+                        }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            StudioActionButton(R.drawable.ic_studio_reset, "Reset") {
+                                onChange(CameraFilterConfig())
+                                overlayVisible = false
+                            }
+                        }
+                    }
+
 
                 }
 
@@ -344,10 +365,18 @@ private fun StudioActionButton(
     label: String,
     onClick: () -> Unit
 ) {
+    val isCapture = label == "Capture"
+    val outlineColor = when (label) {
+        "Overlay" -> Color.White.copy(alpha = 0.78f)
+        "Reset" -> Neon.Cyan
+        else -> Neon.Pink
+    }
     Row(
         modifier = Modifier.clip(RoundedCornerShape(7.dp))
+            .background(if (isCapture) Color(0xFFE51D4D) else Color.Transparent)
+            .border(1.dp, if (isCapture) Neon.Pink else outlineColor, RoundedCornerShape(7.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 5.dp, vertical = 3.dp),
+            .padding(horizontal = 7.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
