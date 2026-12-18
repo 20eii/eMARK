@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.emark.app.CameraFilterConfig
 import com.emark.app.R
+import com.emark.app.studioPreviewPresetConfigs
 import com.emark.app.ui.theme.Neon
 import com.emark.app.ui.theme.NeonCard
 import java.util.Locale
@@ -284,23 +285,51 @@ internal fun SectionStudioFilterCard(
                 ) {
                     studioPresetSlots.forEach { presetName ->
                         val savedConfig = savedPresets[presetName]
+                        val builtInConfig = when (presetName) {
+                            "ORIGINAL" -> CameraFilterConfig()
+                            else -> studioPreviewPresetConfigs.firstOrNull { it.first == presetName }?.second
+                        }
+                        val selectableConfig = savedConfig ?: builtInConfig
+                        val isSelected = selectableConfig != null && selectableConfig == config
+                        val isAvailable = selectableConfig != null
                         Column(
                             modifier = Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(Color(0xFF0A0F1F))
-                                .border(1.dp, if (savedConfig != null) Neon.Pink.copy(alpha = .75f) else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
-                                .clickable(enabled = savedConfig != null) { savedConfig?.let(onApplyPreset) }
+                                .border(
+                                    1.dp,
+                                    if (isSelected) Neon.Cyan else if (isAvailable) Neon.Pink.copy(alpha = .75f) else Color.White.copy(alpha = .10f),
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .clickable(enabled = isAvailable) {
+                                    selectableConfig?.let(onApplyPreset)
+                                }
                                 .padding(1.dp)
                         ) {
                             Box(
                                 Modifier.fillMaxWidth().height(48.dp)
                                     .clip(RoundedCornerShape(5.dp))
-                                    .background(if (savedConfig != null) Color(0xFF24142B) else Color(0xFF111827)),
+                                    .background(
+                                        when {
+                                            isSelected -> Color(0xFF12313A)
+                                            isAvailable -> Color(0xFF24142B)
+                                            else -> Color(0xFF111827)
+                                        }
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    if (savedConfig != null) "SAVED" else "EMPTY",
-                                    color = if (savedConfig != null) Neon.Pink else Color.White.copy(alpha = .28f),
+                                    when {
+                                        isSelected -> "ACTIVE"
+                                        savedConfig != null -> "SAVED"
+                                        builtInConfig != null -> "READY"
+                                        else -> "EMPTY"
+                                    },
+                                    color = when {
+                                        isSelected -> Neon.Cyan
+                                        isAvailable -> Neon.Pink
+                                        else -> Color.White.copy(alpha = .28f)
+                                    },
                                     fontSize = 7.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.sp
@@ -309,7 +338,7 @@ internal fun SectionStudioFilterCard(
                             Text(
                                 presetName,
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp),
-                                color = if (savedConfig != null) Color.White else Color.White.copy(alpha = 0.8f),
+                                color = if (isAvailable) Color.White else Color.White.copy(alpha = 0.45f),
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
