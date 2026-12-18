@@ -544,20 +544,22 @@ private fun StudioControlIcon(title: String, accent: Color) {
             }
             "FILTER INTENSITY" -> {
                 val path = Path().apply {
-                    moveTo(cx, top); cubicTo(cx - 2.dp.toPx(), 7.dp.toPx(), left, 10.dp.toPx(), left, cy)
+                    moveTo(cx, top)
+                    cubicTo(cx - 2.dp.toPx(), 7.dp.toPx(), left, 10.dp.toPx(), left, cy)
                     cubicTo(left, bottom, right, bottom, right, cy)
-                    cubicTo(right, 10.dp.toPx(), cx + 2.dp.toPx(), 7.dp.toPx(), cx, top); close()
+                    cubicTo(right, 10.dp.toPx(), cx + 2.dp.toPx(), 7.dp.toPx(), cx, top)
+                    close()
                 }
                 drawPath(path, accent, style = Stroke(stroke))
             }
             "WARMTH" -> {
                 drawCircle(accent, radius = 5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
                 for (i in 0 until 8) {
-                    val a = i * Math.PI / 4.0
-                    val x1 = cx + kotlin.math.cos(a).toFloat() * 7.dp.toPx()
-                    val y1 = cy + kotlin.math.sin(a).toFloat() * 7.dp.toPx()
-                    val x2 = cx + kotlin.math.cos(a).toFloat() * 9.dp.toPx()
-                    val y2 = cy + kotlin.math.sin(a).toFloat() * 9.dp.toPx()
+                    val angle = i * Math.PI / 4.0
+                    val x1 = cx + kotlin.math.cos(angle).toFloat() * 7.dp.toPx()
+                    val y1 = cy + kotlin.math.sin(angle).toFloat() * 7.dp.toPx()
+                    val x2 = cx + kotlin.math.cos(angle).toFloat() * 9.dp.toPx()
+                    val y2 = cy + kotlin.math.sin(angle).toFloat() * 9.dp.toPx()
                     drawLine(accent, androidx.compose.ui.geometry.Offset(x1, y1), androidx.compose.ui.geometry.Offset(x2, y2), stroke)
                 }
             }
@@ -568,26 +570,88 @@ private fun StudioControlIcon(title: String, accent: Color) {
             }
             "TINT" -> {
                 val path = Path().apply {
-                    moveTo(cx, top); cubicTo(left, 10.dp.toPx(), left, 13.dp.toPx(), cx, bottom)
-                    cubicTo(right, 13.dp.toPx(), right, 10.dp.toPx(), cx, top); close()
+                    moveTo(cx, top)
+                    cubicTo(left, 10.dp.toPx(), left, 13.dp.toPx(), cx, bottom)
+                    cubicTo(right, 13.dp.toPx(), right, 10.dp.toPx(), cx, top)
+                    close()
                 }
                 drawPath(path, accent, style = Stroke(stroke))
                 drawCircle(accent, radius = 2.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy + 3.dp.toPx()))
             }
             "RED GAIN", "GREEN GAIN", "BLUE GAIN" -> {
-                val bars = listOf(6.dp.toPx(), 11.dp.toPx(), 16.dp.toPx())
-                bars.forEachIndexed { i, x ->
-                    drawLine(accent, androidx.compose.ui.geometry.Offset(x, bottom), androidx.compose.ui.geometry.Offset(x, top + (2 - i) * 3.dp.toPx()), 2.2.dp.toPx(), cap = StrokeCap.Round)
+                val heights = listOf(5.dp.toPx(), 10.dp.toPx(), 15.dp.toPx())
+                listOf(6.dp.toPx(), 11.dp.toPx(), 16.dp.toPx()).forEachIndexed { index, x ->
+                    drawLine(accent, androidx.compose.ui.geometry.Offset(x, bottom),
+                        androidx.compose.ui.geometry.Offset(x, bottom - heights[index]), 2.2.dp.toPx(), cap = StrokeCap.Round)
                 }
             }
             else -> {
-                // 3x3 transform-matrix icon; highlight the exact source/output cell.
                 val parts = title.split(" → ")
                 val row = when (parts.firstOrNull()) { "RED" -> 0; "GREEN" -> 1; else -> 2 }
                 val col = when (parts.getOrNull(1)) { "R" -> 0; "G" -> 1; else -> 2 }
                 val cell = 4.dp.toPx()
+                val gap = 2.dp.toPx()
+                val startX = cx - (cell * 3f + gap * 2f) / 2f
+                val startY = cy - (cell * 3f + gap * 2f) / 2f
                 for (r in 0..2) for (column in 0..2) {
-                    val x = cx - @Composable
+                    val x = startX + column * (cell + gap)
+                    val y = startY + r * (cell + gap)
+                    drawRoundRect(
+                        color = if (r == row && column == col) accent else accent.copy(alpha = .28f),
+                        topLeft = androidx.compose.ui.geometry.Offset(x, y),
+                        size = androidx.compose.ui.geometry.Size(cell, cell),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx())
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioPrimaryAdjustmentCard(
+    title: String, valueLabel: String, value: Float,
+    range: ClosedFloatingPointRange<Float>, accent: Color,
+    onValueChange: (Float) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFF171B26).copy(alpha = .9f))
+            .border(1.dp, accent.copy(alpha = .22f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        StudioControlIcon(title = title, accent = accent)
+        Text(title, modifier = Modifier.width(90.dp), color = Color.White.copy(alpha = .88f),
+            fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        StudioAdjustmentSlider(value, range, accent, Modifier.weight(1f), onValueChange)
+        Text(valueLabel, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun StudioAdjustmentSlider(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    accent: Color,
+    modifier: Modifier,
+    onValueChange: (Float) -> Unit
+) {
+    Slider(
+        value = value.coerceIn(range.start, range.endInclusive),
+        onValueChange = onValueChange,
+        valueRange = range,
+        modifier = modifier.height(28.dp),
+        colors = SliderDefaults.colors(
+            thumbColor = accent,
+            activeTrackColor = accent,
+            inactiveTrackColor = Color.White.copy(alpha = .18f)
+        )
+    )
+}
+
+@Composable
 private fun StudioAdjustmentRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit) {
     val accent = when (label) {
         "CONTRAST" -> Color(0xFFB38CFF)
@@ -614,52 +678,6 @@ private fun StudioAdjustmentRow(label: String, value: Float, range: ClosedFloati
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         StudioControlIcon(title = label, accent = accent)
-        Text(label, modifier = Modifier.width(62.dp), color = Color.White.copy(alpha = .88f), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-        StudioAdjustmentSlider(value, range, accent, Modifier.weight(1f), onValueChange)
-        Text(String.format(Locale.US, "%.2f", value), color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-    }
-}nValueChange: (Float) -> Unit
-) {
-    Slider(
-        value = value.coerceIn(range.start, range.endInclusive),
-        onValueChange = onValueChange,
-        valueRange = range,
-        modifier = modifier.height(28.dp),
-        colors = SliderDefaults.colors(
-            thumbColor = accent,
-            activeTrackColor = accent,
-            inactiveTrackColor = Color.White.copy(alpha = .18f)
-        )
-    )
-}
-
-@Composable
-private fun StudioAdjustmentRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit) {
-    val (glyph, accent) = when (label) {
-        "CONTRAST" -> "◐" to Color(0xFFB38CFF)
-        "TINT" -> "◉" to Color(0xFFFF72B6)
-        "RED GAIN" -> "R" to Color(0xFFFF6262)
-        "GREEN GAIN" -> "G" to Color(0xFF5EDB91)
-        "BLUE GAIN" -> "B" to Color(0xFF62A8FF)
-        "RED → R" -> "Rr" to Color(0xFFFF7777)
-        "RED → G" -> "Rg" to Color(0xFFFFA45E)
-        "RED → B" -> "Rb" to Color(0xFFFFD166)
-        "GREEN → R" -> "Gr" to Color(0xFF9BD66A)
-        "GREEN → G" -> "Gg" to Color(0xFF53D6A0)
-        "GREEN → B" -> "Gb" to Color(0xFF55C7D9)
-        "BLUE → R" -> "Br" to Color(0xFF6CA6FF)
-        "BLUE → G" -> "Bg" to Color(0xFF7D8CFF)
-        else -> "Bb" to Color(0xFFB18CFF)
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF171B26).copy(alpha = .9f))
-            .border(1.dp, accent.copy(alpha = .22f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(glyph, modifier = Modifier.width(16.dp), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Text(label, modifier = Modifier.width(62.dp), color = Color.White.copy(alpha = .88f), fontSize = 8.sp, fontWeight = FontWeight.Bold)
         StudioAdjustmentSlider(value, range, accent, Modifier.weight(1f), onValueChange)
         Text(String.format(Locale.US, "%.2f", value), color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
