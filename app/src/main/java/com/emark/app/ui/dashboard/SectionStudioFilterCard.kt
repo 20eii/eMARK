@@ -305,6 +305,7 @@ internal fun SectionStudioFilterCard(
                                 }
                                 .padding(1.dp)
                         ) {
+                            val previewBitmap = presetPreviews[presetName]
                             Box(
                                 Modifier.fillMaxWidth().height(34.dp)
                                     .clip(RoundedCornerShape(5.dp))
@@ -317,7 +318,21 @@ internal fun SectionStudioFilterCard(
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-
+                                if (previewBitmap != null && !previewBitmap.isRecycled) {
+                                    Image(
+                                        bitmap = previewBitmap.asImageBitmap(),
+                                        contentDescription = "$presetName GPU filter preview",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                    )
+                                } else if (!isAvailable) {
+                                    Text(
+                                        "EMPTY",
+                                        color = Color.White.copy(alpha = 0.35f),
+                                        fontSize = 7.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                             Text(
                                 presetName,
