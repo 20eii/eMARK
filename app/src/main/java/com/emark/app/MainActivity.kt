@@ -1814,7 +1814,8 @@ private fun CameraFoundationScreen() {
             requestPhotoCapture()
             return
         }
-        cancelPhotoCountdown()
+        countdownIsActive = false
+        countdownRemaining = 0
         selectedMode = "PHOTO"
         showIslandNotice("Beralih ke PHOTO…")
         coroutineScope.launch {
@@ -3209,7 +3210,7 @@ private fun CameraFoundationScreen() {
                         onZoomChange = { value ->
                             zoomRatioStateHolder.floatValue = value.coerceIn(minZoom, maxZoom)
                         },
-                        onCapturePhoto = { requestPhotoCapture() },
+                        onCapturePhoto = { requestStudioPhotoCapture() },
                         resolution = photoResolution,
                         availableResolutions = availablePhotoResolutions,
                         onResolutionChange = { selected ->
@@ -4417,7 +4418,7 @@ private fun CameraQuickSettingsCard(
                 cameraFilter = cameraFilter,
                 livePreview = studioLivePreview,
                 presetPreviews = studioPresetPreviews,
-                onCapture = { requestStudioPhotoCapture() },
+                onCapture = onCapturePhoto,
                 importMetrics = lmcImportMetrics,
                 importStatus = lmcImportStatus,
                 cameraDiagnostic = camera2DiagnosticState.value,
