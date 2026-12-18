@@ -45,7 +45,11 @@ internal fun LmcStudioDashboardScreen(
     maxZoom: Float,
     onZoomChange: (Float) -> Unit,
     onCameraFilterChange: (CameraFilterConfig) -> Unit,
-    onImportXml: () -> Unit
+    onImportXml: () -> Unit,
+    onSavePreset: () -> Unit,
+    onDeletePreset: () -> Unit,
+    onDeleteImportedXml: () -> Unit,
+    hasImportedXml: Boolean
 ) {
     Column(
         modifier = modifier.fillMaxSize(),
@@ -99,7 +103,11 @@ internal fun LmcStudioDashboardScreen(
                 presetPreviews = presetPreviews,
                 onChange = onCameraFilterChange,
                 onCapture = onCapture,
-                onImportXml = onImportXml
+                onImportXml = onImportXml,
+                onSavePreset = onSavePreset,
+                onDeletePreset = onDeletePreset,
+                onDeleteImportedXml = onDeleteImportedXml,
+                hasImportedXml = hasImportedXml
             )
             SectionImportXmlCard(metrics = importMetrics, status = importStatus, onImport = onImportXml)
             SectionCameraDiagCard(diagnostic = cameraDiagnostic)
