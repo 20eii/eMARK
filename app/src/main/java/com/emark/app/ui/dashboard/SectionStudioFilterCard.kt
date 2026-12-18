@@ -333,10 +333,9 @@ internal fun SectionStudioFilterCard(
                 Image(painter = painterResource(R.drawable.ic_studio_adjust), contentDescription = "Pengaturan slider",
                     modifier = Modifier.size(17.dp), colorFilter = ColorFilter.tint(Neon.Pink))
             }
-            if (advancedAdjustmentsVisible) {
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(bottomStart = 11.dp, bottomEnd = 11.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(bottomStart = 11.dp, bottomEnd = 11.dp))
                         .background(Color(0xFF080D1B))
                         .border(1.dp, Color(0xFF26304A), RoundedCornerShape(bottomStart = 11.dp, bottomEnd = 11.dp))
                         .padding(horizontal = 8.dp, vertical = 7.dp),
@@ -365,13 +364,16 @@ internal fun SectionStudioFilterCard(
                         accent = Color(0xFFFFA34A),
                     ) { onChange(config.copy(warmth = it)) }
 
-                    // Kontrol lanjutan tetap tersedia dalam nested scroll.
-                    Column(
-                        modifier = Modifier.fillMaxWidth()
-                            .height(190.dp)
-                            .verticalScroll(adjustmentScrollState),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
+                }
+
+            // Hanya 14 kontrol lanjutan yang dibuka/tutup dan discroll.
+            if (advancedAdjustmentsVisible) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .height(190.dp)
+                        .verticalScroll(adjustmentScrollState),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                         StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
                         StudioAdjustmentRow("TINT", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
                         StudioAdjustmentRow("RED GAIN", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
@@ -386,8 +388,7 @@ internal fun SectionStudioFilterCard(
                         StudioAdjustmentRow("GREEN → B", config.colorGb, -2f..2f) { onChange(config.copy(colorGb = it)) }
                         StudioAdjustmentRow("BLUE → R", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
                         StudioAdjustmentRow("BLUE → G", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
-                        StudioAdjustmentRow("BLUE → B", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
-                    }
+                    StudioAdjustmentRow("BLUE → B", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
                 }
             }
         }
