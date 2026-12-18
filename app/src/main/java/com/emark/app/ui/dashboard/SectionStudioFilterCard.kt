@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -479,11 +480,28 @@ private fun StudioPrimaryAdjustmentCard(
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                     color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
-            Slider(value = value.coerceIn(range.start, range.endInclusive),
-                onValueChange = onValueChange, valueRange = range,
-                modifier = Modifier.fillMaxWidth().height(25.dp),
-                colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.16f)))
+            Box(modifier = Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(4.dp)) {
+                    val fraction = ((value.coerceIn(range.start, range.endInclusive) - range.start) /
+                        (range.endInclusive - range.start)).coerceIn(0f, 1f)
+                    val centerY = size.height / 2f
+                    drawLine(Color.White.copy(alpha = 0.16f),
+                        androidx.compose.ui.geometry.Offset(0f, centerY),
+                        androidx.compose.ui.geometry.Offset(size.width, centerY), 4.dp.toPx(), cap = StrokeCap.Round)
+                    if (fraction > 0f) {
+                        drawLine(Brush.horizontalGradient(listOf(Color(0xFF8A4DFF), Color(0xFFE34BCE))),
+                            androidx.compose.ui.geometry.Offset(0f, centerY),
+                            androidx.compose.ui.geometry.Offset(size.width * fraction, centerY),
+                            4.dp.toPx(), cap = StrokeCap.Round)
+                    }
+                }
+                Slider(value = value.coerceIn(range.start, range.endInclusive),
+                    onValueChange = onValueChange, valueRange = range,
+                    modifier = Modifier.fillMaxWidth().height(28.dp),
+                    colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = Color.Transparent,
+                        inactiveTrackColor = Color.Transparent, activeTickColor = Color.Transparent,
+                        inactiveTickColor = Color.Transparent))
+            }
         }
     }
 }
