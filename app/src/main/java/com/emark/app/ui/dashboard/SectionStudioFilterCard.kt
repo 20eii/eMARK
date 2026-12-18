@@ -159,11 +159,8 @@ internal fun SectionStudioFilterCard(
                         }
                     }
                     Canvas(Modifier.fillMaxSize()) {
-                        val grid = Color.White.copy(alpha = if (overlayVisible) 0.42f else 0.22f)
-                        drawLine(grid, androidx.compose.ui.geometry.Offset(size.width / 3f, 0f), androidx.compose.ui.geometry.Offset(size.width / 3f, size.height), 0.8.dp.toPx())
-                        drawLine(grid, androidx.compose.ui.geometry.Offset(size.width * 2f / 3f, 0f), androidx.compose.ui.geometry.Offset(size.width * 2f / 3f, size.height), 0.8.dp.toPx())
-                        drawLine(grid, androidx.compose.ui.geometry.Offset(0f, size.height / 3f), androidx.compose.ui.geometry.Offset(size.width, size.height / 3f), 0.8.dp.toPx())
-                        drawLine(grid, androidx.compose.ui.geometry.Offset(0f, size.height * 2f / 3f), androidx.compose.ui.geometry.Offset(size.width, size.height * 2f / 3f), 0.8.dp.toPx())
+                        val grid = Color.White.copy(alpha = if (overlayVisible) 0.08f else 0.04f)
+                        
                         val bracket = Color.White.copy(alpha = 0.9f)
                         val corner = 8.dp.toPx()
                         val arm = 12.dp.toPx()
@@ -207,11 +204,13 @@ internal fun SectionStudioFilterCard(
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(Modifier.weight(1f))
-                        Text(selectedPreset?.title ?: config.preset, color = Neon.Cyan, fontSize = 7.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("ORIGINAL  ⌄", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Color.Black.copy(alpha = .35f)).padding(horizontal = 6.dp, vertical = 3.dp))
                     }
                     Text(
                         if (overlayVisible) "OVERLAY ON" else "LIVE PREVIEW",
                         modifier = Modifier.align(Alignment.BottomEnd)
+                            .clickable(onClick = onCapture)
                             .background(Color.Black.copy(alpha = .55f), RoundedCornerShape(topStart = 6.dp))
                             .padding(horizontal = 6.dp, vertical = 4.dp),
                         color = Color.White.copy(alpha = .88f),
@@ -326,32 +325,6 @@ internal fun SectionStudioFilterCard(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun StudioActionButton(
-    label: String,
-    iconRes: Int,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = modifier.clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF171B26).copy(alpha = .92f))
-            .border(1.dp, Color.White.copy(alpha = .09f), RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 7.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Image(
-            painter = painterResource(iconRes),
-            contentDescription = label,
-            modifier = Modifier.size(15.dp),
-            colorFilter = ColorFilter.tint(Neon.Pink)
-        )
-        Text(label, color = Color.White.copy(alpha = .9f), fontSize = 6.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
     }
 }
 
