@@ -5525,8 +5525,8 @@ private fun TemplateToggleRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(17.dp))
-            .background(Color.White.copy(alpha = 0.82f))
-            .border(1.dp, Color(0xFFD8E3F1), RoundedCornerShape(17.dp))
+            .background(Color(0xFFF7F5F0))
+            .border(1.dp, Color(0xFFF0E9DE), RoundedCornerShape(17.dp))
             .clickable(onClick = onRowClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -5535,10 +5535,10 @@ private fun TemplateToggleRow(
             modifier = Modifier
                 .size(38.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFE4EEFF), Color(0xFFD4E3FA)))),
+                .background(Brush.linearGradient(listOf(Color(0xFFF1E9DC), Color(0xFFE8DFD1)))),
             contentAlignment = Alignment.Center
         ) {
-            EMarkVectorIcon(iconKind, Color(0xFF316CC4), 21) {
+            EMarkVectorIcon(iconKind, Color(0xFF786A59), 21) {
                 Text(iconGlyph, color = Color(0xFF316CC4), fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -5563,7 +5563,7 @@ private fun TemplateToggleRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = Color(0xFF3979D5),
+                checkedTrackColor = Color(0xFF2474D2),
                 uncheckedThumbColor = Color.White,
                 uncheckedTrackColor = Color(0xFFD6DFEB),
                 uncheckedBorderColor = Color(0xFFC7D3E2)
