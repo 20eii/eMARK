@@ -346,7 +346,7 @@ internal data class LmcImportResult(
     val archiveFile: String
 )
 private val LMC_STUDIO_PRESET_SLOTS = listOf(
-    "VIVID NIGHT", "CINEMATIC", "NEON POP", "WARM FILM", "MONO X", "ORIGINAL"
+    "XML IMPORT", "VIVID NIGHT", "CINEMATIC", "NEON POP", "WARM FILM", "MONO X", "ORIGINAL"
 )
 
 private fun encodeStudioPreset(config: CameraFilterConfig): String =
@@ -4292,7 +4292,10 @@ private fun CameraQuickSettingsCard(
             try {
                 val imported = importLmcXml(context, uri)
                 lmcImportMetrics = imported
-                if (imported.recognized > 0) onCameraFilterChange(imported.config)
+                if (imported.recognized > 0) {
+                    onCameraFilterChange(imported.config)
+                    storeStudioPreset("XML IMPORT", imported.config)
+                }
                 lmcImportStatus = listOf(
                     "Disimpan: ${imported.totalParameters} • Diterapkan: ${imported.recognized} • Belum dipetakan: ${imported.skipped}",
                     imported.categorySummary,
@@ -4664,6 +4667,7 @@ private fun CameraQuickSettingsCard(
                             if (file.isFile && Regex("lmc_[0-9]+_[a-fA-F0-9]+\\.(xml|json)(\\.tmp)?").matches(file.name)) file.delete()
                         }
                         lmcImportMetrics = null
+                        removeStudioPreset("XML IMPORT")
                         lmcImportStatus = "Data import XML eMARK telah dihapus"
                     },
                     hasImportedXml = lmcImportMetrics != null
