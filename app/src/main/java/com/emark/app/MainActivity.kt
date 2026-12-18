@@ -4261,7 +4261,16 @@ private fun CameraQuickSettingsCard(
                                     targetWidth = 540,
                                     targetHeight = 360
                                 )
-                                studioPreviewPresetConfigs.forEach { (title, presetConfig) ->
+                                val previewConfigs = linkedMapOf<String, CameraFilterConfig>().apply {
+                                    studioPreviewPresetConfigs.forEach { (title, presetConfig) ->
+                                        put(title, presetConfig)
+                                    }
+                                    // A user-saved preset takes precedence over its built-in slot.
+                                    savedStudioPresets.forEach { (title, presetConfig) ->
+                                        put(title, presetConfig)
+                                    }
+                                }
+                                previewConfigs.forEach { (title, presetConfig) ->
                                     thumbs[title] = createStudioPreviewBitmap(
                                         source = source,
                                         config = presetConfig,
