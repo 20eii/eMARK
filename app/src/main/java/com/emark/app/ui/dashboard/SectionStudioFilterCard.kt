@@ -524,48 +524,87 @@ private fun StudioActionButton(
 
 @Composable
 private fun StudioControlIcon(title: String, accent: Color) {
-    Canvas(Modifier.size(25.dp)) {
-        val stroke = 1.8.dp.toPx()
+    Canvas(Modifier.size(22.dp)) {
+        val stroke = 1.7.dp.toPx()
         val cx = size.width / 2f
+        val cy = size.height / 2f
+        val left = 3.dp.toPx()
+        val right = size.width - left
+        val top = 3.dp.toPx()
+        val bottom = size.height - top
         when (title) {
             "FILTER SLIDER" -> {
                 drawCircle(accent, radius = size.minDimension * .34f, style = Stroke(stroke))
                 listOf(
-                    androidx.compose.ui.geometry.Offset(cx - 7.dp.toPx(), cx - 7.dp.toPx()),
-                    androidx.compose.ui.geometry.Offset(cx + 7.dp.toPx(), cx - 7.dp.toPx()),
-                    androidx.compose.ui.geometry.Offset(cx - 7.dp.toPx(), cx + 7.dp.toPx()),
-                    androidx.compose.ui.geometry.Offset(cx + 7.dp.toPx(), cx + 7.dp.toPx())
-                ).forEach { drawCircle(accent, radius = 2.dp.toPx(), center = it) }
+                    androidx.compose.ui.geometry.Offset(cx - 6.dp.toPx(), cy - 6.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(cx + 6.dp.toPx(), cy - 6.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(cx - 6.dp.toPx(), cy + 6.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(cx + 6.dp.toPx(), cy + 6.dp.toPx())
+                ).forEach { drawCircle(accent, radius = 1.8.dp.toPx(), center = it) }
             }
             "FILTER INTENSITY" -> {
                 val path = Path().apply {
-                    moveTo(cx, 2.dp.toPx())
-                    cubicTo(cx - 2.dp.toPx(), 7.dp.toPx(), 4.dp.toPx(), 11.dp.toPx(), 4.dp.toPx(), 15.dp.toPx())
-                    cubicTo(4.dp.toPx(), 20.dp.toPx(), 8.dp.toPx(), 23.dp.toPx(), cx, 23.dp.toPx())
-                    cubicTo(size.width - 8.dp.toPx(), 23.dp.toPx(), size.width - 4.dp.toPx(), 20.dp.toPx(), size.width - 4.dp.toPx(), 15.dp.toPx())
-                    cubicTo(size.width - 4.dp.toPx(), 11.dp.toPx(), cx + 2.dp.toPx(), 7.dp.toPx(), cx, 2.dp.toPx())
-                    close()
+                    moveTo(cx, top); cubicTo(cx - 2.dp.toPx(), 7.dp.toPx(), left, 10.dp.toPx(), left, cy)
+                    cubicTo(left, bottom, right, bottom, right, cy)
+                    cubicTo(right, 10.dp.toPx(), cx + 2.dp.toPx(), 7.dp.toPx(), cx, top); close()
                 }
                 drawPath(path, accent, style = Stroke(stroke))
             }
             "WARMTH" -> {
-                drawRoundRect(accent, topLeft = androidx.compose.ui.geometry.Offset(cx - 3.dp.toPx(), 2.dp.toPx()),
-                    size = androidx.compose.ui.geometry.Size(6.dp.toPx(), 15.dp.toPx()),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()), style = Stroke(stroke))
-                drawCircle(accent, radius = 5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, size.height - 5.dp.toPx()))
-                drawLine(accent, androidx.compose.ui.geometry.Offset(cx, 9.dp.toPx()),
-                    androidx.compose.ui.geometry.Offset(cx, size.height - 5.dp.toPx()), 2.5.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(accent, radius = 5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy))
+                for (i in 0 until 8) {
+                    val a = i * Math.PI / 4.0
+                    val x1 = cx + kotlin.math.cos(a).toFloat() * 7.dp.toPx()
+                    val y1 = cy + kotlin.math.sin(a).toFloat() * 7.dp.toPx()
+                    val x2 = cx + kotlin.math.cos(a).toFloat() * 9.dp.toPx()
+                    val y2 = cy + kotlin.math.sin(a).toFloat() * 9.dp.toPx()
+                    drawLine(accent, androidx.compose.ui.geometry.Offset(x1, y1), androidx.compose.ui.geometry.Offset(x2, y2), stroke)
+                }
             }
-        }
+            "CONTRAST" -> {
+                drawCircle(accent, radius = 8.dp.toPx(), style = Stroke(stroke))
+                drawLine(accent, androidx.compose.ui.geometry.Offset(cx, top), androidx.compose.ui.geometry.Offset(cx, bottom), stroke)
+                drawLine(accent, androidx.compose.ui.geometry.Offset(cx, cy), androidx.compose.ui.geometry.Offset(right, cy), stroke)
+            }
+            "TINT" -> {
+                val path = Path().apply {
+                    moveTo(cx, top); cubicTo(left, 10.dp.toPx(), left, 13.dp.toPx(), cx, bottom)
+                    cubicTo(right, 13.dp.toPx(), right, 10.dp.toPx(), cx, top); close()
+                }
+                drawPath(path, accent, style = Stroke(stroke))
+                drawCircle(accent, radius = 2.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, cy + 3.dp.toPx()))
+            }
+            "RED GAIN", "GREEN GAIN", "BLUE GAIN" -> {
+                val bars = listOf(6.dp.toPx(), 11.dp.toPx(), 16.dp.toPx())
+                bars.forEachIndexed { i, x ->
+                    drawLine(accent, androidx.compose.ui.geometry.Offset(x, bottom), androidx.compose.ui.geometry.Offset(x, top + (2 - i) * 3.dp.toPx()), 2.2.dp.toPx(), cap = StrokeCap.Round)
+                }
+            }
+            else -> {
+                // 3x3 transform-matrix icon; highlight the exact source/output cell.
+                val parts = title.split(" → ")
+                val row = when (parts.firstOrNull()) { "RED" -> 0; "GREEN" -> 1; else -> 2 }
+                val col = when (parts.getOrNull(1)) { "R" -> 0; "G" -> 1; else -> 2 }
+                val cell = 4.dp.toPx()
+                for (r in 0..2) for (column in 0..2) {
+                    val x = cx - @Composable
+private fun StudioAdjustmentRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit) {
+    val accent = when (label) {
+        "CONTRAST" -> Color(0xFFB38CFF)
+        "TINT" -> Color(0xFFFF72B6)
+        "RED GAIN" -> Color(0xFFFF6262)
+        "GREEN GAIN" -> Color(0xFF5EDB91)
+        "BLUE GAIN" -> Color(0xFF62A8FF)
+        "RED → R" -> Color(0xFFFF7777)
+        "RED → G" -> Color(0xFFFFA45E)
+        "RED → B" -> Color(0xFFFFD166)
+        "GREEN → R" -> Color(0xFF9BD66A)
+        "GREEN → G" -> Color(0xFF53D6A0)
+        "GREEN → B" -> Color(0xFF55C7D9)
+        "BLUE → R" -> Color(0xFF6CA6FF)
+        "BLUE → G" -> Color(0xFF7D8CFF)
+        else -> Color(0xFFB18CFF)
     }
-}
-
-@Composable
-private fun StudioPrimaryAdjustmentCard(
-    title: String, valueLabel: String, value: Float,
-    range: ClosedFloatingPointRange<Float>, accent: Color,
-    onValueChange: (Float) -> Unit
-) {
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
             .background(Color(0xFF171B26).copy(alpha = .9f))
@@ -574,21 +613,12 @@ private fun StudioPrimaryAdjustmentCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        StudioControlIcon(title = title, accent = accent)
-        Text(title, modifier = Modifier.width(90.dp), color = Color.White.copy(alpha = .88f),
-            fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        StudioControlIcon(title = label, accent = accent)
+        Text(label, modifier = Modifier.width(62.dp), color = Color.White.copy(alpha = .88f), fontSize = 8.sp, fontWeight = FontWeight.Bold)
         StudioAdjustmentSlider(value, range, accent, Modifier.weight(1f), onValueChange)
-        Text(valueLabel, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        Text(String.format(Locale.US, "%.2f", value), color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
     }
-}
-
-@Composable
-private fun StudioAdjustmentSlider(
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    accent: Color,
-    modifier: Modifier,
-    onValueChange: (Float) -> Unit
+}nValueChange: (Float) -> Unit
 ) {
     Slider(
         value = value.coerceIn(range.start, range.endInclusive),
