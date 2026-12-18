@@ -515,10 +515,8 @@ private fun StudioActionButton(
             contentDescription = label,
             modifier = Modifier.size(17.dp)
         )
-        Text(label, color = when (label) {
-            "Capture" -> Neon.Pink
-            else -> Neon.Cyan
-        }, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = if (isCapture) Color.White else Neon.Cyan,
+            fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -678,8 +676,8 @@ private fun StudioAdjustmentRow(label: String, value: Float, range: ClosedFloati
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         StudioControlIcon(title = label, accent = accent)
-        Text(label, modifier = Modifier.width(62.dp), color = Color.White.copy(alpha = .88f), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        Text(label, modifier = Modifier.width(68.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         StudioAdjustmentSlider(value, range, accent, Modifier.weight(1f), onValueChange)
-        Text(String.format(Locale.US, "%.2f", value), color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        Text(String.format(Locale.US, "%.2f", value), color = accent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
