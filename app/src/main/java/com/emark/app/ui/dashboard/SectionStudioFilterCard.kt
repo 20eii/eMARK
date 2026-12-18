@@ -204,7 +204,7 @@ internal fun SectionStudioFilterCard(
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(Modifier.weight(1f))
-                        Text("ORIGINAL  ⌄", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold,
+                        Text("${selectedPreset?.title ?: when (config.preset) { "FILM" -> "CINEMATIC"; "WARM" -> "WARM FILM"; "MONO" -> "MONO X"; "VIVID" -> "VIVID NIGHT"; else -> "ORIGINAL" }}  ⌄", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Color.Black.copy(alpha = .35f)).padding(horizontal = 6.dp, vertical = 3.dp))
                     }
                     Text(
