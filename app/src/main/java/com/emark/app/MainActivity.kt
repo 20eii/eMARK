@@ -5435,8 +5435,12 @@ private fun WatermarkTemplateEditorOverlay(
             .border(1.dp,Color(0xFFF0E6D7),RoundedCornerShape(24.dp)).padding(8.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp), horizontalAlignment=Alignment.CenterHorizontally) {
             Box(Modifier.weight(0.30f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF15191F))) {
-                editorCameraFrame?.takeIf { !it.isRecycled }?.let { Image(it.asImageBitmap(),"Preview kamera",contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize()) }
-                else Text("Menyiapkan preview kamera…",Modifier.align(Alignment.Center).padding(8.dp),color=Color.White.copy(alpha=.75f),fontSize=11.sp,textAlign=TextAlign.Center)
+                val cameraFrame = editorCameraFrame?.takeIf { !it.isRecycled }
+                if (cameraFrame != null) {
+                    Image(cameraFrame.asImageBitmap(),"Preview kamera",contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize())
+                } else {
+                    Text("Menyiapkan preview kamera…",Modifier.align(Alignment.Center).padding(8.dp),color=Color.White.copy(alpha=.75f),fontSize=11.sp,textAlign=TextAlign.Center)
+                }
                 WatermarkStampOverlay(config=config,logoBitmap=processedLogo,currentTimeMillis=currentTimeMillis,photoCode=photoCode,
                     modifier=Modifier.align(Alignment.BottomStart).padding(8.dp).fillMaxWidth(.92f))
                 Text("LIVE",Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha=.62f)).padding(horizontal=8.dp,vertical=5.dp),
@@ -5444,8 +5448,8 @@ private fun WatermarkTemplateEditorOverlay(
             }
             Column(Modifier.weight(0.70f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 2.dp, vertical = 2.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top) {
+                Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("watermark",Color(0xFF2468B7),22) {} }
                         Text("IDENTITAS",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
@@ -5458,7 +5462,7 @@ private fun WatermarkTemplateEditorOverlay(
                     TemplateToggleRow(config.nameEnabled,"Nama",config.nameText.isNotBlank(),{v->onUpdateConfig{it.copy(nameEnabled=v,enabled=true)}},{editingFieldKey="name";editingFieldLabel="Nama";editingFieldValue=config.nameText},iconKind="name")
                     TemplateToggleRow(config.timeEnabled,"Waktu\n$dateLabel",config.timeEnabled,{v->onUpdateConfig{it.copy(timeEnabled=v,enabled=true)}},{onUpdateConfig{it.copy(timeEnabled=!it.timeEnabled,enabled=true)}},iconKind="time")
                 }
-                Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("weather",Color(0xFF2875B9),22) {} }
                         Text("CUACA & PETA",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
@@ -5485,8 +5489,8 @@ private fun WatermarkTemplateEditorOverlay(
                     Text("ATUR PETA MINI",Modifier.align(Alignment.End).clip(RoundedCornerShape(9.dp)).background(Color(0xFFEAF1FA)).clickable{showMiniMapSettings=true}.padding(horizontal=11.dp,vertical=8.dp),color=Color(0xFF2468B7),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=.5.sp)
                 }
             }
-            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top) {
+                Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFF0D3)),contentAlignment=Alignment.Center) { EMarkVectorIcon("address",Color(0xFFC88625),22) {} }
                         Text("LOKASI & GPS",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
@@ -5527,7 +5531,7 @@ private fun WatermarkTemplateEditorOverlay(
                         Text(if(isFetchingLocation)"Mengambil data GPS & cuaca…" else "Perbarui data GPS & cuaca",color=Color(0xFF493116),fontSize=13.sp,fontWeight=FontWeight.Bold)
                     }
                 }
-                Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF2E8FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("code",Color(0xFF8754B5),22) {} }
                         Text("KODE & WARNA",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
