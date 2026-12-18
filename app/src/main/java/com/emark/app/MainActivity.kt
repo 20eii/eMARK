@@ -4673,7 +4673,7 @@ private fun CameraQuickSettingsCard(
                     cameraFilter = cameraFilter,
                     livePreview = studioLivePreview,
                     presetPreviews = studioPresetPreviews,
-                    onCapture = { requestStudioPhotoCapture() },
+                    onCapture = onCapturePhoto,
                     importMetrics = lmcImportMetrics,
                     importStatus = lmcImportStatus,
                     cameraDiagnostic = camera2DiagnosticState.value,
