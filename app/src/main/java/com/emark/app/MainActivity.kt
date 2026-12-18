@@ -345,6 +345,48 @@ internal data class LmcImportResult(
     val originalFile: String,
     val archiveFile: String
 )
+private val LMC_STUDIO_PRESET_SLOTS = listOf(
+    "VIVID NIGHT", "CINEMATIC", "NEON POP", "WARM FILM", "MONO X", "ORIGINAL"
+)
+
+private fun encodeStudioPreset(config: CameraFilterConfig): String =
+    org.json.JSONObject()
+        .put("preset", config.preset).put("intensity", config.intensity)
+        .put("warmth", config.warmth).put("tint", config.tint)
+        .put("contrast", config.contrast).put("saturation", config.saturation)
+        .put("redGain", config.redGain).put("greenGain", config.greenGain).put("blueGain", config.blueGain)
+        .put("colorRr", config.colorRr).put("colorRg", config.colorRg).put("colorRb", config.colorRb)
+        .put("colorGr", config.colorGr).put("colorGg", config.colorGg).put("colorGb", config.colorGb)
+        .put("colorBr", config.colorBr).put("colorBg", config.colorBg).put("colorBb", config.colorBb)
+        .toString()
+
+private fun decodeStudioPreset(raw: String?): CameraFilterConfig? {
+    if (raw.isNullOrBlank()) return null
+    return try {
+        val json = org.json.JSONObject(raw)
+        CameraFilterConfig(
+            preset = json.optString("preset", "ORIGINAL"),
+            intensity = json.optDouble("intensity", 1.0).toFloat().coerceIn(0f, 1f),
+            warmth = json.optDouble("warmth", 0.0).toFloat().coerceIn(-0.3f, 0.3f),
+            tint = json.optDouble("tint", 0.0).toFloat().coerceIn(-0.3f, 0.3f),
+            contrast = json.optDouble("contrast", 1.0).toFloat().coerceIn(0.7f, 1.4f),
+            saturation = json.optDouble("saturation", 1.0).toFloat().coerceIn(0f, 1.8f),
+            redGain = json.optDouble("redGain", 1.0).toFloat().coerceIn(0.5f, 1.5f),
+            greenGain = json.optDouble("greenGain", 1.0).toFloat().coerceIn(0.5f, 1.5f),
+            blueGain = json.optDouble("blueGain", 1.0).toFloat().coerceIn(0.5f, 1.5f),
+            colorRr = json.optDouble("colorRr", 1.0).toFloat().coerceIn(-4f, 4f),
+            colorRg = json.optDouble("colorRg", 0.0).toFloat().coerceIn(-4f, 4f),
+            colorRb = json.optDouble("colorRb", 0.0).toFloat().coerceIn(-4f, 4f),
+            colorGr = json.optDouble("colorGr", 0.0).toFloat().coerceIn(-4f, 4f),
+            colorGg = json.optDouble("colorGg", 1.0).toFloat().coerceIn(-4f, 4f),
+            colorGb = json.optDouble("colorGb", 0.0).toFloat().coerceIn(-4f, 4f),
+            colorBr = json.optDouble("colorBr", 0.0).toFloat().coerceIn(-4f, 4f),
+            colorBg = json.optDouble("colorBg", 0.0).toFloat().coerceIn(-4f, 4f),
+            colorBb = json.optDouble("colorBb", 1.0).toFloat().coerceIn(-4f, 4f)
+        )
+    } catch (_: Exception) { null }
+}
+
 
 private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
     val archive = LmcXmlArchive.import(context, uri)
@@ -4227,6 +4269,24 @@ private fun CameraQuickSettingsCard(
     }
     var lmcImportStatus by remember { mutableStateOf("") }
     var lmcImportMetrics by remember { mutableStateOf<LmcImportResult?>(null) }
+    val studioPresetPreferences = remember(context) {
+        context.getSharedPreferences("lmc_studio_presets", Context.MODE_PRIVATE)
+    }
+    var savedStudioPresets by remember {
+        mutableStateOf(LMC_STUDIO_PRESET_SLOTS.mapNotNull { slot ->
+            decodeStudioPreset(studioPresetPreferences.getString("slot_$slot", null))?.let { slot to it }
+        }.toMap())
+    }
+    fun storeStudioPreset(slot: String, config: CameraFilterConfig) {
+        if (slot !in LMC_STUDIO_PRESET_SLOTS) return
+        studioPresetPreferences.edit().putString("slot_$slot", encodeStudioPreset(config)).apply()
+        savedStudioPresets = savedStudioPresets + (slot to config)
+    }
+    fun removeStudioPreset(slot: String) {
+        if (slot !in LMC_STUDIO_PRESET_SLOTS) return
+        studioPresetPreferences.edit().remove("slot_$slot").apply()
+        savedStudioPresets = savedStudioPresets - slot
+    }
     val lmcXmlLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
@@ -4332,40 +4392,18 @@ private fun CameraQuickSettingsCard(
                 onZoomChange = onZoomChange,
                 onCameraFilterChange = onCameraFilterChange,
                 onImportXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) },
-                    onExtractPreset = {
+                    savedPresets = savedStudioPresets,
+                onApplyPreset = onCameraFilterChange,
+                onExtractPreset = {
                     val imported = lmcImportMetrics
-                    if (imported != null && imported.recognized > 0) {
-                        val c = imported.config
-                        val saved = org.json.JSONObject()
-                            .put("preset", c.preset).put("intensity", c.intensity)
-                            .put("warmth", c.warmth).put("tint", c.tint)
-                            .put("contrast", c.contrast).put("saturation", c.saturation)
-                            .put("redGain", c.redGain).put("greenGain", c.greenGain).put("blueGain", c.blueGain)
-                            .put("colorRr", c.colorRr).put("colorRg", c.colorRg).put("colorRb", c.colorRb)
-                            .put("colorGr", c.colorGr).put("colorGg", c.colorGg).put("colorGb", c.colorGb)
-                            .put("colorBr", c.colorBr).put("colorBg", c.colorBg).put("colorBb", c.colorBb)
-                        context.getSharedPreferences("lmc_studio_presets", Context.MODE_PRIVATE)
-                            .edit().putString("saved_active_preset", saved.toString()).apply()
-                        true
-                    } else false
+                    val emptySlot = LMC_STUDIO_PRESET_SLOTS.firstOrNull { it !in savedStudioPresets }
+                    if (imported != null && imported.recognized > 0 && emptySlot != null) {
+                        storeStudioPreset(emptySlot, imported.config)
+                        emptySlot
+                    } else null
                 },
-                onSavePreset = {
-                    val c = cameraFilter
-                    val saved = org.json.JSONObject()
-                        .put("preset", c.preset).put("intensity", c.intensity)
-                        .put("warmth", c.warmth).put("tint", c.tint)
-                        .put("contrast", c.contrast).put("saturation", c.saturation)
-                        .put("redGain", c.redGain).put("greenGain", c.greenGain).put("blueGain", c.blueGain)
-                        .put("colorRr", c.colorRr).put("colorRg", c.colorRg).put("colorRb", c.colorRb)
-                        .put("colorGr", c.colorGr).put("colorGg", c.colorGg).put("colorGb", c.colorGb)
-                        .put("colorBr", c.colorBr).put("colorBg", c.colorBg).put("colorBb", c.colorBb)
-                    context.getSharedPreferences("lmc_studio_presets", Context.MODE_PRIVATE)
-                        .edit().putString("saved_active_preset", saved.toString()).apply()
-                },
-                onDeletePreset = {
-                    context.getSharedPreferences("lmc_studio_presets", Context.MODE_PRIVATE)
-                        .edit().remove("saved_active_preset").apply()
-                },
+                onSavePreset = { slot -> storeStudioPreset(slot, cameraFilter) },
+                onDeletePreset = { slot -> removeStudioPreset(slot) },
                 onDeleteImportedXml = {
                     val directory = File(context.filesDir, "emark_lmc_imports")
                     directory.listFiles()?.forEach { file ->
@@ -4608,40 +4646,18 @@ private fun CameraQuickSettingsCard(
                     onZoomChange = onZoomChange,
                     onCameraFilterChange = onCameraFilterChange,
                     onImportXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) },
-                    onExtractPreset = {
+                    savedPresets = savedStudioPresets,
+                onApplyPreset = onCameraFilterChange,
+                onExtractPreset = {
                     val imported = lmcImportMetrics
-                    if (imported != null && imported.recognized > 0) {
-                        val c = imported.config
-                        val saved = org.json.JSONObject()
-                            .put("preset", c.preset).put("intensity", c.intensity)
-                            .put("warmth", c.warmth).put("tint", c.tint)
-                            .put("contrast", c.contrast).put("saturation", c.saturation)
-                            .put("redGain", c.redGain).put("greenGain", c.greenGain).put("blueGain", c.blueGain)
-                            .put("colorRr", c.colorRr).put("colorRg", c.colorRg).put("colorRb", c.colorRb)
-                            .put("colorGr", c.colorGr).put("colorGg", c.colorGg).put("colorGb", c.colorGb)
-                            .put("colorBr", c.colorBr).put("colorBg", c.colorBg).put("colorBb", c.colorBb)
-                        context.getSharedPreferences("lmc_studio_presets", Context.MODE_PRIVATE)
-                            .edit().putString("saved_active_preset", saved.toString()).apply()
-                        true
-                    } else false
+                    val emptySlot = LMC_STUDIO_PRESET_SLOTS.firstOrNull { it !in savedStudioPresets }
+                    if (imported != null && imported.recognized > 0 && emptySlot != null) {
+                        storeStudioPreset(emptySlot, imported.config)
+                        emptySlot
+                    } else null
                 },
-                    onSavePreset = {
-                        val c = cameraFilter
-                        val saved = org.json.JSONObject()
-                            .put("preset", c.preset).put("intensity", c.intensity)
-                            .put("warmth", c.warmth).put("tint", c.tint)
-                            .put("contrast", c.contrast).put("saturation", c.saturation)
-                            .put("redGain", c.redGain).put("greenGain", c.greenGain).put("blueGain", c.blueGain)
-                            .put("colorRr", c.colorRr).put("colorRg", c.colorRg).put("colorRb", c.colorRb)
-                            .put("colorGr", c.colorGr).put("colorGg", c.colorGg).put("colorGb", c.colorGb)
-                            .put("colorBr", c.colorBr).put("colorBg", c.colorBg).put("colorBb", c.colorBb)
-                        context.getSharedPreferences("lmc_studio_presets", Context.MODE_PRIVATE)
-                            .edit().putString("saved_active_preset", saved.toString()).apply()
-                    },
-                    onDeletePreset = {
-                        context.getSharedPreferences("lmc_studio_presets", Context.MODE_PRIVATE)
-                            .edit().remove("saved_active_preset").apply()
-                    },
+                onSavePreset = { slot -> storeStudioPreset(slot, cameraFilter) },
+                onDeletePreset = { slot -> removeStudioPreset(slot) },
                     onDeleteImportedXml = {
                         val directory = File(context.filesDir, "emark_lmc_imports")
                         directory.listFiles()?.forEach { file ->
