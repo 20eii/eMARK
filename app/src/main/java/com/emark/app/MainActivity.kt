@@ -5703,7 +5703,6 @@ private fun WatermarkTemplateEditorOverlay(
             }
         )
     }
-    }
 }
 
 @Composable
