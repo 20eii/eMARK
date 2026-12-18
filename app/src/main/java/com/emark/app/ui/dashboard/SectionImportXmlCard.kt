@@ -294,7 +294,7 @@ private fun XmlLegend(label: String, value: String, color: Color) {
 }
 
 private fun parseXmlCategories(summary: String): List<XmlCategory> {
-    val counts = Regex("""([^·]+?)\\s+(\\d+)""").findAll(summary).associate {
+    val counts = Regex("""([^·]+?)\s+(\d+)""").findAll(summary).associate {
         it.groupValues[1].trim() to (it.groupValues[2].toIntOrNull() ?: 0)
     }
     fun count(label: String) = counts.entries.firstOrNull { it.key.equals(label, true) }?.value ?: 0
