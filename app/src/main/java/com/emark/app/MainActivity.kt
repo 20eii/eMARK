@@ -4645,7 +4645,7 @@ private fun CameraQuickSettingsCard(
                     onDeleteImportedXml = {
                         val directory = File(context.filesDir, "emark_lmc_imports")
                         directory.listFiles()?.forEach { file ->
-                            if (file.isFile && Regex("lmc_[0-9]+_[a-fA-F0-9]+\\\\.(xml|json)(\\\\.tmp)?").matches(file.name)) file.delete()
+                            if (file.isFile && Regex("lmc_[0-9]+_[a-fA-F0-9]+\\.(xml|json)(\\.tmp)?").matches(file.name)) file.delete()
                         }
                         lmcImportMetrics = null
                         lmcImportStatus = "Data import XML eMARK telah dihapus"
