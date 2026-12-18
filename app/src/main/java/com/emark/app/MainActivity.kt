@@ -4923,7 +4923,6 @@ private fun CameraQuickSettingsCard(
             }
         }
     }
-
 }
 
 @Composable
