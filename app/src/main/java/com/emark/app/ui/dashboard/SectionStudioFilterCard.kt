@@ -310,7 +310,9 @@ internal fun SectionStudioFilterCard(
                         }
                     }
                 }
-            }            Row(
+            }
+
+            Row(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp))
                     .background(Color(0xFF080D1B))
