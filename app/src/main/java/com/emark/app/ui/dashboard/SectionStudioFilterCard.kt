@@ -98,7 +98,6 @@ internal fun SectionStudioFilterCard(
     var pendingDelete by remember { mutableStateOf<String?>(null) }
     var showSavePicker by remember { mutableStateOf(false) }
     var menuMessage by remember { mutableStateOf<String?>(null) }
-    var advancedAdjustmentsVisible by remember { mutableStateOf(true) }
 
     NeonCard(glowColor = Neon.Pink, modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -349,71 +348,76 @@ internal fun SectionStudioFilterCard(
             }
 
             if (hasImportedXml) {
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp))
-                    .background(Color(0xFF080D1B))
-                    .border(1.dp, Color(0xFF26304A), RoundedCornerShape(11.dp))
-                    .clickable { advancedAdjustmentsVisible = !advancedAdjustmentsVisible }
-                    .padding(horizontal = 11.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("ADJUST", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Box(Modifier.padding(start = 8.dp).width(20.dp).height(2.dp).background(Neon.Pink))
-                Spacer(Modifier.weight(1f))
-                Image(painter = painterResource(R.drawable.ic_studio_adjust), contentDescription = "Pengaturan slider",
-                    modifier = Modifier.size(17.dp), colorFilter = ColorFilter.tint(Neon.Pink))
-            }
-            Column(
-                modifier = Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 11.dp, bottomEnd = 11.dp))
-                    .background(Color(0xFF080D1B))
-                    .border(1.dp, Color(0xFF26304A), RoundedCornerShape(bottomStart = 11.dp, bottomEnd = 11.dp))
-                    .height(190.dp)
-                    .verticalScroll(adjustmentScrollState)
-                    .padding(horizontal = 8.dp, vertical = 7.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                StudioPrimaryAdjustmentCard(
-                    title = "FILTER SLIDER",
-                    valueLabel = String.format(Locale.US, "%.2f×", config.saturation.coerceIn(0f, 1.8f)),
-                    value = config.saturation,
-                    range = 0f..1.8f,
-                    accent = Color(0xFFE34BCE),
-                ) { onChange(config.copy(saturation = it)) }
-                StudioPrimaryAdjustmentCard(
-                    title = "FILTER INTENSITY",
-                    valueLabel = "${(config.intensity.coerceIn(0f, 1f) * 100).toInt()}%",
-                    value = config.intensity,
-                    range = 0f..1f,
-                    accent = Neon.Cyan,
-                ) { onChange(config.copy(intensity = it)) }
-                StudioPrimaryAdjustmentCard(
-                    title = "WARMTH",
-                    valueLabel = "${(((config.warmth + 0.3f) / 0.6f).coerceIn(0f, 1f) * 100).toInt()}%",
-                    value = config.warmth,
-                    range = -0.3f..0.3f,
-                    accent = Color(0xFFFFA34A),
-                ) { onChange(config.copy(warmth = it)) }
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Color(0xFF080D1B))
+                        .border(1.dp, Color(0xFF26304A), RoundedCornerShape(11.dp))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(Color(0xFF101629))
+                            .padding(horizontal = 11.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("ADJUSTMENT", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Box(Modifier.padding(start = 8.dp).width(20.dp).height(2.dp).background(Neon.Pink))
+                        Spacer(Modifier.weight(1f))
+                        Text("17 CONTROLS", color = Neon.Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Image(
+                            painter = painterResource(R.drawable.ic_studio_adjust),
+                            contentDescription = "17 kontrol penyesuaian",
+                            modifier = Modifier.padding(start = 7.dp).size(17.dp),
+                            colorFilter = ColorFilter.tint(Neon.Pink)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .height(224.dp)
+                            .verticalScroll(adjustmentScrollState)
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        StudioPrimaryAdjustmentCard(
+                            title = "FILTER SLIDER",
+                            valueLabel = String.format(Locale.US, "%.2f×", config.saturation.coerceIn(0f, 1.8f)),
+                            value = config.saturation,
+                            range = 0f..1.8f,
+                            accent = Color(0xFFE34BCE),
+                        ) { onChange(config.copy(saturation = it)) }
+                        StudioPrimaryAdjustmentCard(
+                            title = "FILTER INTENSITY",
+                            valueLabel = "${(config.intensity.coerceIn(0f, 1f) * 100).toInt()}%",
+                            value = config.intensity,
+                            range = 0f..1f,
+                            accent = Neon.Cyan,
+                        ) { onChange(config.copy(intensity = it)) }
+                        StudioPrimaryAdjustmentCard(
+                            title = "WARMTH",
+                            valueLabel = "${(((config.warmth + 0.3f) / 0.6f).coerceIn(0f, 1f) * 100).toInt()}%",
+                            value = config.warmth,
+                            range = -0.3f..0.3f,
+                            accent = Color(0xFFFFA34A),
+                        ) { onChange(config.copy(warmth = it)) }
 
-                if (advancedAdjustmentsVisible) {
-                    StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
-                    StudioAdjustmentRow("TINT", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
-                    StudioAdjustmentRow("RED GAIN", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
-                    StudioAdjustmentRow("GREEN GAIN", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
-                    StudioAdjustmentRow("BLUE GAIN", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
-                    Text("COLOR TRANSFORM 3×3", color = Neon.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    StudioAdjustmentRow("RED → R", config.colorRr, -2f..2f) { onChange(config.copy(colorRr = it)) }
-                    StudioAdjustmentRow("RED → G", config.colorRg, -2f..2f) { onChange(config.copy(colorRg = it)) }
-                    StudioAdjustmentRow("RED → B", config.colorRb, -2f..2f) { onChange(config.copy(colorRb = it)) }
-                    StudioAdjustmentRow("GREEN → R", config.colorGr, -2f..2f) { onChange(config.copy(colorGr = it)) }
-                    StudioAdjustmentRow("GREEN → G", config.colorGg, -2f..2f) { onChange(config.copy(colorGg = it)) }
-                    StudioAdjustmentRow("GREEN → B", config.colorGb, -2f..2f) { onChange(config.copy(colorGb = it)) }
-                    StudioAdjustmentRow("BLUE → R", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
-                    StudioAdjustmentRow("BLUE → G", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
-                    StudioAdjustmentRow("BLUE → B", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
+                        StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
+                        StudioAdjustmentRow("TINT", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
+                        StudioAdjustmentRow("RED GAIN", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
+                        StudioAdjustmentRow("GREEN GAIN", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
+                        StudioAdjustmentRow("BLUE GAIN", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
+                        Text("COLOR TRANSFORM 3×3", color = Neon.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        StudioAdjustmentRow("RED → R", config.colorRr, -2f..2f) { onChange(config.copy(colorRr = it)) }
+                        StudioAdjustmentRow("RED → G", config.colorRg, -2f..2f) { onChange(config.copy(colorRg = it)) }
+                        StudioAdjustmentRow("RED → B", config.colorRb, -2f..2f) { onChange(config.copy(colorRb = it)) }
+                        StudioAdjustmentRow("GREEN → R", config.colorGr, -2f..2f) { onChange(config.copy(colorGr = it)) }
+                        StudioAdjustmentRow("GREEN → G", config.colorGg, -2f..2f) { onChange(config.copy(colorGg = it)) }
+                        StudioAdjustmentRow("GREEN → B", config.colorGb, -2f..2f) { onChange(config.copy(colorGb = it)) }
+                        StudioAdjustmentRow("BLUE → R", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
+                        StudioAdjustmentRow("BLUE → G", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
+                        StudioAdjustmentRow("BLUE → B", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
+                    }
                 }
-                }
+            }
             }
         }
     }
