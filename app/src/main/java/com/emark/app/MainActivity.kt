@@ -5427,17 +5427,19 @@ private fun WatermarkTemplateEditorOverlay(
         Text("EDIT TEMPLATE", Modifier.padding(start=3.dp,bottom=12.dp).clip(RoundedCornerShape(14.dp))
             .background(Color(0xFFFFF0D6)).border(1.dp,Color(0xFFF0DDBB),RoundedCornerShape(14.dp))
             .padding(horizontal=17.dp,vertical=10.dp), color=Color(0xFF493019),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
-        Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFFFFFEFC))
-            .border(1.dp,Color(0xFFF0E6D7),RoundedCornerShape(24.dp)).padding(10.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.fillMaxWidth().heightIn(min=190.dp,max=250.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF15191F))) {
+        Row(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFFFFFEFC))
+            .border(1.dp,Color(0xFFF0E6D7),RoundedCornerShape(24.dp)).padding(8.dp),
+            horizontalArrangement=Arrangement.spacedBy(10.dp), verticalAlignment=Alignment.Top) {
+            Box(Modifier.weight(0.30f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Color(0xFF15191F))) {
                 editorCameraFrame?.takeIf { !it.isRecycled }?.let { Image(it.asImageBitmap(),"Preview kamera",contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize()) }
-                else Text("Menyiapkan preview kamera…",Modifier.align(Alignment.Center),color=Color.White.copy(alpha=.75f),fontSize=12.sp)
+                else Text("Menyiapkan preview kamera…",Modifier.align(Alignment.Center).padding(8.dp),color=Color.White.copy(alpha=.75f),fontSize=11.sp,textAlign=TextAlign.Center)
                 WatermarkStampOverlay(config=config,logoBitmap=processedLogo,currentTimeMillis=currentTimeMillis,photoCode=photoCode,
-                    modifier=Modifier.align(Alignment.BottomStart).padding(12.dp).fillMaxWidth(.72f))
-                Text("LIVE PREVIEW",Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha=.58f)).padding(horizontal=9.dp,vertical=5.dp),
-                    color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+                    modifier=Modifier.align(Alignment.BottomStart).padding(8.dp).fillMaxWidth(.92f))
+                Text("LIVE",Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha=.62f)).padding(horizontal=8.dp,vertical=5.dp),
+                    color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
             }
+            Column(Modifier.weight(0.70f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
