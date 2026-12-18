@@ -2353,7 +2353,7 @@ private fun CameraFoundationScreen() {
                             .align(Alignment.TopEnd)
                             .padding(top = 36.dp, end = 14.dp)
                             .zIndex(12f),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (selectedMode == "VIDEO") {
@@ -4670,6 +4670,7 @@ private fun CameraQuickSettingsCard(
             val labCard = Color(0xFF111722)
             Column(
                 modifier = Modifier.fillMaxSize()
+                    .verticalScroll(rememberScrollState())
                     .background(Color(0xFF07090E))
                     .statusBarsPadding()
                     .navigationBarsPadding()
@@ -4694,7 +4695,7 @@ private fun CameraQuickSettingsCard(
                 }
 
                 Column(
-                    modifier = Modifier.fillMaxWidth().weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(26.dp))
                         .background(
                             Brush.verticalGradient(
@@ -4737,7 +4738,7 @@ private fun CameraQuickSettingsCard(
 
                     if (showETag) {
                         Column(
-                            modifier = Modifier.fillMaxWidth().weight(1f)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(labCard)
                                 .border(1.dp, labRed.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
@@ -4836,7 +4837,6 @@ private fun CameraQuickSettingsCard(
                                 }
                             }
                         }
-                        Spacer(Modifier.weight(1f))
                         Row(
                             modifier = Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
@@ -5399,9 +5399,14 @@ private fun WatermarkTemplateEditorOverlay(
         .padding(11.dp)
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
-        Text("EDIT TEMPLATE", Modifier.padding(start=3.dp,bottom=12.dp).clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFFFFF0D6)).border(1.dp,Color(0xFFF0DDBB),RoundedCornerShape(14.dp))
-            .padding(horizontal=17.dp,vertical=10.dp), color=Color(0xFF493019),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
+        Column(Modifier.fillMaxWidth().padding(start=3.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Text("EDIT TEMPLATE", Modifier.clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFFFFF0D6)).border(1.dp,Color(0xFFF0DDBB),RoundedCornerShape(14.dp))
+                    .padding(horizontal=17.dp,vertical=10.dp), color=Color(0xFF493019),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
+            }
+            Text("Atur elemen watermark sesuai kebutuhan",color=Color(0xFF8B7358),fontSize=11.sp)
+        }
         Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp))
             .border(1.dp,Color(0xFFF0E6D7),RoundedCornerShape(24.dp)).padding(8.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp), horizontalAlignment=Alignment.CenterHorizontally) {
@@ -5414,7 +5419,8 @@ private fun WatermarkTemplateEditorOverlay(
             Column(Modifier.weight(0.70f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 2.dp, vertical = 2.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top) {
-                Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("watermark",Color(0xFF2468B7),22) {} }
                         Text("IDENTITAS",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
@@ -5427,35 +5433,7 @@ private fun WatermarkTemplateEditorOverlay(
                     TemplateToggleRow(config.nameEnabled,"Nama",config.nameText.isNotBlank(),{v->onUpdateConfig{it.copy(nameEnabled=v,enabled=true)}},{editingFieldKey="name";editingFieldLabel="Nama";editingFieldValue=config.nameText},iconKind="name")
                     TemplateToggleRow(config.timeEnabled,"Waktu\n$dateLabel",config.timeEnabled,{v->onUpdateConfig{it.copy(timeEnabled=v,enabled=true)}},{onUpdateConfig{it.copy(timeEnabled=!it.timeEnabled,enabled=true)}},iconKind="time")
                 }
-                Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("weather",Color(0xFF2875B9),22) {} }
-                        Text("CUACA & PETA",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
-                    }
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFFCF7)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment=Alignment.CenterVertically) {
-                            Text("Cuaca",Modifier.weight(1f),color=Color(0xFF493522),fontSize=12.sp,fontWeight=FontWeight.Bold)
-                            Switch(config.weatherEnabled,{v->onUpdateConfig{it.copy(weatherEnabled=v,enabled=true)}} ,colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=Color(0xFF3979D5)))
-                        }
-                        Text(config.weatherText.ifBlank{"Data cuaca belum tersedia"},Modifier.clickable{editingFieldKey="weather";editingFieldLabel="Cuaca";editingFieldValue=config.weatherText},color=Color(0xFF493522),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
-                        Text("Informasi cuaca dari lokasi terakhir • ketuk teks untuk edit",color=Color(0xFF8B8175),fontSize=10.sp)
-                    }
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFFFFFCF7)).clickable{showMiniMapSettings=true}.padding(horizontal=9.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
-                        EMarkVectorIcon("minimap",Color(0xFF3979D5),20) {}
-                        Text("Peta Mini",Modifier.weight(1f).padding(start=9.dp),color=Color(0xFF493522),fontSize=14.sp,fontWeight=FontWeight.SemiBold)
-                        Switch(config.miniMapEnabled,{v->onUpdateConfig{it.copy(miniMapEnabled=v,enabled=true)};if(v)onRefreshLocation()},colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=Color(0xFF3979D5)))
-                    }
-                    MiniMapStamp(
-                        style = config.miniMapStyle,
-                        showDirection = config.miniMapShowDirection,
-                        coordinates = config.coordText,
-                        modifier = Modifier.fillMaxWidth().height(112.dp)
-                    )
-                    Text("ATUR PETA MINI",Modifier.align(Alignment.End).clip(RoundedCornerShape(9.dp)).background(Color(0xFFEAF1FA)).clickable{showMiniMapSettings=true}.padding(horizontal=11.dp,vertical=8.dp),color=Color(0xFF2468B7),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=.5.sp)
-                }
-            }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top) {
-                Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFF0D3)),contentAlignment=Alignment.Center) { EMarkVectorIcon("address",Color(0xFFC88625),22) {} }
                         Text("LOKASI & GPS",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
@@ -5496,7 +5474,37 @@ private fun WatermarkTemplateEditorOverlay(
                         Text(if(isFetchingLocation)"Mengambil data GPS & cuaca…" else "Perbarui data GPS & cuaca",color=Color(0xFF493116),fontSize=13.sp,fontWeight=FontWeight.Bold)
                     }
                 }
-                Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                }
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("weather",Color(0xFF2875B9),22) {} }
+                        Text("CUACA & PETA",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
+                    }
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFFCF7)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text("Cuaca",Modifier.weight(1f),color=Color(0xFF493522),fontSize=12.sp,fontWeight=FontWeight.Bold)
+                            Switch(config.weatherEnabled,{v->onUpdateConfig{it.copy(weatherEnabled=v,enabled=true)}} ,colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=Color(0xFF3979D5)))
+                        }
+                        Text(config.weatherText.ifBlank{"Data cuaca belum tersedia"},Modifier.clickable{editingFieldKey="weather";editingFieldLabel="Cuaca";editingFieldValue=config.weatherText},color=Color(0xFF493522),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                        Text("Informasi cuaca dari lokasi terakhir • ketuk teks untuk edit",color=Color(0xFF8B8175),fontSize=10.sp)
+                    }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFFFFFCF7)).clickable{showMiniMapSettings=true}.padding(horizontal=9.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
+                        EMarkVectorIcon("minimap",Color(0xFF3979D5),20) {}
+                        Text("Peta Mini",Modifier.weight(1f).padding(start=9.dp),color=Color(0xFF493522),fontSize=14.sp,fontWeight=FontWeight.SemiBold)
+                        Switch(config.miniMapEnabled,{v->onUpdateConfig{it.copy(miniMapEnabled=v,enabled=true)};if(v)onRefreshLocation()},colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=Color(0xFF3979D5)))
+                    }
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                        MiniMapStamp(
+                            style = config.miniMapStyle,
+                            showDirection = config.miniMapShowDirection,
+                            coordinates = config.coordText,
+                            modifier = Modifier.fillMaxWidth(config.miniMapSize.coerceIn(0.14f, 0.36f)).aspectRatio(1f)
+                        )
+                    }
+                    Text("ATUR PETA MINI",Modifier.align(Alignment.End).clip(RoundedCornerShape(9.dp)).background(Color(0xFFEAF1FA)).clickable{showMiniMapSettings=true}.padding(horizontal=11.dp,vertical=8.dp),color=Color(0xFF2468B7),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=.5.sp)
+                }
+                    Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF2E8FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("code",Color(0xFF8754B5),22) {} }
                         Text("KODE & WARNA",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
@@ -5528,6 +5536,7 @@ private fun WatermarkTemplateEditorOverlay(
                     Row(Modifier.fillMaxWidth().height(47.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2474D2)).clickable{onUpdateConfig{it.copy(enabled=true)};onClose()},horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
                         Text("Selesai",color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold)
                     }
+                }
                 }
             }
         }
@@ -8497,8 +8506,8 @@ private fun TopCameraIcon(
     }
     Box(
         modifier = Modifier
-            .width(if (valueLabel != null) 42.dp else 40.dp)
-            .height(44.dp)
+            .width(if (valueLabel != null) 38.dp else 34.dp)
+            .height(42.dp)
             .clip(CircleShape)
             .clickable(
                 enabled = enabled,
