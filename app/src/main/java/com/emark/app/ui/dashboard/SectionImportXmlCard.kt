@@ -1,6 +1,12 @@
 package com.emark.app.ui.dashboard
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -219,6 +226,16 @@ private fun XmlSaturationPanel(modifier: Modifier = Modifier) {
 
 @Composable
 private fun XmlToneCurvePanel(modifier: Modifier = Modifier) {
+    val curveMotion = rememberInfiniteTransition(label = "xml-tone-curve")
+    val curvePhase by curveMotion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "tone-curve-phase"
+    )
     XmlPanelSurface(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("∿", color = cyan, fontSize = 17.sp, fontWeight = FontWeight.Black)
@@ -235,7 +252,12 @@ private fun XmlToneCurvePanel(modifier: Modifier = Modifier) {
                 val x = l + (r - l) * i / 4f
                 drawLine(Color(0xFF1B263A), Offset(x, t), Offset(x, b), 1.dp.toPx())
             }
-            val p1 = Path().apply { moveTo(l, b); cubicTo(size.width * .20f, size.height * .72f, size.width * .45f, size.height * .22f, r, t) }
+            val p1 = Path().apply {
+                moveTo(l, b)
+                val control1Y = size.height * (.72f - .12f * curvePhase)
+                val control2Y = size.height * (.22f + .10f * curvePhase)
+                cubicTo(size.width * .20f, control1Y, size.width * .45f, control2Y, r, t)
+            }
             val p2 = Path().apply { moveTo(l, b); cubicTo(size.width * .25f, size.height * .84f, size.width * .62f, size.height * .10f, r, t) }
             drawPath(p1, cyan, style = Stroke(2.1.dp.toPx(), cap = StrokeCap.Round))
             drawPath(p2, Color(0xFFB6A5E8), style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round))
@@ -267,10 +289,11 @@ private fun parseXmlCategories(summary: String): List<XmlCategory> {
     }
     fun count(label: String) = counts.entries.firstOrNull { it.key.equals(label, true) }?.value ?: 0
     return listOf(
+        XmlCategory("Teks", count("Setelan aplikasi"), orange),
         XmlCategory("Warna", count("Warna & tonal"), pink),
         XmlCategory("Detail", count("Detail & noise"), cyan),
         XmlCategory("LMC", count("Pemrosesan LMC"), purple),
-        XmlCategory("Efek", count("HDR & multi-frame") + count("RAW & format") + count("Video & stabilisasi") + count("Kontrol kamera"), yellow),
-        XmlCategory("Teks", count("Setelan aplikasi") + count("Lainnya"), orange)
+        XmlCategory("Warna", count("HDR & multi-frame") + count("RAW & format") + count("Video & stabilisasi") + count("Kontrol kamera"), yellow),
+        XmlCategory("Teks", count("Lainnya"), orange)
     )
 }
