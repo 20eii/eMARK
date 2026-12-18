@@ -7,11 +7,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <!-- FIX: Android 13+ (API 33+) WAJIB READ_MEDIA_* — tanpa ini loadLatestMedia() selalu null di HP baru.
-         Android 12 ke bawah tetap pakai READ_EXTERNAL_STORAGE (maxSdk 32). -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Media hasil eMARK sendiri dibaca melalui MediaStore tanpa izin akses galeri luas. -->
 
     <uses-feature android:name="android.hardware.camera.any" android:required="true" />
     <!-- FIX: deklarasikan autofocus — sebagian device tanpa ini dianggap tidak punya flash/autofocus -->
