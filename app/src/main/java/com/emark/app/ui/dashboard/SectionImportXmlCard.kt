@@ -157,7 +157,7 @@ private fun XmlCategoryPanel(categories: List<XmlCategory>, modifier: Modifier =
                     Box(Modifier.fillMaxWidth().height((5f + 55f * c.count / maxCount).dp)
                         .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
                         .background(Brush.verticalGradient(listOf(c.color, c.color.copy(alpha = .5f)))))
-                    Text(c.label, color = Color(0xFF8D98AB), fontSize = 7.sp, maxLines = 1, overflow = TextOverflow.Clip)
+                    Text(c.label, color = Color(0xFFB3BED0), fontSize = 6.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, overflow = TextOverflow.Visible)
                 }
             }
         }
@@ -176,9 +176,7 @@ private fun XmlSaturationPanel(modifier: Modifier = Modifier) {
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             swatches.forEach { color -> Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(5.dp)).background(color)) }
         }
-        Text(swatches.joinToString("") { String.format(Locale.US, "#%02X%02X%02X", (it.red * 255).toInt(), (it.green * 255).toInt(), (it.blue * 255).toInt()) },
-            color = Color(0xFF788398), fontSize = 5.sp, maxLines = 1, overflow = TextOverflow.Clip)
-        Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(swatches)))
+                Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(swatches)))
     }
 }
 
