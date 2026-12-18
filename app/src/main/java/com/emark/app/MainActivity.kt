@@ -5397,8 +5397,14 @@ private fun WatermarkTemplateEditorOverlay(
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("eMARK", value))
         Toast.makeText(context, "Disalin", Toast.LENGTH_SHORT).show()
     }
-    val panel = Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp))
-        .background(Color(0xFFFFFEFB)).border(1.dp, Color(0xFFEADFCB), RoundedCornerShape(21.dp))
+    val panel = Modifier.fillMaxWidth()
+        .clip(RoundedCornerShape(21.dp))
+        .background(Color(0xFFF2EBDD))
+        .border(1.dp, Color(0xFFE8DDCA), RoundedCornerShape(21.dp))
+        .padding(6.dp)
+        .clip(RoundedCornerShape(16.dp))
+        .background(Color.White)
+        .border(1.dp, Color(0xFFF0E9DE), RoundedCornerShape(16.dp))
         .padding(11.dp)
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
