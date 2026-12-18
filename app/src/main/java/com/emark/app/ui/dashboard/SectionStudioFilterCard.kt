@@ -337,58 +337,50 @@ internal fun SectionStudioFilterCard(
             Column(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(bottomStart = 11.dp, bottomEnd = 11.dp))
-                        .background(Color(0xFF080D1B))
-                        .border(1.dp, Color(0xFF26304A), RoundedCornerShape(bottomStart = 11.dp, bottomEnd = 11.dp))
-                        .padding(horizontal = 8.dp, vertical = 7.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    // Tiga kartu utama mengikuti referensi: Filter Slider, Filter Intensity, Warmth.
-                    StudioPrimaryAdjustmentCard(
-                        title = "FILTER SLIDER",
-                        valueLabel = "${String.format(Locale.US, "%.2f×", config.saturation.coerceIn(0f, 1.8f))}",
-                        value = config.saturation,
-                        range = 0f..1.8f,
-                        accent = Color(0xFFE34BCE),
-                    ) { onChange(config.copy(saturation = it)) }
-                    StudioPrimaryAdjustmentCard(
-                        title = "FILTER INTENSITY",
-                        valueLabel = "${(config.intensity.coerceIn(0f, 1f) * 100).toInt()}%",
-                        value = config.intensity,
-                        range = 0f..1f,
-                        accent = Neon.Cyan,
-                    ) { onChange(config.copy(intensity = it)) }
-                    StudioPrimaryAdjustmentCard(
-                        title = "WARMTH",
-                        valueLabel = "${(((config.warmth + 0.3f) / 0.6f).coerceIn(0f, 1f) * 100).toInt()}%",
-                        value = config.warmth,
-                        range = -0.3f..0.3f,
-                        accent = Color(0xFFFFA34A),
-                    ) { onChange(config.copy(warmth = it)) }
+                    .background(Color(0xFF080D1B))
+                    .border(1.dp, Color(0xFF26304A), RoundedCornerShape(bottomStart = 11.dp, bottomEnd = 11.dp))
+                    .height(190.dp)
+                    .verticalScroll(adjustmentScrollState)
+                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                StudioPrimaryAdjustmentCard(
+                    title = "FILTER SLIDER",
+                    valueLabel = String.format(Locale.US, "%.2f×", config.saturation.coerceIn(0f, 1.8f)),
+                    value = config.saturation,
+                    range = 0f..1.8f,
+                    accent = Color(0xFFE34BCE),
+                ) { onChange(config.copy(saturation = it)) }
+                StudioPrimaryAdjustmentCard(
+                    title = "FILTER INTENSITY",
+                    valueLabel = "${(config.intensity.coerceIn(0f, 1f) * 100).toInt()}%",
+                    value = config.intensity,
+                    range = 0f..1f,
+                    accent = Neon.Cyan,
+                ) { onChange(config.copy(intensity = it)) }
+                StudioPrimaryAdjustmentCard(
+                    title = "WARMTH",
+                    valueLabel = "${(((config.warmth + 0.3f) / 0.6f).coerceIn(0f, 1f) * 100).toInt()}%",
+                    value = config.warmth,
+                    range = -0.3f..0.3f,
+                    accent = Color(0xFFFFA34A),
+                ) { onChange(config.copy(warmth = it)) }
 
-                }
-
-            // Hanya 14 kontrol lanjutan yang dibuka/tutup dan discroll.
-            if (advancedAdjustmentsVisible) {
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .height(190.dp)
-                        .verticalScroll(adjustmentScrollState),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                        StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
-                        StudioAdjustmentRow("TINT", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
-                        StudioAdjustmentRow("RED GAIN", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
-                        StudioAdjustmentRow("GREEN GAIN", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
-                        StudioAdjustmentRow("BLUE GAIN", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
-                        Text("COLOR TRANSFORM 3×3", color = Neon.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        StudioAdjustmentRow("RED → R", config.colorRr, -2f..2f) { onChange(config.copy(colorRr = it)) }
-                        StudioAdjustmentRow("RED → G", config.colorRg, -2f..2f) { onChange(config.copy(colorRg = it)) }
-                        StudioAdjustmentRow("RED → B", config.colorRb, -2f..2f) { onChange(config.copy(colorRb = it)) }
-                        StudioAdjustmentRow("GREEN → R", config.colorGr, -2f..2f) { onChange(config.copy(colorGr = it)) }
-                        StudioAdjustmentRow("GREEN → G", config.colorGg, -2f..2f) { onChange(config.copy(colorGg = it)) }
-                        StudioAdjustmentRow("GREEN → B", config.colorGb, -2f..2f) { onChange(config.copy(colorGb = it)) }
-                        StudioAdjustmentRow("BLUE → R", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
-                        StudioAdjustmentRow("BLUE → G", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
+                if (advancedAdjustmentsVisible) {
+                    StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
+                    StudioAdjustmentRow("TINT", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
+                    StudioAdjustmentRow("RED GAIN", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
+                    StudioAdjustmentRow("GREEN GAIN", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
+                    StudioAdjustmentRow("BLUE GAIN", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
+                    Text("COLOR TRANSFORM 3×3", color = Neon.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    StudioAdjustmentRow("RED → R", config.colorRr, -2f..2f) { onChange(config.copy(colorRr = it)) }
+                    StudioAdjustmentRow("RED → G", config.colorRg, -2f..2f) { onChange(config.copy(colorRg = it)) }
+                    StudioAdjustmentRow("RED → B", config.colorRb, -2f..2f) { onChange(config.copy(colorRb = it)) }
+                    StudioAdjustmentRow("GREEN → R", config.colorGr, -2f..2f) { onChange(config.copy(colorGr = it)) }
+                    StudioAdjustmentRow("GREEN → G", config.colorGg, -2f..2f) { onChange(config.copy(colorGg = it)) }
+                    StudioAdjustmentRow("GREEN → B", config.colorGb, -2f..2f) { onChange(config.copy(colorGb = it)) }
+                    StudioAdjustmentRow("BLUE → R", config.colorBr, -2f..2f) { onChange(config.copy(colorBr = it)) }
+                    StudioAdjustmentRow("BLUE → G", config.colorBg, -2f..2f) { onChange(config.copy(colorBg = it)) }
                     StudioAdjustmentRow("BLUE → B", config.colorBb, -2f..2f) { onChange(config.copy(colorBb = it)) }
                 }
             }
@@ -541,47 +533,40 @@ private fun StudioPrimaryAdjustmentCard(
     onValueChange: (Float) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-            .background(Color(0xFF171B26))
-            .border(1.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(9.dp))
-            .padding(horizontal = 9.dp, vertical = 7.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFF171B26).copy(alpha = .9f))
+            .border(1.dp, accent.copy(alpha = .22f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         StudioControlIcon(title = title, accent = accent)
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                Text(valueLabel, modifier = Modifier.clip(RoundedCornerShape(5.dp))
-                    .background(accent.copy(alpha = 0.13f))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                    color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-            }
-            Box(modifier = Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(4.dp)) {
-                    val fraction = ((value.coerceIn(range.start, range.endInclusive) - range.start) /
-                        (range.endInclusive - range.start)).coerceIn(0f, 1f)
-                    val centerY = size.height / 2f
-                    drawLine(Color.White.copy(alpha = 0.16f),
-                        androidx.compose.ui.geometry.Offset(0f, centerY),
-                        androidx.compose.ui.geometry.Offset(size.width, centerY), 4.dp.toPx(), cap = StrokeCap.Round)
-                    if (fraction > 0f) {
-                        drawLine(Brush.horizontalGradient(listOf(Color(0xFF8A4DFF), Color(0xFFE34BCE))),
-                            androidx.compose.ui.geometry.Offset(0f, centerY),
-                            androidx.compose.ui.geometry.Offset(size.width * fraction, centerY),
-                            4.dp.toPx(), cap = StrokeCap.Round)
-                    }
-                }
-                Slider(value = value.coerceIn(range.start, range.endInclusive),
-                    onValueChange = onValueChange, valueRange = range,
-                    modifier = Modifier.fillMaxWidth().height(28.dp),
-                    colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = Color.Transparent,
-                        inactiveTrackColor = Color.Transparent, activeTickColor = Color.Transparent,
-                        inactiveTickColor = Color.Transparent))
-            }
-        }
+        Text(title, modifier = Modifier.width(90.dp), color = Color.White.copy(alpha = .88f),
+            fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        StudioAdjustmentSlider(value, range, accent, Modifier.weight(1f), onValueChange)
+        Text(valueLabel, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
     }
+}
+
+@Composable
+private fun StudioAdjustmentSlider(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    accent: Color,
+    modifier: Modifier,
+    onValueChange: (Float) -> Unit
+) {
+    Slider(
+        value = value.coerceIn(range.start, range.endInclusive),
+        onValueChange = onValueChange,
+        valueRange = range,
+        modifier = modifier.height(28.dp),
+        colors = SliderDefaults.colors(
+            thumbColor = accent,
+            activeTrackColor = accent,
+            inactiveTrackColor = Color.White.copy(alpha = .18f)
+        )
+    )
 }
 
 @Composable
@@ -612,10 +597,7 @@ private fun StudioAdjustmentRow(label: String, value: Float, range: ClosedFloati
     ) {
         Text(glyph, modifier = Modifier.width(16.dp), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Text(label, modifier = Modifier.width(62.dp), color = Color.White.copy(alpha = .88f), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onValueChange,
-            valueRange = range, modifier = Modifier.weight(1f).height(28.dp),
-            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent,
-                inactiveTrackColor = Color.White.copy(alpha = .18f)))
+        StudioAdjustmentSlider(value, range, accent, Modifier.weight(1f), onValueChange)
         Text(String.format(Locale.US, "%.2f", value), color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
     }
 }
