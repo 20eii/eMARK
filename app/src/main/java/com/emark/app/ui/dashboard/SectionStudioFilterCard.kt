@@ -255,7 +255,7 @@ internal fun SectionStudioFilterCard(
                                 .padding(1.dp)
                         ) {
                             Box(
-                                Modifier.fillMaxWidth().height(56.dp)
+                                Modifier.fillMaxWidth().height(63.dp)
                                     .clip(RoundedCornerShape(5.dp))
                                     .background(Brush.horizontalGradient(preset.colors))
                             ) {
@@ -291,8 +291,8 @@ internal fun SectionStudioFilterCard(
                         .clip(RoundedCornerShape(9.dp))
                         .background(Color(0xFF080D1B))
                         .border(1.dp, Color(0xFF26304A), RoundedCornerShape(9.dp))
-                        .padding(horizontal = 7.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(horizontal = 7.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     StudioActionButton(R.drawable.ic_studio_overlay, "Overlay") {
