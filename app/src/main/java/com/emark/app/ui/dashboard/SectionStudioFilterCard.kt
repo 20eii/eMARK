@@ -61,6 +61,7 @@ import kotlinx.coroutines.launch
 // Six fixed display slots. They remain empty until the XML importer can
 // provide a real, independently selectable preset configuration.
 private val studioPresetSlots = listOf(
+    "XML IMPORT",
     "VIVID NIGHT",
     "CINEMATIC",
     "NEON POP",
@@ -144,7 +145,7 @@ internal fun SectionStudioFilterCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(419.dp)
+                    modifier = Modifier.fillMaxWidth().height(423.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .background(Brush.verticalGradient(listOf(Color(0xFF18253B), Color(0xFF101827), Color(0xFF090F1C))))
                         .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(11.dp))
