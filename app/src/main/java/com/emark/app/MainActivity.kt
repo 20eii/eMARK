@@ -2410,7 +2410,7 @@ private fun CameraFoundationScreen() {
                                     availablePhotoResolutions.firstOrNull { it == photoResolution }
                                         ?.substringBefore("MP")?.plus("MP") ?: "AUTO",
                                     color = if (availablePhotoResolutions.isNotEmpty()) Color.White else Color.Gray,
-                                    fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
+                                    fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
                                 )
                             }
                             if (selectedMode == "PHOTO") TopCameraIcon("filter", cameraFilter.preset != "ORIGINAL" || showFilterPanel) {
