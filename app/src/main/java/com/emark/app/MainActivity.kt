@@ -3376,6 +3376,7 @@ private fun CameraFoundationScreen() {
                 ) {
                     WatermarkTemplateEditorOverlay(
                         config = wmConfig,
+                        previewView = previewView,
                         processedLogo = processedLogoBitmap,
                         currentTimeMillis = currentTimeMillis,
                         photoCode = previewPhotoCode,
@@ -5370,6 +5371,7 @@ private fun WatermarkStampOverlay(
 @Composable
 private fun WatermarkTemplateEditorOverlay(
     config: WatermarkConfig,
+    previewView: PreviewView,
     processedLogo: Bitmap?,
     currentTimeMillis: Long,
     photoCode: String,
@@ -5381,6 +5383,28 @@ private fun WatermarkTemplateEditorOverlay(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
+    var editorCameraFrame by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(previewView) {
+        while (true) {
+            val frame = withContext(Dispatchers.Main) {
+                runCatching { if (previewView.width > 0 && previewView.height > 0) previewView.bitmap else null }.getOrNull()
+            }
+            if (frame != null && !frame.isRecycled) {
+                val scaled = withContext(Dispatchers.Default) {
+                    val ratio = min(640f / frame.width, 360f / frame.height).coerceAtMost(1f)
+                    Bitmap.createScaledBitmap(frame, (frame.width * ratio).roundToInt().coerceAtLeast(1), (frame.height * ratio).roundToInt().coerceAtLeast(1), true)
+                }
+                if (frame !== scaled && !frame.isRecycled) frame.recycle()
+                val previous = editorCameraFrame
+                editorCameraFrame = scaled
+                if (previous != null && previous !== scaled && !previous.isRecycled) previous.recycle()
+            }
+            delay(700L)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { editorCameraFrame?.let { if (!it.isRecycled) it.recycle() } }
+    }
     val localeId = remember { Locale("id", "ID") }
     val dateLabel = remember(currentTimeMillis) { SimpleDateFormat("EEEE dd MMM yyyy", localeId).format(Date(currentTimeMillis)) }
     var editingFieldKey by remember { mutableStateOf<String?>(null) }
@@ -5403,9 +5427,18 @@ private fun WatermarkTemplateEditorOverlay(
         Text("EDIT TEMPLATE", Modifier.padding(start=3.dp,bottom=12.dp).clip(RoundedCornerShape(14.dp))
             .background(Color(0xFFFFF0D6)).border(1.dp,Color(0xFFF0DDBB),RoundedCornerShape(14.dp))
             .padding(horizontal=17.dp,vertical=10.dp), color=Color(0xFF493019),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
-        Row(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFFFFFEFC))
-            .border(1.dp,Color(0xFFF0E6D7),RoundedCornerShape(24.dp)).padding(9.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFFFFFEFC))
+            .border(1.dp,Color(0xFFF0E6D7),RoundedCornerShape(24.dp)).padding(10.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.fillMaxWidth().heightIn(min=190.dp,max=250.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF15191F))) {
+                editorCameraFrame?.takeIf { !it.isRecycled }?.let { Image(it.asImageBitmap(),"Preview kamera",contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize()) }
+                else Text("Menyiapkan preview kamera…",Modifier.align(Alignment.Center),color=Color.White.copy(alpha=.75f),fontSize=12.sp)
+                WatermarkStampOverlay(config=config,logoBitmap=processedLogo,currentTimeMillis=currentTimeMillis,photoCode=photoCode,
+                    modifier=Modifier.align(Alignment.BottomStart).padding(12.dp).fillMaxWidth(.72f))
+                Text("LIVE PREVIEW",Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha=.58f)).padding(horizontal=9.dp,vertical=5.dp),
+                    color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+            }
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { Text("♙",color=Color(0xFF2468B7),fontSize=25.sp) }
@@ -5443,10 +5476,10 @@ private fun WatermarkTemplateEditorOverlay(
                         else Text("Peta lokasi akan tampil setelah data GPS tersedia",Modifier.align(Alignment.Center).padding(8.dp),color=Color(0xFF77766F),fontSize=9.sp,textAlign=TextAlign.Center)
                         Text("© OpenStreetMap",Modifier.align(Alignment.BottomStart).padding(5.dp).background(Color.White.copy(alpha=0.85f)).padding(3.dp),color=Color(0xFF53616A),fontSize=8.sp)
                     }
-                    Text("Atur tampilan peta  ›",Modifier.align(Alignment.End).clickable{showMiniMapSettings=true},color=Color(0xFF2468B7),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                    Text("Pengaturan peta mini",Modifier.align(Alignment.End).clip(RoundedCornerShape(9.dp)).background(Color(0xFFEAF1FA)).clickable{showMiniMapSettings=true}.padding(horizontal=11.dp,vertical=8.dp),color=Color(0xFF2468B7),fontSize=11.sp,fontWeight=FontWeight.Bold)
                 }
             }
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFF0D3)),contentAlignment=Alignment.Center) { Text("⌖",color=Color(0xFFC88625),fontSize=25.sp) }
@@ -5513,17 +5546,17 @@ private fun WatermarkTemplateEditorOverlay(
     }
 
     if(showMiniMapSettings) androidx.compose.ui.window.Dialog(onDismissRequest={showMiniMapSettings=false}) {
-        Column(Modifier.fillMaxWidth().widthIn(max=340.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFFFFEFB)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically){Text("Peta Mini",Modifier.weight(1f),color=Color(0xFF493522),fontWeight=FontWeight.Bold);Switch(config.miniMapEnabled,{v->onUpdateConfig{it.copy(miniMapEnabled=v,enabled=true)};if(v)onRefreshLocation()})}
-            Text("Gaya peta",color=Color(0xFF493522),fontWeight=FontWeight.SemiBold)
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("STANDARD" to "Terang","DARK" to "Gelap").forEach{(v,l)->Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if(config.miniMapStyle==v)Color(0xFF2474D2)else Color(0xFFF0ECE5)).clickable{onUpdateConfig{it.copy(miniMapStyle=v)}}.padding(10.dp),contentAlignment=Alignment.Center){Text(l,color=if(config.miniMapStyle==v)Color.White else Color(0xFF493522),fontSize=12.sp)}}}
+        Column(Modifier.fillMaxWidth().widthIn(max=380.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF15191F)).border(1.dp,Color(0xFF343B46),RoundedCornerShape(22.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically){Text("PETA MINI",Modifier.weight(1f),color=Color(0xFF493522),fontWeight=FontWeight.ExtraBold,fontSize=16.sp);Switch(config.miniMapEnabled,{v->onUpdateConfig{it.copy(miniMapEnabled=v,enabled=true)};if(v)onRefreshLocation()})}
+            Text("GAYA PETA",color=Color.White,fontWeight=FontWeight.Bold,fontSize=11.sp,letterSpacing=.8.sp)
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("STANDARD" to "Terang","DARK" to "Gelap").forEach{(v,l)->Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if(config.miniMapStyle==v)Color(0xFF2474D2)else Color(0xFFF0ECE5)).clickable{onUpdateConfig{it.copy(miniMapStyle=v)}}.padding(10.dp),contentAlignment=Alignment.Center){Text(l,color=if(config.miniMapStyle==v)Color.White else Color(0xFF493522),fontSize=12.sp,fontWeight=FontWeight.Bold)}}}
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Text("Arah foto",Modifier.weight(1f),color=Color(0xFF493522),fontSize=13.sp)
+                Text("Tampilkan arah foto",Modifier.weight(1f),color=Color.White,fontSize=13.sp)
                 Switch(config.miniMapShowDirection,{v->onUpdateConfig{it.copy(miniMapShowDirection=v,enabled=true)}})
             }
-            Text("Ukuran peta",color=Color(0xFF493522),fontSize=13.sp)
+            Text("UKURAN PETA",color=Color.White,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
             Slider(config.miniMapSize,{v->onUpdateConfig{it.copy(miniMapSize=v.coerceIn(0.14f,0.36f))}},valueRange=0.14f..0.36f)
-            TextButton(onClick={showMiniMapSettings=false},modifier=Modifier.align(Alignment.End)){Text("Selesai",color=Color(0xFF2474D2))}
+            TextButton(onClick={showMiniMapSettings=false},modifier=Modifier.align(Alignment.End)){Text("TUTUP",color=AccentYellow,fontWeight=FontWeight.Bold)}
         }
     }
 
