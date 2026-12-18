@@ -4663,97 +4663,195 @@ private fun CameraQuickSettingsCard(
                 showExperimental = false
                 showETag = false
             },
-            properties = androidx.compose.ui.window.DialogProperties(
-                usePlatformDefaultWidth = false
-            )
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
+            val labRed = Color(0xFFFF3655)
+            val labMuted = Color(0xFF98A4B8)
+            val labCard = Color(0xFF111722)
             Column(
                 modifier = Modifier.fillMaxSize()
-                    .background(Color(0xFF07070B))
+                    .background(Color(0xFF07090E))
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("EXPERIMENTAL", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        Text("FITUR UJI COBA eMARK", color = Color(0xFFFF6678), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("EXPERIMENTAL LAB", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+                        Text("RUANG FITUR UJI COBA eMARK", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.35.sp)
                     }
-                    TextButton(onClick = { showExperimental = false }) {
-                        Text("TUTUP", color = Color(0xFFFF5368), fontWeight = FontWeight.Bold)
+                    TextButton(onClick = {
+                        showExperimental = false
+                        showETag = false
+                    }) {
+                        Text("TUTUP", color = labRed, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     }
                 }
+
                 Column(
                     modifier = Modifier.fillMaxWidth().weight(1f)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(Color(0xFF090D16))
-                        .border(2.dp, Color(0xFFFF334F), RoundedCornerShape(28.dp))
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF111722), Color(0xFF090D15))
+                            )
+                        )
+                        .border(1.6.dp, labRed, RoundedCornerShape(26.dp))
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
                         Box(
-                            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                                .background(Color(0x33FF334F))
-                                .border(1.dp, Color(0xFFFF5368), RoundedCornerShape(12.dp)),
+                            Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
+                                .background(labRed.copy(alpha = 0.13f))
+                                .border(1.dp, labRed.copy(alpha = 0.75f), RoundedCornerShape(13.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            EMarkVectorIcon("experimental", Color(0xFFFF6678), 23) { SettingsIcon(kind = "edit", size = 23) }
+                            EMarkVectorIcon("experimental", labRed, 24) { SettingsIcon(kind = "edit", size = 24) }
                         }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("EXPERIMENTAL LAB", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Eksplorasi fitur dan konfigurasi uji", color = Color(0xFF9AA6BA), fontSize = 10.sp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(if (showETag) "e-TAG MODULE" else "EXPERIMENTAL MODULES", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.45.sp)
+                            Text(
+                                if (showETag) "Informasi modul" else "Pilih ruang kerja yang ingin dibuka",
+                                color = labMuted, fontSize = 10.sp
+                            )
                         }
-                        Text("BETA", Modifier.clip(RoundedCornerShape(50)).background(Color(0x33FF334F)).padding(horizontal = 9.dp, vertical = 5.dp),
-                            color = Color(0xFFFF6678), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            "BETA",
+                            Modifier.clip(RoundedCornerShape(50)).background(labRed.copy(alpha = 0.13f))
+                                .border(1.dp, labRed.copy(alpha = 0.55f), RoundedCornerShape(50))
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            color = labRed, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp
+                        )
                     }
-                    HorizontalDivider(color = Color(0xFF3A2029), thickness = 1.dp)
+                    HorizontalDivider(color = Color(0xFF34303A), thickness = 1.dp)
+
                     if (showETag) {
                         Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                                .background(Color(0xFF101521))
-                                .border(1.dp, Color(0x66FF5368), RoundedCornerShape(18.dp))
+                            modifier = Modifier.fillMaxWidth().weight(1f)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(labCard)
+                                .border(1.dp, labRed.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
                                 .padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            Text("e-Tag", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            Text("Coming soon...", color = Color(0xFFFF8492), fontSize = 12.sp)
+                            Box(
+                                Modifier.size(66.dp).clip(RoundedCornerShape(20.dp))
+                                    .background(labRed.copy(alpha = 0.12f))
+                                    .border(1.dp, labRed.copy(alpha = 0.65f), RoundedCornerShape(20.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("e", color = labRed, fontSize = 34.sp, fontWeight = FontWeight.Black)
+                            }
+                            Spacer(Modifier.height(18.dp))
+                            Text("e-Tag", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                            Text("COMING SOON", color = labRed, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "Modul e-Tag sedang disiapkan dan belum tersedia untuk digunakan.",
+                                color = labMuted, fontSize = 11.sp, lineHeight = 17.sp, textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(24.dp))
+                            TextButton(onClick = { showETag = false }) {
+                                Text("KEMBALI KE MODUL", color = labRed, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                            }
                         }
                     } else {
-                        Text("PILIH MODUL", color = Color(0xFF9AA6BA), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            listOf("e-Tag", "LMC").forEach { item ->
-                                Column(
-                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
-                                        .background(Color(0xFF101521))
-                                        .border(1.dp, Color(0x88FF5368), RoundedCornerShape(20.dp))
-                                        .clickable {
-                                            if (item == "e-Tag") {
-                                                showETag = true
-                                            } else {
-                                                showExperimental = false
-                                                showLmcConfig = true
-                                            }
-                                        }
-                                        .padding(vertical = 26.dp, horizontal = 12.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    EMarkVectorIcon("experimental", Color(0xFFFF6678), 27) { SettingsIcon(kind = "edit", size = 27) }
-                                    Text(item, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                    Text(if (item == "LMC") "LMC config" else "Coming soon", color = Color(0xFF9AA6BA), fontSize = 9.sp)
+                        Text("PILIH MODUL", color = labMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(11.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f).heightIn(min = 176.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(labCard)
+                                    .border(1.dp, Color(0xFF71313D), RoundedCornerShape(20.dp))
+                                    .clickable { showETag = true }
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Box(
+                                        Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
+                                            .background(labRed.copy(alpha = 0.10f))
+                                            .border(1.dp, labRed.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("e", color = labRed, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("e-Tag", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                        Text("Tag & identitas media", color = labMuted, fontSize = 9.sp, lineHeight = 13.sp)
+                                    }
+                                }
+                                Text(
+                                    "COMING SOON  ›",
+                                    color = labRed, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.55.sp
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f).heightIn(min = 176.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(
+                                        Brush.verticalGradient(listOf(Color(0xFF182130), labCard))
+                                    )
+                                    .border(1.2.dp, labRed.copy(alpha = 0.9f), RoundedCornerShape(20.dp))
+                                    .clickable {
+                                        showExperimental = false
+                                        showLmcConfig = true
+                                    }
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Box(
+                                        Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
+                                            .background(labRed.copy(alpha = 0.15f))
+                                            .border(1.dp, labRed.copy(alpha = 0.75f), RoundedCornerShape(13.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        EMarkVectorIcon("experimental", Color(0xFFFF7185), 25) { SettingsIcon(kind = "edit", size = 25) }
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("LMC", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                        Text("LMC config & filter studio", color = labMuted, fontSize = 9.sp, lineHeight = 13.sp)
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("BUKA STUDIO", color = Color(0xFFFF7185), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.55.sp)
+                                    Spacer(Modifier.weight(1f))
+                                    Text("↗", color = labRed, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
+                        Spacer(Modifier.weight(1f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF0D121B))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(Modifier.size(6.dp).clip(CircleShape).background(labRed))
+                            Text(
+                                "Fitur eksperimental dapat berubah selama pengembangan.",
+                                color = labMuted, fontSize = 9.sp, lineHeight = 13.sp
+                            )
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
-                    Text("Fitur eksperimental dapat berubah selama pengembangan.", color = Color(0xFF7D899D), fontSize = 9.sp)
                 }
             }
         }
