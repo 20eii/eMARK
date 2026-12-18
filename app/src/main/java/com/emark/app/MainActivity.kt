@@ -5587,9 +5587,29 @@ private fun WatermarkTemplateEditorOverlay(
                     Text("ATUR PETA MINI",Modifier.align(Alignment.End).clip(RoundedCornerShape(9.dp)).background(Color(0xFFEAF1FA)).clickable{showMiniMapSettings=true}.padding(horizontal=11.dp,vertical=8.dp),color=Color(0xFF2468B7),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=.5.sp)
                 }
                     Column(Modifier.fillMaxWidth().then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF2E8FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("code",Color(0xFF8754B5),22) {} }
-                        Text("KODE & WARNA",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
+                        Text(
+                            "KODE & WARNA",
+                            modifier = Modifier.weight(1f),
+                            color = Color(0xFF452D19),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Box(
+                            Modifier.clip(RoundedCornerShape(9.dp))
+                                .background(Color(0xFF2474D2))
+                                .clickable { onUpdateConfig { it.copy(enabled = true) }; onClose() }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text("Selesai", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                     TemplateIdentityRow(
                         label = "Kode Foto",
@@ -5667,9 +5687,6 @@ private fun WatermarkTemplateEditorOverlay(
                                 contentAlignment = Alignment.Center
                             ) { Text("+", color = Color(0xFF62594E), fontSize = 20.sp) }
                         }
-                    }
-                    Row(Modifier.fillMaxWidth().height(47.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2474D2)).clickable{onUpdateConfig{it.copy(enabled=true)};onClose()},horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-                        Text("Selesai",color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold)
                     }
                 }
                 }
