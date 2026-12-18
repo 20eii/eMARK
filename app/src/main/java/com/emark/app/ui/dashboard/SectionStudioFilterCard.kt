@@ -115,13 +115,20 @@ internal fun SectionStudioFilterCard(
                 Text("LIVE", color = Neon.Pink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                 Box(Modifier.size(7.dp).clip(CircleShape).background(Neon.Pink))
                 Spacer(Modifier.weight(1f))
-                Text(
-                    "☷  XML",
+                Row(
                     modifier = Modifier.clip(RoundedCornerShape(6.dp))
                         .clickable(onClick = onImportXml)
                         .padding(horizontal = 7.dp, vertical = 6.dp),
-                    color = Neon.Pink, fontSize = 11.sp, fontWeight = FontWeight.Bold
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_studio_xml),
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text("XML", color = Neon.Pink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
             }
 
             // Viewfinder utama di kiri, lima preset vertikal di kanan seperti referensi dashboard.
@@ -288,11 +295,11 @@ internal fun SectionStudioFilterCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    StudioActionButton("▦", "Overlay", Neon.Cyan) {
+                    StudioActionButton(R.drawable.ic_studio_overlay, "Overlay") {
                         overlayVisible = !overlayVisible
                     }
-                    StudioActionButton("◎", "Capture", Neon.Pink, onCapture)
-                    StudioActionButton("↶", "Reset", Neon.Cyan) {
+                    StudioActionButton(R.drawable.ic_studio_capture, "Capture", onCapture)
+                    StudioActionButton(R.drawable.ic_studio_reset, "Reset") {
                         onChange(CameraFilterConfig())
                         overlayVisible = false
                     }
@@ -353,9 +360,8 @@ internal fun SectionStudioFilterCard(
 
 @Composable
 private fun StudioActionButton(
-    icon: String,
+    iconRes: Int,
     label: String,
-    tint: Color,
     onClick: () -> Unit
 ) {
     Row(
@@ -365,8 +371,15 @@ private fun StudioActionButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(icon, color = tint, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = tint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        Image(
+            painter = painterResource(iconRes),
+            contentDescription = label,
+            modifier = Modifier.size(17.dp)
+        )
+        Text(label, color = when (label) {
+            "Capture" -> Neon.Pink
+            else -> Neon.Cyan
+        }, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
