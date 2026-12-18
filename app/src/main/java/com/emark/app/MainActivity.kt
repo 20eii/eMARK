@@ -3376,7 +3376,6 @@ private fun CameraFoundationScreen() {
                 ) {
                     WatermarkTemplateEditorOverlay(
                         config = wmConfig,
-                        previewView = previewView,
                         processedLogo = processedLogoBitmap,
                         currentTimeMillis = currentTimeMillis,
                         photoCode = previewPhotoCode,
@@ -5370,7 +5369,6 @@ private fun WatermarkStampOverlay(
 @Composable
 private fun WatermarkTemplateEditorOverlay(
     config: WatermarkConfig,
-    previewView: PreviewView,
     processedLogo: Bitmap?,
     currentTimeMillis: Long,
     photoCode: String,
@@ -5382,32 +5380,6 @@ private fun WatermarkTemplateEditorOverlay(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    var editorCameraFrame by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(previewView) {
-        delay(450L) // Wait for CameraX's first frame before snapshotting.
-        while (true) {
-            val frame = withContext(Dispatchers.Main) {
-                runCatching { if (previewView.width > 0 && previewView.height > 0) previewView.bitmap else null }.getOrNull()
-            }
-            if (frame != null && !frame.isRecycled && frame.width > 1 && frame.height > 1) {
-                val scaled = withContext(Dispatchers.Default) {
-                    val ratio = min(640f / frame.width, 360f / frame.height).coerceAtMost(1f)
-                    Bitmap.createScaledBitmap(frame, (frame.width * ratio).roundToInt().coerceAtLeast(1), (frame.height * ratio).roundToInt().coerceAtLeast(1), true)
-                }
-                if (frame !== scaled && !frame.isRecycled) frame.recycle()
-                val previous = editorCameraFrame
-                editorCameraFrame = scaled
-                if (previous != null && previous !== scaled && !previous.isRecycled) {
-                    delay(900L)
-                    if (previous !== editorCameraFrame && !previous.isRecycled) previous.recycle()
-                }
-            }
-            delay(900L)
-        }
-    }
-    DisposableEffect(Unit) {
-        onDispose { editorCameraFrame?.let { if (!it.isRecycled) it.recycle() } }
-    }
     val localeId = remember { Locale("id", "ID") }
     val dateLabel = remember(currentTimeMillis) { SimpleDateFormat("EEE dd MMM yyyy", localeId).format(Date(currentTimeMillis)) }
     var editingFieldKey by remember { mutableStateOf<String?>(null) }
@@ -5426,20 +5398,14 @@ private fun WatermarkTemplateEditorOverlay(
         .background(Color(0xFFFFFEFB)).border(1.dp, Color(0xFFEADFCB), RoundedCornerShape(21.dp))
         .padding(11.dp)
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFFFF9EF)).statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
         Text("EDIT TEMPLATE", Modifier.padding(start=3.dp,bottom=12.dp).clip(RoundedCornerShape(14.dp))
             .background(Color(0xFFFFF0D6)).border(1.dp,Color(0xFFF0DDBB),RoundedCornerShape(14.dp))
             .padding(horizontal=17.dp,vertical=10.dp), color=Color(0xFF493019),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
-        Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFFFFFEFC))
+        Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp))
             .border(1.dp,Color(0xFFF0E6D7),RoundedCornerShape(24.dp)).padding(8.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp), horizontalAlignment=Alignment.CenterHorizontally) {
-            Box(Modifier.weight(0.30f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF15191F))) {
-                val cameraFrame = editorCameraFrame?.takeIf { !it.isRecycled }
-                if (cameraFrame != null) {
-                    Image(cameraFrame.asImageBitmap(),"Preview kamera",contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize())
-                } else {
-                    Text("Menyiapkan preview kamera…",Modifier.align(Alignment.Center).padding(8.dp),color=Color.White.copy(alpha=.75f),fontSize=11.sp,textAlign=TextAlign.Center)
-                }
+            Box(Modifier.weight(0.30f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha=0.18f))) {
                 WatermarkStampOverlay(config=config,logoBitmap=processedLogo,currentTimeMillis=currentTimeMillis,photoCode=photoCode,
                     modifier=Modifier.align(Alignment.BottomStart).padding(8.dp).fillMaxWidth(.92f))
                 Text("LIVE",Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha=.62f)).padding(horizontal=8.dp,vertical=5.dp),
