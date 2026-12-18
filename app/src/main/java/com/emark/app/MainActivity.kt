@@ -6952,7 +6952,7 @@ private fun decodeRotatedBitmap(file: File): Bitmap? {
 
 private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, bottomY: Float, config: WatermarkConfig) {
     val shortSide=min(width,bottomY.coerceAtLeast(1f))
-    val side=(shortSide*config.miniMapSize).coerceIn(180f,shortSide*.36f)
+    val side = shortSide * config.miniMapSize.coerceIn(0.14f, 0.36f)
     val margin=shortSide*.042f
     val left=(margin+width*config.miniMapOffsetX).coerceIn(margin,(width-side-margin).coerceAtLeast(margin))
     val top=(bottomY-side-shortSide*.012f+bottomY*config.miniMapOffsetY).coerceIn(margin,(bottomY-side).coerceAtLeast(margin))
@@ -7122,7 +7122,7 @@ private fun createPhotoWatermarkOverlay(
         // Bottom-up rendering: photo code -> divider -> mini map -> text -> logo.
         // This produces the requested top-down composition: logo -> text -> mini map -> divider -> photo code.
         if (config.miniMapEnabled) {
-            val mapSide = (shortSide * config.miniMapSize).coerceIn(180f, shortSide * .36f)
+            val mapSide = shortSide * config.miniMapSize.coerceIn(0.14f, 0.36f)
             drawMiniMapStamp(canvas, w, cursorBottomY, config)
             cursorBottomY -= mapSide + shortSide * .018f
         }
