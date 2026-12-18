@@ -4203,8 +4203,8 @@ private fun CameraQuickSettingsCard(
     var studioPresetPreviews by remember {
         mutableStateOf<Map<String, Bitmap>>(emptyMap())
     }
+    var studioBaseBitmap by remember { mutableStateOf<Bitmap?>(null) }
     val latestStudioFilter by rememberUpdatedState(cameraFilter)
-    val latestSavedStudioPresets by rememberUpdatedState(savedStudioPresets)
 
     var isLifecycleStarted by remember(lifecycleOwner) {
         mutableStateOf(
@@ -4226,6 +4226,8 @@ private fun CameraQuickSettingsCard(
         }
     }
 
+    // Capture the camera exactly once when Studio opens. All Studio previews
+    // and preset thumbnails are derived from this small, stable source bitmap.
     LaunchedEffect(
         showLmcConfig,
         isLifecycleStarted,
@@ -4235,95 +4237,111 @@ private fun CameraQuickSettingsCard(
         cameraInstance,
         isCameraFlipAnimating
     ) {
-        val shouldRunSnapshot = showLmcConfig &&
+        val shouldCapture = showLmcConfig &&
             isLifecycleStarted &&
             granted &&
             !isCameraFlipAnimating &&
             cameraInstance != null
 
-        if (!shouldRunSnapshot) {
-            val previousLive = studioLivePreview
-            val previousThumbs = studioPresetPreviews.values.toSet()
+        if (!shouldCapture) {
+            val oldBase = studioBaseBitmap
+            val oldLive = studioLivePreview
+            val oldThumbs = studioPresetPreviews.values.toSet()
+            studioBaseBitmap = null
             studioLivePreview = null
             studioPresetPreviews = emptyMap()
             androidx.compose.runtime.withFrameNanos { }
-            previousLive?.let { if (!it.isRecycled) it.recycle() }
-            previousThumbs.forEach { if (!it.isRecycled) it.recycle() }
+            oldLive?.let { if (!it.isRecycled) it.recycle() }
+            oldThumbs.forEach { if (!it.isRecycled) it.recycle() }
+            oldBase?.let { if (!it.isRecycled) it.recycle() }
             return@LaunchedEffect
         }
 
-        delay(100L)
+        delay(300L)
+        if (!previewView.isAttachedToWindow ||
+            previewView.width <= 0 ||
+            previewView.height <= 0 ||
+            cameraInstance == null ||
+            isCameraFlipAnimating
+        ) return@LaunchedEffect
 
-        // Avoid serializing all preset renders on every camera snapshot.
-        // Refresh one preset per cycle while keeping the main preview independent.
-        var nextPresetIndex = 0
-        while (isActive) {
-            val readyForSnapshot = previewView.isAttachedToWindow &&
-                previewView.width > 0 &&
-                previewView.height > 0 &&
-                cameraInstance != null &&
-                !isCameraFlipAnimating
+        val raw = runCatching { previewView.bitmap }.getOrNull()
+            ?: return@LaunchedEffect
+        var small: Bitmap? = null
+        try {
+            small = withContext(Dispatchers.Default) {
+                Bitmap.createScaledBitmap(raw, 240, 135, true)
+            }
+            val previous = studioBaseBitmap
+            studioBaseBitmap = small
+            small = null
+            androidx.compose.runtime.withFrameNanos { }
+            previous?.let { if (!it.isRecycled) it.recycle() }
+        } finally {
+            if (!raw.isRecycled) raw.recycle()
+            small?.let { if (!it.isRecycled) it.recycle() }
+        }
+    }
 
-            if (readyForSnapshot) {
-                val source = runCatching { previewView.bitmap }.getOrNull()
-                if (source != null && !source.isRecycled) {
-                    var live: Bitmap? = null
-                    var thumb: Bitmap? = null
-                    var thumbTitle: String? = null
-                    var committedToState = false
+    // The live Studio preview is refreshed only when its source or active
+    // filter changes. It never requests another camera snapshot.
+    LaunchedEffect(studioBaseBitmap, cameraFilter, showLmcConfig) {
+        val base = studioBaseBitmap
+        if (!showLmcConfig || base == null || base.isRecycled) return@LaunchedEffect
 
-                    try {
-                        withContext(Dispatchers.Default) {
-                            live = createStudioPreviewBitmap(
-                                source = source,
-                                config = latestStudioFilter,
-                                targetWidth = 540,
-                                targetHeight = 360
-                            )
+        var rendered: Bitmap? = null
+        try {
+            rendered = withContext(Dispatchers.Default) {
+                createStudioPreviewBitmap(
+                    source = base,
+                    config = cameraFilter,
+                    targetWidth = 480,
+                    targetHeight = 270
+                )
+            }
+            val previous = studioLivePreview
+            studioLivePreview = rendered
+            rendered = null
+            androidx.compose.runtime.withFrameNanos { }
+            previous?.let { if (!it.isRecycled) it.recycle() }
+        } finally {
+            rendered?.let { if (!it.isRecycled) it.recycle() }
+        }
+    }
 
-                            val previewConfigs = linkedMapOf<String, CameraFilterConfig>().apply {
-                                studioPreviewPresetConfigs.forEach { (title, presetConfig) ->
-                                    put(title, presetConfig)
-                                }
-                                latestSavedStudioPresets.forEach { (title, presetConfig) ->
-                                    put(title, presetConfig)
-                                }
-                            }
-                            val presetEntries = previewConfigs.entries.toList()
-                            if (presetEntries.isNotEmpty()) {
-                                val selected = presetEntries[nextPresetIndex % presetEntries.size]
-                                thumbTitle = selected.key
-                                thumb = createStudioPreviewBitmap(
-                                    source = source,
-                                    config = selected.value,
-                                    targetWidth = 144,
-                                    targetHeight = 96
-                                )
-                                nextPresetIndex = (nextPresetIndex + 1) % presetEntries.size
-                            }
-                        }
+    // Build the complete preset cache once per captured source / preset set.
+    // Every thumbnail shares the same 240x135 camera snapshot.
+    LaunchedEffect(studioBaseBitmap, savedStudioPresets, showLmcConfig) {
+        val base = studioBaseBitmap
+        if (!showLmcConfig || base == null || base.isRecycled) return@LaunchedEffect
 
-                        val previousLive = studioLivePreview
-                        val previousThumb = thumbTitle?.let { studioPresetPreviews[it] }
-                        studioLivePreview = live
-                        if (thumbTitle != null && thumb != null) {
-                            studioPresetPreviews = studioPresetPreviews + (thumbTitle!! to thumb!!)
-                        }
-                        committedToState = true
-                        androidx.compose.runtime.withFrameNanos { }
-                        previousLive?.let { if (!it.isRecycled) it.recycle() }
-                        previousThumb?.let { if (!it.isRecycled) it.recycle() }
-                    } finally {
-                        if (!source.isRecycled) source.recycle()
-                        if (!committedToState) {
-                            live?.let { if (!it.isRecycled) it.recycle() }
-                            thumb?.let { if (!it.isRecycled) it.recycle() }
-                        }
-                    }
+        val previewConfigs = linkedMapOf<String, CameraFilterConfig>().apply {
+            studioPreviewPresetConfigs.forEach { (title, presetConfig) ->
+                put(title, presetConfig)
+            }
+            savedStudioPresets.forEach { (title, presetConfig) ->
+                put(title, presetConfig)
+            }
+        }
+        val generated = linkedMapOf<String, Bitmap>()
+        try {
+            withContext(Dispatchers.Default) {
+                previewConfigs.forEach { (title, config) ->
+                    generated[title] = createStudioPreviewBitmap(
+                        source = base,
+                        config = config,
+                        targetWidth = 144,
+                        targetHeight = 81
+                    )
                 }
             }
-
-            delay(300L)
+            val previous = studioPresetPreviews.values.toSet()
+            studioPresetPreviews = generated.toMap()
+            androidx.compose.runtime.withFrameNanos { }
+            previous.forEach { if (!it.isRecycled) it.recycle() }
+            generated.clear()
+        } finally {
+            generated.values.forEach { if (!it.isRecycled) it.recycle() }
         }
     }
     var lmcImportStatus by remember { mutableStateOf("") }
