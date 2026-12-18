@@ -46,9 +46,11 @@ internal fun LmcStudioDashboardScreen(
     onZoomChange: (Float) -> Unit,
     onCameraFilterChange: (CameraFilterConfig) -> Unit,
     onImportXml: () -> Unit,
-    onExtractPreset: () -> Boolean,
-    onSavePreset: () -> Unit,
-    onDeletePreset: () -> Unit,
+    savedPresets: Map<String, CameraFilterConfig>,
+    onApplyPreset: (CameraFilterConfig) -> Unit,
+    onExtractPreset: () -> String?,
+    onSavePreset: (String) -> Unit,
+    onDeletePreset: (String) -> Unit,
     onDeleteImportedXml: () -> Unit,
     hasImportedXml: Boolean
 ) {
@@ -105,6 +107,8 @@ internal fun LmcStudioDashboardScreen(
                 onChange = onCameraFilterChange,
                 onCapture = onCapture,
                 onImportXml = onImportXml,
+                savedPresets = savedPresets,
+                onApplyPreset = onApplyPreset,
                 onExtractPreset = onExtractPreset,
                 onSavePreset = onSavePreset,
                 onDeletePreset = onDeletePreset,
