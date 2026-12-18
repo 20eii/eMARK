@@ -398,13 +398,14 @@ private fun StudioActionButton(
         else -> Neon.Pink
     }
     Row(
-        modifier = Modifier.clip(RoundedCornerShape(7.dp))
+        modifier = Modifier.fillMaxWidth().height(36.dp)
+            .clip(RoundedCornerShape(7.dp))
             .background(if (isCapture) Color(0xFFE51D4D) else Color.Transparent)
             .border(1.dp, if (isCapture) Neon.Pink else outlineColor, RoundedCornerShape(7.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 7.dp, vertical = 7.dp),
+            .padding(horizontal = 3.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.Center
     ) {
         Image(
             painter = painterResource(iconRes),
