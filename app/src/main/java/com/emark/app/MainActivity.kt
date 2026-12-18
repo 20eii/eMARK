@@ -461,9 +461,18 @@ internal val studioPreviewPresetConfigs = listOf(
 
 private fun createStudioPreviewBitmap(source: Bitmap, config: CameraFilterConfig, targetWidth: Int, targetHeight: Int): Bitmap {
     val scaled = Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true)
-    val filtered = applyCameraFilterBitmap(scaled, config)
-    if (filtered !== scaled && !scaled.isRecycled) scaled.recycle()
-    return filtered
+    return try {
+        // The hardware renderer applies the exact same ColorMatrix used by the
+        // camera preview and photo pipeline; software rendering is its fallback.
+        GpuFilterRenderer.render(
+            source = scaled,
+            width = targetWidth,
+            height = targetHeight,
+            colorMatrix = cameraFilterMatrix(config)
+        )
+    } finally {
+        if (scaled !== source && !scaled.isRecycled) scaled.recycle()
+    }
 }
 
 private fun savePhotoWithFilter(
