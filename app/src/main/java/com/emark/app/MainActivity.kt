@@ -5419,7 +5419,11 @@ private fun WatermarkTemplateEditorOverlay(
                 Text("LIVE",Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha=.62f)).padding(horizontal=8.dp,vertical=5.dp),
                     color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=.8.sp)
             }
-            Column(Modifier.weight(0.70f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 2.dp, vertical = 2.dp),
+            Column(Modifier.weight(0.70f).fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF101010))
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 2.dp, vertical = 2.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top) {
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
