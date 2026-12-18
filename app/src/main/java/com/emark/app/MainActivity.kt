@@ -971,7 +971,11 @@ private fun CameraFoundationScreen() {
     }
 
     val previewView = remember {
-        PreviewView(context).apply { scaleType=PreviewView.ScaleType.FILL_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE }
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        }
     }
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(showFilterPanel, previewView) {
@@ -2188,7 +2192,6 @@ private fun CameraFoundationScreen() {
                             .size(width = frameWidth, height = frameHeight)
                             .offset(y = -30.dp)
                             .offset(y = frameTopOffset)
-                            .clip(RoundedCornerShape(28.dp))
                             .blur((cameraFlipBlur.value + ratioTransitionBlur.value).dp)
                             .graphicsLayer {
                                 rotationX = cameraFlipRotation.value
@@ -2250,7 +2253,12 @@ private fun CameraFoundationScreen() {
                                 }
                             }
                     ) {
-                    AndroidView(modifier=Modifier.fillMaxSize(),factory={previewView})
+                    AndroidView(
+                        factory = { previewView },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(28.dp))
+                    )
 
 
                     if (gridEnabled) {
