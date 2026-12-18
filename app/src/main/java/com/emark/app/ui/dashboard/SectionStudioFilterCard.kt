@@ -418,17 +418,49 @@ private fun StudioActionButton(
 }
 
 @Composable
+private fun StudioControlIcon(title: String, accent: Color) {
+    Canvas(Modifier.size(25.dp)) {
+        val stroke = 1.8.dp.toPx()
+        val cx = size.width / 2f
+        when (title) {
+            "FILTER SLIDER" -> {
+                drawCircle(accent, radius = size.minDimension * .34f, style = Stroke(stroke))
+                listOf(
+                    androidx.compose.ui.geometry.Offset(cx - 7.dp.toPx(), cx - 7.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(cx + 7.dp.toPx(), cx - 7.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(cx - 7.dp.toPx(), cx + 7.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(cx + 7.dp.toPx(), cx + 7.dp.toPx())
+                ).forEach { drawCircle(accent, radius = 2.dp.toPx(), center = it) }
+            }
+            "FILTER INTENSITY" -> {
+                val path = Path().apply {
+                    moveTo(cx, 2.dp.toPx())
+                    cubicTo(cx - 2.dp.toPx(), 7.dp.toPx(), 4.dp.toPx(), 11.dp.toPx(), 4.dp.toPx(), 15.dp.toPx())
+                    cubicTo(4.dp.toPx(), 20.dp.toPx(), 8.dp.toPx(), 23.dp.toPx(), cx, 23.dp.toPx())
+                    cubicTo(size.width - 8.dp.toPx(), 23.dp.toPx(), size.width - 4.dp.toPx(), 20.dp.toPx(), size.width - 4.dp.toPx(), 15.dp.toPx())
+                    cubicTo(size.width - 4.dp.toPx(), 11.dp.toPx(), cx + 2.dp.toPx(), 7.dp.toPx(), cx, 2.dp.toPx())
+                    close()
+                }
+                drawPath(path, accent, style = Stroke(stroke))
+            }
+            "WARMTH" -> {
+                drawRoundRect(accent, topLeft = androidx.compose.ui.geometry.Offset(cx - 3.dp.toPx(), 2.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(6.dp.toPx(), 15.dp.toPx()),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()), style = Stroke(stroke))
+                drawCircle(accent, radius = 5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(cx, size.height - 5.dp.toPx()))
+                drawLine(accent, androidx.compose.ui.geometry.Offset(cx, 9.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(cx, size.height - 5.dp.toPx()), 2.5.dp.toPx(), cap = StrokeCap.Round)
+            }
+        }
+    }
+}
+
+@Composable
 private fun StudioPrimaryAdjustmentCard(
     title: String, valueLabel: String, value: Float,
     range: ClosedFloatingPointRange<Float>, accent: Color,
     onValueChange: (Float) -> Unit
 ) {
-    val glyph = when (title) {
-        "FILTER SLIDER" -> "◈"
-        "FILTER INTENSITY" -> "◉"
-        "WARMTH" -> "♨"
-        else -> "◇"
-    }
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
             .background(Color(0xFF171B26))
@@ -437,7 +469,7 @@ private fun StudioPrimaryAdjustmentCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(glyph, color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        StudioControlIcon(title = title, accent = accent)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
