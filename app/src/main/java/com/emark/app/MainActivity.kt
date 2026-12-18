@@ -4239,8 +4239,13 @@ private fun CameraQuickSettingsCard(
             cameraInstance != null
 
         if (!shouldRunSnapshot) {
+            val previousLive = studioLivePreview
+            val previousThumbs = studioPresetPreviews.values.toSet()
             studioLivePreview = null
             studioPresetPreviews = emptyMap()
+            androidx.compose.runtime.withFrameNanos { }
+            previousLive?.let { if (!it.isRecycled) it.recycle() }
+            previousThumbs.forEach { if (!it.isRecycled) it.recycle() }
             return@LaunchedEffect
         }
 
@@ -4289,10 +4294,16 @@ private fun CameraQuickSettingsCard(
                                 }
                             }
 
-                            // Bitmap yang sudah diserahkan ke Compose tidak di-recycle manual.
+                            // Publish the new frame first; release the previous frame after Compose
+                            // has had a frame to observe the replacement.
+                            val previousLive = studioLivePreview
+                            val previousThumbs = studioPresetPreviews.values.toSet()
                             studioLivePreview = live
                             studioPresetPreviews = thumbs.toMap()
                             committedToState = true
+                            androidx.compose.runtime.withFrameNanos { }
+                            previousLive?.let { if (!it.isRecycled) it.recycle() }
+                            previousThumbs.forEach { if (!it.isRecycled) it.recycle() }
                         } finally {
                             if (!source.isRecycled) source.recycle()
                         }
