@@ -78,9 +78,11 @@ internal fun SectionStudioFilterCard(
     onChange: (CameraFilterConfig) -> Unit,
     onCapture: () -> Unit,
     onImportXml: () -> Unit,
-    onExtractPreset: () -> Boolean,
-    onSavePreset: () -> Unit,
-    onDeletePreset: () -> Unit,
+    savedPresets: Map<String, CameraFilterConfig>,
+    onApplyPreset: (CameraFilterConfig) -> Unit,
+    onExtractPreset: () -> String?,
+    onSavePreset: (String) -> Unit,
+    onDeletePreset: (String) -> Unit,
     onDeleteImportedXml: () -> Unit,
     hasImportedXml: Boolean
 ) {
@@ -92,6 +94,7 @@ internal fun SectionStudioFilterCard(
     var overlayVisible by remember { mutableStateOf(false) }
     var presetMenuExpanded by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<String?>(null) }
+    var showSavePicker by remember { mutableStateOf(false) }
     var menuMessage by remember { mutableStateOf<String?>(null) }
     var advancedAdjustmentsVisible by remember { mutableStateOf(true) }
 
@@ -239,20 +242,20 @@ internal fun SectionStudioFilterCard(
                             DropdownMenu(expanded = presetMenuExpanded, onDismissRequest = { presetMenuExpanded = false }) {
                                 DropdownMenuItem(text = { Text("Ekstrak preset dari XML") }, onClick = {
                                     presetMenuExpanded = false
-                                    menuMessage = if (onExtractPreset()) {
-                                        "Satu preset berhasil diekstrak dari parameter XML yang dikenali dan disimpan secara lokal."
+                                    val extractedSlot = onExtractPreset()
+                                    menuMessage = if (extractedSlot != null) {
+                                        "Konfigurasi XML berhasil disimpan ke slot $extractedSlot."
                                     } else {
-                                        "Tidak ada parameter XML yang dikenali. Tidak ada preset yang dibuat."
+                                        "Tidak ada parameter XML yang dikenali atau semua slot preset sudah terisi. Tidak ada data yang ditimpa."
                                     }
                                 })
                                 DropdownMenuItem(text = { Text("Simpan preset aktif") }, onClick = {
                                     presetMenuExpanded = false
-                                    onSavePreset()
-                                    menuMessage = "Preset aktif disimpan secara lokal."
+                                    showSavePicker = true
                                 })
                                 DropdownMenuItem(text = { Text("Hapus preset tersimpan") }, onClick = {
                                     presetMenuExpanded = false
-                                    pendingDelete = "preset"
+                                    pendingDelete = "preset_picker"
                                 })
                                 DropdownMenuItem(text = { Text("Hapus data import XML") }, enabled = hasImportedXml, onClick = {
                                     presetMenuExpanded = false
@@ -279,22 +282,24 @@ internal fun SectionStudioFilterCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     studioPresetSlots.forEach { presetName ->
+                        val savedConfig = savedPresets[presetName]
                         Column(
                             modifier = Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(Color(0xFF0A0F1F))
-                                .border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
+                                .border(1.dp, if (savedConfig != null) Neon.Pink.copy(alpha = .75f) else Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
+                                .clickable(enabled = savedConfig != null) { savedConfig?.let(onApplyPreset) }
                                 .padding(1.dp)
                         ) {
                             Box(
                                 Modifier.fillMaxWidth().height(48.dp)
                                     .clip(RoundedCornerShape(5.dp))
-                                    .background(Color(0xFF111827)),
+                                    .background(if (savedConfig != null) Color(0xFF24142B) else Color(0xFF111827)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    "EMPTY",
-                                    color = Color.White.copy(alpha = .28f),
+                                    if (savedConfig != null) "SAVED" else "EMPTY",
+                                    color = if (savedConfig != null) Neon.Pink else Color.White.copy(alpha = .28f),
                                     fontSize = 7.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.sp
@@ -303,7 +308,7 @@ internal fun SectionStudioFilterCard(
                             Text(
                                 presetName,
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp),
-                                color = Color.White.copy(alpha = 0.8f),
+                                color = if (savedConfig != null) Color.White else Color.White.copy(alpha = 0.8f),
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
@@ -387,20 +392,63 @@ internal fun SectionStudioFilterCard(
             }
         }
     }
-    pendingDelete?.let { target ->
+    if (showSavePicker) {
+        val emptySlots = studioPresetSlots.filter { it !in savedPresets }
         AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(if (target == "xml") "Hapus data import XML?" else "Hapus preset tersimpan?") },
-            text = { Text(if (target == "xml") "Arsip XML dan snapshot impor eMARK akan dihapus. File asli perangkat tidak disentuh." else "Preset yang tersimpan secara lokal akan dihapus.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (target == "xml") onDeleteImportedXml() else onDeletePreset()
-                    pendingDelete = null
-                    menuMessage = if (target == "xml") "Data import XML eMARK dihapus." else "Preset tersimpan dihapus."
-                }) { Text("Hapus") }
+            onDismissRequest = { showSavePicker = false },
+            title = { Text("Simpan preset aktif") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(if (emptySlots.isEmpty()) "Semua slot sudah terisi. Hapus salah satu preset sebelum menyimpan." else "Pilih slot kosong untuk menyimpan seluruh konfigurasi filter aktif.")
+                    emptySlots.forEach { slot ->
+                        TextButton(onClick = {
+                            onSavePreset(slot)
+                            showSavePicker = false
+                            menuMessage = "Preset aktif disimpan ke slot $slot."
+                        }) { Text(slot) }
+                    }
+                }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Batal") } }
+            confirmButton = { TextButton(onClick = { showSavePicker = false }) { Text("Tutup") }
+            }
         )
+    }
+    pendingDelete?.let { target ->
+        if (target == "preset_picker") {
+            val occupied = studioPresetSlots.filter { it in savedPresets }
+            AlertDialog(
+                onDismissRequest = { pendingDelete = null },
+                title = { Text("Pilih preset untuk dihapus") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(if (occupied.isEmpty()) "Belum ada preset tersimpan." else "Pilih slot yang akan dihapus.")
+                        occupied.forEach { slot ->
+                            TextButton(onClick = { pendingDelete = slot }) { Text(slot) }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { pendingDelete = null }) { Text("Tutup") } }
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { pendingDelete = null },
+                title = { Text(if (target == "xml") "Hapus data import XML?" else "Hapus preset $target?") },
+                text = { Text(if (target == "xml") "Arsip XML dan snapshot impor eMARK akan dihapus. File asli perangkat tidak disentuh." else "Preset pada slot $target akan dihapus dari penyimpanan lokal.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (target == "xml") {
+                            onDeleteImportedXml()
+                            menuMessage = "Data import XML eMARK dihapus."
+                        } else {
+                            onDeletePreset(target)
+                            menuMessage = "Preset $target dihapus."
+                        }
+                        pendingDelete = null
+                    }) { Text("Hapus") }
+                },
+                dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Batal") } }
+            )
+        }
     }
     menuMessage?.let { message ->
         AlertDialog(
