@@ -4202,6 +4202,7 @@ private fun CameraQuickSettingsCard(
         mutableStateOf<Map<String, Bitmap>>(emptyMap())
     }
     val latestStudioFilter by rememberUpdatedState(cameraFilter)
+    val latestSavedStudioPresets by rememberUpdatedState(savedStudioPresets)
 
     var isLifecycleStarted by remember(lifecycleOwner) {
         mutableStateOf(
@@ -4251,6 +4252,9 @@ private fun CameraQuickSettingsCard(
 
         delay(100L)
 
+        // Avoid serializing all preset renders on every camera snapshot.
+        // Refresh one preset per cycle while keeping the main preview independent.
+        var nextPresetIndex = 0
         while (isActive) {
             val readyForSnapshot = previewView.isAttachedToWindow &&
                 previewView.width > 0 &&
@@ -4262,64 +4266,62 @@ private fun CameraQuickSettingsCard(
                 val source = runCatching { previewView.bitmap }.getOrNull()
                 if (source != null && !source.isRecycled) {
                     var live: Bitmap? = null
-                    val thumbs = linkedMapOf<String, Bitmap>()
+                    var thumb: Bitmap? = null
+                    var thumbTitle: String? = null
                     var committedToState = false
 
                     try {
-                        try {
-                            val activeFilter = latestStudioFilter
-                            withContext(Dispatchers.Default) {
-                                live = createStudioPreviewBitmap(
-                                    source = source,
-                                    config = activeFilter,
-                                    targetWidth = 540,
-                                    targetHeight = 360
-                                )
-                                val previewConfigs = linkedMapOf<String, CameraFilterConfig>().apply {
-                                    studioPreviewPresetConfigs.forEach { (title, presetConfig) ->
-                                        put(title, presetConfig)
-                                    }
-                                    // A user-saved preset takes precedence over its built-in slot.
-                                    savedStudioPresets.forEach { (title, presetConfig) ->
-                                        put(title, presetConfig)
-                                    }
+                        withContext(Dispatchers.Default) {
+                            live = createStudioPreviewBitmap(
+                                source = source,
+                                config = latestStudioFilter,
+                                targetWidth = 540,
+                                targetHeight = 360
+                            )
+
+                            val previewConfigs = linkedMapOf<String, CameraFilterConfig>().apply {
+                                studioPreviewPresetConfigs.forEach { (title, presetConfig) ->
+                                    put(title, presetConfig)
                                 }
-                                previewConfigs.forEach { (title, presetConfig) ->
-                                    thumbs[title] = createStudioPreviewBitmap(
-                                        source = source,
-                                        config = presetConfig,
-                                        targetWidth = 144,
-                                        targetHeight = 96
-                                    )
+                                latestSavedStudioPresets.forEach { (title, presetConfig) ->
+                                    put(title, presetConfig)
                                 }
                             }
-
-                            // Publish the new frame first; release the previous frame after Compose
-                            // has had a frame to observe the replacement.
-                            val previousLive = studioLivePreview
-                            val previousThumbs = studioPresetPreviews.values.toSet()
-                            studioLivePreview = live
-                            studioPresetPreviews = thumbs.toMap()
-                            committedToState = true
-                            androidx.compose.runtime.withFrameNanos { }
-                            previousLive?.let { if (!it.isRecycled) it.recycle() }
-                            previousThumbs.forEach { if (!it.isRecycled) it.recycle() }
-                        } finally {
-                            if (!source.isRecycled) source.recycle()
+                            val presetEntries = previewConfigs.entries.toList()
+                            if (presetEntries.isNotEmpty()) {
+                                val selected = presetEntries[nextPresetIndex % presetEntries.size]
+                                thumbTitle = selected.key
+                                thumb = createStudioPreviewBitmap(
+                                    source = source,
+                                    config = selected.value,
+                                    targetWidth = 144,
+                                    targetHeight = 96
+                                )
+                                nextPresetIndex = (nextPresetIndex + 1) % presetEntries.size
+                            }
                         }
+
+                        val previousLive = studioLivePreview
+                        val previousThumb = thumbTitle?.let { studioPresetPreviews[it] }
+                        studioLivePreview = live
+                        if (thumbTitle != null && thumb != null) {
+                            studioPresetPreviews = studioPresetPreviews + (thumbTitle!! to thumb!!)
+                        }
+                        committedToState = true
+                        androidx.compose.runtime.withFrameNanos { }
+                        previousLive?.let { if (!it.isRecycled) it.recycle() }
+                        previousThumb?.let { if (!it.isRecycled) it.recycle() }
                     } finally {
-                        // Bersihkan hasil parsial jika pembuatan gagal atau coroutine dibatalkan.
+                        if (!source.isRecycled) source.recycle()
                         if (!committedToState) {
                             live?.let { if (!it.isRecycled) it.recycle() }
-                            thumbs.values.forEach {
-                                if (!it.isRecycled) it.recycle()
-                            }
+                            thumb?.let { if (!it.isRecycled) it.recycle() }
                         }
                     }
                 }
             }
 
-            delay(220L)
+            delay(300L)
         }
     }
     var lmcImportStatus by remember { mutableStateOf("") }
