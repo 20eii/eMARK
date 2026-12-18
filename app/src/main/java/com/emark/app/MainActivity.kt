@@ -964,46 +964,30 @@ private fun CameraFoundationScreen() {
         PreviewView(context).apply { scaleType=PreviewView.ScaleType.FILL_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE }
     }
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    val latestCameraFilter by rememberUpdatedState(cameraFilter)
-    val latestCompareOriginal by rememberUpdatedState(isComparingOriginal)
     LaunchedEffect(showFilterPanel) {
         if (showFilterPanel) {
-            delay(250L)
-            while (true) {
-                val restoreFilter = latestCameraFilter
-                previewView.setLayerType(android.view.View.LAYER_TYPE_NONE, null)
-                val source = try {
-                    runCatching { previewView.bitmap }.getOrNull()
+            // Ambil satu frame untuk thumbnail saat panel dibuka.
+            // Jangan mengubah LayerType atau mengambil frame berulang: pergantian
+            // software/hardware layer pada PreviewView menyebabkan preview kamera berkedip.
+            delay(350L)
+            val source = runCatching { previewView.bitmap }.getOrNull()
+            if (source != null && !source.isRecycled) {
+                val thumbnail = try {
+                    withContext(Dispatchers.Default) {
+                        Bitmap.createScaledBitmap(source, 108, 144, true)
+                    }
+                } catch (_: Exception) {
+                    null
                 } finally {
-                    if (!latestCompareOriginal && !restoreFilter.isOriginal) {
-                        previewView.setLayerType(
-                            android.view.View.LAYER_TYPE_HARDWARE,
-                            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                                colorFilter = android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(restoreFilter))
-                            }
-                        )
+                    if (!source.isRecycled) source.recycle()
+                }
+                if (thumbnail != null) {
+                    val previous = filterPreviewBitmap
+                    filterPreviewBitmap = thumbnail
+                    if (previous != null && previous !== thumbnail && !previous.isRecycled) {
+                        previous.recycle()
                     }
                 }
-                if (source != null && !source.isRecycled) {
-                    val thumbnail = try {
-                        withContext(Dispatchers.Default) { Bitmap.createScaledBitmap(source, 108, 144, true) }
-                    } catch (_: Exception) {
-                        null
-                    } finally {
-                        if (!source.isRecycled) source.recycle()
-                    }
-                    if (thumbnail != null) {
-                        val previous = filterPreviewBitmap
-                        filterPreviewBitmap = thumbnail
-                        if (previous != null && previous !== thumbnail) {
-                            launch {
-                                delay(650L)
-                                if (!previous.isRecycled) previous.recycle()
-                            }
-                        }
-                    }
-                }
-                delay(280L)
             }
         } else {
             filterPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
