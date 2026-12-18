@@ -5427,7 +5427,7 @@ private fun WatermarkTemplateEditorOverlay(
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.Top) {
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("watermark",Color(0xFF2468B7),22) {} }
                         Text("IDENTITAS",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
@@ -5440,7 +5440,7 @@ private fun WatermarkTemplateEditorOverlay(
                     TemplateToggleRow(config.nameEnabled,"Nama",config.nameText.isNotBlank(),{v->onUpdateConfig{it.copy(nameEnabled=v,enabled=true)}},{editingFieldKey="name";editingFieldLabel="Nama";editingFieldValue=config.nameText},iconKind="name")
                     TemplateToggleRow(config.timeEnabled,"Waktu\n$dateLabel",config.timeEnabled,{v->onUpdateConfig{it.copy(timeEnabled=v,enabled=true)}},{onUpdateConfig{it.copy(timeEnabled=!it.timeEnabled,enabled=true)}},iconKind="time")
                 }
-                    Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFF0D3)),contentAlignment=Alignment.Center) { EMarkVectorIcon("address",Color(0xFFC88625),22) {} }
                         Text("LOKASI & GPS",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
@@ -5483,7 +5483,7 @@ private fun WatermarkTemplateEditorOverlay(
                 }
                 }
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("weather",Color(0xFF2875B9),22) {} }
                         Text("CUACA & PETA",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
@@ -5511,7 +5511,7 @@ private fun WatermarkTemplateEditorOverlay(
                     }
                     Text("ATUR PETA MINI",Modifier.align(Alignment.End).clip(RoundedCornerShape(9.dp)).background(Color(0xFFEAF1FA)).clickable{showMiniMapSettings=true}.padding(horizontal=11.dp,vertical=8.dp),color=Color(0xFF2468B7),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=.5.sp)
                 }
-                    Column(Modifier.weight(1f).then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().then(panel),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF2E8FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("code",Color(0xFF8754B5),22) {} }
                         Text("KODE & WARNA",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
