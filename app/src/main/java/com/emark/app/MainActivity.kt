@@ -5424,11 +5424,7 @@ private fun WatermarkTemplateEditorOverlay(
                 color = Color(0xFF493019), fontWeight = FontWeight.Bold, fontSize = 16.sp
             )
         }
-        // Area preview transparan; PreviewView utama tetap dipakai, tanpa membuat kamera kedua.
-        SideEffect {
-            previewView.scaleType = PreviewView.ScaleType.FILL_CENTER
-            previewView.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-        }
+        // Area preview transparan; PreviewView utama sudah memakai FILL_CENTER saat dibuat.
         Box(
             Modifier.fillMaxWidth()
                 .height(280.dp)
