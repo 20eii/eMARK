@@ -4924,6 +4924,7 @@ private fun CameraQuickSettingsCard(
         }
     }
 }
+}
 
 @Composable
 private fun SettingsRowDivider() {
