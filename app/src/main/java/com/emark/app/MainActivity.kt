@@ -5724,41 +5724,66 @@ private fun TemplateToggleRow(
     trailingContent: (@Composable () -> Unit)? = null,
     iconKind: String = "watermark"
 ) {
+    val actionLabel = when (label.substringBefore("\n")) {
+        "Logo eMARK" -> if (hasValue) "Ubah Logo" else "Tambah Logo"
+        else -> "Ubah ${label.substringBefore("\n")}"
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(17.dp))
-            .background(Color(0xFFF7F5F0))
-            .border(1.dp, Color(0xFFF0E9DE), RoundedCornerShape(17.dp))
-            .clickable(onClick = onRowClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .clip(RoundedCornerShape(19.dp))
+            .background(Color(0xFFF2EBDD))
+            .border(1.dp, Color(0xFFE8DDCA), RoundedCornerShape(19.dp))
+            .padding(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFF1E9DC), Color(0xFFE8DFD1)))),
-            contentAlignment = Alignment.Center
+                .weight(1f)
+                .clip(RoundedCornerShape(15.dp))
+                .background(Color.White)
+                .clickable(onClick = onRowClick)
+                .padding(horizontal = 9.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            EMarkVectorIcon(iconKind, Color(0xFF786A59), 21) {}
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.Start)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color(0xFFF3EBDD))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    EMarkVectorIcon(iconKind, Color(0xFF786A59), 17) {}
+                    Text(
+                        text = label.substringBefore("\n"),
+                        color = Color(0xFF493522),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = actionLabel,
+                    color = Color(0xFF7B6D5D),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (trailingContent != null) {
+                Spacer(Modifier.width(8.dp))
+                trailingContent()
+            }
         }
-        Spacer(modifier = Modifier.width(11.dp))
-        Text(
-            text = label,
-            color = if (hasValue) Color(0xFF1D3555) else Color(0xFF8493A8),
-            fontSize = 13.sp,
-            fontWeight = if (hasValue) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        if (trailingContent != null) {
-            trailingContent()
-        } else {
-        }
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(Modifier.width(8.dp))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
