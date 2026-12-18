@@ -139,31 +139,68 @@ private fun XmlSummaryPanel(metrics: LmcImportResult?, modifier: Modifier = Modi
 
 @Composable
 private fun XmlCategoryPanel(categories: List<XmlCategory>, modifier: Modifier = Modifier) {
+    val maxCount = categories.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
+    // The reference axis is displayed in tens: 898 is plotted against a 90 tick ceiling.
+    val axisMax = (((maxCount + 299) / 300) * 30).coerceAtLeast(30)
     XmlPanelSurface(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text("Ⅱ", color = cyan, fontSize = 17.sp, fontWeight = FontWeight.Black)
+            Row(
+                Modifier.size(width = 12.dp, height = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.width(3.dp).height(14.dp).clip(RoundedCornerShape(1.dp)).background(cyan))
+                Box(Modifier.width(3.dp).height(14.dp).clip(RoundedCornerShape(1.dp)).background(cyan))
+            }
             Text("Kategori Elemen", color = Color(0xFFE8EDF7), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
         }
-        val maxCount = categories.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.width(13.dp).height(83.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
-                listOf(maxCount, maxCount * 2 / 3, maxCount / 3, 0).forEach {
-                    Text(it.toString(), color = Color(0xFF66748C), fontSize = 6.sp, maxLines = 1)
+        Row(
+            Modifier.fillMaxWidth().weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Column(
+                Modifier.width(13.dp).height(83.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End
+            ) {
+                listOf(axisMax, axisMax * 2 / 3, axisMax / 3, 0).forEach { tick ->
+                    Text(tick.toString(), color = Color(0xFF66748C), fontSize = 6.sp, maxLines = 1)
                 }
             }
-            categories.forEach { c ->
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                    Text(if (categories.any { it.count > 0 }) c.count.toString() else "—", color = c.color, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Box(Modifier.fillMaxWidth().height((5f + 55f * c.count / maxCount).dp)
-                        .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
-                        .background(Brush.verticalGradient(listOf(c.color, c.color.copy(alpha = .5f)))))
-                    Text(c.label, color = Color(0xFFB3BED0), fontSize = 6.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, overflow = TextOverflow.Visible)
+            categories.forEach { category ->
+                Column(
+                    Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    Text(
+                        if (categories.any { it.count > 0 }) category.count.toString() else "—",
+                        color = category.color,
+                        fontSize = 7.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .height((5f + 55f * category.count.coerceAtLeast(0) / (axisMax * 10f)).dp)
+                            .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                            .background(Brush.verticalGradient(listOf(category.color, category.color.copy(alpha = .5f))))
+                    )
+                    Text(
+                        category.label,
+                        color = Color(0xFFB3BED0),
+                        fontSize = 6.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        textAlign = TextAlign.Center,
+                        overflow = TextOverflow.Visible
+                    )
                 }
             }
         }
     }
 }
-
 @Composable
 private fun XmlSaturationPanel(modifier: Modifier = Modifier) {
     val swatches = listOf(Color(0xFFFF2D8B), Color(0xFFFF8500), Color(0xFFFFD000), Color(0xFF00D985),
