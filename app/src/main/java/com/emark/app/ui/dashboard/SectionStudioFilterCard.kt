@@ -469,7 +469,7 @@ private fun StudioActionButton(
 ) {
     val isCapture = label == "Capture"
     val outlineColor = when (label) {
-        "Overlay" -> Color.White.copy(alpha = 0.78f)
+        "Menu Preset" -> Color.White.copy(alpha = 0.78f)
         "Reset" -> Neon.Cyan
         else -> Neon.Pink
     }
