@@ -2249,7 +2249,7 @@ private fun CameraFoundationScreen() {
                                 }
                             }
                     ) {
-                    AndroidView(modifier=Modifier.fillMaxSize(),factory={previewView})
+                    if (!showTemplateEditor) AndroidView(modifier=Modifier.fillMaxSize(),factory={previewView})
 
 
                     if (gridEnabled) {
@@ -3375,6 +3375,7 @@ private fun CameraFoundationScreen() {
                     exit = fadeOut(tween(200, easing = FastOutSlowInEasing)) + slideOutVertically(animationSpec = tween(200, easing = FastOutSlowInEasing)) { it / 3 }
                 ) {
                     WatermarkTemplateEditorOverlay(
+                        previewView = previewView,
                         config = wmConfig,
                         processedLogo = processedLogoBitmap,
                         currentTimeMillis = currentTimeMillis,
@@ -5368,6 +5369,7 @@ private fun WatermarkStampOverlay(
 
 @Composable
 private fun WatermarkTemplateEditorOverlay(
+    previewView: PreviewView,
     config: WatermarkConfig,
     processedLogo: Bitmap?,
     currentTimeMillis: Long,
@@ -5398,7 +5400,7 @@ private fun WatermarkTemplateEditorOverlay(
         .background(Color(0xFFFFFEFB)).border(1.dp, Color(0xFFEADFCB), RoundedCornerShape(21.dp))
         .padding(11.dp)
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF101010)).statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
         Column(Modifier.fillMaxWidth().padding(start=3.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Text("EDIT TEMPLATE", Modifier.clip(RoundedCornerShape(14.dp))
@@ -5410,7 +5412,8 @@ private fun WatermarkTemplateEditorOverlay(
         Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp))
             .border(1.dp,Color(0xFFF0E6D7),RoundedCornerShape(24.dp)).padding(8.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp), horizontalAlignment=Alignment.CenterHorizontally) {
-            Box(Modifier.weight(0.30f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha=0.18f))) {
+            Box(Modifier.weight(0.30f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.Black)) {
+                AndroidView(modifier = Modifier.fillMaxSize(), factory = { previewView })
                 WatermarkStampOverlay(config=config,logoBitmap=processedLogo,currentTimeMillis=currentTimeMillis,photoCode=photoCode,
                     modifier=Modifier.align(Alignment.BottomStart).padding(8.dp).fillMaxWidth(.92f))
                 Text("LIVE",Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black.copy(alpha=.62f)).padding(horizontal=8.dp,vertical=5.dp),
