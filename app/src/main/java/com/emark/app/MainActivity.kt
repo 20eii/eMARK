@@ -5521,9 +5521,11 @@ private fun WatermarkTemplateEditorOverlay(
                         onChecked = { v -> onUpdateConfig { it.copy(coordEnabled = v, enabled = true) } },
                         onSubClick = { editingFieldKey = "coord"; editingFieldLabel = "Koordinat"; editingFieldValue = config.coordText },
                         trailingContent = {
-                            EMarkVectorIcon("copy", Color(0xFF8B8175), 17) {
-                                if (config.coordText.isNotBlank()) copyText(config.coordText)
-                            }
+                            Box(
+                                Modifier.clip(RoundedCornerShape(8.dp))
+                                    .clickable { if (config.coordText.isNotBlank()) copyText(config.coordText) }
+                                    .padding(5.dp)
+                            ) { EMarkVectorIcon("copy", Color(0xFF8B8175), 17) {} }
                         }
                     )
                     TemplateIdentityRow(
@@ -5600,7 +5602,11 @@ private fun WatermarkTemplateEditorOverlay(
                         },
                         onSubClick = { copyText(photoCode) },
                         trailingContent = {
-                            EMarkVectorIcon("copy", Color(0xFF756657), 17) { copyText(photoCode) }
+                            Box(
+                                Modifier.clip(RoundedCornerShape(8.dp))
+                                    .clickable { copyText(photoCode) }
+                                    .padding(5.dp)
+                            ) { EMarkVectorIcon("copy", Color(0xFF756657), 17) {} }
                         }
                     )
                     Column(
