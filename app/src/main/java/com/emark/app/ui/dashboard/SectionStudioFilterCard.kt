@@ -332,18 +332,40 @@ internal fun SectionStudioFilterCard(
                         .padding(horizontal = 8.dp, vertical = 7.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    // Tiga kontrol utama selalu langsung terlihat saat panel dibuka.
-                    StudioAdjustmentRow("FILTER", config.intensity, 0f..1f) { onChange(config.copy(intensity = it)) }
-                    StudioAdjustmentRow("WARMTH", config.warmth, -0.3f..0.3f) { onChange(config.copy(warmth = it)) }
-                    StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
+                    // Tiga kartu utama mengikuti referensi: Filter Slider, Filter Intensity, Warmth.
+                    StudioPrimaryAdjustmentCard(
+                        title = "FILTER SLIDER",
+                        valueLabel = "Vivid Night 02",
+                        value = config.saturation,
+                        range = 0f..1.8f,
+                        accent = Color(0xFFE34BCE),
+                        gradient = listOf(Color(0xFF7139D8), Color(0xFFE34BCE))
+                    ) { onChange(config.copy(saturation = it)) }
+                    StudioPrimaryAdjustmentCard(
+                        title = "FILTER INTENSITY",
+                        valueLabel = "${(config.intensity.coerceIn(0f, 1f) * 100).toInt()}%",
+                        value = config.intensity,
+                        range = 0f..1f,
+                        accent = Neon.Cyan,
+                        gradient = listOf(Color(0xFF18CFE0), Color(0xFF18CFE0))
+                    ) { onChange(config.copy(intensity = it)) }
+                    StudioPrimaryAdjustmentCard(
+                        title = "WARMTH",
+                        valueLabel = "${(((config.warmth + 0.3f) / 0.6f).coerceIn(0f, 1f) * 100).toInt()}%",
+                        value = config.warmth,
+                        range = -0.3f..0.3f,
+                        accent = Color(0xFFFFA34A),
+                        gradient = listOf(Color(0xFFFFA34A), Color(0xFFFFD166))
+                    ) { onChange(config.copy(warmth = it)) }
 
-                    // Empat belas kontrol lanjutan berada di nested scroll.
+                    // Kontrol lanjutan tetap tersedia dalam nested scroll.
                     Column(
                         modifier = Modifier.fillMaxWidth()
                             .height(190.dp)
                             .verticalScroll(adjustmentScrollState),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
                         StudioAdjustmentRow("TINT", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
                         StudioAdjustmentRow("SATURATION", config.saturation, 0f..1.8f) { onChange(config.copy(saturation = it)) }
                         StudioAdjustmentRow("RED GAIN", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
@@ -396,6 +418,60 @@ private fun StudioActionButton(
             "Capture" -> Neon.Pink
             else -> Neon.Cyan
         }, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun StudioPrimaryAdjustmentCard(
+    title: String,
+    valueLabel: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    accent: Color,
+    gradient: List<Color>,
+    onValueChange: (Float) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(9.dp))
+            .background(Color(0xFF171B26))
+            .border(1.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(9.dp))
+            .padding(horizontal = 9.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_studio_adjust),
+            contentDescription = null,
+            modifier = Modifier.size(19.dp),
+            colorFilter = ColorFilter.tint(accent)
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    valueLabel,
+                    modifier = Modifier.clip(RoundedCornerShape(5.dp))
+                        .background(accent.copy(alpha = 0.13f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    color = accent,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Slider(
+                value = value.coerceIn(range.start, range.endInclusive),
+                onValueChange = onValueChange,
+                valueRange = range,
+                modifier = Modifier.fillMaxWidth().height(25.dp),
+                colors = SliderDefaults.colors(
+                    thumbColor = accent,
+                    activeTrackColor = accent,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.16f)
+                )
+            )
+        }
     }
 }
 
