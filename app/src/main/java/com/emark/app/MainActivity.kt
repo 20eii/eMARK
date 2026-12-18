@@ -2357,7 +2357,7 @@ private fun CameraFoundationScreen() {
                             .align(Alignment.TopEnd)
                             .padding(top = 36.dp, end = 14.dp)
                             .zIndex(12f),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (selectedMode == "VIDEO") {
@@ -2399,7 +2399,7 @@ private fun CameraFoundationScreen() {
                                 cameraControlsExpanded = true
                             }
                             Box(
-                                modifier = Modifier.width(42.dp).height(44.dp).clip(CircleShape)
+                                modifier = Modifier.width(36.dp).height(44.dp).clip(CircleShape)
                                     .clickable(enabled = availablePhotoResolutions.isNotEmpty()) {
                                         val available = availablePhotoResolutions
                                         if (available.isNotEmpty()) {
@@ -8340,7 +8340,7 @@ private fun TopCameraIcon(
     }
     Box(
         modifier = Modifier
-            .width(if (valueLabel != null) 46.dp else 44.dp)
+            .width(if (valueLabel != null) 42.dp else 40.dp)
             .height(44.dp)
             .clip(CircleShape)
             .clickable(
