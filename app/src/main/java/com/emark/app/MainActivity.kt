@@ -5784,8 +5784,8 @@ private fun TemplateToggleRow(
                         color = Color(0xFF493522),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 2,
+                        overflow = TextOverflow.Clip
                     )
                 }
                 Text(
@@ -5793,8 +5793,8 @@ private fun TemplateToggleRow(
                     color = Color(0xFF7B6D5D),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2,
+                    overflow = TextOverflow.Clip
                 )
             }
             if (trailingContent != null) {
