@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -145,7 +146,7 @@ internal fun SectionStudioFilterCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(423.dp)
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f)
                         .clip(RoundedCornerShape(11.dp))
                         .background(Brush.verticalGradient(listOf(Color(0xFF18253B), Color(0xFF101827), Color(0xFF090F1C))))
                         .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(11.dp))
@@ -317,22 +318,7 @@ internal fun SectionStudioFilterCard(
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    when {
-                                        isSelected -> "ACTIVE"
-                                        savedConfig != null -> "SAVED"
-                                        builtInConfig != null -> "READY"
-                                        else -> "EMPTY"
-                                    },
-                                    color = when {
-                                        isSelected -> Neon.Cyan
-                                        isAvailable -> Neon.Pink
-                                        else -> Color.White.copy(alpha = .28f)
-                                    },
-                                    fontSize = 7.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp
-                                )
+
                             }
                             Text(
                                 presetName,
