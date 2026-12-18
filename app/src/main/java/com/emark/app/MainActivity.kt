@@ -450,7 +450,7 @@ private fun applyCameraFilterBitmap(src:Bitmap,c:CameraFilterConfig):Bitmap {
     return out
 }
 
-private val studioPreviewPresetConfigs = listOf(
+internal val studioPreviewPresetConfigs = listOf(
     "VIVID NIGHT" to CameraFilterConfig(preset = "VIVID", intensity = 0.82f, warmth = 0.02f, contrast = 1.18f, saturation = 1.45f),
     "CINEMATIC" to CameraFilterConfig(preset = "FILM", intensity = 0.72f, warmth = 0.04f, contrast = 1.22f, saturation = 0.82f),
     "NEON POP" to CameraFilterConfig(preset = "VIVID", intensity = 1f, warmth = -0.02f, contrast = 1.32f, saturation = 1.8f),
