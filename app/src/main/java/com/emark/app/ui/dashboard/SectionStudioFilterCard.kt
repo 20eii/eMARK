@@ -335,7 +335,7 @@ internal fun SectionStudioFilterCard(
                     // Tiga kartu utama mengikuti referensi: Filter Slider, Filter Intensity, Warmth.
                     StudioPrimaryAdjustmentCard(
                         title = "FILTER SLIDER",
-                        valueLabel = "`${String.format(Locale.US, "%.2f×", config.saturation.coerceIn(0f, 1.8f))}`",
+                        valueLabel = "${String.format(Locale.US, "%.2f×", config.saturation.coerceIn(0f, 1.8f))}",
                         value = config.saturation,
                         range = 0f..1.8f,
                         accent = Color(0xFFE34BCE),
@@ -464,15 +464,15 @@ private fun StudioAdjustmentRow(label: String, value: Float, range: ClosedFloati
         "RED GAIN" -> "R" to Color(0xFFFF6262)
         "GREEN GAIN" -> "G" to Color(0xFF5EDB91)
         "BLUE GAIN" -> "B" to Color(0xFF62A8FF)
-        "RED → R" -> "↗" to Color(0xFFFF7777)
-        "RED → G" -> "↗" to Color(0xFFFFA45E)
-        "RED → B" -> "↗" to Color(0xFFFFD166)
-        "GREEN → R" -> "↗" to Color(0xFF9BD66A)
-        "GREEN → G" -> "↗" to Color(0xFF53D6A0)
-        "GREEN → B" -> "↗" to Color(0xFF55C7D9)
-        "BLUE → R" -> "↗" to Color(0xFF6CA6FF)
-        "BLUE → G" -> "↗" to Color(0xFF7D8CFF)
-        else -> "↗" to Color(0xFFB18CFF)
+        "RED → R" -> "Rr" to Color(0xFFFF7777)
+        "RED → G" -> "Rg" to Color(0xFFFFA45E)
+        "RED → B" -> "Rb" to Color(0xFFFFD166)
+        "GREEN → R" -> "Gr" to Color(0xFF9BD66A)
+        "GREEN → G" -> "Gg" to Color(0xFF53D6A0)
+        "GREEN → B" -> "Gb" to Color(0xFF55C7D9)
+        "BLUE → R" -> "Br" to Color(0xFF6CA6FF)
+        "BLUE → G" -> "Bg" to Color(0xFF7D8CFF)
+        else -> "Bb" to Color(0xFFB18CFF)
     }
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
