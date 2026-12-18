@@ -4652,11 +4652,12 @@ private fun CameraQuickSettingsCard(
     }
 
 
+    BackHandler(enabled = showExperimental) {
+        showExperimental = false
+        showETag = false
+    }
+
     if (showExperimental) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showExperimental = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
             Column(
                 modifier = Modifier.fillMaxSize()
                     .background(Color(0xFF07070B))
@@ -4746,8 +4747,6 @@ private fun CameraQuickSettingsCard(
                     Text("Fitur eksperimental dapat berubah selama pengembangan.", color = Color(0xFF7D899D), fontSize = 9.sp)
                 }
             }
-        }
-    }
 
     if (showLmcConfig) {
         androidx.compose.ui.window.Dialog(
