@@ -78,8 +78,7 @@ internal fun LmcStudioDashboardScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text("♛", color = Color(0xFFFFC300), fontSize = 10.sp, fontWeight = FontWeight.Black)
-                Text("v2.4.1 PRO", color = Color(0xFFFFC300), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("eMARK", color = Color(0xFFFFC300), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
             }
         }
 
