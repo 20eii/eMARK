@@ -418,7 +418,6 @@ internal fun SectionStudioFilterCard(
                     }
                 }
             }
-            }
         }
     }
     if (showSavePicker) {
