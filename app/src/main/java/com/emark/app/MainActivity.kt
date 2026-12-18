@@ -5550,14 +5550,14 @@ private fun WatermarkTemplateEditorOverlay(
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFF8F6F1)).border(1.dp,Color(0xFFE9E1D6),RoundedCornerShape(12.dp)).padding(9.dp),verticalAlignment=Alignment.CenterVertically) {
                         Box(Modifier.size(37.dp).clip(CircleShape).background(Color(config.brandColorHex)).border(2.dp,Color.White,CircleShape))
                         Text(String.format("#%06X",0xFFFFFF and config.brandColorHex.toInt()),Modifier.weight(1f).padding(start=9.dp),color=Color(0xFF493522),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
-                        Text("◉",color=Color(0xFF756657),fontSize=20.sp)
+                        EMarkVectorIcon("effects",Color(0xFF756657),19) {}
                     }
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFF8F6F1)).padding(horizontal=8.dp,vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                         listOf(0xFFF42A41L,0xFFFF9800L,0xFF1976D2L,0xFF343A40L).forEach{c->Box(Modifier.size(28.dp).clip(CircleShape).background(Color(c)).border(if(config.brandColorHex==c)2.dp else 0.dp,Color.White,CircleShape).clickable{onUpdateConfig{it.copy(brandColorHex=c,enabled=true)}})}
                         Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFEDEAE4)).clickable{val c=if(config.brandColorHex==0xFFF42A41L)0xFFFF9800L else if(config.brandColorHex==0xFFFF9800L)0xFF1976D2L else if(config.brandColorHex==0xFF1976D2L)0xFF343A40L else 0xFFF42A41L;onUpdateConfig{it.copy(brandColorHex=c,enabled=true)}},contentAlignment=Alignment.Center){Text("+",color=Color(0xFF62594E),fontSize=20.sp)}
                     }
                     Row(Modifier.fillMaxWidth().height(47.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2474D2)).clickable{onUpdateConfig{it.copy(enabled=true)};onClose()},horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-                        Text("Selesai  ✓",color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold)
+                        Text("Selesai",color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold)
                     }
                 }
             }
@@ -5699,7 +5699,7 @@ private fun EMarkVectorIcon(
         "altitude" -> R.drawable.ic_emark_altitude
         "minimap", "mini-map" -> R.drawable.ic_emark_mini_map
         "code" -> R.drawable.ic_emark_photo_code
-        "copy" -> R.drawable.ic_emark_photo_code
+        "copy" -> R.drawable.ic_emark_copy
         "effects" -> R.drawable.ic_emark_effects
         "position" -> R.drawable.ic_emark_position
         "size" -> R.drawable.ic_emark_size
