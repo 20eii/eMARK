@@ -148,7 +148,7 @@ private fun XmlSummaryPanel(metrics: LmcImportResult?, modifier: Modifier = Modi
 private fun XmlCategoryPanel(categories: List<XmlCategory>, hasData: Boolean, modifier: Modifier = Modifier) {
     val maxCount = categories.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
     // Scale the chart to the largest imported category; empty state keeps a 0–30 axis.
-    val axisMax = if (hasData) (((maxCount + 299) / 300) * 30).coerceAtLeast(30) else 30
+    val axisMax = if (hasData) (((maxCount + 9) / 10) * 10).coerceAtLeast(10) else 10
     XmlPanelSurface(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(
@@ -195,7 +195,7 @@ private fun XmlCategoryPanel(categories: List<XmlCategory>, hasData: Boolean, mo
                         Spacer(Modifier.height(8.dp))
                     }
                     val barHeight = if (hasData) {
-                        (46f * category.count.coerceAtLeast(0) / maxCount.coerceAtLeast(1)).coerceAtLeast(3f)
+                        (46f * category.count.coerceAtLeast(0) / axisMax.coerceAtLeast(1)).coerceAtLeast(0f)
                     } else 5f
                     Box(
                         Modifier.fillMaxWidth()
@@ -298,16 +298,16 @@ private fun parseXmlCategories(summary: String): List<XmlCategory> {
         it.groupValues[1].trim() to (it.groupValues[2].toIntOrNull() ?: 0)
     }
     fun count(label: String) = counts.entries.firstOrNull { it.key.equals(label, true) }?.value ?: 0
+    // Keep the chart aligned one-to-one with the nine groups produced by LmcParameterMapper.
     return listOf(
         XmlCategory("Warna", count("Warna & tonal"), pink),
         XmlCategory("Detail", count("Detail & noise"), cyan),
-        XmlCategory("LMC", count("Pemrosesan LMC"), purple),
-        XmlCategory(
-            "Efek",
-            count("HDR & multi-frame") + count("RAW & format") +
-                count("Video & stabilisasi") + count("Kontrol kamera"),
-            yellow
-        ),
-        XmlCategory("Teks", count("Setelan aplikasi") + count("Lainnya"), orange)
+        XmlCategory("HDR", count("HDR & multi-frame"), purple),
+        XmlCategory("RAW", count("RAW & format"), blue),
+        XmlCategory("Video", count("Video & stabilisasi"), green),
+        XmlCategory("Kamera", count("Kontrol kamera"), yellow),
+        XmlCategory("LMC", count("Pemrosesan LMC"), orange),
+        XmlCategory("App", count("Setelan aplikasi"), cyan),
+        XmlCategory("Lain", count("Lainnya"), pink)
     )
 }
