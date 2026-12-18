@@ -5441,7 +5441,7 @@ private fun WatermarkTemplateEditorOverlay(
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { Text("♙",color=Color(0xFF2468B7),fontSize=25.sp) }
+                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("watermark",Color(0xFF2468B7),22) { CanvasGlyph("image",Color(0xFF2468B7),22) } }
                         Text("IDENTITAS",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
                     }
                     TemplateToggleRow(config.logoEnabled,"Logo eMARK",processedLogo!=null,{v->if(v&&processedLogo==null)onOpenAddLogo()else onUpdateConfig{it.copy(logoEnabled=v,enabled=true)}},{if(processedLogo==null)onOpenAddLogo()else onOpenLogoStudio()},trailingContent={
@@ -5454,7 +5454,7 @@ private fun WatermarkTemplateEditorOverlay(
                 }
                 Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { Text("☁",color=Color(0xFF2875B9),fontSize=24.sp) }
+                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { EMarkVectorIcon("weather",Color(0xFF2875B9),22) { CanvasGlyph("sun",Color(0xFF2875B9),22) } }
                         Text("CUACA & PETA",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
                     }
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFFCF7)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -5476,13 +5476,13 @@ private fun WatermarkTemplateEditorOverlay(
                         else Text("Peta lokasi akan tampil setelah data GPS tersedia",Modifier.align(Alignment.Center).padding(8.dp),color=Color(0xFF77766F),fontSize=9.sp,textAlign=TextAlign.Center)
                         Text("© OpenStreetMap",Modifier.align(Alignment.BottomStart).padding(5.dp).background(Color.White.copy(alpha=0.85f)).padding(3.dp),color=Color(0xFF53616A),fontSize=8.sp)
                     }
-                    Text("Pengaturan peta mini",Modifier.align(Alignment.End).clip(RoundedCornerShape(9.dp)).background(Color(0xFFEAF1FA)).clickable{showMiniMapSettings=true}.padding(horizontal=11.dp,vertical=8.dp),color=Color(0xFF2468B7),fontSize=11.sp,fontWeight=FontWeight.Bold)
+                    Text("ATUR PETA MINI",Modifier.align(Alignment.End).clip(RoundedCornerShape(9.dp)).background(Color(0xFFEAF1FA)).clickable{showMiniMapSettings=true}.padding(horizontal=11.dp,vertical=8.dp),color=Color(0xFF2468B7),fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=.5.sp)
                 }
             }
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFF0D3)),contentAlignment=Alignment.Center) { Text("⌖",color=Color(0xFFC88625),fontSize=25.sp) }
+                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFF0D3)),contentAlignment=Alignment.Center) { EMarkVectorIcon("address",Color(0xFFC88625),22) { CanvasGlyph("location",Color(0xFFC88625),22) } }
                         Text("LOKASI & GPS",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
                     }
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFF8F6F1)).padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -5668,13 +5668,14 @@ private fun EMarkVectorIcon(
         "gallery" -> R.drawable.ic_emark_gallery
         "logo-text" -> R.drawable.ic_emark_logo_text
         "watermark", "logo" -> R.drawable.ic_emark_watermark
+        "company", "name", "type", "text" -> R.drawable.ic_emark_text
         "time" -> R.drawable.ic_emark_time
         "refresh", "location" -> R.drawable.ic_emark_refresh
         "address" -> R.drawable.ic_emark_address
         "coord" -> R.drawable.ic_emark_coordinate
         "weather" -> R.drawable.ic_emark_weather
         "altitude" -> R.drawable.ic_emark_altitude
-        "minimap" -> R.drawable.ic_emark_mini_map
+        "minimap", "mini-map" -> R.drawable.ic_emark_mini_map
         "code" -> R.drawable.ic_emark_photo_code
         "position" -> R.drawable.ic_emark_position
         "size" -> R.drawable.ic_emark_size
@@ -5713,16 +5714,7 @@ private fun TemplateToggleRow(
     iconKind: String = "watermark"
 ) {
     val iconGlyph = when (iconKind) {
-        "logo" -> "▧"
-        "company" -> "▤"
-        "name" -> "◉"
-        "time" -> "◷"
-        "address" -> "⌖"
-        "coord" -> "⌗"
-        "weather" -> "☼"
-        "altitude" -> "⌁"
-        "code" -> "#"
-        else -> "✦"
+        else -> ""
     }
     Row(
         modifier = Modifier
@@ -5742,7 +5734,7 @@ private fun TemplateToggleRow(
             contentAlignment = Alignment.Center
         ) {
             EMarkVectorIcon(iconKind, Color(0xFF786A59), 21) {
-                Text(iconGlyph, color = Color(0xFF316CC4), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                CanvasGlyph(kind = when(iconKind) { "address" -> "location"; "time" -> "timer"; "weather" -> "sun"; else -> "image" }, color = Color(0xFF316CC4), size = 19)
             }
         }
         Spacer(modifier = Modifier.width(11.dp))
@@ -6659,9 +6651,7 @@ private fun CameraSettingsScreen(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                EMarkVectorIcon("chevron-right", AccentYellow, 15) {
-                    CanvasGlyph(kind = "chevron-right", color = AccentYellow, size = 15)
-                }
+                Spacer(Modifier.width(2.dp))
             }
         }
     }
