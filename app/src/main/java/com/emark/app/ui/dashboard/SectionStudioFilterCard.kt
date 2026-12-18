@@ -24,9 +24,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -73,7 +77,11 @@ internal fun SectionStudioFilterCard(
     presetPreviews: Map<String, Bitmap>,
     onChange: (CameraFilterConfig) -> Unit,
     onCapture: () -> Unit,
-    onImportXml: () -> Unit
+    onImportXml: () -> Unit,
+    onSavePreset: () -> Unit,
+    onDeletePreset: () -> Unit,
+    onDeleteImportedXml: () -> Unit,
+    hasImportedXml: Boolean
 ) {
     val previewRequester = remember { BringIntoViewRequester() }
     val adjustmentRequester = remember { BringIntoViewRequester() }
@@ -81,6 +89,9 @@ internal fun SectionStudioFilterCard(
     val scope = rememberCoroutineScope()
     val hasLivePreview = livePreview != null && !livePreview.isRecycled
     var overlayVisible by remember { mutableStateOf(false) }
+    var presetMenuExpanded by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<String?>(null) }
+    var menuMessage by remember { mutableStateOf<String?>(null) }
     var advancedAdjustmentsVisible by remember { mutableStateOf(true) }
 
     NeonCard(glowColor = Neon.Pink, modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
@@ -221,8 +232,27 @@ internal fun SectionStudioFilterCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            StudioActionButton(R.drawable.ic_studio_overlay, "Overlay") {
-                                overlayVisible = !overlayVisible
+                            StudioActionButton(R.drawable.ic_studio_overlay, "Menu Preset") {
+                                presetMenuExpanded = true
+                            }
+                            DropdownMenu(expanded = presetMenuExpanded, onDismissRequest = { presetMenuExpanded = false }) {
+                                DropdownMenuItem(text = { Text("Ekstrak preset dari XML") }, onClick = {
+                                    presetMenuExpanded = false
+                                    menuMessage = "XML impor belum menyediakan struktur preset bernama yang dapat diekstrak. Tidak ada preset yang dibuat."
+                                })
+                                DropdownMenuItem(text = { Text("Simpan preset aktif") }, onClick = {
+                                    presetMenuExpanded = false
+                                    onSavePreset()
+                                    menuMessage = "Preset aktif disimpan secara lokal."
+                                })
+                                DropdownMenuItem(text = { Text("Hapus preset tersimpan") }, onClick = {
+                                    presetMenuExpanded = false
+                                    pendingDelete = "preset"
+                                })
+                                DropdownMenuItem(text = { Text("Hapus data import XML") }, enabled = hasImportedXml, onClick = {
+                                    presetMenuExpanded = false
+                                    pendingDelete = "xml"
+                                })
                             }
                         }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -351,6 +381,29 @@ internal fun SectionStudioFilterCard(
                 }
             }
         }
+    }
+    pendingDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(if (target == "xml") "Hapus data import XML?" else "Hapus preset tersimpan?") },
+            text = { Text(if (target == "xml") "Arsip XML dan snapshot impor eMARK akan dihapus. File asli perangkat tidak disentuh." else "Preset yang tersimpan secara lokal akan dihapus.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (target == "xml") onDeleteImportedXml() else onDeletePreset()
+                    pendingDelete = null
+                    menuMessage = if (target == "xml") "Data import XML eMARK dihapus." else "Preset tersimpan dihapus."
+                }) { Text("Hapus") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Batal") } }
+        )
+    }
+    menuMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { menuMessage = null },
+            title = { Text("Menu preset") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { menuMessage = null }) { Text("OK") } }
+        )
     }
 }
 
