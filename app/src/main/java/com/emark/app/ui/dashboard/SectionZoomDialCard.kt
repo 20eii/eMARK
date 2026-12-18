@@ -61,7 +61,7 @@ internal fun SectionZoomDialCard(
     val lensOptions = listOf(
         ZoomLens("TELE", 2f, ZoomOrange),
         ZoomLens("WIDE", 1f, ZoomCyan),
-        ZoomLens("ULTRA-WIDE", 0.5f, ZoomYellow)
+        ZoomLens("ULTRA-WIDE", if (safeMin > 0.5f && safeMin <= 0.75f) safeMin else 0.5f, ZoomYellow)
     )
 
     NeonCard(glowColor = ZoomCyan, modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
