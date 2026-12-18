@@ -145,7 +145,7 @@ internal fun SectionStudioFilterCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(420.dp)
+                    modifier = Modifier.fillMaxWidth().height(220.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .background(Brush.verticalGradient(listOf(Color(0xFF18253B), Color(0xFF101827), Color(0xFF090F1C))))
                         .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(11.dp))
