@@ -1,5 +1,6 @@
 package com.emark.app.ui.dashboard
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -47,13 +48,19 @@ internal fun SectionCameraDiagCard(diagnostic: String, modifier: Modifier = Modi
     LaunchedEffect(diagnostic) {
         var previousCpu = Process.getElapsedCpuTime()
         var previousWall = SystemClock.elapsedRealtime()
+        var sampleStarted = previousWall
         var previousFrame = 0L
+        var frameTotalMs = 0L
+        var frameSamples = 0
         while (true) {
             val frame = withFrameNanos { it }
             if (previousFrame != 0L) {
-                val frameMs = ((frame - previousFrame) / 1_000_000L).coerceAtLeast(1L)
+                frameTotalMs += ((frame - previousFrame) / 1_000_000L).coerceAtLeast(1L)
+                frameSamples++
+            }
+            val wallNow = SystemClock.elapsedRealtime()
+            if (wallNow - sampleStarted >= 1000L) {
                 val cpuNow = Process.getElapsedCpuTime()
-                val wallNow = SystemClock.elapsedRealtime()
                 val cpu = (((cpuNow - previousCpu).coerceAtLeast(0L).toDouble() /
                     (wallNow - previousWall).coerceAtLeast(1L).toDouble()) * 100.0).toInt().coerceIn(0, 100)
                 val memory = Debug.MemoryInfo()
@@ -72,12 +79,20 @@ internal fun SectionCameraDiagCard(diagnostic: String, modifier: Modifier = Modi
                     PowerManager.THERMAL_STATUS_SHUTDOWN -> "SHUTDOWN"
                     else -> "N/A"
                 } else "N/A"
-                telemetry = PhoneTelemetry(frameMs, cpu, memory.totalPss / 1024, temp, thermal)
+                val averageFrameMs = if (frameSamples > 0) (frameTotalMs / frameSamples).coerceAtLeast(1L) else 0L
+                telemetry = PhoneTelemetry(averageFrameMs, cpu, memory.totalPss / 1024, temp, thermal)
                 previousCpu = cpuNow
                 previousWall = wallNow
+                sampleStarted = wallNow
+                frameTotalMs = 0L
+                frameSamples = 0
             }
             previousFrame = frame
         }
+    }
+    val gpuMode = remember(context) {
+        val accelerated = (context as? Activity)?.window?.decorView?.isHardwareAccelerated
+        when (accelerated) { true -> "HW"; false -> "SW"; null -> "N/A" }
     }
 
     val api = remember(diagnostic) { Regex("""API:\s*([^•\n]+)""", RegexOption.IGNORE_CASE).find(diagnostic)?.groupValues?.get(1)?.trim() ?: "Camera2" }
