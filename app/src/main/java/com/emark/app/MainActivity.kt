@@ -4295,6 +4295,8 @@ private fun CameraQuickSettingsCard(
                 if (imported.recognized > 0) {
                     onCameraFilterChange(imported.config)
                     storeStudioPreset("XML IMPORT", imported.config)
+                } else {
+                    removeStudioPreset("XML IMPORT")
                 }
                 lmcImportStatus = listOf(
                     "Disimpan: ${imported.totalParameters} • Diterapkan: ${imported.recognized} • Belum dipetakan: ${imported.skipped}",
@@ -4413,6 +4415,7 @@ private fun CameraQuickSettingsCard(
                         if (file.isFile && Regex("lmc_[0-9]+_[a-fA-F0-9]+\\.(xml|json)(\\.tmp)?").matches(file.name)) file.delete()
                     }
                     lmcImportMetrics = null
+                    removeStudioPreset("XML IMPORT")
                     lmcImportStatus = "Data import XML eMARK telah dihapus"
                 },
                 hasImportedXml = (lmcImportMetrics?.recognized ?: 0) > 0
