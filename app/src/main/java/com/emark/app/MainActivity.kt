@@ -4188,6 +4188,15 @@ private fun CameraQuickSettingsCard(
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
+    val studioPresetPreferences = remember(context) {
+        context.getSharedPreferences("lmc_studio_presets", Context.MODE_PRIVATE)
+    }
+    var savedStudioPresets by remember {
+        mutableStateOf(LMC_STUDIO_PRESET_SLOTS.mapNotNull { slot ->
+            decodeStudioPreset(studioPresetPreferences.getString("slot_$slot", null))?.let { slot to it }
+        }.toMap())
+    }
+
     var studioLivePreview by remember { mutableStateOf<Bitmap?>(null) }
     var studioPresetPreviews by remember {
         mutableStateOf<Map<String, Bitmap>>(emptyMap())
@@ -4304,14 +4313,6 @@ private fun CameraQuickSettingsCard(
     }
     var lmcImportStatus by remember { mutableStateOf("") }
     var lmcImportMetrics by remember { mutableStateOf<LmcImportResult?>(null) }
-    val studioPresetPreferences = remember(context) {
-        context.getSharedPreferences("lmc_studio_presets", Context.MODE_PRIVATE)
-    }
-    var savedStudioPresets by remember {
-        mutableStateOf(LMC_STUDIO_PRESET_SLOTS.mapNotNull { slot ->
-            decodeStudioPreset(studioPresetPreferences.getString("slot_$slot", null))?.let { slot to it }
-        }.toMap())
-    }
     fun storeStudioPreset(slot: String, config: CameraFilterConfig) {
         if (slot !in LMC_STUDIO_PRESET_SLOTS) return
         studioPresetPreferences.edit().putString("slot_$slot", encodeStudioPreset(config)).apply()
