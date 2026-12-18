@@ -5291,7 +5291,7 @@ private fun WatermarkTemplateEditorOverlay(
                         val map=miniMapTileBitmapState.value
                         if(map!=null) Image(map.asImageBitmap(),"Peta lokasi",contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize())
                         else Text("Peta lokasi akan tampil setelah data GPS tersedia",Modifier.align(Alignment.Center).padding(8.dp),color=Color(0xFF77766F),fontSize=9.sp,textAlign=TextAlign.Center)
-                        Text("© OpenStreetMap",Modifier.align(Alignment.BottomStart).padding(5.dp).background(Color.White.copy(alpha=.85f)).padding(3.dp),color=Color(0xFF53616A),fontSize=8.sp)
+                        Text("© OpenStreetMap",Modifier.align(Alignment.BottomStart).padding(5.dp).background(Color.White.copy(alpha=0.85f)).padding(3.dp),color=Color(0xFF53616A),fontSize=8.sp)
                     }
                     Text("Atur tampilan peta  ›",Modifier.align(Alignment.End).clickable{showMiniMapSettings=true},color=Color(0xFF2468B7),fontSize=10.sp,fontWeight=FontWeight.Bold)
                 }
@@ -5352,7 +5352,7 @@ private fun WatermarkTemplateEditorOverlay(
             Text("Gaya peta",color=Color(0xFF493522),fontWeight=FontWeight.SemiBold)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("STANDARD" to "Terang","DARK" to "Gelap").forEach{(v,l)->Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if(config.miniMapStyle==v)Color(0xFF2474D2)else Color(0xFFF0ECE5)).clickable{onUpdateConfig{it.copy(miniMapStyle=v)}}.padding(10.dp),contentAlignment=Alignment.Center){Text(l,color=if(config.miniMapStyle==v)Color.White else Color(0xFF493522),fontSize=12.sp)}}}
             Text("Ukuran peta",color=Color(0xFF493522),fontSize=13.sp)
-            Slider(config.miniMapSize,{v->onUpdateConfig{it.copy(miniMapSize=v.coerceIn(.14f,.36f))}},valueRange=0.14f..0.36f)
+            Slider(config.miniMapSize,{v->onUpdateConfig{it.copy(miniMapSize=v.coerceIn(0.14f,0.36f))}},valueRange=0.14f..0.36f)
             TextButton(onClick={showMiniMapSettings=false},modifier=Modifier.align(Alignment.End)){Text("Selesai",color=Color(0xFF2474D2))}
         }
     }
