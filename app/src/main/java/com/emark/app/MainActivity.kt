@@ -5315,7 +5315,7 @@ private fun WatermarkTemplateEditorOverlay(
                         Switch(config.addressEnabled,{v->onUpdateConfig{it.copy(addressEnabled=v,enabled=true)}},colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=Color(0xFF3979D5)))
                     }
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFF8F6F1)).padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { Text("⊕  Koordinat",color=Color(0xFF8B8175),fontSize=11.sp);Text(config.coordText.ifBlank{"Koordinat belum tersedia"},color=Color(0xFF493522),fontSize=12.sp) }
+                        Column(Modifier.weight(1f).clickable{editingFieldKey="coord";editingFieldLabel="Koordinat";editingFieldValue=config.coordText},verticalArrangement=Arrangement.spacedBy(3.dp)) { Text("⊕  Koordinat",color=Color(0xFF8B8175),fontSize=11.sp);Text(config.coordText.ifBlank{"Koordinat belum tersedia"},color=Color(0xFF493522),fontSize=12.sp) }
                         Text("▢",Modifier.clickable{if(config.coordText.isNotBlank())copyText(config.coordText)},color=Color(0xFF8B8175),fontSize=20.sp)
                         Switch(config.coordEnabled,{v->onUpdateConfig{it.copy(coordEnabled=v,enabled=true)}},colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=Color(0xFF3979D5)))
                     }
@@ -5336,7 +5336,10 @@ private fun WatermarkTemplateEditorOverlay(
                         Text("KODE & WARNA",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
                     }
                     Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text("Kode Foto",Modifier.weight(1f).clickable{photoCodeTokenInput="";photoCodeTokenError="";showPhotoCodeTokenDialog=true},color=Color(0xFF756657),fontSize=11.sp)
+                        Text("Kode Foto",Modifier.weight(1f).clickable{
+                            if(config.photoCodeEnabled){photoCodeTokenInput="";photoCodeTokenError="";showPhotoCodeTokenDialog=true}
+                            else onUpdateConfig{it.copy(photoCodeEnabled=true,enabled=true)}
+                        },color=Color(0xFF756657),fontSize=11.sp)
                         Switch(config.photoCodeEnabled,{enabled->
                             if(enabled) onUpdateConfig{it.copy(photoCodeEnabled=true,enabled=true)}
                             else { photoCodeTokenInput="";photoCodeTokenError="";showPhotoCodeTokenDialog=true }
