@@ -1803,6 +1803,32 @@ private fun CameraFoundationScreen() {
         }
     }
 
+    // Dashboard Capture selalu mengambil foto. Jika kamera sedang di mode VIDEO,
+    // pindah ke PHOTO lalu tunggu ImageCapture terikat sebelum memicu shutter.
+    fun requestStudioPhotoCapture() {
+        if (isRecording) {
+            showIslandNotice("Hentikan rekaman sebelum mengambil foto")
+            return
+        }
+        if (selectedMode == "PHOTO") {
+            requestPhotoCapture()
+            return
+        }
+        cancelPhotoCountdown()
+        selectedMode = "PHOTO"
+        showIslandNotice("Beralih ke PHOTO…")
+        coroutineScope.launch {
+            repeat(40) {
+                delay(150L)
+                if (imageCapture != null) {
+                    requestPhotoCapture()
+                    return@launch
+                }
+            }
+            showIslandNotice("Kamera foto belum siap — coba lagi")
+        }
+    }
+
     fun cancelPhotoCountdown() {
         countdownIsActive = false
         countdownRemaining = 0
@@ -4391,7 +4417,7 @@ private fun CameraQuickSettingsCard(
                 cameraFilter = cameraFilter,
                 livePreview = studioLivePreview,
                 presetPreviews = studioPresetPreviews,
-                onCapture = onCapturePhoto,
+                onCapture = { requestStudioPhotoCapture() },
                 importMetrics = lmcImportMetrics,
                 importStatus = lmcImportStatus,
                 cameraDiagnostic = camera2DiagnosticState.value,
@@ -4646,7 +4672,7 @@ private fun CameraQuickSettingsCard(
                     cameraFilter = cameraFilter,
                     livePreview = studioLivePreview,
                     presetPreviews = studioPresetPreviews,
-                    onCapture = onCapturePhoto,
+                    onCapture = { requestStudioPhotoCapture() },
                     importMetrics = lmcImportMetrics,
                     importStatus = lmcImportStatus,
                     cameraDiagnostic = camera2DiagnosticState.value,
