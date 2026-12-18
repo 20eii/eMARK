@@ -54,22 +54,15 @@ import com.emark.app.ui.theme.NeonCard
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-private data class StudioPreset(
-    val title: String,
-    val key: String,
-    val colors: List<Color>,
-    val intensity: Float,
-    val warmth: Float,
-    val contrast: Float,
-    val saturation: Float
-)
-
-private val studioPresets = listOf(
-    StudioPreset("VIVID NIGHT", "VIVID", listOf(Color(0xFF101B35), Color(0xFF4B347D), Color(0xFF00A88A)), 0.82f, 0.02f, 1.18f, 1.45f),
-    StudioPreset("CINEMATIC", "FILM", listOf(Color(0xFF25202B), Color(0xFF8B654D), Color(0xFFC7A982)), 0.72f, 0.04f, 1.22f, 0.82f),
-    StudioPreset("NEON POP", "VIVID", listOf(Color(0xFF27134C), Color(0xFFCA277D), Color(0xFF00C8E8)), 1.0f, -0.02f, 1.32f, 1.8f),
-    StudioPreset("WARM FILM", "WARM", listOf(Color(0xFF3A241C), Color(0xFFB97848), Color(0xFFFFD39A)), 0.78f, 0.18f, 1.08f, 1.2f),
-    StudioPreset("MONO X", "MONO", listOf(Color(0xFF17191D), Color(0xFF777D86), Color(0xFFE5E7EB)), 0.9f, 0f, 1.25f, 0f)
+// Six fixed display slots. They remain empty until the XML importer can
+// provide a real, independently selectable preset configuration.
+private val studioPresetSlots = listOf(
+    "VIVID NIGHT",
+    "CINEMATIC",
+    "NEON POP",
+    "WARM FILM",
+    "MONO X",
+    "ORIGINAL"
 )
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -82,13 +75,6 @@ internal fun SectionStudioFilterCard(
     onCapture: () -> Unit,
     onImportXml: () -> Unit
 ) {
-    val selectedPreset = studioPresets.firstOrNull {
-        it.key == config.preset &&
-            kotlin.math.abs(it.intensity - config.intensity) < 0.015f &&
-            kotlin.math.abs(it.warmth - config.warmth) < 0.015f &&
-            kotlin.math.abs(it.contrast - config.contrast) < 0.015f &&
-            kotlin.math.abs(it.saturation - config.saturation) < 0.015f
-    }
     val previewRequester = remember { BringIntoViewRequester() }
     val adjustmentRequester = remember { BringIntoViewRequester() }
     val adjustmentScrollState = rememberScrollState()
@@ -216,7 +202,7 @@ internal fun SectionStudioFilterCard(
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(Modifier.weight(1f))
-                        Text("${selectedPreset?.title ?: when (config.preset) { "FILM" -> "CINEMATIC"; "WARM" -> "WARM FILM"; "MONO" -> "MONO X"; "VIVID" -> "VIVID NIGHT"; else -> "ORIGINAL" }}", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold,
+                        Text("${when (config.preset) { "FILM" -> "CINEMATIC"; "WARM" -> "WARM FILM"; "MONO" -> "MONO X"; "VIVID" -> "VIVID NIGHT"; else -> "ORIGINAL" }}", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Color.Black.copy(alpha = .35f)).padding(horizontal = 6.dp, vertical = 3.dp))
                     }
                     Text(
@@ -255,51 +241,34 @@ internal fun SectionStudioFilterCard(
 
                 Column(
                     modifier = Modifier.width(110.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    studioPresets.forEach { preset ->
-                        val selected = selectedPreset?.title == preset.title
-                        val thumbnail = presetPreviews[preset.title]
+                    studioPresetSlots.forEach { presetName ->
                         Column(
                             modifier = Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(Color(0xFF0A0F1F))
-                                .border(
-                                    if (selected) 1.5.dp else 1.dp,
-                                    if (selected) Neon.Cyan else Color.White.copy(alpha = .10f),
-                                    RoundedCornerShape(8.dp)
-                                )
-                                .clickable {
-                                    onChange(
-                                        config.copy(
-                                            preset = preset.key,
-                                            intensity = preset.intensity,
-                                            warmth = preset.warmth,
-                                            contrast = preset.contrast,
-                                            saturation = preset.saturation
-                                        )
-                                    )
-                                }
+                                .border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(8.dp))
                                 .padding(1.dp)
                         ) {
                             Box(
-                                Modifier.fillMaxWidth().height(63.dp)
+                                Modifier.fillMaxWidth().height(48.dp)
                                     .clip(RoundedCornerShape(5.dp))
-                                    .background(Brush.horizontalGradient(preset.colors))
+                                    .background(Color(0xFF111827)),
+                                contentAlignment = Alignment.Center
                             ) {
-                                if (thumbnail != null && !thumbnail.isRecycled) {
-                                    Image(
-                                        bitmap = thumbnail.asImageBitmap(),
-                                        contentDescription = "Preview preset ${preset.title}",
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                    )
-                                }
+                                Text(
+                                    "EMPTY",
+                                    color = Color.White.copy(alpha = .28f),
+                                    fontSize = 7.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp
+                                )
                             }
                             Text(
-                                preset.title,
+                                presetName,
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp),
-                                color = if (selected) Neon.Cyan else Color.White.copy(alpha = 0.8f),
+                                color = Color.White.copy(alpha = 0.8f),
                                 fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
