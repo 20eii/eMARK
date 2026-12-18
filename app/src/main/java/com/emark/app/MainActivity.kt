@@ -5749,7 +5749,7 @@ private fun TemplateToggleRow(
             color = if (hasValue) Color(0xFF1D3555) else Color(0xFF8493A8),
             fontSize = 13.sp,
             fontWeight = if (hasValue) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
