@@ -68,8 +68,8 @@ internal fun LmcStudioDashboardScreen(
                 Text("◎", color = Neon.Cyan, fontSize = 22.sp, fontWeight = FontWeight.Black)
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("LMC STUDIO", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp)
-                Text("FILTER • XML • CAMERA", color = Color(0xFF00E5FF).copy(alpha = .85f), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+                Text("LMC STUDIO", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp)
+                Text("FILTER XML CAMERA", color = Color(0xFFB9C8E8).copy(alpha = .85f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
             }
             Row(
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF1A1608))
@@ -99,7 +99,8 @@ internal fun LmcStudioDashboardScreen(
                 livePreview = livePreview,
                 presetPreviews = presetPreviews,
                 onChange = onCameraFilterChange,
-                onCapture = onCapture
+                onCapture = onCapture,
+                onImportXml = onImportXml
             )
             SectionImportXmlCard(metrics = importMetrics, status = importStatus, onImport = onImportXml)
             SectionCameraDiagCard(diagnostic = cameraDiagnostic)
