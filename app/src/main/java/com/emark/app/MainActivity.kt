@@ -2136,7 +2136,9 @@ private fun CameraFoundationScreen() {
                     }
             ) {
                 Box(Modifier.fillMaxSize().blur(if (showLocationPermissionCard && !showTemplateEditor) 18.dp else 0.dp)) {
-                val previewAspectRatio = if (selectedMode == "VIDEO") {
+                val previewAspectRatio = if (showTemplateEditor) {
+                    1.58f
+                } else if (selectedMode == "VIDEO") {
                     9f / 16f
                 } else when (photoAspectRatio) {
                     "9:16" -> 9f / 16f
@@ -2159,7 +2161,7 @@ private fun CameraFoundationScreen() {
                                 fullPreviewSize = Size(size.width, size.height)
                             }
                         },
-                    contentAlignment = Alignment.Center
+                    contentAlignment = if (showTemplateEditor) Alignment.TopCenter else Alignment.Center
                 ) {
                     val targetFrameWidth = minOf(maxWidth, maxHeight * previewAspectRatio)
                     val targetFrameHeight = targetFrameWidth / previewAspectRatio
@@ -2177,7 +2179,7 @@ private fun CameraFoundationScreen() {
                     // 9:16 dan 3:4 berbagi anchor atas; 1:1 dan FULL bergerak simetris dari tengah.
                     val portraitAnchorAspect = 9f / 16f
                     val portraitAnchorHeight = minOf(maxWidth, maxHeight * portraitAnchorAspect) / portraitAnchorAspect
-                    val targetFrameTopOffset = if (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") {
+                    val targetFrameTopOffset = if (!showTemplateEditor && (photoAspectRatio == "9:16" || photoAspectRatio == "3:4")) {
                         (targetFrameHeight - portraitAnchorHeight) / 2f
                     } else {
                         0.dp
@@ -2190,7 +2192,7 @@ private fun CameraFoundationScreen() {
                     Box(
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
-                            .offset(y = -30.dp)
+                            .offset(y = if (showTemplateEditor) 70.dp else -30.dp)
                             .offset(y = frameTopOffset)
                             .blur((cameraFlipBlur.value + ratioTransitionBlur.value).dp)
                             .graphicsLayer {
