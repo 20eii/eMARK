@@ -5234,11 +5234,9 @@ private fun WatermarkTemplateEditorOverlay(
     onOpenLogoStudio: () -> Unit,
     onClose: () -> Unit
 ) {
+    val context = LocalContext.current
     val localeId = remember { Locale("id", "ID") }
-    val formattedPreviewTime = remember(currentTimeMillis) {
-        SimpleDateFormat("EEEE, dd MMMM yyyy HH:mm", localeId).format(Date(currentTimeMillis))
-    }
-
+    val dateLabel = remember(currentTimeMillis) { SimpleDateFormat("EEEE dd MMM yyyy", localeId).format(Date(currentTimeMillis)) }
     var editingFieldKey by remember { mutableStateOf<String?>(null) }
     var editingFieldLabel by remember { mutableStateOf("") }
     var editingFieldValue by remember { mutableStateOf("") }
@@ -5246,456 +5244,116 @@ private fun WatermarkTemplateEditorOverlay(
     var showMiniMapSettings by remember { mutableStateOf(false) }
     var photoCodeTokenInput by remember { mutableStateOf("") }
     var photoCodeTokenError by remember { mutableStateOf("") }
+    val copyText: (String) -> Unit = { value ->
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("eMARK", value))
+        Toast.makeText(context, "Disalin", Toast.LENGTH_SHORT).show()
+    }
+    val panel = Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp))
+        .background(Color(0xFFFFFEFB)).border(1.dp, Color(0xFFEADFCB), RoundedCornerShape(21.dp))
+        .padding(11.dp)
 
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        // Kartu Pratinjau: live preview tetap memakai renderer watermark yang sama.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(0.32f)
-                // Transparan agar live camera preview di belakang overlay tetap terlihat.
-                .background(Color.Black.copy(alpha = 0.25f))
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color.White.copy(alpha = 0.10f))
-                    .border(
-                        1.dp,
-                        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.14f))),
-                        RoundedCornerShape(22.dp)
-                    )
-            ) {
-                Text(
-                    text = "◉  PRATINJAU WATERMARK",
-                    color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(14.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0x66304460))
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-                WatermarkStampOverlay(
-                    config = config.copy(enabled = true),
-                    logoBitmap = processedLogo,
-                    currentTimeMillis = currentTimeMillis,
-                    photoCode = photoCode,
-                    modifier = Modifier.fillMaxSize(),
-                    editableMiniMap = true,
-                    onMiniMapDrag = { delta ->
-                        onUpdateConfig { it.copy(
-                            miniMapOffsetX = (it.miniMapOffsetX + delta.x / 360f).coerceIn(-0.30f, 0.30f),
-                            miniMapOffsetY = (it.miniMapOffsetY + delta.y / 640f).coerceIn(-0.30f, 0.30f)
-                        ) }
-                    },
-                    editableGroup = true,
-                    onGroupDrag = { delta ->
-                        onUpdateConfig { it.copy(
-                            globalOffsetX = (it.globalOffsetX + delta.x / 360f).coerceIn(-0.30f, 0.30f),
-                            globalOffsetY = (it.globalOffsetY + delta.y / 640f).coerceIn(-0.30f, 0.30f)
-                        ) }
+    Column(Modifier.fillMaxSize().background(Color(0xFFFFF9EF)).statusBarsPadding().navigationBarsPadding().padding(10.dp)) {
+        Text("EDIT TEMPLATE", Modifier.padding(start=3.dp,bottom=12.dp).clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFFFFF0D6)).border(1.dp,Color(0xFFF0DDBB),RoundedCornerShape(14.dp))
+            .padding(horizontal=17.dp,vertical=10.dp), color=Color(0xFF493019),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
+        Row(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFFFFFEFC))
+            .border(1.dp,Color(0xFFF0E6D7),RoundedCornerShape(24.dp)).padding(9.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { Text("♙",color=Color(0xFF2468B7),fontSize=25.sp) }
+                        Text("IDENTITAS",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
                     }
-                )
+                    TemplateToggleRow(config.logoEnabled,"Logo eMARK",processedLogo!=null,{v->if(v&&processedLogo==null)onOpenAddLogo()else onUpdateConfig{it.copy(logoEnabled=v,enabled=true)}},{if(processedLogo==null)onOpenAddLogo()else onOpenLogoStudio()},trailingContent={
+                        if(processedLogo==null) Text("Tambah",color=Color(0xFF2468B7),fontSize=12.sp,fontWeight=FontWeight.Bold,modifier=Modifier.clickable{onOpenAddLogo()}.padding(4.dp))
+                        else Image(processedLogo.asImageBitmap(),"Logo eMARK",contentScale=ContentScale.Fit,modifier=Modifier.size(27.dp).clickable{onOpenLogoStudio()})
+                    },iconKind="logo")
+                    TemplateToggleRow(config.companyEnabled,"Perusahaan",config.companyText.isNotBlank(),{v->onUpdateConfig{it.copy(companyEnabled=v,enabled=true)}},{editingFieldKey="company";editingFieldLabel="Perusahaan";editingFieldValue=config.companyText},iconKind="company")
+                    TemplateToggleRow(config.nameEnabled,"Nama",config.nameText.isNotBlank(),{v->onUpdateConfig{it.copy(nameEnabled=v,enabled=true)}},{editingFieldKey="name";editingFieldLabel="Nama";editingFieldValue=config.nameText},iconKind="name")
+                    TemplateToggleRow(config.timeEnabled,"Waktu\n$dateLabel",config.timeEnabled,{v->onUpdateConfig{it.copy(timeEnabled=v,enabled=true)}},{onUpdateConfig{it.copy(timeEnabled=!it.timeEnabled,enabled=true)}},iconKind="time")
+                }
+                Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FF)),contentAlignment=Alignment.Center) { Text("☁",color=Color(0xFF2875B9),fontSize=24.sp) }
+                        Text("CUACA & PETA",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
+                    }
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFFCF7)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Text(config.weatherText.ifBlank{"Data cuaca belum tersedia"},color=Color(0xFF493522),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                        Text("Informasi cuaca dari lokasi terakhir",color=Color(0xFF8B8175),fontSize=10.sp)
+                    }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFFFFFCF7)).clickable{showMiniMapSettings=true}.padding(horizontal=9.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Text("♧",color=Color(0xFF8A7966),fontSize=20.sp)
+                        Text("Peta Mini",Modifier.weight(1f).padding(start=7.dp),color=Color(0xFF493522),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                        Switch(config.miniMapEnabled,{v->onUpdateConfig{it.copy(miniMapEnabled=v,enabled=true)};if(v)onRefreshLocation()},colors=SwitchDefaults.colors(checkedThumbColor=Color.White,checkedTrackColor=Color(0xFF3979D5)))
+                    }
+                    Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFE8E6DD))) {
+                        val map=miniMapTileBitmapState.value
+                        if(map!=null) Image(map.asImageBitmap(),"Peta lokasi",contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize())
+                        else Text("Peta lokasi akan tampil setelah data GPS tersedia",Modifier.align(Alignment.Center).padding(8.dp),color=Color(0xFF77766F),fontSize=9.sp,textAlign=TextAlign.Center)
+                        Text("© OpenStreetMap",Modifier.align(Alignment.BottomStart).padding(5.dp).background(Color.White.copy(alpha=.85f)).padding(3.dp),color=Color(0xFF53616A),fontSize=8.sp)
+                    }
+                    Text("Atur tampilan peta  ›",Modifier.align(Alignment.End).clickable{showMiniMapSettings=true},color=Color(0xFF2468B7),fontSize=10.sp,fontWeight=FontWeight.Bold)
+                }
             }
-        }
-
-        // Panel editor bergaya frosted glass; seluruh kontrol dan callback tetap dipertahankan.
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(0.68f)
-                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFFF2F6FC), Color(0xFFE5ECF6))
-                    )
-                )
-                .navigationBarsPadding()
-        ) {
-            // Kartu Edit Template
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFFFFC45C), Color(0xFFE59A18)))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CanvasGlyph(kind = "edit", color = Color.White, size = 22)
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFF0D3)),contentAlignment=Alignment.Center) { Text("⌖",color=Color(0xFFC88625),fontSize=25.sp) }
+                        Text("LOKASI & GPS",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Edit Template", color = Color(0xFF172A45), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("Atur elemen watermark sesuai kebutuhan", color = Color(0xFF64748B), fontSize = 11.sp)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFF8F6F1)).clickable{editingFieldKey="address";editingFieldLabel="Alamat";editingFieldValue=config.addressText}.padding(10.dp)) {
+                        Text("⌖  Alamat",color=Color(0xFF8B8175),fontSize=11.sp)
+                        Text(config.addressText.ifBlank{"Alamat belum tersedia"},color=Color(0xFF493522),fontSize=13.sp,maxLines=2)
+                    }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFF8F6F1)).padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { Text("⊕  Koordinat",color=Color(0xFF8B8175),fontSize=11.sp);Text(config.coordText.ifBlank{"Koordinat belum tersedia"},color=Color(0xFF493522),fontSize=12.sp) }
+                        Text("▢",Modifier.clickable{if(config.coordText.isNotBlank())copyText(config.coordText)},color=Color(0xFF8B8175),fontSize=20.sp)
+                    }
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFF8F6F1)).clickable{editingFieldKey="altitude";editingFieldLabel="Ketinggian";editingFieldValue=config.altitudeText}.padding(10.dp)) {
+                        Text("⌁  Ketinggian",color=Color(0xFF8B8175),fontSize=11.sp)
+                        Text(config.altitudeText.ifBlank{"Ketinggian belum tersedia"},color=Color(0xFF493522),fontSize=13.sp)
+                    }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color(0xFFFFD66E)).clickable(enabled=!isFetchingLocation){onRefreshLocation()}.padding(vertical=12.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
+                        Text(if(isFetchingLocation)"Mengambil data GPS & cuaca…" else "⟳  Perbarui data GPS & cuaca",color=Color(0xFF493116),fontSize=12.sp,fontWeight=FontWeight.Bold)
+                    }
+                }
+                Column(panel,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF2E8FF)),contentAlignment=Alignment.Center) { Text("</>",color=Color(0xFF8754B5),fontSize=16.sp,fontWeight=FontWeight.Bold) }
+                        Text("KODE & WARNA",color=Color(0xFF452D19),fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
+                    }
+                    Text("Kode Foto",color=Color(0xFF756657),fontSize=11.sp)
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFF8F6F1)).border(1.dp,Color(0xFFE9E1D6),RoundedCornerShape(12.dp)).padding(9.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Text(photoCode,Modifier.weight(1f),color=Color(0xFF493522),fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Text("▢",Modifier.clickable{copyText(photoCode)},color=Color(0xFF756657),fontSize=20.sp)
+                    }
+                    Text("Warna",color=Color(0xFF756657),fontSize=11.sp)
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFF8F6F1)).border(1.dp,Color(0xFFE9E1D6),RoundedCornerShape(12.dp)).padding(9.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Box(Modifier.size(37.dp).clip(CircleShape).background(Color(config.brandColorHex)).border(2.dp,Color.White,CircleShape))
+                        Text(String.format("#%06X",0xFFFFFF and config.brandColorHex.toInt()),Modifier.weight(1f).padding(start=9.dp),color=Color(0xFF493522),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                        Text("◉",color=Color(0xFF756657),fontSize=20.sp)
+                    }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFF8F6F1)).padding(horizontal=8.dp,vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                        listOf(0xFFF42A41L,0xFFFF9800L,0xFF1976D2L,0xFF343A40L).forEach{c->Box(Modifier.size(28.dp).clip(CircleShape).background(Color(c)).border(if(config.brandColorHex==c)2.dp else 0.dp,Color.White,CircleShape).clickable{onUpdateConfig{it.copy(brandColorHex=c,enabled=true)}})}
+                        Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFEDEAE4)).clickable{val c=if(config.brandColorHex==0xFFF42A41L)0xFFFF9800L else if(config.brandColorHex==0xFFFF9800L)0xFF1976D2L else if(config.brandColorHex==0xFF1976D2L)0xFF343A40L else 0xFFF42A41L;onUpdateConfig{it.copy(brandColorHex=c,enabled=true)}},contentAlignment=Alignment.Center){Text("+",color=Color(0xFF62594E),fontSize=20.sp)}
+                    }
+                    Row(Modifier.fillMaxWidth().height(47.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF2474D2)).clickable{onUpdateConfig{it.copy(enabled=true)};onClose()},horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
+                        Text("Selesai  ✓",color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold)
                     }
                 }
             }
+        }
+    }
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Baris Logo (dengan tombol + Tambah atau Edit)
-                TemplateToggleRow(
-                    checked = config.logoEnabled,
-                    label = "Logo",
-                    iconKind = "logo",
-                    hasValue = processedLogo != null,
-                    onCheckedChange = { checked ->
-                        if (checked && processedLogo == null) {
-                            onOpenAddLogo()
-                        } else {
-                            onUpdateConfig { it.copy(logoEnabled = checked, enabled = true) }
-                        }
-                    },
-                    trailingContent = {
-                        if (processedLogo == null) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { onOpenAddLogo() }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .clip(CircleShape)
-                                        .background(BrandBlue),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CanvasGlyph(kind = "plus", color = Color.White, size = 11)
-                                }
-                                Text(
-                                    text = "Tambah",
-                                    color = BrandBlue,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onOpenLogoStudio() }
-                                    .padding(horizontal = 6.dp, vertical = 4.dp)
-                            ) {
-                                Image(
-                                    bitmap = processedLogo.asImageBitmap(),
-                                    contentDescription = "Logo",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                                Text("Atur", color = BrandBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    },
-                    onRowClick = {
-                        if (processedLogo == null) onOpenAddLogo() else onOpenLogoStudio()
-                    }
-                )
-
-                TemplateToggleRow(
-                    checked = config.companyEnabled,
-                    label = if (config.companyText.isNotBlank()) "Perusahaan: ${config.companyText}" else "Perusahaan",
-                    iconKind = "company",
-                    hasValue = config.companyEnabled,
-                    onCheckedChange = { c -> onUpdateConfig { it.copy(companyEnabled = c, enabled = true) } },
-                    onRowClick = {
-                        editingFieldKey = "company"
-                        editingFieldLabel = "Perusahaan"
-                        editingFieldValue = config.companyText
-                    }
-                )
-
-                TemplateToggleRow(
-                    checked = config.nameEnabled,
-                    label = if (config.nameText.isNotBlank()) "Nama: ${config.nameText}" else "Nama",
-                    iconKind = "name",
-                    hasValue = config.nameEnabled,
-                    onCheckedChange = { c -> onUpdateConfig { it.copy(nameEnabled = c, enabled = true) } },
-                    onRowClick = {
-                        editingFieldKey = "name"
-                        editingFieldLabel = "Nama"
-                        editingFieldValue = config.nameText
-                    }
-                )
-
-                TemplateToggleRow(
-                    checked = config.timeEnabled,
-                    label = "Waktu: $formattedPreviewTime",
-                    iconKind = "time",
-                    hasValue = config.timeEnabled,
-                    onCheckedChange = { c -> onUpdateConfig { it.copy(timeEnabled = c, enabled = true) } },
-                    onRowClick = {
-                        onUpdateConfig { it.copy(timeEnabled = !it.timeEnabled, enabled = true) }
-                    }
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(17.dp))
-                        .background(Color.White.copy(alpha = 0.82f))
-                        .border(1.dp, Color(0xFFD8E3F1), RoundedCornerShape(17.dp))
-                        .clickable(enabled = !isFetchingLocation) { onRefreshLocation() }
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(11.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFFFFF0D2), Color(0xFFFFE2A8)))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isFetchingLocation) Text("…", color = Color(0xFFB87508), fontSize = 22.sp) else CanvasGlyph(kind = "location", color = Color(0xFF316CC4), size = 21)
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            if (isFetchingLocation) "Mengambil data lokasi…" else "Perbarui data GPS & cuaca",
-                            color = Color(0xFF1D3555),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text("Alamat, koordinat, cuaca dan ketinggian", color = Color(0xFF8493A8), fontSize = 10.sp)
-                    }
-                    CanvasGlyph(kind = "refresh", color = Color(0xFFB87508), size = 20)
-                }
-
-                TemplateToggleRow(
-                    checked = config.addressEnabled,
-                    label = if (config.addressText.isNotBlank()) "Alamat: ${config.addressText}" else "Alamat",
-                    iconKind = "address",
-                    hasValue = config.addressEnabled,
-                    onCheckedChange = { c -> onUpdateConfig { it.copy(addressEnabled = c, enabled = true) } },
-                    onRowClick = {
-                        editingFieldKey = "address"
-                        editingFieldLabel = "Alamat"
-                        editingFieldValue = config.addressText
-                    }
-                )
-
-                TemplateToggleRow(
-                    checked = config.coordEnabled,
-                    label = if (config.coordText.isNotBlank()) "Koordinat: ${config.coordText}" else "Koordinat",
-                    iconKind = "coord",
-                    hasValue = config.coordEnabled,
-                    onCheckedChange = { c -> onUpdateConfig { it.copy(coordEnabled = c, enabled = true) } },
-                    onRowClick = {
-                        editingFieldKey = "coord"
-                        editingFieldLabel = "Koordinat"
-                        editingFieldValue = config.coordText
-                    }
-                )
-
-                TemplateToggleRow(
-                    checked = config.weatherEnabled,
-                    label = if (config.weatherText.isNotBlank()) "Cuaca: ${config.weatherText}" else "Cuaca",
-                    iconKind = "weather",
-                    hasValue = config.weatherEnabled,
-                    onCheckedChange = { c -> onUpdateConfig { it.copy(weatherEnabled = c, enabled = true) } },
-                    onRowClick = {
-                        editingFieldKey = "weather"
-                        editingFieldLabel = "Cuaca"
-                        editingFieldValue = config.weatherText
-                    }
-                )
-
-                TemplateToggleRow(
-                    checked = config.altitudeEnabled,
-                    label = if (config.altitudeText.isNotBlank()) "Ketinggian: ${config.altitudeText}" else "Ketinggian",
-                    iconKind = "altitude",
-                    hasValue = config.altitudeEnabled,
-                    onCheckedChange = { c -> onUpdateConfig { it.copy(altitudeEnabled = c, enabled = true) } },
-                    onRowClick = {
-                        editingFieldKey = "altitude"
-                        editingFieldLabel = "Ketinggian"
-                        editingFieldValue = config.altitudeText
-                    }
-                )
-
-                TemplateToggleRow(
-                    checked = config.miniMapEnabled,
-                    label = "Peta Mini",
-                    iconKind = "location",
-                    hasValue = config.miniMapEnabled,
-                    onCheckedChange = { enabled ->
-                        showMiniMapSettings = true
-                        if (enabled && !config.miniMapEnabled) onRefreshLocation()
-                    },
-                    onRowClick = { showMiniMapSettings = true }
-                )
-                if (showMiniMapSettings) {
-                    androidx.compose.ui.window.Dialog(onDismissRequest = { showMiniMapSettings = false }) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().widthIn(max = 340.dp).clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.96f))
-                            .border(1.dp, Color(0xFFD8E3F1), RoundedCornerShape(16.dp))
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Peta Mini", modifier = Modifier.weight(1f), color = Color(0xFF1D3555), fontWeight = FontWeight.Bold)
-                            Switch(
-                                checked = config.miniMapEnabled,
-                                onCheckedChange = { enabled ->
-                                    onUpdateConfig { it.copy(miniMapEnabled = enabled, enabled = true) }
-                                    if (enabled) onRefreshLocation()
-                                }
-                            )
-                        }
-                        Text("Gaya ilustrasi", color = Color(0xFF1D3555), fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("STANDARD" to "Terang", "DARK" to "Gelap").forEach { (value, label) ->
-                                Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                    .background(if (config.miniMapStyle == value) BrandBlue else Color(0xFFE8EEF6))
-                                    .clickable { onUpdateConfig { it.copy(miniMapStyle = value) } }
-                                    .padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        EMarkVectorIcon(
-                                            if (value == "STANDARD") "map-light" else "map-dark",
-                                            if (config.miniMapStyle == value) Color.White else Color(0xFF26364A),
-                                            16
-                                        ) { Spacer(Modifier.size(16.dp)) }
-                                        Text(label, color = if (config.miniMapStyle == value) Color.White else Color(0xFF26364A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Arah foto", modifier = Modifier.weight(1f), color = Color(0xFF26364A), fontSize = 13.sp)
-                            Switch(checked = config.miniMapShowDirection, onCheckedChange = { v -> onUpdateConfig { it.copy(miniMapShowDirection = v) } })
-                        }
-                        Text("Ukuran peta", color = Color(0xFF26364A), fontSize = 13.sp)
-                        Slider(value = config.miniMapSize, onValueChange = { v -> onUpdateConfig { it.copy(miniMapSize = v.coerceIn(0.14f, 0.36f)) } }, valueRange = 0.14f..0.36f)
-                        Text("Peta online OpenStreetMap • Seret peta di pratinjau untuk mengatur posisi.", color = Color(0xFF78889B), fontSize = 10.sp)
-                        TextButton(onClick = { showMiniMapSettings = false }, modifier = Modifier.align(Alignment.End)) {
-                            Text("Selesai", color = BrandBlue, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    }
-                }
-
-                TemplateToggleRow(
-                    checked = config.photoCodeEnabled,
-                    label = "Kode Foto: $photoCode",
-                    iconKind = "code",
-                    hasValue = config.photoCodeEnabled,
-                    onCheckedChange = { enabled ->
-                        if (enabled) {
-                            onUpdateConfig { it.copy(photoCodeEnabled = true, enabled = true) }
-                        } else {
-                            photoCodeTokenInput = ""
-                            photoCodeTokenError = ""
-                            showPhotoCodeTokenDialog = true
-                        }
-                    },
-                    onRowClick = {
-                        if (config.photoCodeEnabled) {
-                            photoCodeTokenInput = ""
-                            photoCodeTokenError = ""
-                            showPhotoCodeTokenDialog = true
-                        } else {
-                            onUpdateConfig { it.copy(photoCodeEnabled = true, enabled = true) }
-                        }
-                    }
-                )
-            }
-
-            HorizontalDivider(color = Color(0xFFE5E7EB))
-            // Baris Bawah: Tombol Warna + Tombol Selesai biru
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(0.32f)
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(1.dp, Color(0xFFD1D5DB), RoundedCornerShape(10.dp))
-                        .clickable {
-                            val nextColor = when (config.brandColorHex) {
-                                0xFFF7B500L -> 0xFFF42A41L
-                                0xFFF42A41L -> 0xFF0088FFL
-                                0xFF0088FFL -> 0xFF22C55EL
-                                else -> 0xFFF7B500L
-                            }
-                            onUpdateConfig { it.copy(brandColorHex = nextColor, enabled = true) }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(Color(config.brandColorHex))
-                        )
-                        Text(
-                            text = "Warna",
-                            color = Color(0xFF1F2937),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .weight(0.68f)
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(BrandBlue)
-                        .clickable {
-                            onUpdateConfig { it.copy(enabled = true) }
-                            onClose()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Selesai",
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+    if(showMiniMapSettings) androidx.compose.ui.window.Dialog(onDismissRequest={showMiniMapSettings=false}) {
+        Column(Modifier.fillMaxWidth().widthIn(max=340.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFFFFEFB)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically){Text("Peta Mini",Modifier.weight(1f),color=Color(0xFF493522),fontWeight=FontWeight.Bold);Switch(config.miniMapEnabled,{v->onUpdateConfig{it.copy(miniMapEnabled=v,enabled=true)};if(v)onRefreshLocation()})}
+            Text("Gaya peta",color=Color(0xFF493522),fontWeight=FontWeight.SemiBold)
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("STANDARD" to "Terang","DARK" to "Gelap").forEach{(v,l)->Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if(config.miniMapStyle==v)Color(0xFF2474D2)else Color(0xFFF0ECE5)).clickable{onUpdateConfig{it.copy(miniMapStyle=v)}}.padding(10.dp),contentAlignment=Alignment.Center){Text(l,color=if(config.miniMapStyle==v)Color.White else Color(0xFF493522),fontSize=12.sp)}}}
+            Text("Ukuran peta",color=Color(0xFF493522),fontSize=13.sp)
+            Slider(config.miniMapSize,{v->onUpdateConfig{it.copy(miniMapSize=v.coerceIn(.14f,.36f))}},valueRange=.14f.. .36f)
+            TextButton(onClick={showMiniMapSettings=false},modifier=Modifier.align(Alignment.End)){Text("Selesai",color=Color(0xFF2474D2))}
         }
     }
 
