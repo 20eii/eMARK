@@ -335,11 +335,10 @@ internal fun SectionStudioFilterCard(
                     // Tiga kartu utama mengikuti referensi: Filter Slider, Filter Intensity, Warmth.
                     StudioPrimaryAdjustmentCard(
                         title = "FILTER SLIDER",
-                        valueLabel = "Vivid Night 02",
+                        valueLabel = "`${String.format(Locale.US, "%.2f×", config.saturation.coerceIn(0f, 1.8f))}`",
                         value = config.saturation,
                         range = 0f..1.8f,
                         accent = Color(0xFFE34BCE),
-                        gradient = listOf(Color(0xFF7139D8), Color(0xFFE34BCE))
                     ) { onChange(config.copy(saturation = it)) }
                     StudioPrimaryAdjustmentCard(
                         title = "FILTER INTENSITY",
@@ -347,7 +346,6 @@ internal fun SectionStudioFilterCard(
                         value = config.intensity,
                         range = 0f..1f,
                         accent = Neon.Cyan,
-                        gradient = listOf(Color(0xFF18CFE0), Color(0xFF18CFE0))
                     ) { onChange(config.copy(intensity = it)) }
                     StudioPrimaryAdjustmentCard(
                         title = "WARMTH",
@@ -355,7 +353,6 @@ internal fun SectionStudioFilterCard(
                         value = config.warmth,
                         range = -0.3f..0.3f,
                         accent = Color(0xFFFFA34A),
-                        gradient = listOf(Color(0xFFFFA34A), Color(0xFFFFD166))
                     ) { onChange(config.copy(warmth = it)) }
 
                     // Kontrol lanjutan tetap tersedia dalam nested scroll.
@@ -367,7 +364,6 @@ internal fun SectionStudioFilterCard(
                     ) {
                         StudioAdjustmentRow("CONTRAST", config.contrast, 0.7f..1.4f) { onChange(config.copy(contrast = it)) }
                         StudioAdjustmentRow("TINT", config.tint, -0.3f..0.3f) { onChange(config.copy(tint = it)) }
-                        StudioAdjustmentRow("SATURATION", config.saturation, 0f..1.8f) { onChange(config.copy(saturation = it)) }
                         StudioAdjustmentRow("RED GAIN", config.redGain, 0.5f..1.5f) { onChange(config.copy(redGain = it)) }
                         StudioAdjustmentRow("GREEN GAIN", config.greenGain, 0.5f..1.5f) { onChange(config.copy(greenGain = it)) }
                         StudioAdjustmentRow("BLUE GAIN", config.blueGain, 0.5f..1.5f) { onChange(config.copy(blueGain = it)) }
@@ -423,82 +419,75 @@ private fun StudioActionButton(
 
 @Composable
 private fun StudioPrimaryAdjustmentCard(
-    title: String,
-    valueLabel: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    accent: Color,
-    gradient: List<Color>,
+    title: String, valueLabel: String, value: Float,
+    range: ClosedFloatingPointRange<Float>, accent: Color,
     onValueChange: (Float) -> Unit
 ) {
+    val glyph = when (title) {
+        "FILTER SLIDER" -> "◈"
+        "FILTER INTENSITY" -> "◉"
+        "WARMTH" -> "♨"
+        else -> "◇"
+    }
     Row(
-        modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(9.dp))
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
             .background(Color(0xFF171B26))
             .border(1.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(9.dp))
             .padding(horizontal = 9.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Image(
-            painter = painterResource(R.drawable.ic_studio_adjust),
-            contentDescription = null,
-            modifier = Modifier.size(19.dp),
-            colorFilter = ColorFilter.tint(accent)
-        )
+        Text(glyph, color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text(
-                    valueLabel,
-                    modifier = Modifier.clip(RoundedCornerShape(5.dp))
-                        .background(accent.copy(alpha = 0.13f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                    color = accent,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Text(valueLabel, modifier = Modifier.clip(RoundedCornerShape(5.dp))
+                    .background(accent.copy(alpha = 0.13f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
-            Slider(
-                value = value.coerceIn(range.start, range.endInclusive),
-                onValueChange = onValueChange,
-                valueRange = range,
+            Slider(value = value.coerceIn(range.start, range.endInclusive),
+                onValueChange = onValueChange, valueRange = range,
                 modifier = Modifier.fillMaxWidth().height(25.dp),
-                colors = SliderDefaults.colors(
-                    thumbColor = accent,
-                    activeTrackColor = accent,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.16f)
-                )
-            )
+                colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.16f)))
         }
     }
 }
 
 @Composable
 private fun StudioAdjustmentRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit) {
+    val (glyph, accent) = when (label) {
+        "CONTRAST" -> "◐" to Color(0xFFB38CFF)
+        "TINT" -> "◉" to Color(0xFFFF72B6)
+        "RED GAIN" -> "R" to Color(0xFFFF6262)
+        "GREEN GAIN" -> "G" to Color(0xFF5EDB91)
+        "BLUE GAIN" -> "B" to Color(0xFF62A8FF)
+        "RED → R" -> "↗" to Color(0xFFFF7777)
+        "RED → G" -> "↗" to Color(0xFFFFA45E)
+        "RED → B" -> "↗" to Color(0xFFFFD166)
+        "GREEN → R" -> "↗" to Color(0xFF9BD66A)
+        "GREEN → G" -> "↗" to Color(0xFF53D6A0)
+        "GREEN → B" -> "↗" to Color(0xFF55C7D9)
+        "BLUE → R" -> "↗" to Color(0xFF6CA6FF)
+        "BLUE → G" -> "↗" to Color(0xFF7D8CFF)
+        else -> "↗" to Color(0xFFB18CFF)
+    }
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
             .background(Color(0xFF171B26).copy(alpha = .9f))
-            .border(1.dp, Color.White.copy(alpha = .07f), RoundedCornerShape(8.dp))
+            .border(1.dp, accent.copy(alpha = .22f), RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Image(
-            painter = painterResource(R.drawable.ic_studio_adjust),
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            colorFilter = ColorFilter.tint(Neon.Pink)
-        )
+        Text(glyph, modifier = Modifier.width(16.dp), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Text(label, modifier = Modifier.width(62.dp), color = Color.White.copy(alpha = .88f), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onValueChange,
-            valueRange = range,
-            modifier = Modifier.weight(1f).height(28.dp),
-            colors = SliderDefaults.colors(thumbColor = Neon.Pink, activeTrackColor = Neon.Pink, inactiveTrackColor = Color.White.copy(alpha = .18f))
-        )
-        Text(String.format(Locale.US, "%.2f", value), color = Neon.Pink, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onValueChange,
+            valueRange = range, modifier = Modifier.weight(1f).height(28.dp),
+            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent,
+                inactiveTrackColor = Color.White.copy(alpha = .18f)))
+        Text(String.format(Locale.US, "%.2f", value), color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
     }
 }
