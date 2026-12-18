@@ -1676,7 +1676,11 @@ private fun CameraFoundationScreen() {
 
     fun takePhoto() {
         if (isCapturingPhoto) return
-        val capture = imageCapture ?: return
+        val capture = imageCapture
+        if (capture == null) {
+            showIslandNotice("Kamera belum siap — coba lagi")
+            return
+        }
         isCapturingPhoto = true
 
         coroutineScope.launch {
