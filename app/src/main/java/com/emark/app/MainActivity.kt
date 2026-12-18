@@ -973,35 +973,37 @@ private fun CameraFoundationScreen() {
         PreviewView(context).apply { scaleType=PreviewView.ScaleType.FILL_CENTER;implementationMode=PreviewView.ImplementationMode.COMPATIBLE }
     }
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(showFilterPanel) {
+    LaunchedEffect(showFilterPanel, previewView) {
         if (showFilterPanel) {
-            // Perbarui thumbnail dari frame preview secara berkala.
-            // Tidak mengubah LayerType PreviewView agar rendering kamera utama stabil.
-            while (showFilterPanel) {
-                val source = runCatching { previewView.bitmap }.getOrNull()
-                if (source != null && !source.isRecycled) {
-                    val thumbnail = try {
-                        withContext(Dispatchers.Default) {
-                            Bitmap.createScaledBitmap(source, 108, 144, true)
-                        }
-                    } catch (_: Exception) {
-                        null
-                    } finally {
-                        if (!source.isRecycled) source.recycle()
+            // Capture one representative frame for the filter-card thumbnails.
+            // Repeated PreviewView.bitmap calls force GPU readback and can stall
+            // the live CameraX texture even though the camera color matrix is GPU-side.
+            delay(120L)
+            val source = runCatching { previewView.bitmap }.getOrNull()
+            if (source != null && !source.isRecycled) {
+                val thumbnail = try {
+                    withContext(Dispatchers.Default) {
+                        Bitmap.createScaledBitmap(source, 108, 144, true)
                     }
-                    if (thumbnail != null) {
-                        val previous = filterPreviewBitmap
-                        filterPreviewBitmap = thumbnail
-                        if (previous != null && previous !== thumbnail && !previous.isRecycled) {
-                            previous.recycle()
-                        }
+                } catch (_: Exception) {
+                    null
+                } finally {
+                    if (!source.isRecycled) source.recycle()
+                }
+                if (thumbnail != null) {
+                    val previous = filterPreviewBitmap
+                    filterPreviewBitmap = thumbnail
+                    androidx.compose.runtime.withFrameNanos { }
+                    if (previous != null && previous !== thumbnail && !previous.isRecycled) {
+                        previous.recycle()
                     }
                 }
-                delay(450L)
             }
         } else {
-            filterPreviewBitmap?.let { if (!it.isRecycled) it.recycle() }
+            val previous = filterPreviewBitmap
             filterPreviewBitmap = null
+            androidx.compose.runtime.withFrameNanos { }
+            previous?.let { if (!it.isRecycled) it.recycle() }
         }
     }
     LaunchedEffect(cameraFilter, isComparingOriginal) {
