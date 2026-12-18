@@ -5418,10 +5418,12 @@ private fun WatermarkTemplateEditorOverlay(
 
     // Root sengaja transparan: preview kamera utama tetap terlihat melalui area tengah.
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Box(
+        Row(
             Modifier.fillMaxWidth()
                 .background(Color(0xFFFFF8E7))
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 "EDIT TEMPLATE",
@@ -5431,6 +5433,14 @@ private fun WatermarkTemplateEditorOverlay(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 color = Color(0xFF493019), fontWeight = FontWeight.Bold, fontSize = 16.sp
             )
+            Box(
+                Modifier.clip(RoundedCornerShape(9.dp))
+                    .background(Color(0xFF2474D2))
+                    .clickable { onUpdateConfig { it.copy(enabled = true) }; onClose() }
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text("Selesai", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
         }
         // Area preview transparan; PreviewView utama sudah memakai FILL_CENTER saat dibuat.
         Box(
@@ -5602,14 +5612,6 @@ private fun WatermarkTemplateEditorOverlay(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Box(
-                            Modifier.clip(RoundedCornerShape(9.dp))
-                                .background(Color(0xFF2474D2))
-                                .clickable { onUpdateConfig { it.copy(enabled = true) }; onClose() }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Text("Selesai", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
                     }
                     TemplateIdentityRow(
                         label = "Kode Foto",
