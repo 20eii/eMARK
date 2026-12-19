@@ -8916,10 +8916,16 @@ private fun RoundControl(
             contentAlignment = Alignment.Center
         ) {
             if (symbol == "pause" || symbol == "resume" || symbol == "switch") {
+                val animatedIconRotation by animateFloatAsState(
+                    targetValue = cameraUiIconRotationState.floatValue,
+                    animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                    label = "round_control_icon_orientation"
+                )
                 CanvasGlyph(
                     kind = symbol,
                     color = Color.White,
-                    size = if (symbol == "switch") 24 else 22
+                    size = if (symbol == "switch") 24 else 22,
+                    modifier = Modifier.graphicsLayer { rotationZ = animatedIconRotation }
                 )
             }
         }
