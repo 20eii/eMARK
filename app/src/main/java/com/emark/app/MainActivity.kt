@@ -5502,12 +5502,14 @@ private fun WatermarkTemplateEditorOverlay(
             }
         }
 
-        // Transparan agar live PreviewView kamera di layar utama tetap terlihat.
+        // Area preview editor memakai latar hitam; PreviewView tetap di parent utama
+        // agar tidak dipindah antar-parent dan memicu crash saat overlay dibuka.
         Box(
             Modifier.fillMaxWidth()
                 .padding(horizontal = 14.dp)
                 .height(238.dp)
                 .clip(RoundedCornerShape(23.dp))
+                .background(Color.Black)
                 .border(2.dp, Color(0xFFE7DDCF), RoundedCornerShape(23.dp))
         ) {
             if (config.enabled) {
