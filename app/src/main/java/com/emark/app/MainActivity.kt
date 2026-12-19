@@ -942,6 +942,13 @@ private fun CameraFoundationScreen() {
     var previewUseCase by remember { mutableStateOf<Preview?>(null) }
     val deviceCaptureRotation = deviceCaptureRotationState.intValue
 
+    var activeRecording by remember { mutableStateOf<Recording?>(null) }
+    var isRecording by remember { mutableStateOf(false) }
+    var isRecordingPaused by remember { mutableStateOf(false) }
+    var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
+    var recordingDotVisible by remember { mutableStateOf(true) }
+    var isPreparingVideo by remember { mutableStateOf(false) }
+
     // The Activity/UI stays portrait-locked, but the camera feed follows the
     // physical device orientation. PreviewView uses COMPATIBLE mode and its
     // documented custom-target-rotation path (getViewPort(targetRotation)).
@@ -954,12 +961,6 @@ private fun CameraFoundationScreen() {
             videoCapture?.targetRotation = deviceCaptureRotation
         }
     }
-    var activeRecording by remember { mutableStateOf<Recording?>(null) }
-    var isRecording by remember { mutableStateOf(false) }
-    var isRecordingPaused by remember { mutableStateOf(false) }
-    var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
-    var recordingDotVisible by remember { mutableStateOf(true) }
-    var isPreparingVideo by remember { mutableStateOf(false) }
 
     // Keep the display awake while preparing or actively recording video.
     // The flag is scoped to this camera screen and is cleared when recording ends.
@@ -1266,7 +1267,8 @@ private fun CameraFoundationScreen() {
                         // 16:9 menjadi 9:16 agar crop tidak memaksa preview terlihat zoom.
                         // FIX P0: 4:3 was always landscape Rational(4,3) even in portrait, so
                         // preview/capture crop mismatched. All ratios are now orientation-aware.
-                        val isPortrait = targetRotation == Surface.ROTATION_0 || targetRotation == Surface.ROTATION_180
+                        // UI preview selalu portrait; orientasi fisik hanya memutar feed/capture.
+                        val isPortrait = true
                         // FULL mengikuti rasio area preview yang benar-benar terukur.
                         // ViewPort yang sama diterapkan ke Preview dan ImageCapture agar framing hasil foto cocok.
                         val cropRatio: Rational? = when (ratioKey) {
@@ -2250,11 +2252,9 @@ private fun CameraFoundationScreen() {
                     "3:4" -> 3f / 4f
                     else -> 3f / 4f
                 }
-                // Activity tetap portrait, tetapi geometri frame mengikuti orientasi fisik kamera.
-                // Frame landscape benar-benar melebar; bukan memutar tekstur preview di frame portrait.
-                val previewAspectRatio = if (
-                    !showTemplateEditor && isLandscapeCapture && portraitPreviewAspectRatio < 1f
-                ) 1f / portraitPreviewAspectRatio else portraitPreviewAspectRatio
+                // Bingkai dan seluruh kontrol tetap portrait. Rotasi feed ditangani CameraX
+                // melalui PreviewView targetRotation, bukan dengan mengubah ukuran frame Compose.
+                val previewAspectRatio = portraitPreviewAspectRatio
 
                 // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
                 // sehingga framing yang terlihat sama dengan crop hasil capture.
@@ -2284,14 +2284,11 @@ private fun CameraFoundationScreen() {
                         animationSpec = tween(320, easing = FastOutSlowInEasing),
                         label = "preview_ratio_height"
                     )
-                    // Anchor portrait hanya berlaku saat perangkat benar-benar portrait.
-                    // Saat landscape, frame lebar harus berada di tengah area preview; memakai
-                    // tinggi anchor 9:16 atau offset portrait akan menggeser/memotong frame.
+                    // Anchor frame tetap konsisten karena layout aplikasi selalu portrait.
                     val activePreviewRatioKey = if (selectedMode == "VIDEO") videoAspectRatio else photoAspectRatio
                     val portraitAnchorAspect = 9f / 16f
                     val portraitAnchorHeight = minOf(maxWidth, maxHeight * portraitAnchorAspect) / portraitAnchorAspect
                     val usePortraitTopAnchor = !showTemplateEditor &&
-                        !isLandscapeCapture &&
                         (activePreviewRatioKey == "9:16" || activePreviewRatioKey == "3:4")
                     val targetFrameTopOffset = if (usePortraitTopAnchor) {
                         (targetFrameHeight - portraitAnchorHeight) / 2f
@@ -2305,7 +2302,6 @@ private fun CameraFoundationScreen() {
                     )
                     val targetFrameVerticalOffset = when {
                         showTemplateEditor -> 70.dp
-                        isLandscapeCapture -> 0.dp
                         else -> -30.dp
                     }
                     Box(
