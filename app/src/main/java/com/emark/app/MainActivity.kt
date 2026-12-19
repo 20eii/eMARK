@@ -609,7 +609,7 @@ class MainActivity : ComponentActivity() {
                     cameraUiIconRotationState.floatValue = iconAngle
                 }
             }
-        }.also { if (it.canDetectOrientation()) it.enable() }
+        }
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching {
                 LmcXmlArchive.cleanupIncompleteArchives(File(filesDir, "emark_lmc_imports"))
@@ -629,6 +629,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        captureOrientationListener?.let { listener ->
+            if (listener.canDetectOrientation()) listener.enable()
+        }
+    }
+
+    override fun onStop() {
+        captureOrientationListener?.disable()
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -933,10 +945,14 @@ private fun CameraFoundationScreen() {
     // The Activity/UI stays portrait-locked, but the camera feed follows the
     // physical device orientation. PreviewView uses COMPATIBLE mode and its
     // documented custom-target-rotation path (getViewPort(targetRotation)).
-    LaunchedEffect(deviceCaptureRotation) {
+    LaunchedEffect(deviceCaptureRotation, isRecording, isPreparingVideo) {
         previewUseCase?.targetRotation = deviceCaptureRotation
         imageCapture?.targetRotation = deviceCaptureRotation
-        videoCapture?.targetRotation = deviceCaptureRotation
+        // Jangan mengubah targetRotation saat rekaman aktif atau sedang disiapkan.
+        // Rotasi terbaru diterapkan setelah Finalize dan sebelum rekaman berikutnya.
+        if (!isRecording && !isPreparingVideo) {
+            videoCapture?.targetRotation = deviceCaptureRotation
+        }
     }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var isRecording by remember { mutableStateOf(false) }
@@ -1762,6 +1778,8 @@ private fun CameraFoundationScreen() {
             return
         }
         isCapturingPhoto = true
+        // Ambil orientasi sensor terbaru tepat sebelum shutter.
+        capture.targetRotation = deviceCaptureRotationState.intValue
 
         coroutineScope.launch {
             try {
@@ -1953,6 +1971,8 @@ private fun CameraFoundationScreen() {
                 val file = File(context.cacheDir, "emark_video_$name.mp4")
                 outputFile = file
                 val fileOutput = FileOutputOptions.Builder(file).build()
+                // Kunci orientasi terbaru untuk sesi video yang akan dimulai.
+                vidCap.targetRotation = deviceCaptureRotationState.intValue
                 val pendingRecording = vidCap.output.prepareRecording(context, fileOutput).apply {
                     if (audioGranted && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                         withAudioEnabled()
@@ -1972,6 +1992,9 @@ private fun CameraFoundationScreen() {
                             isRecordingPaused = false
                             isPreparingVideo = false
                             activeRecording = null
+                            // Terapkan orientasi yang mungkin berubah selama sesi tadi
+                            // hanya setelah CameraX menyelesaikan file rekaman.
+                            vidCap.targetRotation = deviceCaptureRotationState.intValue
                             if (!event.hasError() && file.exists() && file.length() > 0L) {
                                 coroutineScope.launch {
                                     try {
