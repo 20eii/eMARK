@@ -895,6 +895,18 @@ private fun CameraFoundationScreen() {
     var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
     var recordingDotVisible by remember { mutableStateOf(true) }
     var isPreparingVideo by remember { mutableStateOf(false) }
+
+    // Keep the display awake while preparing or actively recording video.
+    // The flag is scoped to this camera screen and is cleared when recording ends.
+    LaunchedEffect(isPreparingVideo, isRecording) {
+        val activity = context as? ComponentActivity
+        if (isPreparingVideo || isRecording) {
+            activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
     var shutterFlashAlpha by remember { mutableFloatStateOf(0f) }
     var countdownRemaining by remember { mutableIntStateOf(0) }
     var countdownIsActive by remember { mutableStateOf(false) }
