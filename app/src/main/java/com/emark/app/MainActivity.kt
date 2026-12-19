@@ -2194,7 +2194,6 @@ private fun CameraFoundationScreen() {
                             .size(width = frameWidth, height = frameHeight)
                             .offset(y = if (showTemplateEditor) 70.dp else -30.dp)
                             .offset(y = frameTopOffset)
-                            .blur((cameraFlipBlur.value + ratioTransitionBlur.value).dp)
                             .graphicsLayer {
                                 rotationX = cameraFlipRotation.value
                                 val density = this.density
@@ -2202,6 +2201,7 @@ private fun CameraFoundationScreen() {
                                 scaleX = cameraFlipScale.value
                                 scaleY = cameraFlipScale.value
                             }
+                            .clip(RoundedCornerShape(28.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
                             .pointerInput(isRecording, useFrontCamera, isCameraFlipAnimating, selectedMode, showFilterPanel) {
                                 if (!showFilterPanel) {
@@ -2259,7 +2259,6 @@ private fun CameraFoundationScreen() {
                         factory = { previewView },
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(28.dp))
                     )
 
 
