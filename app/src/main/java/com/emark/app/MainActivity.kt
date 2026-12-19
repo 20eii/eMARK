@@ -2201,7 +2201,6 @@ private fun CameraFoundationScreen() {
                                 scaleX = cameraFlipScale.value
                                 scaleY = cameraFlipScale.value
                             }
-                            .clip(RoundedCornerShape(28.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
                             .pointerInput(isRecording, useFrontCamera, isCameraFlipAnimating, selectedMode, showFilterPanel) {
                                 if (!showFilterPanel) {
@@ -2259,6 +2258,7 @@ private fun CameraFoundationScreen() {
                         factory = { previewView },
                         modifier = Modifier
                             .fillMaxSize()
+                            .clip(RoundedCornerShape(28.dp))
                     )
 
 
