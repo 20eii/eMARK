@@ -5481,7 +5481,8 @@ private fun WatermarkTemplateEditorOverlay(
     // dua kolom kartu, dan tombol aksi merah di footer.
     Column(
         Modifier.fillMaxSize()
-            .background(Color(0xFFFFF8EE))
+            // Biarkan live PreviewView di layar kamera utama tetap terlihat di belakang editor.
+            .background(Color.Transparent)
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
