@@ -2240,7 +2240,12 @@ private fun CameraFoundationScreen() {
                 val portraitPreviewAspectRatio = if (showTemplateEditor) {
                     1.58f
                 } else if (selectedMode == "VIDEO") {
-                    9f / 16f
+                    when (videoAspectRatio) {
+                        "9:16" -> 9f / 16f
+                        "1:1" -> 1f
+                        "3:4" -> 3f / 4f
+                        else -> 9f / 16f
+                    }
                 } else when (photoAspectRatio) {
                     "9:16" -> 9f / 16f
                     "1:1" -> 1f
@@ -2435,7 +2440,8 @@ private fun CameraFoundationScreen() {
                             .zIndex(if (showRatioPopup || showFlashPopup || showTimerPopup) 10f else 0f)
                     ) {
                     val headerIsLandscape = maxWidth > maxHeight
-                    val headerPortraitRatio = when (photoAspectRatio) {
+                    val headerRatioKey = if (selectedMode == "VIDEO") videoAspectRatio else photoAspectRatio
+                    val headerPortraitRatio = when (headerRatioKey) {
                         "9:16" -> 9f / 16f
                         "1:1" -> 1f
                         "FULL" -> fullPreviewAspectRatio
