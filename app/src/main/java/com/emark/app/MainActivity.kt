@@ -41,6 +41,7 @@ import android.provider.MediaStore
 import android.util.Rational
 import org.xmlpull.v1.XmlPullParser
 import android.view.Surface
+import android.view.OrientationEventListener
 import android.widget.Toast
 import android.util.Size
 import androidx.activity.ComponentActivity
@@ -305,6 +306,8 @@ private fun fpsRangeForTarget(ranges: List<Range<Int>>, fps: Int): Range<Int>? {
 }
 // Diagnostik Camera2 runtime: diperbarui hanya setelah CameraX berhasil bind.
 private val camera2DiagnosticState = androidx.compose.runtime.mutableStateOf("Kamera belum terhubung")
+// Physical device orientation is tracked independently from the portrait-locked Activity.
+private val deviceCaptureRotationState = androidx.compose.runtime.mutableIntStateOf(Surface.ROTATION_0)
 private val miniMapTileBitmapState = androidx.compose.runtime.mutableStateOf<Bitmap?>(null)
 private val miniMapTileKeyState = androidx.compose.runtime.mutableStateOf("")
 
@@ -576,8 +579,24 @@ private data class WatermarkConfig(
 
 @ExperimentalCamera2Interop
 class MainActivity : ComponentActivity() {
+    private var captureOrientationListener: OrientationEventListener? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        captureOrientationListener = object : OrientationEventListener(this) {
+            override fun onOrientationChanged(orientation: Int) {
+                if (orientation == ORIENTATION_UNKNOWN) return
+                val rotation = when (orientation) {
+                    in 45..134 -> Surface.ROTATION_270
+                    in 135..224 -> Surface.ROTATION_180
+                    in 225..314 -> Surface.ROTATION_90
+                    else -> Surface.ROTATION_0
+                }
+                if (deviceCaptureRotationState.intValue != rotation) {
+                    deviceCaptureRotationState.intValue = rotation
+                }
+            }
+        }.also { if (it.canDetectOrientation()) it.enable() }
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching {
                 LmcXmlArchive.cleanupIncompleteArchives(File(filesDir, "emark_lmc_imports"))
@@ -597,6 +616,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        captureOrientationListener?.disable()
+        captureOrientationListener = null
+        super.onDestroy()
     }
 }
 
@@ -889,6 +914,16 @@ private fun CameraFoundationScreen() {
     var cameraBindVersion by remember { mutableIntStateOf(0) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+    var previewUseCase by remember { mutableStateOf<Preview?>(null) }
+    val deviceCaptureRotation = deviceCaptureRotationState.intValue
+
+    // Update CameraX rotation metadata immediately when the physical device turns.
+    // This does not rotate/recreate the portrait-locked application UI.
+    LaunchedEffect(deviceCaptureRotation) {
+        previewUseCase?.targetRotation = deviceCaptureRotation
+        imageCapture?.targetRotation = deviceCaptureRotation
+        videoCapture?.targetRotation = deviceCaptureRotation
+    }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
     var isRecording by remember { mutableStateOf(false) }
     var isRecordingPaused by remember { mutableStateOf(false) }
@@ -1189,7 +1224,7 @@ private fun CameraFoundationScreen() {
                             "FULL" -> AspectRatio.RATIO_4_3 // FULL = sensor native, jangan paksa 16:9
                             else -> AspectRatio.RATIO_4_3 // 3:4
                         }
-                        val targetRotation = previewView.display?.rotation ?: Surface.ROTATION_0
+                        val targetRotation = deviceCaptureRotation
                         // ViewPort memakai rasio sesuai orientasi tampilan. Pada portrait,
                         // 16:9 menjadi 9:16 agar crop tidak memaksa preview terlihat zoom.
                         // FIX P0: 4:3 was always landscape Rational(4,3) even in portrait, so
@@ -1224,7 +1259,10 @@ private fun CameraFoundationScreen() {
                                 Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
                                     if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
                             }
-                            return builder.build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                            return builder.build().also {
+                                it.setSurfaceProvider(previewView.surfaceProvider)
+                                previewUseCase = it
+                            }
                         }
 
                         fun createUseCaseGroup(previewUseCase: Preview, captureUseCase: UseCase): UseCaseGroup {
@@ -1283,8 +1321,7 @@ private fun CameraFoundationScreen() {
                             else -> if (photoResolution.startsWith("12")) Size(3024, 4032) else Size(2448, 3264)
                         }
                         val preferredImageCapture = ImageCapture.Builder()
-                            // Aplikasi dikunci portrait; target ini menjaga metadata foto tetap portrait
-                            // walaupun perangkat fisik diputar ke landscape.
+                            // Capture rotation follows the physical device, while the app UI stays portrait.
                             .setTargetRotation(targetRotation)
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                             .apply {
@@ -1315,7 +1352,7 @@ private fun CameraFoundationScreen() {
                             .setQualitySelector(QualitySelector.from(requestedQuality, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
                             .build()
                         val videoBuilder = VideoCapture.Builder(recorder)
-                            // Samakan orientasi metadata video dengan preview portrait yang dikunci.
+                            // Video metadata follows the physical device orientation, not the locked UI.
                             .setTargetRotation(targetRotation)
                         runCatching {
                             fpsRangeForTarget(availableCameraFpsRanges, videoFps)?.let { range ->
