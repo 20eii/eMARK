@@ -599,16 +599,10 @@ class MainActivity : ComponentActivity() {
                 if (deviceCaptureRotationState.intValue != rotation) {
                     deviceCaptureRotationState.intValue = rotation
                 }
-                // Sama seperti arahan Gemini: hanya konten ikon yang diputar,
-                // bukan kapsul, parent layout, PreviewView, atau area sentuh.
-                val iconAngle = when (rotation) {
-                    Surface.ROTATION_270 -> 90f
-                    Surface.ROTATION_180 -> 180f
-                    Surface.ROTATION_90 -> -90f
-                    else -> 0f
-                }
-                if (cameraUiIconRotationState.floatValue != iconAngle) {
-                    cameraUiIconRotationState.floatValue = iconAngle
+                // Activity memakai screenOrientation=fullUser sehingga seluruh UI,
+                // termasuk ikon, sudah ikut berotasi oleh sistem. Jangan memutar ikon sekali lagi.
+                if (cameraUiIconRotationState.floatValue != 0f) {
+                    cameraUiIconRotationState.floatValue = 0f
                 }
             }
         }
@@ -1271,8 +1265,8 @@ private fun CameraFoundationScreen() {
                         // 16:9 menjadi 9:16 agar crop tidak memaksa preview terlihat zoom.
                         // FIX P0: 4:3 was always landscape Rational(4,3) even in portrait, so
                         // preview/capture crop mismatched. All ratios are now orientation-aware.
-                        // UI preview selalu portrait; orientasi fisik hanya memutar feed/capture.
-                        val isPortrait = true
+                        // Rasio viewport mengikuti ukuran aktif preview setelah rotasi layar.
+                        val isPortrait = fullPreviewSize.width <= fullPreviewSize.height
                         // FULL mengikuti rasio area preview yang benar-benar terukur.
                         // ViewPort yang sama diterapkan ke Preview dan ImageCapture agar framing hasil foto cocok.
                         val cropRatio: Rational? = when (ratioKey) {
@@ -2254,28 +2248,40 @@ private fun CameraFoundationScreen() {
                     "3:4" -> 3f / 4f
                     else -> 3f / 4f
                 }
-                // Frame preview mengikuti seluruh area layar; rasio tetap diterapkan pada
-                // CameraX ViewPort/capture, bukan dengan mengecilkan kotak preview.
-                val previewAspectRatio = portraitPreviewAspectRatio
-
                 BoxWithConstraints(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .onSizeChanged { size ->
-                            if (size.width > 0 && size.height > 0 &&
-                                (fullPreviewSize.width != size.width || fullPreviewSize.height != size.height)
-                            ) {
-                                fullPreviewSize = Size(size.width, size.height)
-                            }
-                        },
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = if (showTemplateEditor) Alignment.TopCenter else Alignment.Center
                 ) {
-                    val frameWidth = maxWidth
-                    val frameHeight = maxHeight
-                    // Preview memenuhi layar pada kedua orientasi; rasio tidak mengubah ukuran frame.
+                    val isLandscapePreview = maxWidth > maxHeight
+                    val previewAspectRatio = if (isLandscapePreview) {
+                        1f / portraitPreviewAspectRatio
+                    } else {
+                        portraitPreviewAspectRatio
+                    }
+                    val isFullFrame = photoAspectRatio == "FULL" && selectedMode != "VIDEO" && !showTemplateEditor
+                    val frameWidth: Dp
+                    val frameHeight: Dp
+                    if (isFullFrame) {
+                        frameWidth = maxWidth
+                        frameHeight = maxHeight
+                    } else if (maxWidth.value / maxHeight.value > previewAspectRatio) {
+                        frameHeight = maxHeight
+                        frameWidth = maxHeight * previewAspectRatio
+                    } else {
+                        frameWidth = maxWidth
+                        frameHeight = maxWidth / previewAspectRatio
+                    }
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .width(frameWidth)
+                            .height(frameHeight)
+                            .onSizeChanged { size ->
+                                if (size.width > 0 && size.height > 0 &&
+                                    (fullPreviewSize.width != size.width || fullPreviewSize.height != size.height)
+                                ) {
+                                    fullPreviewSize = Size(size.width, size.height)
+                                }
+                            }
                             .graphicsLayer {
                                 rotationX = cameraFlipRotation.value
                                 val density = this.density
