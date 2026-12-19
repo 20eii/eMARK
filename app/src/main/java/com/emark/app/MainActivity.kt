@@ -917,10 +917,9 @@ private fun CameraFoundationScreen() {
     var previewUseCase by remember { mutableStateOf<Preview?>(null) }
     val deviceCaptureRotation = deviceCaptureRotationState.intValue
 
-    // Update CameraX rotation metadata immediately when the physical device turns.
-    // This does not rotate/recreate the portrait-locked application UI.
+    // Activity is locked to portrait. Per CameraX guidance, keep Preview on
+    // the display rotation and update capture use cases from physical orientation.
     LaunchedEffect(deviceCaptureRotation) {
-        previewUseCase?.targetRotation = deviceCaptureRotation
         imageCapture?.targetRotation = deviceCaptureRotation
         videoCapture?.targetRotation = deviceCaptureRotation
     }
@@ -1245,14 +1244,22 @@ private fun CameraFoundationScreen() {
                         // Preview dan hasil capture memakai viewport crop yang sama.
                         // FIX V3: ViewPort HANYA jika ada crop. FULL = null -> preview & capture pakai sensor penuh,
                         // jadi yang lu lihat di preview = yang kesimpan (tidak ada crop tersembunyi).
+                        // Use PreviewView's documented custom-target-rotation ViewPort.
+                        // Keep the Preview surface in display orientation; the viewport
+                        // maps the physical capture orientation to the PreviewView geometry.
                         val viewPort = cropRatio?.let {
-                            ViewPort.Builder(it, targetRotation).setScaleType(ViewPort.FILL_CENTER).build()
+                            previewView.getViewPort(targetRotation)
+                                ?: ViewPort.Builder(it, targetRotation)
+                                    .setScaleType(ViewPort.FILL_CENTER)
+                                    .build()
                         }
 
+                        // The Activity is portrait-locked: Preview follows display rotation.
+                        val previewDisplayRotation = previewView.display?.rotation ?: Surface.ROTATION_0
                         fun createPreviewUseCase(): Preview {
                             val builder = Preview.Builder()
                                 .setTargetAspectRatio(targetAspect)
-                                .setTargetRotation(targetRotation)
+                                .setTargetRotation(previewDisplayRotation)
                             if (selectedMode == "VIDEO") runCatching {
                                 fpsRangeForTarget(availableCameraFpsRanges, videoFps)?.let { range ->
                                     Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, range)
@@ -2327,26 +2334,6 @@ private fun CameraFoundationScreen() {
                                 }
                             }
                     ) {
-                    // Activity tetap portrait, jadi PreviewView tidak boleh hanya mengikuti
-                    // ukuran frame. Pada landscape, ukur permukaan preview dengan dimensi
-                    // terbalik lalu putar seluruh bidang gambar 90 derajat di dalam frame.
-                    // Overlay grid, watermark, dan indikator fokus ikut bidang gambar;
-                    // kontrol kamera di luar frame tetap tegak/portrait.
-                    Box(
-                        modifier = Modifier
-                            .requiredSize(
-                                width = if (isLandscapeCapture) frameHeight else frameWidth,
-                                height = if (isLandscapeCapture) frameWidth else frameHeight
-                            )
-                            .graphicsLayer {
-                                rotationZ = when {
-                                    deviceCaptureRotation == Surface.ROTATION_90 -> 90f
-                                    deviceCaptureRotation == Surface.ROTATION_270 -> -90f
-                                    else -> 0f
-                                }
-                            }
-                            .align(Alignment.Center)
-                    ) {
                     AndroidView(
                         factory = { previewView },
                         modifier = Modifier
@@ -2393,7 +2380,6 @@ private fun CameraFoundationScreen() {
                         camera = cameraInstance,
                         modifier = Modifier.matchParentSize()
                     )                    }
-                    }
                     }
                 }
 
