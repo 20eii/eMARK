@@ -2327,6 +2327,26 @@ private fun CameraFoundationScreen() {
                                 }
                             }
                     ) {
+                    // Activity tetap portrait, jadi PreviewView tidak boleh hanya mengikuti
+                    // ukuran frame. Pada landscape, ukur permukaan preview dengan dimensi
+                    // terbalik lalu putar seluruh bidang gambar 90 derajat di dalam frame.
+                    // Overlay grid, watermark, dan indikator fokus ikut bidang gambar;
+                    // kontrol kamera di luar frame tetap tegak/portrait.
+                    Box(
+                        modifier = Modifier
+                            .requiredSize(
+                                width = if (isLandscapeCapture) frameHeight else frameWidth,
+                                height = if (isLandscapeCapture) frameWidth else frameHeight
+                            )
+                            .graphicsLayer {
+                                rotationZ = when {
+                                    deviceCaptureRotation == Surface.ROTATION_90 -> 90f
+                                    deviceCaptureRotation == Surface.ROTATION_270 -> -90f
+                                    else -> 0f
+                                }
+                            }
+                            .align(Alignment.Center)
+                    ) {
                     AndroidView(
                         factory = { previewView },
                         modifier = Modifier
@@ -2373,6 +2393,7 @@ private fun CameraFoundationScreen() {
                         camera = cameraInstance,
                         modifier = Modifier.matchParentSize()
                     )                    }
+                    }
                     }
                 }
 
