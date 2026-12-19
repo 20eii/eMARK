@@ -1283,6 +1283,9 @@ private fun CameraFoundationScreen() {
                             else -> if (photoResolution.startsWith("12")) Size(3024, 4032) else Size(2448, 3264)
                         }
                         val preferredImageCapture = ImageCapture.Builder()
+                            // Aplikasi dikunci portrait; target ini menjaga metadata foto tetap portrait
+                            // walaupun perangkat fisik diputar ke landscape.
+                            .setTargetRotation(targetRotation)
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                             .apply {
                                 // Jangan memaksa ukuran statis jika HAL tidak melaporkan daftar JPEG.
@@ -1312,6 +1315,8 @@ private fun CameraFoundationScreen() {
                             .setQualitySelector(QualitySelector.from(requestedQuality, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
                             .build()
                         val videoBuilder = VideoCapture.Builder(recorder)
+                            // Samakan orientasi metadata video dengan preview portrait yang dikunci.
+                            .setTargetRotation(targetRotation)
                         runCatching {
                             fpsRangeForTarget(availableCameraFpsRanges, videoFps)?.let { range ->
                                 Camera2Interop.Extender(videoBuilder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, range)
