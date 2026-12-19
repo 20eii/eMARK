@@ -2272,27 +2272,10 @@ private fun CameraFoundationScreen() {
                 ) {
                     val frameWidth = maxWidth
                     val frameHeight = maxHeight
-                    // Anchor frame tetap konsisten karena layout aplikasi selalu portrait.
-                    val activePreviewRatioKey = if (selectedMode == "VIDEO") videoAspectRatio else photoAspectRatio
-                    val portraitAnchorAspect = 9f / 16f
-                    val portraitAnchorHeight = minOf(maxWidth, maxHeight * portraitAnchorAspect) / portraitAnchorAspect
-                    val usePortraitTopAnchor = !showTemplateEditor &&
-                        (activePreviewRatioKey == "9:16" || activePreviewRatioKey == "3:4")
-                    val targetFrameTopOffset = if (usePortraitTopAnchor) {
-                        (targetFrameHeight - portraitAnchorHeight) / 2f
-                    } else {
-                        0.dp
-                    }
-                    val frameTopOffset by animateDpAsState(
-                        targetValue = targetFrameTopOffset,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        label = "preview_ratio_top_anchor"
-                    )
-                    val targetFrameVerticalOffset = if (showTemplateEditor) 70.dp else 0.dp
+                    // Preview memenuhi layar pada kedua orientasi; rasio tidak mengubah ukuran frame.
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .offset(y = targetFrameVerticalOffset)
                             .graphicsLayer {
                                 rotationX = cameraFlipRotation.value
                                 val density = this.density
