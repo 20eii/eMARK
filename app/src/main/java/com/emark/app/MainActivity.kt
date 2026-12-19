@@ -5502,8 +5502,8 @@ private fun WatermarkTemplateEditorOverlay(
             }
         }
 
-        // Area preview editor memakai latar hitam; PreviewView tetap di parent utama
-        // agar tidak dipindah antar-parent dan memicu crash saat overlay dibuka.
+        // Dummy artwork hanya untuk kanvas editor; tidak pernah masuk ke hasil foto/video.
+        // PreviewView kamera utama tetap di parent asal agar overlay aman dibuka.
         Box(
             Modifier.fillMaxWidth()
                 .padding(horizontal = 14.dp)
@@ -5512,6 +5512,12 @@ private fun WatermarkTemplateEditorOverlay(
                 .background(Color.Black)
                 .border(2.dp, Color(0xFFE7DDCF), RoundedCornerShape(23.dp))
         ) {
+            Image(
+                painter = painterResource(id = R.drawable.template_preview_dummy),
+                contentDescription = "Contoh latar untuk pratinjau template watermark",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
             if (config.enabled) {
                 WatermarkCameraPreview(
                     config = config,
