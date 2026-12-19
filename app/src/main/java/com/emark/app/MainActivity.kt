@@ -1176,17 +1176,17 @@ private fun CameraFoundationScreen() {
     }
 
     LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, videoAspectRatio, photoResolution, photo48MpSize, availableJpegSizes, availableVideoResolutions, availableVideoFpsByResolution, availableCameraFpsRanges, fullPreviewSize, deviceCaptureRotation, isRecording, videoResolution, videoFps, superSteadyEnabled) {
-        // Wait for AndroidView/PreviewView to be attached and measured before asking
-        // CameraX for its ViewPort. getViewPort() is documented to return null when
-        // detached or when width/height is zero; never substitute a guessed viewport.
-        while (!previewView.isAttachedToWindow || previewView.width <= 0 || previewView.height <= 0) {
-            androidx.compose.runtime.withFrameNanos { }
-        }
-
         // FIX P1-10/11: jangan rebind (dan jangan stop recording) di tengah rekaman.
         // Mode/kamera sudah diblokir di UI saat recording, jadi ini jaring pengaman terakhir.
         if (isRecording) return@LaunchedEffect
         if (!granted) return@LaunchedEffect
+
+        // Wait only when a camera bind is actually allowed. PreviewView.getViewPort()
+        // requires an attached, measured view; do not spin while permission is absent
+        // or while a recording is active, and never substitute a guessed viewport.
+        while (!previewView.isAttachedToWindow || previewView.width <= 0 || previewView.height <= 0) {
+            androidx.compose.runtime.withFrameNanos { }
+        }
 
         val bindVersion = ++cameraBindVersion
         videoCapture = null
