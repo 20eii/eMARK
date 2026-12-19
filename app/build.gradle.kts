@@ -31,12 +31,13 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.camera:camera-camera2:1.4.1")
-    implementation("androidx.camera:camera-extensions:1.4.1")
-    implementation("androidx.camera:camera-lifecycle:1.4.1")
-    implementation("androidx.camera:camera-view:1.4.1")
-    // Camera core dipakai langsung oleh implementasi kamera.
-    implementation("androidx.camera:camera-core:1.4.1")
+    // Keep every CameraX artifact aligned. 1.5.1 fixed targetRotation being lost
+    // when ImageCapture/VideoCapture use cases are recreated after device rotation.
+    implementation("androidx.camera:camera-camera2:1.5.3")
+    implementation("androidx.camera:camera-extensions:1.5.3")
+    implementation("androidx.camera:camera-lifecycle:1.5.3")
+    implementation("androidx.camera:camera-view:1.5.3")
+    implementation("androidx.camera:camera-core:1.5.3")
     implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.effect)
     // Samakan versi coroutine dengan version catalog.
