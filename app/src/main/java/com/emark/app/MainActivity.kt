@@ -2201,6 +2201,7 @@ private fun CameraFoundationScreen() {
                                 scaleX = cameraFlipScale.value
                                 scaleY = cameraFlipScale.value
                             }
+                            .clip(RoundedCornerShape(28.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
                             .pointerInput(isRecording, useFrontCamera, isCameraFlipAnimating, selectedMode, showFilterPanel) {
                                 if (!showFilterPanel) {
@@ -2254,12 +2255,12 @@ private fun CameraFoundationScreen() {
                                 }
                             }
                     ) {
-                    AndroidView(
-                        factory = { previewView },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(28.dp))
-                    )
+                    if (!showTemplateEditor) {
+                        AndroidView(
+                            factory = { previewView },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
 
 
                     if (gridEnabled) {
@@ -5502,7 +5503,8 @@ private fun WatermarkTemplateEditorOverlay(
             }
         }
 
-        // Transparan agar live PreviewView kamera di layar utama tetap terlihat.
+        // Pindahkan PreviewView aktif ke kotak editor agar live camera benar-benar
+        // dirender di area rounded ini, bukan hanya terlihat dari layer belakang.
         Box(
             Modifier.fillMaxWidth()
                 .padding(horizontal = 14.dp)
@@ -5510,6 +5512,10 @@ private fun WatermarkTemplateEditorOverlay(
                 .clip(RoundedCornerShape(23.dp))
                 .border(2.dp, Color(0xFFE7DDCF), RoundedCornerShape(23.dp))
         ) {
+            AndroidView(
+                factory = { previewView },
+                modifier = Modifier.fillMaxSize()
+            )
             if (config.enabled) {
                 WatermarkCameraPreview(
                     config = config,
