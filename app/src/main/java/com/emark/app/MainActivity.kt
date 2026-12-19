@@ -2238,10 +2238,16 @@ private fun CameraFoundationScreen() {
                         animationSpec = tween(320, easing = FastOutSlowInEasing),
                         label = "preview_ratio_height"
                     )
-                    // 9:16 dan 3:4 berbagi anchor atas; 1:1 dan FULL bergerak simetris dari tengah.
+                    // Anchor portrait hanya berlaku saat perangkat benar-benar portrait.
+                    // Saat landscape, frame lebar harus berada di tengah area preview; memakai
+                    // tinggi anchor 9:16 atau offset portrait akan menggeser/memotong frame.
+                    val activePreviewRatioKey = if (selectedMode == "VIDEO") videoAspectRatio else photoAspectRatio
                     val portraitAnchorAspect = 9f / 16f
                     val portraitAnchorHeight = minOf(maxWidth, maxHeight * portraitAnchorAspect) / portraitAnchorAspect
-                    val targetFrameTopOffset = if (!showTemplateEditor && (photoAspectRatio == "9:16" || photoAspectRatio == "3:4")) {
+                    val usePortraitTopAnchor = !showTemplateEditor &&
+                        !isLandscapeCapture &&
+                        (activePreviewRatioKey == "9:16" || activePreviewRatioKey == "3:4")
+                    val targetFrameTopOffset = if (usePortraitTopAnchor) {
                         (targetFrameHeight - portraitAnchorHeight) / 2f
                     } else {
                         0.dp
@@ -2251,10 +2257,15 @@ private fun CameraFoundationScreen() {
                         animationSpec = tween(320, easing = FastOutSlowInEasing),
                         label = "preview_ratio_top_anchor"
                     )
+                    val targetFrameVerticalOffset = when {
+                        showTemplateEditor -> 70.dp
+                        isLandscapeCapture -> 0.dp
+                        else -> -30.dp
+                    }
                     Box(
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
-                            .offset(y = if (showTemplateEditor) 70.dp else -30.dp)
+                            .offset(y = targetFrameVerticalOffset)
                             .offset(y = frameTopOffset)
                             .graphicsLayer {
                                 rotationX = cameraFlipRotation.value
