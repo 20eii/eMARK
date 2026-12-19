@@ -5527,16 +5527,6 @@ private fun WatermarkTemplateEditorOverlay(
                     modifier = Modifier.fillMaxSize().zIndex(1f)
                 )
             }
-            Row(
-                Modifier.align(Alignment.TopStart).padding(12.dp)
-                    .clip(CircleShape).background(Color(0xFFE52E32))
-                    .padding(horizontal = 13.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Box(Modifier.size(8.dp).background(Color.White, CircleShape))
-                Text("LIVE", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-            }
             Box(
                 Modifier.align(Alignment.TopEnd).padding(12.dp)
                     .size(42.dp).clip(CircleShape).background(Color(0xFFFDFBF6)),
