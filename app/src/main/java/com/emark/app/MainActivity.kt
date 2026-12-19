@@ -13,6 +13,7 @@ import android.Manifest
 import androidx.annotation.OptIn
 import android.content.ContentValues
 import android.content.Context
+import android.content.res.Configuration
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Geocoder
@@ -186,6 +187,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -656,6 +658,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CameraFoundationScreen() {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
     var islandNotice by remember { mutableStateOf<String?>(null) }
@@ -2250,16 +2254,13 @@ private fun CameraFoundationScreen() {
                     "3:4" -> 3f / 4f
                     else -> 3f / 4f
                 }
-                // Bingkai dan seluruh kontrol tetap portrait. Rotasi feed ditangani CameraX
-                // melalui PreviewView targetRotation, bukan dengan mengubah ukuran frame Compose.
+                // Frame preview mengikuti seluruh area layar; rasio tetap diterapkan pada
+                // CameraX ViewPort/capture, bukan dengan mengecilkan kotak preview.
                 val previewAspectRatio = portraitPreviewAspectRatio
 
-                // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
-                // sehingga framing yang terlihat sama dengan crop hasil capture.
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 4.dp)
                         .onSizeChanged { size ->
                             if (size.width > 0 && size.height > 0 &&
                                 (fullPreviewSize.width != size.width || fullPreviewSize.height != size.height)
@@ -2269,19 +2270,8 @@ private fun CameraFoundationScreen() {
                         },
                     contentAlignment = if (showTemplateEditor) Alignment.TopCenter else Alignment.Center
                 ) {
-                    val targetFrameWidth = minOf(maxWidth, maxHeight * previewAspectRatio)
-                    val targetFrameHeight = targetFrameWidth / previewAspectRatio
-                    // Ukuran dan anchor memakai spesifikasi animasi identik agar kedua tepi bergerak serempak.
-                    val frameWidth by animateDpAsState(
-                        targetValue = targetFrameWidth,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        label = "preview_ratio_width"
-                    )
-                    val frameHeight by animateDpAsState(
-                        targetValue = targetFrameHeight,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        label = "preview_ratio_height"
-                    )
+                    val frameWidth = maxWidth
+                    val frameHeight = maxHeight
                     // Anchor frame tetap konsisten karena layout aplikasi selalu portrait.
                     val activePreviewRatioKey = if (selectedMode == "VIDEO") videoAspectRatio else photoAspectRatio
                     val portraitAnchorAspect = 9f / 16f
@@ -2298,15 +2288,11 @@ private fun CameraFoundationScreen() {
                         animationSpec = tween(320, easing = FastOutSlowInEasing),
                         label = "preview_ratio_top_anchor"
                     )
-                    val targetFrameVerticalOffset = when {
-                        showTemplateEditor -> 70.dp
-                        else -> -30.dp
-                    }
+                    val targetFrameVerticalOffset = if (showTemplateEditor) 70.dp else 0.dp
                     Box(
                         modifier = Modifier
-                            .size(width = frameWidth, height = frameHeight)
+                            .fillMaxSize()
                             .offset(y = targetFrameVerticalOffset)
-                            .offset(y = frameTopOffset)
                             .graphicsLayer {
                                 rotationX = cameraFlipRotation.value
                                 val density = this.density
