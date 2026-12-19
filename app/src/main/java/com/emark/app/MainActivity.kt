@@ -1251,7 +1251,7 @@ private fun CameraFoundationScreen() {
                 @Suppress("DEPRECATION")
                 fun bindCamera(selector: CameraSelector): Boolean {
                     try {
-                        // Video selalu 16:9; foto mengikuti rasio yang dipilih pengguna.
+                        // Mode video dan foto sama-sama memakai rasio pilihan masing-masing.
                         val ratioKey = if (selectedMode == "VIDEO") videoAspectRatio else photoAspectRatio
                         // FIX V3: 3:4 & 9:16 punya targetAspect sendiri. FULL = tanpa crop (lihat viewPort=null).
                         val targetAspect = when (ratioKey) {
@@ -1361,7 +1361,7 @@ private fun CameraFoundationScreen() {
                             else -> if (photoResolution.startsWith("12")) Size(3024, 4032) else Size(2448, 3264)
                         }
                         val preferredImageCapture = ImageCapture.Builder()
-                            // Capture rotation follows the physical device, while the app UI stays portrait.
+                            // Capture rotation follows the physical device orientation.
                             .setTargetRotation(targetRotation)
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                             .apply {
@@ -1392,7 +1392,7 @@ private fun CameraFoundationScreen() {
                             .setQualitySelector(QualitySelector.from(requestedQuality, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
                             .build()
                         val videoBuilder = VideoCapture.Builder(recorder)
-                            // Video metadata follows the physical device orientation, not the locked UI.
+                            // Video metadata follows the physical device orientation.
                             .setTargetRotation(targetRotation)
                         runCatching {
                             fpsRangeForTarget(availableCameraFpsRanges, videoFps)?.let { range ->
