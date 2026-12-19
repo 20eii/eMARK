@@ -2940,12 +2940,22 @@ private fun CameraFoundationScreen() {
                         }
 
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .navigationBarsPadding()
-                                .padding(horizontal = 22.dp)
-                                .padding(top = 14.dp, bottom = 55.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            modifier = if (isLandscape) {
+                                Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .width(164.dp)
+                                    .fillMaxHeight()
+                                    .navigationBarsPadding()
+                                    .padding(vertical = 12.dp, horizontal = 8.dp)
+                            } else {
+                                Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .padding(horizontal = 22.dp)
+                                    .padding(top = 14.dp, bottom = 55.dp)
+                            },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = if (isLandscape) Arrangement.Center else Arrangement.Top
                         ) {
                         Spacer(modifier = Modifier.height(12.dp))
 
@@ -3251,46 +3261,90 @@ private fun CameraFoundationScreen() {
 
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        // Galeri — shutter — alih kamera berada pada satu garis horizontal.
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RoundControl(
-                                symbol = if (isRecordingPaused) "resume" else "pause",
-                                active = false,
-                                size = 46,
-                                onClick = { if (isRecording) toggleVideoPause() else openGallery() },
-                                onLongClick = { if (!isRecording) editLatestMedia() },
-                                gallery = !isRecording,
-                                thumbnail = latestThumbBitmap
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(78.dp)
-                                    .clip(CircleShape)
-                                    .border(2.5.dp, Color.White, CircleShape)
-                                    .padding(5.dp)
-                                    .clip(CircleShape)
-                                    .background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
-                                    .clickable {
-                                        if (selectedMode == "VIDEO") toggleVideoRecording()
-                                        else requestPhotoCapture()
+                        // Landscape menempatkan kontrol capture vertikal di sisi kanan;
+                        // portrait mempertahankan baris galeri-shutter-switch yang lama.
+                        if (isLandscape) {
+                            Column(
+                                modifier = Modifier.fillMaxHeight(),
+                                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                RoundControl(
+                                    symbol = if (isRecordingPaused) "resume" else "pause",
+                                    active = false,
+                                    size = 46,
+                                    onClick = { if (isRecording) toggleVideoPause() else openGallery() },
+                                    onLongClick = { if (!isRecording) editLatestMedia() },
+                                    gallery = !isRecording,
+                                    thumbnail = latestThumbBitmap
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(78.dp)
+                                        .clip(CircleShape)
+                                        .border(2.5.dp, Color.White, CircleShape)
+                                        .padding(5.dp)
+                                        .clip(CircleShape)
+                                        .background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
+                                        .clickable {
+                                            if (selectedMode == "VIDEO") toggleVideoRecording()
+                                            else requestPhotoCapture()
+                                        }
+                                )
+                                if (!isRecording) RoundControl(
+                                    symbol = "switch",
+                                    active = false,
+                                    size = 46,
+                                    onClick = {
+                                        if (countdownIsActive) cancelPhotoCountdown()
+                                        if (!useFrontCamera && nightModeEnabled) {
+                                            showIslandNotice("Mode malam dimatikan untuk kamera depan")
+                                        }
+                                        flipCameraTo(!useFrontCamera)
                                     }
-                            )
-                            if (!isRecording) RoundControl(
-                                symbol = "switch",
-                                active = false,
-                                size = 46,
-                                onClick = {
-                                    if (countdownIsActive) cancelPhotoCountdown()
-                                    if (!useFrontCamera && nightModeEnabled) {
-                                        showIslandNotice("Mode malam dimatikan untuk kamera depan")
+                                ) else Spacer(modifier = Modifier.size(46.dp))
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RoundControl(
+                                    symbol = if (isRecordingPaused) "resume" else "pause",
+                                    active = false,
+                                    size = 46,
+                                    onClick = { if (isRecording) toggleVideoPause() else openGallery() },
+                                    onLongClick = { if (!isRecording) editLatestMedia() },
+                                    gallery = !isRecording,
+                                    thumbnail = latestThumbBitmap
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(78.dp)
+                                        .clip(CircleShape)
+                                        .border(2.5.dp, Color.White, CircleShape)
+                                        .padding(5.dp)
+                                        .clip(CircleShape)
+                                        .background(if (selectedMode == "VIDEO") Color(0xFFE53945) else Color.White)
+                                        .clickable {
+                                            if (selectedMode == "VIDEO") toggleVideoRecording()
+                                            else requestPhotoCapture()
+                                        }
+                                )
+                                if (!isRecording) RoundControl(
+                                    symbol = "switch",
+                                    active = false,
+                                    size = 46,
+                                    onClick = {
+                                        if (countdownIsActive) cancelPhotoCountdown()
+                                        if (!useFrontCamera && nightModeEnabled) {
+                                            showIslandNotice("Mode malam dimatikan untuk kamera depan")
+                                        }
+                                        flipCameraTo(!useFrontCamera)
                                     }
-                                    flipCameraTo(!useFrontCamera)
-                                }
-                            ) else Spacer(modifier = Modifier.size(46.dp))
+                                ) else Spacer(modifier = Modifier.size(46.dp))
+                            }
                         }
                         }
                     }
