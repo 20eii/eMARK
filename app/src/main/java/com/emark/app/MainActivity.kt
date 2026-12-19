@@ -1236,7 +1236,8 @@ private fun CameraFoundationScreen() {
                             "9:16" -> if (isPortrait) Rational(9, 16) else Rational(16, 9)
                             "1:1" -> Rational(1, 1)
                             "FULL" -> if (fullPreviewSize.width > 0 && fullPreviewSize.height > 0) {
-                                Rational(fullPreviewSize.width, fullPreviewSize.height)
+                                if (isPortrait) Rational(fullPreviewSize.width, fullPreviewSize.height)
+                                else Rational(fullPreviewSize.height, fullPreviewSize.width)
                             } else null
                             else -> if (isPortrait) Rational(3, 4) else Rational(4, 3) // 3:4
                         }
@@ -2190,7 +2191,9 @@ private fun CameraFoundationScreen() {
                     }
             ) {
                 Box(Modifier.fillMaxSize().blur(if (showLocationPermissionCard && !showTemplateEditor) 18.dp else 0.dp)) {
-                val previewAspectRatio = if (showTemplateEditor) {
+                val isLandscapeCapture = deviceCaptureRotation == Surface.ROTATION_90 ||
+                    deviceCaptureRotation == Surface.ROTATION_270
+                val portraitPreviewAspectRatio = if (showTemplateEditor) {
                     1.58f
                 } else if (selectedMode == "VIDEO") {
                     9f / 16f
@@ -2201,6 +2204,11 @@ private fun CameraFoundationScreen() {
                     "3:4" -> 3f / 4f
                     else -> 3f / 4f
                 }
+                // Activity tetap portrait, tetapi geometri frame mengikuti orientasi fisik kamera.
+                // Frame landscape benar-benar melebar; bukan memutar tekstur preview di frame portrait.
+                val previewAspectRatio = if (
+                    !showTemplateEditor && isLandscapeCapture && portraitPreviewAspectRatio < 1f
+                ) 1f / portraitPreviewAspectRatio else portraitPreviewAspectRatio
 
                 // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
                 // sehingga framing yang terlihat sama dengan crop hasil capture.
