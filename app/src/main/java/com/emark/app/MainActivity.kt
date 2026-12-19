@@ -2259,17 +2259,11 @@ private fun CameraFoundationScreen() {
                         portraitPreviewAspectRatio
                     }
                     val isFullFrame = photoAspectRatio == "FULL" && selectedMode != "VIDEO" && !showTemplateEditor
-                    val frameWidth: Dp
-                    val frameHeight: Dp
-                    if (isFullFrame) {
-                        frameWidth = maxWidth
-                        frameHeight = maxHeight
-                    } else if (maxWidth.value / maxHeight.value > previewAspectRatio) {
-                        frameHeight = maxHeight
-                        frameWidth = maxHeight * previewAspectRatio
-                    } else {
-                        frameWidth = maxWidth
-                        frameHeight = maxWidth / previewAspectRatio
+                    val (frameWidth, frameHeight) = when {
+                        isFullFrame -> maxWidth to maxHeight
+                        maxWidth.value / maxHeight.value > previewAspectRatio ->
+                            (maxHeight * previewAspectRatio) to maxHeight
+                        else -> maxWidth to (maxWidth / previewAspectRatio)
                     }
                     Box(
                         modifier = Modifier
@@ -2440,8 +2434,17 @@ private fun CameraFoundationScreen() {
                             // Parent kontrol harus berada di atas scrim luar agar opsi rasio menerima tap.
                             .zIndex(if (showRatioPopup || showFlashPopup || showTimerPopup) 10f else 0f)
                     ) {
-                    val frameWidthForHeader = minOf(maxWidth, maxHeight * previewAspectRatio)
-                    val frameHeightForHeader = frameWidthForHeader / previewAspectRatio
+                    val headerIsLandscape = maxWidth > maxHeight
+                    val headerPortraitRatio = when (photoAspectRatio) {
+                        "9:16" -> 9f / 16f
+                        "1:1" -> 1f
+                        "FULL" -> fullPreviewAspectRatio
+                        "3:4" -> 3f / 4f
+                        else -> 3f / 4f
+                    }
+                    val headerPreviewRatio = if (headerIsLandscape) 1f / headerPortraitRatio else headerPortraitRatio
+                    val frameWidthForHeader = minOf(maxWidth, maxHeight * headerPreviewRatio)
+                    val frameHeightForHeader = frameWidthForHeader / headerPreviewRatio
                     val frameLeftForHeader = (maxWidth - frameWidthForHeader) / 2f
                     val frameTopForHeader = (maxHeight - frameHeightForHeader) / 2f
 
