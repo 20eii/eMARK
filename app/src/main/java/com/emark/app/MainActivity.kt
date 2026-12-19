@@ -308,6 +308,8 @@ private fun fpsRangeForTarget(ranges: List<Range<Int>>, fps: Int): Range<Int>? {
 private val camera2DiagnosticState = androidx.compose.runtime.mutableStateOf("Kamera belum terhubung")
 // Physical device orientation is tracked independently from the portrait-locked Activity.
 private val deviceCaptureRotationState = androidx.compose.runtime.mutableIntStateOf(Surface.ROTATION_0)
+// Rotasi konten ikon kamera saja; parent, hitbox, dan tata letak tetap portrait.
+private val cameraUiIconRotationState = androidx.compose.runtime.mutableFloatStateOf(0f)
 private val miniMapTileBitmapState = androidx.compose.runtime.mutableStateOf<Bitmap?>(null)
 private val miniMapTileKeyState = androidx.compose.runtime.mutableStateOf("")
 
@@ -594,6 +596,17 @@ class MainActivity : ComponentActivity() {
                 }
                 if (deviceCaptureRotationState.intValue != rotation) {
                     deviceCaptureRotationState.intValue = rotation
+                }
+                // Sama seperti arahan Gemini: hanya konten ikon yang diputar,
+                // bukan kapsul, parent layout, PreviewView, atau area sentuh.
+                val iconAngle = when (rotation) {
+                    Surface.ROTATION_270 -> 90f
+                    Surface.ROTATION_180 -> 180f
+                    Surface.ROTATION_90 -> -90f
+                    else -> 0f
+                }
+                if (cameraUiIconRotationState.floatValue != iconAngle) {
+                    cameraUiIconRotationState.floatValue = iconAngle
                 }
             }
         }.also { if (it.canDetectOrientation()) it.enable() }
@@ -2503,6 +2516,7 @@ private fun CameraFoundationScreen() {
                                 Text(
                                     availablePhotoResolutions.firstOrNull { it == photoResolution }
                                         ?.substringBefore("MP")?.plus("MP") ?: "AUTO",
+                                    modifier = Modifier.graphicsLayer { rotationZ = cameraUiIconRotationState.floatValue },
                                     color = if (availablePhotoResolutions.isNotEmpty()) Color.White else Color.Gray,
                                     fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
                                 )
@@ -2662,6 +2676,7 @@ private fun CameraFoundationScreen() {
                                         },contentAlignment=Alignment.Center){
                                             Text(
                                                 photoAspectRatio,
+                                                modifier = Modifier.graphicsLayer { rotationZ = cameraUiIconRotationState.floatValue },
                                                 color = if (selectedMode == "VIDEO") Color.Gray else AccentYellow,
                                                 fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,softWrap=false
                                             )
@@ -8790,6 +8805,9 @@ private fun TopCameraIcon(
         contentAlignment = Alignment.Center
     ) {
         Row(
+            modifier = Modifier.graphicsLayer {
+                rotationZ = cameraUiIconRotationState.floatValue
+            },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
