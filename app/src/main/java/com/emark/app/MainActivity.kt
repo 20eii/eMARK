@@ -2239,8 +2239,6 @@ private fun CameraFoundationScreen() {
                     }
             ) {
                 Box(Modifier.fillMaxSize().blur(if (showLocationPermissionCard && !showTemplateEditor) 18.dp else 0.dp)) {
-                val isLandscapeCapture = deviceCaptureRotation == Surface.ROTATION_90 ||
-                    deviceCaptureRotation == Surface.ROTATION_270
                 val portraitPreviewAspectRatio = if (showTemplateEditor) {
                     1.58f
                 } else if (selectedMode == "VIDEO") {
@@ -8805,6 +8803,11 @@ private fun TopCameraIcon(
     onClick: () -> Unit
 ) {
     val tint = if (!enabled) Color.Gray else if (active) AccentYellow else Color.White
+    val animatedIconRotation by animateFloatAsState(
+        targetValue = cameraUiIconRotationState.floatValue,
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+        label = "camera_icon_orientation"
+    )
     val iconKind = when (kind) {
         "timer" -> if (active) "timer" else "timer-off"
         "flash" -> if (active) "flash" else "flash-off"
@@ -8825,7 +8828,7 @@ private fun TopCameraIcon(
     ) {
         Row(
             modifier = Modifier.graphicsLayer {
-                rotationZ = cameraUiIconRotationState.floatValue
+                rotationZ = animatedIconRotation
             },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
