@@ -7820,25 +7820,51 @@ private suspend fun createPhotoWatermarkOverlayForVideo(
 
     val overlayBitmap = if (config.enabled) {
         val retriever = android.media.MediaMetadataRetriever()
-        val dimensions = try {
+        val videoFrame = try {
             retriever.setDataSource(sourceFile.absolutePath)
             val sourceWidth = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
                 ?: throw IOException("Lebar video tidak terbaca")
             val sourceHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
                 ?: throw IOException("Tinggi video tidak terbaca")
-            val rotation = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-            if (rotation == 90 || rotation == 270) sourceHeight to sourceWidth else sourceWidth to sourceHeight
+            val rawRotation = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val rotation = ((rawRotation % 360) + 360) % 360
+            val normalizedRotation = if (rotation in setOf(90, 180, 270)) rotation else 0
+            Triple(sourceWidth, sourceHeight, normalizedRotation)
         } finally {
             retriever.release()
         }
-        createPhotoWatermarkOverlay(
-            width = dimensions.first,
-            height = dimensions.second,
+
+        // Transformer menjalankan OverlayEffect pada frame encoder sebelum rotasi metadata
+        // diterapkan oleh muxer/player. Karena itu watermark harus dibuat tegak pada bidang
+        // tampilan, lalu diputar berlawanan arah agar setelah metadata rotasi tampil normal.
+        val (sourceWidth, sourceHeight, rotation) = videoFrame
+        val displayWidth = if (rotation == 90 || rotation == 270) sourceHeight else sourceWidth
+        val displayHeight = if (rotation == 90 || rotation == 270) sourceWidth else sourceHeight
+        val uprightOverlay = createPhotoWatermarkOverlay(
+            width = displayWidth,
+            height = displayHeight,
             config = config,
             logoBitmap = logoBitmap,
             captureDate = captureDate,
             photoCode = photoCode
         )
+
+        if (rotation == 0) {
+            uprightOverlay
+        } else {
+            val inverseRotation = Matrix().apply { postRotate(-rotation.toFloat()) }
+            Bitmap.createBitmap(
+                uprightOverlay,
+                0,
+                0,
+                uprightOverlay.width,
+                uprightOverlay.height,
+                inverseRotation,
+                true
+            ).also { encodedOrientationOverlay ->
+                if (encodedOrientationOverlay !== uprightOverlay) uprightOverlay.recycle()
+            }
+        }
     } else null
 
     try {
