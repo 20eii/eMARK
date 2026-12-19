@@ -917,9 +917,11 @@ private fun CameraFoundationScreen() {
     var previewUseCase by remember { mutableStateOf<Preview?>(null) }
     val deviceCaptureRotation = deviceCaptureRotationState.intValue
 
-    // Activity is locked to portrait. Per CameraX guidance, keep Preview on
-    // the display rotation and update capture use cases from physical orientation.
+    // The Activity/UI stays portrait-locked, but the camera feed follows the
+    // physical device orientation. PreviewView uses COMPATIBLE mode and its
+    // documented custom-target-rotation path (getViewPort(targetRotation)).
     LaunchedEffect(deviceCaptureRotation) {
+        previewUseCase?.targetRotation = deviceCaptureRotation
         imageCapture?.targetRotation = deviceCaptureRotation
         videoCapture?.targetRotation = deviceCaptureRotation
     }
@@ -1244,9 +1246,8 @@ private fun CameraFoundationScreen() {
                         // Preview dan hasil capture memakai viewport crop yang sama.
                         // FIX V3: ViewPort HANYA jika ada crop. FULL = null -> preview & capture pakai sensor penuh,
                         // jadi yang lu lihat di preview = yang kesimpan (tidak ada crop tersembunyi).
-                        // Use PreviewView's documented custom-target-rotation ViewPort.
-                        // Keep the Preview surface in display orientation; the viewport
-                        // maps the physical capture orientation to the PreviewView geometry.
+                        // CameraX PreviewView custom-rotation workflow:
+                        // Preview targetRotation and ViewPort use the same physical orientation.
                         val viewPort = cropRatio?.let {
                             previewView.getViewPort(targetRotation)
                                 ?: ViewPort.Builder(it, targetRotation)
@@ -1254,12 +1255,10 @@ private fun CameraFoundationScreen() {
                                     .build()
                         }
 
-                        // The Activity is portrait-locked: Preview follows display rotation.
-                        val previewDisplayRotation = previewView.display?.rotation ?: Surface.ROTATION_0
                         fun createPreviewUseCase(): Preview {
                             val builder = Preview.Builder()
                                 .setTargetAspectRatio(targetAspect)
-                                .setTargetRotation(previewDisplayRotation)
+                                .setTargetRotation(targetRotation)
                             if (selectedMode == "VIDEO") runCatching {
                                 fpsRangeForTarget(availableCameraFpsRanges, videoFps)?.let { range ->
                                     Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, range)
