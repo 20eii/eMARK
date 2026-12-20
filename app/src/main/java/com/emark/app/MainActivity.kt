@@ -4703,7 +4703,7 @@ private fun CameraQuickSettingsCard(
                                     )
                                 }
                             }
-                            Text("Contoh: ${SimpleDateFormat(selectedTimeFormat, Locale(\"id\", \"ID\")).format(Date())}  •  ${SimpleDateFormat(selectedDateFormat, Locale(\"id\", \"ID\")).format(Date())}",
+                            Text("Contoh: ${SimpleDateFormat(selectedTimeFormat, Locale("id", "ID")).format(Date())}  •  ${SimpleDateFormat(selectedDateFormat, Locale("id", "ID")).format(Date())}",
                                 color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp)
                         }
                     }
