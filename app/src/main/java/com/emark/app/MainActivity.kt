@@ -636,6 +636,7 @@ private fun CameraFoundationScreen() {
         )
     }
     var permissionRequested by remember { mutableStateOf(false) }
+    var locationResumeTick by remember { mutableIntStateOf(0) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -648,6 +649,7 @@ private fun CameraFoundationScreen() {
                 audioGranted = ContextCompat.checkSelfPermission(
                     context, Manifest.permission.RECORD_AUDIO
                 ) == PackageManager.PERMISSION_GRANTED
+                locationResumeTick++
 
             }
         }
@@ -1022,8 +1024,16 @@ private fun CameraFoundationScreen() {
         ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         audioGranted = isGranted
-        if (!isGranted) {
-            showIslandNotice("Video akan direkam tanpa suara")
+        if (!isGranted) showIslandNotice("Izin mikrofon ditolak. Video tetap bisa direkam tanpa suara.")
+    }
+
+    fun requestFirstInstallMicrophone() {
+        if (cameraPreferences.getBoolean("microphone_permission_first_install_requested", false)) return
+        cameraPreferences.edit().putBoolean("microphone_permission_first_install_requested", true).apply()
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            audioGranted = true
         }
     }
 
@@ -1052,7 +1062,10 @@ private fun CameraFoundationScreen() {
                     }
                     showIslandNotice("Data GPS dan watermark diperbarui")
                 } else {
-                    showIslandNotice("Lokasi belum tersedia. Aktifkan GPS dan coba lagi.")
+                    updateWatermark {
+                        it.copy(addressText = "", coordText = "", weatherText = "", altitudeText = "")
+                    }
+                    showIslandNotice("Lokasi tidak ditemukan. Data lokasi watermark dikosongkan.")
                 }
             } finally {
                 isFetchingLocation = false
@@ -1066,8 +1079,10 @@ private fun CameraFoundationScreen() {
         if (permissions.values.any { it }) {
             loadAndApplyLocation()
         } else {
+            updateWatermark { it.copy(addressText = "", coordText = "", weatherText = "", altitudeText = "") }
             showIslandNotice("Izin lokasi belum diberikan. Anda tetap bisa memakai kamera.")
         }
+        requestFirstInstallMicrophone()
     }
 
     fun refreshWatermarkLocation() {
@@ -1098,19 +1113,26 @@ private fun CameraFoundationScreen() {
 
         if (!firstRequestDone) {
             // Simpan flag sebelum membuka dialog agar penolakan tidak memicu prompt lagi.
-            cameraPreferences.edit()
-                .putBoolean("location_permission_first_install_requested", true)
-                .apply()
+            cameraPreferences.edit().putBoolean("location_permission_first_install_requested", true).apply()
             if (fineGranted || coarseGranted) {
                 loadAndApplyLocation()
+                requestFirstInstallMicrophone()
             } else {
                 locationPermissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                    )
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
                 )
             }
+        } else {
+            requestFirstInstallMicrophone()
+        }
+    }
+
+    LaunchedEffect(locationResumeTick, granted) {
+        if (locationResumeTick > 1 && granted) {
+            val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (fineGranted || coarseGranted) loadAndApplyLocation()
+            else updateWatermark { it.copy(addressText = "", coordText = "", weatherText = "", altitudeText = "") }
         }
     }
 
@@ -1122,16 +1144,6 @@ private fun CameraFoundationScreen() {
             val latest = withContext(Dispatchers.IO) { loadLatestMedia(context) }
             latestMediaUri = latest?.first
             latestThumbBitmap = latest?.second
-        }
-    }
-
-    LaunchedEffect(selectedMode) {
-        if (
-            selectedMode == "VIDEO" &&
-            !audioGranted &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
-        ) {
-            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -7166,18 +7178,6 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
                     try { manager.isProviderEnabled(provider) } catch (_: Exception) { false }
                 }
 
-            val now = System.currentTimeMillis()
-            // Cache singkat dipakai langsung agar refresh watermark terasa instan.
-            val recentCached = (providers + LocationManager.PASSIVE_PROVIDER).distinct()
-                .mapNotNull { provider ->
-                    try { manager.getLastKnownLocation(provider) } catch (_: Exception) { null }
-                }
-                .filter { candidate ->
-                    val age = now - candidate.time
-                    age in 0L..MAX_LOCATION_AGE_MS
-                }
-                .maxByOrNull { it.time }
-
             // Minta NETWORK dan GPS secara paralel. Beberapa OEM lambat/tidak konsisten
             // pada salah satu provider; jangan biarkan provider pertama menahan provider lain.
             val currentFix = if (providers.isEmpty()) null else supervisorScope {
@@ -7214,22 +7214,9 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
                 result
             }
 
-            // Prioritaskan fix baru; jika tidak tersedia, gunakan cache maksimal 10 menit.
-            // Passive provider ikut diperiksa karena sejumlah perangkat menyimpan fix terakhir di sana.
-            val fallbackFix = if (currentFix == null) {
-                (providers + LocationManager.PASSIVE_PROVIDER).distinct()
-                    .mapNotNull { provider ->
-                        try { manager.getLastKnownLocation(provider) } catch (_: Exception) { null }
-                    }
-                    .filter { candidate ->
-                        val age = System.currentTimeMillis() - candidate.time
-                        age in 0L..600_000L
-                    }
-                    .maxByOrNull { it.time }
-            } else null
-
-            val fix = currentFix ?: recentCached ?: fallbackFix
-                ?: return@withContext null
+            // Watermark hanya memakai fix yang baru diminta pada sesi ini.
+            // Last-known/cache sengaja tidak dipakai agar lokasi lama tidak disamarkan sebagai lokasi terkini.
+            val fix = currentFix ?: return@withContext null
 
             val coordinates = String.format(Locale.US, "%.6f, %.6f", fix.latitude, fix.longitude)
             val address = try {
