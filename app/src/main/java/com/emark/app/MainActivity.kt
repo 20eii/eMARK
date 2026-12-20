@@ -645,9 +645,6 @@ private fun CameraFoundationScreen() {
         )
     }
     var permissionRequested by remember { mutableStateOf(false) }
-    val locationPermissionInitiallyGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    var showLocationPermissionCard by remember { mutableStateOf(false) }
-    var showLocationLearnMore by remember { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -661,9 +658,6 @@ private fun CameraFoundationScreen() {
                     context, Manifest.permission.RECORD_AUDIO
                 ) == PackageManager.PERMISSION_GRANTED
 
-                val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                showLocationPermissionCard = false
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -1079,10 +1073,8 @@ private fun CameraFoundationScreen() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         if (permissions.values.any { it }) {
-            showLocationPermissionCard = false
             loadAndApplyLocation()
         } else {
-            showLocationPermissionCard = false
             showIslandNotice("Izin lokasi belum diberikan. Anda tetap bisa memakai kamera.")
         }
     }
@@ -2137,7 +2129,7 @@ private fun CameraFoundationScreen() {
                         }
                     }
             ) {
-                Box(Modifier.fillMaxSize().blur(if (showLocationPermissionCard && !showTemplateEditor) 18.dp else 0.dp)) {
+                Box(Modifier.fillMaxSize()) {
                 val previewAspectRatio = if (showTemplateEditor) {
                     1.58f
                 } else if (selectedMode == "VIDEO") {
@@ -3304,80 +3296,6 @@ private fun CameraFoundationScreen() {
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = showLocationPermissionCard && !showTemplateEditor,
-                    modifier = Modifier.fillMaxSize().zIndex(45f),
-                    enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.97f, animationSpec = tween(260, easing = FastOutSlowInEasing)),
-                    exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 0.97f, animationSpec = tween(220, easing = FastOutSlowInEasing))
-                ) {
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f)), contentAlignment = Alignment.Center) {
-                        AnimatedContent(
-                            targetState = showLocationLearnMore,
-                            transitionSpec = {
-                                (fadeIn(tween(220, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 8 })
-                                    .togetherWith(fadeOut(tween(180, easing = FastOutSlowInEasing)) + slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 10 })
-                            },
-                            label = "location_permission_card_content"
-                        ) { learnMore ->
-                            Column(
-                                modifier = Modifier.padding(horizontal = 28.dp).widthIn(max = 340.dp)
-                                    .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
-                                    .padding(horizontal = 22.dp, vertical = 22.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                Text(
-                                    if (learnMore) "Pemberian tag dan berbagi lokasi" else "Aktifkan tag Lokasi?",
-                                    color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
-                                )
-                                Text(
-                                    if (learnMore)
-                                        "Berhati-hatilah saat membagikan gambar dan video yang menyertakan data lokasi karena orang lain dapat melihat dimana gambar dan video diambil atau direkam."
-                                    else
-                                        "Tag lokasi menambahkan data lokasi geografis pada gambar dan video sehingga Anda dapat mencari dan mengurutkannya berdasarkan tempat gambar dan video diambil atau direkam.",
-                                    color = Color.White.copy(alpha = 0.86f), fontSize = 12.sp,
-                                    lineHeight = 18.sp, textAlign = TextAlign.Start
-                                )
-                                if (learnMore) {
-                                    Box(
-                                        Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(14.dp))
-                                            .background(BrandRed).clickable { showLocationLearnMore = false },
-                                        contentAlignment = Alignment.Center
-                                    ) { Text("Ok", color = Color.White, fontWeight = FontWeight.Bold) }
-                                } else {
-                                    Text(
-                                        "Pelajari lebih lanjut",
-                                        color = Color(0xFF70B7FF), fontSize = 12.sp,
-                                        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
-                                        modifier = Modifier.align(Alignment.Start).clickable { showLocationLearnMore = true }
-                                    )
-                                    Row(
-                                        Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(
-                                            Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(14.dp))
-                                                .background(Color.White.copy(alpha = 0.12f))
-                                                .clickable { showLocationPermissionCard = false },
-                                            contentAlignment = Alignment.Center
-                                        ) { Text("Nanti", color = Color.White, fontWeight = FontWeight.SemiBold) }
-                                        Spacer(Modifier.width(10.dp))
-                                        Box(
-                                            Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(14.dp))
-                                                .background(BrandRed).clickable {
-                                                    locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) { Text("Aktifkan", color = Color.White, fontWeight = FontWeight.Bold) }
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
 
