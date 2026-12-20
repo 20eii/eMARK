@@ -1077,9 +1077,40 @@ private fun CameraFoundationScreen() {
         if (fineGranted || coarseGranted) {
             loadAndApplyLocation()
         } else {
-            locationPermissionLauncher.launch(
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-            )
+            // Izin lokasi hanya diminta satu kali pada pemasangan pertama.
+            // Jika ditolak, jangan munculkan dialog berulang dari tombol refresh.
+            showIslandNotice("Izin lokasi belum aktif. Aktifkan melalui Pengaturan aplikasi jika diperlukan.")
+        }
+    }
+
+    LaunchedEffect(granted) {
+        if (!granted) return@LaunchedEffect
+
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val firstRequestDone = cameraPreferences.getBoolean(
+            "location_permission_first_install_requested", false
+        )
+
+        if (!firstRequestDone) {
+            // Simpan flag sebelum membuka dialog agar penolakan tidak memicu prompt lagi.
+            cameraPreferences.edit()
+                .putBoolean("location_permission_first_install_requested", true)
+                .apply()
+            if (fineGranted || coarseGranted) {
+                loadAndApplyLocation()
+            } else {
+                locationPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                )
+            }
         }
     }
 
