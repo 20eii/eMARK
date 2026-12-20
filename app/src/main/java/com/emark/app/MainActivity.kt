@@ -4654,12 +4654,13 @@ private fun CameraQuickSettingsCard(
                         }
                         val timeFormats = listOf("HH:mm", "hh:mm a", "HH:mm:ss")
                         val dateFormats = listOf("dd MMMM yyyy", "dd/MM/yyyy", "EEEE, dd MMM yyyy")
-                        var selectedTimeFormat by remember {
-                            mutableStateOf(cameraPrefs.getString("wm_time_format", "HH:mm") ?: "HH:mm")
-                        }
-                        var selectedDateFormat by remember {
-                            mutableStateOf(cameraPrefs.getString("wm_date_format", "dd MMMM yyyy") ?: "dd MMMM yyyy")
-                        }
+                        var selectedTimeFormat by remember { mutableStateOf(cameraPrefs.getString("wm_time_format", "HH:mm") ?: "HH:mm") }
+                        var selectedDateFormat by remember { mutableStateOf(cameraPrefs.getString("wm_date_format", "dd MMMM yyyy") ?: "dd MMMM yyyy") }
+                        var timeMode by remember { mutableStateOf(cameraPrefs.getString("wm_time_mode", "AUTO") ?: "AUTO") }
+                        var manualDate by remember { mutableStateOf(cameraPrefs.getString("wm_manual_date", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) ?: "") }
+                        var manualTime by remember { mutableStateOf(cameraPrefs.getString("wm_manual_time", SimpleDateFormat("HH:mm", Locale.US).format(Date())) ?: "") }
+                        var offsetMinutes by remember { mutableStateOf(cameraPrefs.getInt("wm_offset_minutes", 0).toString()) }
+                        var timeZoneId by remember { mutableStateOf(cameraPrefs.getString("wm_time_zone", "DEVICE") ?: "DEVICE") }
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                                 .background(labCard).border(1.dp, labRed.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
@@ -4668,6 +4669,45 @@ private fun CameraQuickSettingsCard(
                         ) {
                             Text("CUSTOM WAKTU WATERMARK", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                             Text("Atur format jam dan tanggal yang tercetak pada foto maupun video.", color = labMuted, fontSize = 10.sp)
+                            Text("SUMBER WAKTU", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf("AUTO" to "Otomatis", "MANUAL" to "Manual", "OFFSET" to "Koreksi").forEach { (mode, label) ->
+                                    val active = timeMode == mode
+                                    Text(label, Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                                        .background(if (active) labRed else Color(0xFF202938))
+                                        .clickable { timeMode = mode; cameraPrefs.edit().putString("wm_time_mode", mode).apply() }
+                                        .padding(vertical = 9.dp), color = if (active) Color.White else labMuted,
+                                        fontSize = 10.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            if (timeMode == "MANUAL") {
+                                OutlinedTextField(value = manualDate, onValueChange = { value ->
+                                    manualDate = value
+                                    runCatching { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }.parse("$manualDate $manualTime") }
+                                        .getOrNull()?.let { cameraPrefs.edit().putLong("wm_manual_epoch", it.time).putString("wm_manual_date", manualDate).putString("wm_manual_time", manualTime).apply() }
+                                }, label = { Text("Tanggal (YYYY-MM-DD)") }, singleLine = true)
+                                OutlinedTextField(value = manualTime, onValueChange = { value ->
+                                    manualTime = value
+                                    runCatching { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }.parse("$manualDate $manualTime") }
+                                        .getOrNull()?.let { cameraPrefs.edit().putLong("wm_manual_epoch", it.time).putString("wm_manual_date", manualDate).putString("wm_manual_time", manualTime).apply() }
+                                }, label = { Text("Jam (HH:mm)") }, singleLine = true)
+                            } else if (timeMode == "OFFSET") {
+                                OutlinedTextField(value = offsetMinutes, onValueChange = { value ->
+                                    offsetMinutes = value.filter { it.isDigit() || it == '-' }.take(5)
+                                    offsetMinutes.toIntOrNull()?.let { cameraPrefs.edit().putInt("wm_offset_minutes", it.coerceIn(-10080, 10080)).apply() }
+                                }, label = { Text("Koreksi menit (+/-), contoh 120 atau -30") }, singleLine = true)
+                            }
+                            Text("ZONA WAKTU", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf("DEVICE" to "Perangkat", "Asia/Jakarta" to "WIB", "Asia/Makassar" to "WITA", "Asia/Jayapura" to "WIT").forEach { (zone, label) ->
+                                    val active = timeZoneId == zone
+                                    Text(label, Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                                        .background(if (active) labRed else Color(0xFF202938))
+                                        .clickable { timeZoneId = zone; cameraPrefs.edit().putString("wm_time_zone", zone).apply() }
+                                        .padding(vertical = 8.dp), color = if (active) Color.White else labMuted,
+                                        fontSize = 9.sp, textAlign = TextAlign.Center)
+                                }
+                            }
                             Text("FORMAT JAM", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 timeFormats.forEach { format ->
@@ -6829,11 +6869,13 @@ private fun createPhotoWatermarkOverlay(
             else -> value
         }
         val timePrefs = context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
+        val displayDate = watermarkDisplayDate(context, captureDate)
+        val displayZone = watermarkTimeZone(context)
         val timePattern = timePrefs.getString("wm_time_format", "HH:mm") ?: "HH:mm"
         val datePattern = timePrefs.getString("wm_date_format", "dd MMMM yyyy") ?: "dd MMMM yyyy"
-        val timeStr = formatWatermarkText(SimpleDateFormat(timePattern, localeId).format(captureDate))
-        val dateStr = formatWatermarkText(SimpleDateFormat(datePattern, localeId).format(captureDate))
-        val dayStr = formatWatermarkText(SimpleDateFormat("EEEE", localeId).format(captureDate))
+        val timeStr = formatWatermarkText(SimpleDateFormat(timePattern, localeId).apply { timeZone = displayZone }.format(displayDate))
+        val dateStr = formatWatermarkText(SimpleDateFormat(datePattern, localeId).apply { timeZone = displayZone }.format(displayDate))
+        val dayStr = formatWatermarkText(SimpleDateFormat("EEEE", localeId).apply { timeZone = displayZone }.format(displayDate))
     
         // Siapkan logo jika aktif
         var scaledLogo: Bitmap? = null
