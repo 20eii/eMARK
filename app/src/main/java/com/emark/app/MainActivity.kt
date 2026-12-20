@@ -6827,8 +6827,11 @@ private fun createPhotoWatermarkOverlay(
             "LOWER" -> value.lowercase(localeId)
             else -> value
         }
-        val timeStr = formatWatermarkText(SimpleDateFormat("HH:mm", localeId).format(captureDate))
-        val dateStr = formatWatermarkText(SimpleDateFormat("dd MMMM yyyy", localeId).format(captureDate))
+        val timePrefs = context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
+        val timePattern = timePrefs.getString("wm_time_format", "HH:mm") ?: "HH:mm"
+        val datePattern = timePrefs.getString("wm_date_format", "dd MMMM yyyy") ?: "dd MMMM yyyy"
+        val timeStr = formatWatermarkText(SimpleDateFormat(timePattern, localeId).format(captureDate))
+        val dateStr = formatWatermarkText(SimpleDateFormat(datePattern, localeId).format(captureDate))
         val dayStr = formatWatermarkText(SimpleDateFormat("EEEE", localeId).format(captureDate))
     
         // Siapkan logo jika aktif
