@@ -177,6 +177,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -2120,7 +2121,11 @@ private fun CameraFoundationScreen() {
                     }
             ) {
                 Box(Modifier.fillMaxSize()) {
-                val previewAspectRatio = if (showTemplateEditor) {
+                // Layout kamera mengikuti orientasi layar, bukan mempertahankan frame portrait
+                // ketika perangkat diputar landscape. Rasio pilihan tetap sama secara semantik:
+                // 9:16 menjadi 16:9 di landscape, 3:4 menjadi 4:3, sedangkan 1:1 tetap.
+                val isLandscapeLayout = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                val portraitPreviewAspectRatio = if (showTemplateEditor) {
                     1.58f
                 } else if (selectedMode == "VIDEO") {
                     9f / 16f
@@ -2130,6 +2135,11 @@ private fun CameraFoundationScreen() {
                     "FULL" -> fullPreviewAspectRatio
                     "3:4" -> 3f / 4f
                     else -> 3f / 4f
+                }
+                val previewAspectRatio = if (isLandscapeLayout && !showTemplateEditor) {
+                    1f / portraitPreviewAspectRatio.coerceAtLeast(0.01f)
+                } else {
+                    portraitPreviewAspectRatio
                 }
 
                 // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
@@ -2163,7 +2173,9 @@ private fun CameraFoundationScreen() {
                     // 9:16 dan 3:4 berbagi anchor atas; 1:1 dan FULL bergerak simetris dari tengah.
                     val portraitAnchorAspect = 9f / 16f
                     val portraitAnchorHeight = minOf(maxWidth, maxHeight * portraitAnchorAspect) / portraitAnchorAspect
-                    val targetFrameTopOffset = if (!showTemplateEditor && (photoAspectRatio == "9:16" || photoAspectRatio == "3:4")) {
+                    val targetFrameTopOffset = if (!isLandscapeLayout && !showTemplateEditor &&
+                        (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") && selectedMode != "VIDEO"
+                    ) {
                         (targetFrameHeight - portraitAnchorHeight) / 2f
                     } else {
                         0.dp
@@ -2176,7 +2188,11 @@ private fun CameraFoundationScreen() {
                     Box(
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
-                            .offset(y = if (showTemplateEditor) 70.dp else -30.dp)
+                            .offset(y = when {
+                                showTemplateEditor -> 70.dp
+                                isLandscapeLayout -> 0.dp
+                                else -> -30.dp
+                            })
                             .offset(y = frameTopOffset)
                             .graphicsLayer {
                                 rotationX = cameraFlipRotation.value
