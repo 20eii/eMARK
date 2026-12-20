@@ -125,6 +125,7 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.positionChange
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.channels.Channel
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -644,7 +645,7 @@ private fun CameraFoundationScreen() {
     }
     var permissionRequested by remember { mutableStateOf(false) }
     val locationPermissionInitiallyGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    var showLocationPermissionCard by remember { mutableStateOf(!locationPermissionInitiallyGranted) }
+    var showLocationPermissionCard by remember { mutableStateOf(false) }
     var showLocationLearnMore by remember { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -661,7 +662,7 @@ private fun CameraFoundationScreen() {
 
                 val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                showLocationPermissionCard = !fine && !coarse
+                showLocationPermissionCard = false
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -1080,8 +1081,8 @@ private fun CameraFoundationScreen() {
             showLocationPermissionCard = false
             loadAndApplyLocation()
         } else {
-            showLocationPermissionCard = true
-            showIslandNotice("Izin lokasi belum diberikan")
+            showLocationPermissionCard = false
+            showIslandNotice("Izin lokasi belum diberikan. Anda tetap bisa memakai kamera.")
         }
     }
 
@@ -7595,57 +7596,73 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
 
         try {
             val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            // Gunakan lokasi tersimpan yang benar-benar baru terlebih dahulu agar shutter tidak tertahan.
-            // Network diprioritaskan karena biasanya memperoleh fix lebih cepat di dalam ruangan.
             val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
                 .filter { provider ->
                     try { manager.isProviderEnabled(provider) } catch (_: Exception) { false }
                 }
-            if (providers.isEmpty()) return@withContext null
 
             val now = System.currentTimeMillis()
-            var location: Location? = providers.mapNotNull { provider ->
-                try { manager.getLastKnownLocation(provider) } catch (_: Exception) { null }
-            }.filter { candidate ->
-                val age = now - candidate.time
-                age in 0L..120_000L
-            }.maxByOrNull { it.time }
-
-            for (provider in providers) {
-                if (location != null) break
-                val current = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    withTimeoutOrNull(15_000L) {
-                        suspendCancellableCoroutine<Location?> { continuation ->
-                            try {
-                                manager.getCurrentLocation(provider, null, context.mainExecutor) { result ->
-                                    if (continuation.isActive) continuation.resume(result)
-                                }
-                            } catch (_: Exception) {
-                                if (continuation.isActive) continuation.resume(null)
-                            }
-                        }
-                    }
-                } else {
-                    requestSingleLocation(manager, provider)
-                }
-                if (current != null) {
-                    location = current
-                    break
-                }
-            }
-
-            // Jika permintaan lokasi baru gagal, gunakan cache paling lama 2 menit.
-            if (location == null) {
-                location = providers.mapNotNull { provider ->
+            // Cache singkat dipakai langsung agar refresh watermark terasa instan.
+            val recentCached = (providers + LocationManager.PASSIVE_PROVIDER).distinct()
+                .mapNotNull { provider ->
                     try { manager.getLastKnownLocation(provider) } catch (_: Exception) { null }
-                }.filter { candidate ->
-                    val age = System.currentTimeMillis() - candidate.time
-                    age in 0L..120_000L
-                }.maxByOrNull { it.time }
+                }
+                .filter { candidate ->
+                    val age = now - candidate.time
+                    age in 0L..MAX_LOCATION_AGE_MS
+                }
+                .maxByOrNull { it.time }
+
+            // Minta NETWORK dan GPS secara paralel. Beberapa OEM lambat/tidak konsisten
+            // pada salah satu provider; jangan biarkan provider pertama menahan provider lain.
+            val currentFix = if (providers.isEmpty()) null else supervisorScope {
+                val channel = Channel<Location>(Channel.CONFLATED)
+                val requests = providers.map { provider ->
+                    launch {
+                        val fix = try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                withTimeoutOrNull(12_000L) {
+                                    suspendCancellableCoroutine<Location?> { continuation ->
+                                        try {
+                                            manager.getCurrentLocation(provider, null, context.mainExecutor) { result ->
+                                                if (continuation.isActive) continuation.resume(result)
+                                            }
+                                        } catch (_: Exception) {
+                                            if (continuation.isActive) continuation.resume(null)
+                                        }
+                                    }
+                                }
+                            } else {
+                                requestSingleLocation(manager, provider)
+                            }
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (fix != null) channel.trySend(fix)
+                    }
+                }
+                val result = withTimeoutOrNull(12_000L) { channel.receive() }
+                requests.forEach { it.cancel() }
+                channel.close()
+                result
             }
-            val fix = location ?: return@withContext null
-            val locationAge = System.currentTimeMillis() - fix.time
-            if (locationAge !in 0L..120_000L) return@withContext null
+
+            // Prioritaskan fix baru; jika tidak tersedia, gunakan cache maksimal 10 menit.
+            // Passive provider ikut diperiksa karena sejumlah perangkat menyimpan fix terakhir di sana.
+            val fallbackFix = if (currentFix == null) {
+                (providers + LocationManager.PASSIVE_PROVIDER).distinct()
+                    .mapNotNull { provider ->
+                        try { manager.getLastKnownLocation(provider) } catch (_: Exception) { null }
+                    }
+                    .filter { candidate ->
+                        val age = System.currentTimeMillis() - candidate.time
+                        age in 0L..600_000L
+                    }
+                    .maxByOrNull { it.time }
+            } else null
+
+            val fix = currentFix ?: recentCached ?: fallbackFix
+                ?: return@withContext null
 
             val coordinates = String.format(Locale.US, "%.6f, %.6f", fix.latitude, fix.longitude)
             val address = try {
@@ -7694,8 +7711,8 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
                     "https://api.open-meteo.com/v1/forecast?latitude=${fix.latitude}&longitude=${fix.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&timezone=auto"
                 )
                 val connection = (endpoint.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 8000
-                    readTimeout = 8000
+                    connectTimeout = 3000
+                    readTimeout = 3000
                     requestMethod = "GET"
                 }
                 try {
