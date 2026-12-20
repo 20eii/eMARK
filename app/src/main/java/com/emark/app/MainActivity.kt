@@ -4648,6 +4648,66 @@ private fun CameraQuickSettingsCard(
                     }
                     HorizontalDivider(color = Color(0xFF34303A), thickness = 1.dp)
 
+                    if (!showETag) {
+                        val cameraPrefs = remember(context) {
+                            context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
+                        }
+                        val timeFormats = listOf("HH:mm", "hh:mm a", "HH:mm:ss")
+                        val dateFormats = listOf("dd MMMM yyyy", "dd/MM/yyyy", "EEEE, dd MMM yyyy")
+                        var selectedTimeFormat by remember {
+                            mutableStateOf(cameraPrefs.getString("wm_time_format", "HH:mm") ?: "HH:mm")
+                        }
+                        var selectedDateFormat by remember {
+                            mutableStateOf(cameraPrefs.getString("wm_date_format", "dd MMMM yyyy") ?: "dd MMMM yyyy")
+                        }
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                .background(labCard).border(1.dp, labRed.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("CUSTOM WAKTU WATERMARK", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Atur format jam dan tanggal yang tercetak pada foto maupun video.", color = labMuted, fontSize = 10.sp)
+                            Text("FORMAT JAM", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                timeFormats.forEach { format ->
+                                    val active = selectedTimeFormat == format
+                                    Text(
+                                        format,
+                                        Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                            .background(if (active) labRed else Color(0xFF202938))
+                                            .clickable {
+                                                selectedTimeFormat = format
+                                                cameraPrefs.edit().putString("wm_time_format", format).apply()
+                                            }.padding(vertical = 10.dp),
+                                        color = if (active) Color.White else labMuted,
+                                        fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                            Text("FORMAT TANGGAL", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                dateFormats.forEach { format ->
+                                    val active = selectedDateFormat == format
+                                    Text(
+                                        format,
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                            .background(if (active) labRed.copy(alpha = 0.22f) else Color(0xFF202938))
+                                            .border(if (active) 1.dp else 0.dp, if (active) labRed else Color.Transparent, RoundedCornerShape(9.dp))
+                                            .clickable {
+                                                selectedDateFormat = format
+                                                cameraPrefs.edit().putString("wm_date_format", format).apply()
+                                            }.padding(horizontal = 11.dp, vertical = 9.dp),
+                                        color = if (active) Color.White else labMuted,
+                                        fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                            Text("Contoh: ${SimpleDateFormat(selectedTimeFormat, Locale(\"id\", \"ID\")).format(Date())}  •  ${SimpleDateFormat(selectedDateFormat, Locale(\"id\", \"ID\")).format(Date())}",
+                                color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp)
+                        }
+                    }
+
                     if (showETag) {
                         Column(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp)
@@ -5016,11 +5076,14 @@ private fun WatermarkStampOverlay(
     onGroupDrag: (Offset) -> Unit = {}
 ) {
     val localeId = remember { Locale("id", "ID") }
+    val timePreferences = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
     val timeText = remember(currentTimeMillis) {
-        SimpleDateFormat("HH:mm", localeId).format(Date(currentTimeMillis))
+        val pattern = timePreferences.getString("wm_time_format", "HH:mm") ?: "HH:mm"
+        SimpleDateFormat(pattern, localeId).format(Date(currentTimeMillis))
     }
     val dateText = remember(currentTimeMillis) {
-        SimpleDateFormat("dd MMMM yyyy", localeId).format(Date(currentTimeMillis))
+        val pattern = timePreferences.getString("wm_date_format", "dd MMMM yyyy") ?: "dd MMMM yyyy"
+        SimpleDateFormat(pattern, localeId).format(Date(currentTimeMillis))
     }
     val dayText = remember(currentTimeMillis) {
         SimpleDateFormat("EEEE", localeId).format(Date(currentTimeMillis))
