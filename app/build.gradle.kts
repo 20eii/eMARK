@@ -12,6 +12,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        // UI currently ships in Indonesian and English; discard unused locale payloads.
+        resourceConfigurations += listOf("en", "id")
     }
     buildFeatures { compose = true }
     buildTypes {
