@@ -5118,15 +5118,20 @@ private fun WatermarkStampOverlay(
     val localeId = remember { Locale("id", "ID") }
     val timePreferences = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
     val timeText = remember(currentTimeMillis) {
+        val stampDate = watermarkDisplayDate(androidx.compose.ui.platform.LocalContext.current, Date(currentTimeMillis))
+        val zone = watermarkTimeZone(androidx.compose.ui.platform.LocalContext.current)
         val pattern = timePreferences.getString("wm_time_format", "HH:mm") ?: "HH:mm"
-        SimpleDateFormat(pattern, localeId).format(Date(currentTimeMillis))
+        SimpleDateFormat(pattern, localeId).apply { timeZone = zone }.format(stampDate)
     }
     val dateText = remember(currentTimeMillis) {
+        val stampDate = watermarkDisplayDate(androidx.compose.ui.platform.LocalContext.current, Date(currentTimeMillis))
+        val zone = watermarkTimeZone(androidx.compose.ui.platform.LocalContext.current)
         val pattern = timePreferences.getString("wm_date_format", "dd MMMM yyyy") ?: "dd MMMM yyyy"
-        SimpleDateFormat(pattern, localeId).format(Date(currentTimeMillis))
+        SimpleDateFormat(pattern, localeId).apply { timeZone = zone }.format(stampDate)
     }
     val dayText = remember(currentTimeMillis) {
-        SimpleDateFormat("EEEE", localeId).format(Date(currentTimeMillis))
+        val stampDate = watermarkDisplayDate(androidx.compose.ui.platform.LocalContext.current, Date(currentTimeMillis))
+        SimpleDateFormat("EEEE", localeId).apply { timeZone = watermarkTimeZone(androidx.compose.ui.platform.LocalContext.current) }.format(stampDate)
     }
     val brandColor = Color(config.brandColorHex)
     val watermarkTextColor = Color(config.textColorHex)
