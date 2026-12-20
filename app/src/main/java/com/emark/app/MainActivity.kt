@@ -6788,6 +6788,7 @@ private fun drawMiniMapStamp(canvas: android.graphics.Canvas, width: Float, bott
 }
 
 private fun createPhotoWatermarkOverlay(
+    context: Context,
     width: Int,
     height: Int,
     config: WatermarkConfig,
@@ -7119,6 +7120,7 @@ private fun savePhotoWithWatermarkTemplate(
         val outputBitmap = workingBitmap
 
         overlay = createPhotoWatermarkOverlay(
+            context = context,
             width = outputBitmap.width,
             height = outputBitmap.height,
             config = config,
@@ -7407,6 +7409,7 @@ private suspend fun createPhotoWatermarkOverlayForVideo(
             retriever.release()
         }
         createPhotoWatermarkOverlay(
+            context = context,
             width = dimensions.first,
             height = dimensions.second,
             config = config,
@@ -7600,11 +7603,13 @@ private fun WatermarkCameraPreview(
         val density = androidx.compose.ui.platform.LocalDensity.current
         val previewWidthPx = with(density) { maxWidth.roundToPx() }.coerceAtLeast(1)
         val previewHeightPx = with(density) { maxHeight.roundToPx() }.coerceAtLeast(1)
+        val previewContext = androidx.compose.ui.platform.LocalContext.current
         val captureDate = remember(currentTimeMillis) { Date(currentTimeMillis) }
         val previewBitmap = remember(
             config, logoBitmap, currentTimeMillis, photoCode, previewWidthPx, previewHeightPx
         ) {
             createPhotoWatermarkOverlay(
+                context = previewContext,
                 width = previewWidthPx,
                 height = previewHeightPx,
                 config = config,
