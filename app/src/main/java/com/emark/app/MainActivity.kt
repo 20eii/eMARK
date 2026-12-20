@@ -7141,8 +7141,10 @@ private suspend fun fetchWatermarkLocation(context: Context): WatermarkLocationD
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                                 withTimeoutOrNull(12_000L) {
                                     suspendCancellableCoroutine<Location?> { continuation ->
+                                        val cancellationSignal = android.os.CancellationSignal()
+                                        continuation.invokeOnCancellation { cancellationSignal.cancel() }
                                         try {
-                                            manager.getCurrentLocation(provider, null, context.mainExecutor) { result ->
+                                            manager.getCurrentLocation(provider, cancellationSignal, context.mainExecutor) { result ->
                                                 if (continuation.isActive) continuation.resume(result)
                                             }
                                         } catch (_: Exception) {
