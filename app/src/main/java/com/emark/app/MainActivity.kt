@@ -5103,6 +5103,22 @@ private suspend fun loadOpenStreetMapTile(latitude: Double, longitude: Double): 
     try { connection.inputStream.use { BitmapFactory.decodeStream(it) } } catch (_:Exception) { null } finally { connection.disconnect() }
 }
 
+private fun watermarkDisplayDate(context: Context, captureDate: Date): Date {
+    val prefs = context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
+    return when (prefs.getString("wm_time_mode", "AUTO")) {
+        "MANUAL" -> Date(prefs.getLong("wm_manual_epoch", captureDate.time))
+        "OFFSET" -> Date(captureDate.time + prefs.getInt("wm_offset_minutes", 0) * 60_000L)
+        else -> captureDate
+    }
+}
+
+private fun watermarkTimeZone(context: Context): java.util.TimeZone {
+    val prefs = context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
+    val zoneId = prefs.getString("wm_time_zone", "DEVICE") ?: "DEVICE"
+    return if (zoneId == "DEVICE") java.util.TimeZone.getDefault()
+    else java.util.TimeZone.getTimeZone(zoneId)
+}
+
 @Composable
 private fun WatermarkStampOverlay(
     config: WatermarkConfig,
