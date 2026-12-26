@@ -4862,7 +4862,7 @@ private fun WatermarkTemplateEditorOverlay(
                 .padding(horizontal = 12.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                 TemplateReferenceCard("IDENTITAS", "name", Color(0xFF263B5B), Color(0xFFFFE8D2), Modifier.weight(1f)) {
                     TemplateReferenceValue("Nama", config.nameText.ifBlank { "Belum diatur" }, onClick = { editingFieldKey = "name"; editingFieldLabel = "Nama"; editingFieldValue = config.nameText })
                     TemplateReferenceValue("Perusahaan", config.companyText.ifBlank { "Belum diatur" }, onClick = { editingFieldKey = "company"; editingFieldLabel = "Perusahaan"; editingFieldValue = config.companyText })
@@ -4886,7 +4886,7 @@ private fun WatermarkTemplateEditorOverlay(
                 }
             }
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                 TemplateReferenceCard("LOKASI & GPS", "address", Color(0xFF39835A), Color(0xFFE1F1E2), Modifier.weight(1f)) {
                     TemplateReferenceValue("Alamat", config.addressText.ifBlank { "Alamat belum tersedia" }, onClick = { editingFieldKey = "address"; editingFieldLabel = "Alamat"; editingFieldValue = config.addressText }, enabled = config.addressEnabled, onEnabledChange = { v -> onUpdateConfig { it.copy(addressEnabled = v, enabled = true) } })
                     TemplateReferenceValue("Koordinat", config.coordText.ifBlank { "Belum tersedia" }, onClick = { editingFieldKey = "coord"; editingFieldLabel = "Koordinat"; editingFieldValue = config.coordText }, enabled = config.coordEnabled, onEnabledChange = { v -> onUpdateConfig { it.copy(coordEnabled = v, enabled = true) } }, onCopy = { if (config.coordText.isNotBlank()) copyText(config.coordText) })
@@ -4930,27 +4930,24 @@ private fun WatermarkTemplateEditorOverlay(
                         Text("✓ Tersimpan", color = Color(0xFF4C8C68), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-            }
-                Spacer(Modifier.weight(1f))
-                Row(
-                    Modifier.fillMaxWidth().height(44.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(Color(0xFFEDE3FA))
-                        .border(1.dp, Color(0xFFDCCCED), RoundedCornerShape(13.dp))
-                        .clickable { showCustomTime = true }
-                        .padding(horizontal = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    EMarkVectorIcon("time", Color(0xFF7651A1), 17) {}
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text("CUSTOM TIME", color = Color(0xFF49365F), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text("Format tanggal & jam", color = Color(0xFF79678D), fontSize = 9.sp)
+
+                    Spacer(Modifier.weight(1f))
+                    Row(
+                        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(13.dp))
+                            .background(Color(0xFFEDE3FA)).border(1.dp, Color(0xFFDCCCED), RoundedCornerShape(13.dp))
+                            .clickable { showCustomTime = true }.padding(horizontal = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        EMarkVectorIcon("time", Color(0xFF7651A1), 17) {}
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("CUSTOM TIME", color = Color(0xFF49365F), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Format tanggal & jam", color = Color(0xFF79678D), fontSize = 9.sp)
+                        }
+                        EMarkVectorIcon("chevron-right", Color(0xFF7651A1), 15) {}
                     }
-                    EMarkVectorIcon("chevron-right", Color(0xFF7651A1), 15) {}
                 }
             }
-
         }
 
         Box(
