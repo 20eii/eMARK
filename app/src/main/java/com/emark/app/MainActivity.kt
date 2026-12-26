@@ -3876,7 +3876,6 @@ private fun CameraQuickSettingsCard(
     onDismiss: () -> Unit
 ) {
     var showExperimental by remember { mutableStateOf(false) }
-    var showExperimental by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val resolutionDescriptions = mapOf(
