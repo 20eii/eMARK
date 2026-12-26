@@ -2095,7 +2095,7 @@ private fun CameraFoundationScreen() {
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 4.dp)
+                        .padding(horizontal = if (showTemplateEditor) 4.dp else 0.dp)
                         .onSizeChanged { size ->
                             if (size.width > 0 && size.height > 0 &&
                                 (fullPreviewSize.width != size.width || fullPreviewSize.height != size.height)
@@ -2105,8 +2105,10 @@ private fun CameraFoundationScreen() {
                         },
                     contentAlignment = if (showTemplateEditor) Alignment.TopCenter else Alignment.Center
                 ) {
-                    val targetFrameWidth = minOf(maxWidth, maxHeight * previewAspectRatio)
-                    val targetFrameHeight = targetFrameWidth / previewAspectRatio
+                    // Kamera mengisi seluruh area layar. Rasio hasil foto/video tetap diatur oleh CameraX ViewPort,
+                    // bukan dengan mengecilkan composable preview menjadi kotak letterbox.
+                    val targetFrameWidth = if (showTemplateEditor) minOf(maxWidth, maxHeight * previewAspectRatio) else maxWidth
+                    val targetFrameHeight = if (showTemplateEditor) targetFrameWidth / previewAspectRatio else maxHeight
                     // Ukuran dan anchor memakai spesifikasi animasi identik agar kedua tepi bergerak serempak.
                     val frameWidth by animateDpAsState(
                         targetValue = targetFrameWidth,
@@ -2121,13 +2123,7 @@ private fun CameraFoundationScreen() {
                     // 9:16 dan 3:4 berbagi anchor atas; 1:1 dan FULL bergerak simetris dari tengah.
                     val portraitAnchorAspect = 9f / 16f
                     val portraitAnchorHeight = minOf(maxWidth, maxHeight * portraitAnchorAspect) / portraitAnchorAspect
-                    val targetFrameTopOffset = if (!isLandscapeLayout && !showTemplateEditor &&
-                        (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") && selectedMode != "VIDEO"
-                    ) {
-                        (targetFrameHeight - portraitAnchorHeight) / 2f
-                    } else {
-                        0.dp
-                    }
+                    val targetFrameTopOffset = 0.dp
                     val frameTopOffset by animateDpAsState(
                         targetValue = targetFrameTopOffset,
                         animationSpec = tween(320, easing = FastOutSlowInEasing),
@@ -2136,11 +2132,7 @@ private fun CameraFoundationScreen() {
                     Box(
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
-                            .offset(y = when {
-                                showTemplateEditor -> 70.dp
-                                isLandscapeLayout -> 0.dp
-                                else -> -30.dp
-                            })
+                            .offset(y = if (showTemplateEditor) 70.dp else 0.dp)
                             .offset(y = frameTopOffset)
                             .graphicsLayer {
                                 rotationX = cameraFlipRotation.value
@@ -2300,10 +2292,11 @@ private fun CameraFoundationScreen() {
                             // Parent kontrol harus berada di atas scrim luar agar opsi rasio menerima tap.
                             .zIndex(if (showRatioPopup || showFlashPopup || showTimerPopup) 10f else 0f)
                     ) {
-                    val frameWidthForHeader = minOf(maxWidth, maxHeight * previewAspectRatio)
-                    val frameHeightForHeader = frameWidthForHeader / previewAspectRatio
-                    val frameLeftForHeader = (maxWidth - frameWidthForHeader) / 2f
-                    val frameTopForHeader = (maxHeight - frameHeightForHeader) / 2f
+                    // Header mengikuti lebar layar penuh, sama seperti area preview kamera.
+                    val frameWidthForHeader = maxWidth
+                    val frameHeightForHeader = maxHeight
+                    val frameLeftForHeader = 0.dp
+                    val frameTopForHeader = 0.dp
 
                     // Pintasan kanan atas: flash membuka opsi pada kapsul utama,
                     // resolusi langsung berpindah ke ukuran capture yang tersedia.
