@@ -3,7 +3,7 @@ name: Android Debug Build
 
 on:
   push:
-    branches: [main, 'fix/**', 'work/**']
+    branches: [main, 'fix/**', 'work/**', 'migration/**']
   workflow_dispatch:
 
 permissions:
