@@ -3909,34 +3909,18 @@ private fun CameraQuickSettingsCard(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 18.dp)
     ) {
-        // Header: tombol kembali dan tutup sama-sama menutup kartu, tanpa membuat layar baru.
+        // Header Pengaturan mandiri: judul di kiri, tombol tutup di kanan.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            onDismiss()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    SettingsIcon(kind = "back", size = 18)
-                }
-                Text(
-                    text = "Pengaturan",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            Text(
+                text = "Pengaturan",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
             Box(
                 modifier = Modifier
                     .size(32.dp)
@@ -4766,8 +4750,8 @@ private fun WatermarkTemplateEditorOverlay(
             .navigationBarsPadding()
     ) {
         Box(
-            Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp),
-            contentAlignment = Alignment.Center
+            Modifier.fillMaxWidth().padding(top = 25.dp, bottom = 12.dp),
+            contentAlignment = Alignment.CenterStart
         ) {
             Row(
                 Modifier.clip(RoundedCornerShape(17.dp))
@@ -4891,18 +4875,18 @@ private fun WatermarkTemplateEditorOverlay(
 
                     Spacer(Modifier.weight(1f))
                     Row(
-                        Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFFEDE3FA)).border(1.dp, Color(0xFFDCCCED), RoundedCornerShape(13.dp))
-                            .clickable { showCustomTime = true }.padding(horizontal = 11.dp),
+                        Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFFFFFCF6)).border(1.dp, Color(0xFFE8DDCA), RoundedCornerShape(16.dp))
+                            .clickable { showCustomTime = true }.padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        EMarkVectorIcon("time", Color(0xFF7651A1), 17) {}
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text("CUSTOM TIME", color = Color(0xFF49365F), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text("Format tanggal & jam", color = Color(0xFF79678D), fontSize = 9.sp)
+                        EMarkVectorIcon("time", Color(0xFF182D4A), 19) {}
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("CUSTOM TIME", color = Color(0xFF182D4A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Format tanggal & jam", color = Color(0xFF82796D), fontSize = 10.sp)
                         }
-                        EMarkVectorIcon("chevron-right", Color(0xFF7651A1), 15) {}
+                        EMarkVectorIcon("chevron-right", Color(0xFF182D4A), 16) {}
                     }
                 }
             }
