@@ -4803,11 +4803,7 @@ private fun WatermarkTemplateEditorOverlay(
                 }
             }
 
-            Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.Top
-            ) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                 TemplateReferenceCard("LOKASI & GPS", "address", Color(0xFF39835A), Color(0xFFE1F1E2), Modifier.weight(1f)) {
                     TemplateReferenceValue("Alamat", config.addressText.ifBlank { "Alamat belum tersedia" }, onClick = { editingFieldKey = "address"; editingFieldLabel = "Alamat"; editingFieldValue = config.addressText }, enabled = config.addressEnabled, onEnabledChange = { v -> onUpdateConfig { it.copy(addressEnabled = v, enabled = true) } })
                     TemplateReferenceValue("Koordinat", config.coordText.ifBlank { "Belum tersedia" }, onClick = { editingFieldKey = "coord"; editingFieldLabel = "Koordinat"; editingFieldValue = config.coordText }, enabled = config.coordEnabled, onEnabledChange = { v -> onUpdateConfig { it.copy(coordEnabled = v, enabled = true) } }, onCopy = { if (config.coordText.isNotBlank()) copyText(config.coordText) })
@@ -4843,10 +4839,7 @@ private fun WatermarkTemplateEditorOverlay(
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    Row(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFFEDE3FA)).border(1.dp, Color(0xFFDCCCED), RoundedCornerShape(14.dp))
-                        .clickable { showCustomTime = true }.padding(horizontal = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEDE3FA)).border(1.dp, Color(0xFFDCCCED), RoundedCornerShape(14.dp)).clickable { showCustomTime = true }.padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
                             EMarkVectorIcon("time", Color(0xFF7651A1), 17) {}
                         }
@@ -7692,4 +7685,5 @@ private fun RoundControl(
         }
     }
 }
+
 
