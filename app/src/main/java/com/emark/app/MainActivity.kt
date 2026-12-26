@@ -3792,108 +3792,7 @@ private fun TemplateTickerBrandPill(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ExperimentalStudioFilterContent(
-    config: CameraFilterConfig,
-    onChange: (CameraFilterConfig) -> Unit,
-    showPresetSelector: Boolean = true,
-    showPrimaryControls: Boolean = true,
-    showLiveStatus: Boolean = true,
-    showReset: Boolean = true
-) {
-    val presets = listOf("ORIGINAL" to "Asli", "VIVID" to "Vivid", "WARM" to "Hangat", "COOL" to "Dingin", "MONO" to "Mono", "FILM" to "Film")
-    val studioGradientColors = when (config.preset) {
-        "WARM" -> listOf(Color(0xFF57402E), Color(0xFFFFB45E), Color(0xFFFFE5B8))
-        "COOL" -> listOf(Color(0xFF243F68), Color(0xFF5DA6D8), Color(0xFFD5F1FF))
-        "VIVID" -> listOf(Color(0xFF493A8F), Color(0xFF28A879), Color(0xFFFFC247))
-        "MONO" -> listOf(Color(0xFF303030), Color(0xFF929292), Color(0xFFECECEC))
-        "FILM" -> listOf(Color(0xFF493B32), Color(0xFFB18B63), Color(0xFFE6CBA4))
-        else -> listOf(Color(0xFF555B64), Color(0xFFB9C0C8), Color(0xFFFFFFFF))
-    }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (showLiveStatus) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF35C879)))
-                Text("LIVE PREVIEW AKTIF", color = Color(0xFF8FE0AE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        if (showPresetSelector) {
-            Text("Preset", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                presets.forEach { (key, label) ->
-                    val selected = config.preset == key
-                    Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) AccentYellow.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f))
-                            .border(if (selected) 1.dp else 0.7.dp, if (selected) AccentYellow else Color.White.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
-                            .clickable { onChange(config.copy(preset = key)) }.padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(label, color = if (selected) AccentYellow else Color.White.copy(alpha = 0.82f), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                }
-            }
-        }
-        if (showPrimaryControls) {
-            ExperimentalFilterSlider("Intensitas", config.intensity, 0f..1f, studioGradientColors) { onChange(config.copy(intensity = it)) }
-            ExperimentalFilterSlider("Suhu", config.warmth, -0.3f..0.3f, studioGradientColors) { onChange(config.copy(warmth = it)) }
-            ExperimentalFilterSlider("Warna", config.tint, -0.3f..0.3f, studioGradientColors) { onChange(config.copy(tint = it)) }
-            ExperimentalFilterSlider("Kontras", config.contrast, 0.7f..1.4f, studioGradientColors) { onChange(config.copy(contrast = it)) }
-            ExperimentalFilterSlider("Saturasi", config.saturation, 0f..1.8f, studioGradientColors) { onChange(config.copy(saturation = it)) }
-        }
-        ExperimentalFilterSlider("Merah (RGB)", config.redGain, 0.5f..1.5f, studioGradientColors) { onChange(config.copy(redGain = it)) }
-        ExperimentalFilterSlider("Hijau (RGB)", config.greenGain, 0.5f..1.5f, studioGradientColors) { onChange(config.copy(greenGain = it)) }
-        ExperimentalFilterSlider("Biru (RGB)", config.blueGain, 0.5f..1.5f, studioGradientColors) { onChange(config.copy(blueGain = it)) }
-        Text("Color Transform 3×3 • Profil kamera _0", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        ExperimentalFilterSlider("RR", config.colorRr, -2f..2f, studioGradientColors) { onChange(config.copy(colorRr = it)) }
-        ExperimentalFilterSlider("RG", config.colorRg, -2f..2f, studioGradientColors) { onChange(config.copy(colorRg = it)) }
-        ExperimentalFilterSlider("RB", config.colorRb, -2f..2f, studioGradientColors) { onChange(config.copy(colorRb = it)) }
-        ExperimentalFilterSlider("GR", config.colorGr, -2f..2f, studioGradientColors) { onChange(config.copy(colorGr = it)) }
-        ExperimentalFilterSlider("GG", config.colorGg, -2f..2f, studioGradientColors) { onChange(config.copy(colorGg = it)) }
-        ExperimentalFilterSlider("GB", config.colorGb, -2f..2f, studioGradientColors) { onChange(config.copy(colorGb = it)) }
-        ExperimentalFilterSlider("BR", config.colorBr, -2f..2f, studioGradientColors) { onChange(config.copy(colorBr = it)) }
-        ExperimentalFilterSlider("BG", config.colorBg, -2f..2f, studioGradientColors) { onChange(config.copy(colorBg = it)) }
-        ExperimentalFilterSlider("BB", config.colorBb, -2f..2f, studioGradientColors) { onChange(config.copy(colorBb = it)) }
-        if (showLiveStatus) {
-            Text("Perubahan langsung diterapkan ke preview kamera eMARK yang sama dan tersimpan otomatis.", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
-        }
-        if (showReset) {
-            TextButton(onClick = { onChange(CameraFilterConfig()) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Reset ke Asli", color = AccentYellow, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExperimentalFilterSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, gradientColors: List<Color>, onValueChange: (Float) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(String.format(Locale.US, "%.2f", value), color = AccentYellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    if (expanded) "Tutup" else "Expand",
-                    color = AccentYellow,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { expanded = !expanded }.padding(horizontal = 7.dp, vertical = 4.dp)
-                )
-            }
-        }
-        ExperimentalFilterTickSlider(
-            value = value,
-            range = range,
-            gradientColors = gradientColors,
-            expanded = expanded,
-            onExpand = { expanded = true },
-            onValueChange = onValueChange
-        )
-    }
-}
-
-@Composable
-private fun ExperimentalFilterTickSlider(
+private fun LogoStudioTickSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     gradientColors: List<Color>,
@@ -5788,7 +5687,7 @@ private fun LogoStudioScreen(
                         }
                     }
                     var textSizeTickExpanded by remember { mutableStateOf(true) }
-                    ExperimentalFilterTickSlider(
+                    LogoStudioTickSlider(
                         value = config.textSizeScale,
                         range = 0.7f..1.6f,
                         gradientColors = listOf(BrandBlue.copy(alpha = 0.45f), BrandBlue, BrandBlue.copy(alpha = 0.75f)),
