@@ -1,4 +1,4 @@
-# Build workflow for main, fix, work, and migration branches.
+# Build workflow for main, fix, work, and migration branches. CI migration validation.
 name: Android Debug Build
 
 on:
