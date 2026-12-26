@@ -1,4 +1,4 @@
-# Build workflow for main, fix, and work branches.
+# Build workflow for main, fix, work, and migration branches.
 name: Android Debug Build
 
 on:
