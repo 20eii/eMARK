@@ -4131,7 +4131,7 @@ private fun CustomTimeDialog(onDismiss: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("CUSTOM TIME", color = Color(0xFF182D4A), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                    Text("CUSTOM TIME", color = Color(0xFF182D4A), fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
                     Text("PENGATURAN WAKTU WATERMARK", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.35.sp)
                 }
                 TextButton(onClick = {
@@ -4862,7 +4862,8 @@ private fun WatermarkTemplateEditorOverlay(
                 .padding(horizontal = 12.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAli                TemplateReferenceCard("IDENTITAS", "name", Color(0xFF263B5B), Color(0xFFFFE8D2), Modifier.weight(1f)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                TemplateReferenceCard("IDENTITAS", "name", Color(0xFF263B5B), Color(0xFFFFE8D2), Modifier.weight(1f)) {
                     TemplateReferenceValue("Nama", config.nameText.ifBlank { "Belum diatur" }, onClick = { editingFieldKey = "name"; editingFieldLabel = "Nama"; editingFieldValue = config.nameText })
                     TemplateReferenceValue("Perusahaan", config.companyText.ifBlank { "Belum diatur" }, onClick = { editingFieldKey = "company"; editingFieldLabel = "Perusahaan"; editingFieldValue = config.companyText })
                     TemplateReferenceValue("Waktu", dateLabel, enabled = config.timeEnabled, onEnabledChange = { v -> onUpdateConfig { it.copy(timeEnabled = v, enabled = true) } })
@@ -4929,27 +4930,27 @@ private fun WatermarkTemplateEditorOverlay(
                         Text("✓ Tersimpan", color = Color(0xFF4C8C68), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                    Spacer(Modifier.weight(1f))
-                    Row(
-                        Modifier.fillMaxWidth().height(44.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(Color(0xFFEDE3FA))
-                            .border(1.dp, Color(0xFFDCCCED), RoundedCornerShape(13.dp))
-                            .clickable { showCustomTime = true }
-                            .padding(horizontal = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        EMarkVectorIcon("time", Color(0xFF7651A1), 17) {}
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text("CUSTOM TIME", color = Color(0xFF49365F), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text("Format tanggal & jam", color = Color(0xFF79678D), fontSize = 9.sp)
-                        }
-                        EMarkVectorIcon("chevron-right", Color(0xFF7651A1), 15) {}
-                    }
-                }
-
             }
+                Spacer(Modifier.weight(1f))
+                Row(
+                    Modifier.fillMaxWidth().height(44.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Color(0xFFEDE3FA))
+                        .border(1.dp, Color(0xFFDCCCED), RoundedCornerShape(13.dp))
+                        .clickable { showCustomTime = true }
+                        .padding(horizontal = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    EMarkVectorIcon("time", Color(0xFF7651A1), 17) {}
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("CUSTOM TIME", color = Color(0xFF49365F), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Format tanggal & jam", color = Color(0xFF79678D), fontSize = 9.sp)
+                    }
+                    EMarkVectorIcon("chevron-right", Color(0xFF7651A1), 15) {}
+                }
+            }
+
         }
 
         Box(
