@@ -3145,10 +3145,8 @@ private fun CameraFoundationScreen() {
                 AnimatedVisibility(
                     visible = showSettings && !showTemplateEditor,
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .zIndex(12f)
-                        .navigationBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 20.dp),
+                        .fillMaxSize()
+                        .zIndex(12f),
                     enter = fadeIn(tween(220, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.94f, animationSpec = tween(220, easing = FastOutSlowInEasing)),
                     exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 0.94f, animationSpec = tween(180, easing = FastOutSlowInEasing))
                 ) {
@@ -3174,10 +3172,6 @@ private fun CameraFoundationScreen() {
                         isWatermarkEnabled = wmConfig.enabled,
                         onWatermarkToggle = { enabled ->
                             updateWatermark { it.copy(enabled = enabled) }
-                        },
-                        onOpenWatermarkEditor = {
-                            showSettings = false
-                            showTemplateEditor = true
                         },
                         isGpsWeatherEnabled = wmConfig.coordEnabled || wmConfig.weatherEnabled,
                         onGpsWeatherToggle = { enabled ->
@@ -3887,7 +3881,6 @@ private fun CameraQuickSettingsCard(
     onResolutionChange: (String) -> Unit,
     isWatermarkEnabled: Boolean,
     onWatermarkToggle: (Boolean) -> Unit,
-    onOpenWatermarkEditor: () -> Unit,
     isGpsWeatherEnabled: Boolean,
     onGpsWeatherToggle: (Boolean) -> Unit,
     isShutterSoundEnabled: Boolean,
@@ -3909,19 +3902,12 @@ private fun CameraQuickSettingsCard(
     
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .liquidGlassSurface(
-                shape = RoundedCornerShape(24.dp),
-                topColor = Color(0xEB24272D),
-                bottomColor = Color(0xEB15171B)
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {}
-            .heightIn(max = 620.dp)
+            .fillMaxSize()
+            .background(Color(0xFF15171B))
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 16.dp)
+            .padding(horizontal = 20.dp, vertical = 18.dp)
     ) {
         // Header: tombol kembali dan tutup sama-sama menutup kartu, tanpa membuat layar baru.
         Row(
@@ -4051,34 +4037,6 @@ private fun CameraQuickSettingsCard(
             config = tickerConfig,
             onConfigChange = onTickerConfigChange
         )
-
-        Spacer(modifier = Modifier.height(14.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.07f))
-                .clickable(onClick = onOpenWatermarkEditor)
-                .padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SettingsIcon(kind = "edit", size = 20)
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "Edit Watermark",
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Ubah nama, alamat, logo, dan template",
-                    color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 11.sp
-                )
-            }
-            SettingsIcon(kind = "chevron-right", size = 20)
-        }
 
         Spacer(modifier = Modifier.height(12.dp))
         Button(
@@ -4808,7 +4766,7 @@ private fun WatermarkTemplateEditorOverlay(
             .navigationBarsPadding()
     ) {
         Box(
-            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp),
+            Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp),
             contentAlignment = Alignment.Center
         ) {
             Row(
@@ -4933,7 +4891,7 @@ private fun WatermarkTemplateEditorOverlay(
 
                     Spacer(Modifier.weight(1f))
                     Row(
-                        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(13.dp))
+                        Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(16.dp))
                             .background(Color(0xFFEDE3FA)).border(1.dp, Color(0xFFDCCCED), RoundedCornerShape(13.dp))
                             .clickable { showCustomTime = true }.padding(horizontal = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
