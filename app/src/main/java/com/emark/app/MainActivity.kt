@@ -1,6 +1,5 @@
 package com.emark.app
 
-import com.emark.app.ui.dashboard.LmcStudioDashboardScreen
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -329,75 +328,6 @@ internal data class CameraFilterConfig(
             colorGr==0f && colorGg==1f && colorGb==0f &&
             colorBr==0f && colorBg==0f && colorBb==1f)
 }
-internal data class LmcImportResult(
-    val config: CameraFilterConfig,
-    val totalParameters: Int,
-    val recognized: Int,
-    val skipped: Int,
-    val categorySummary: String,
-    val encodingDiagnostics: String,
-    val profileDiagnostics: String,
-    val originalFile: String,
-    val archiveFile: String
-)
-private val LMC_STUDIO_PRESET_SLOTS = listOf(
-    "XML IMPORT", "VIVID NIGHT", "CINEMATIC", "NEON POP", "WARM FILM", "MONO X", "ORIGINAL"
-)
-
-private fun encodeStudioPreset(config: CameraFilterConfig): String =
-    org.json.JSONObject()
-        .put("preset", config.preset).put("intensity", config.intensity)
-        .put("warmth", config.warmth).put("tint", config.tint)
-        .put("contrast", config.contrast).put("saturation", config.saturation)
-        .put("redGain", config.redGain).put("greenGain", config.greenGain).put("blueGain", config.blueGain)
-        .put("colorRr", config.colorRr).put("colorRg", config.colorRg).put("colorRb", config.colorRb)
-        .put("colorGr", config.colorGr).put("colorGg", config.colorGg).put("colorGb", config.colorGb)
-        .put("colorBr", config.colorBr).put("colorBg", config.colorBg).put("colorBb", config.colorBb)
-        .toString()
-
-private fun decodeStudioPreset(raw: String?): CameraFilterConfig? {
-    if (raw.isNullOrBlank()) return null
-    return try {
-        val json = org.json.JSONObject(raw)
-        CameraFilterConfig(
-            preset = json.optString("preset", "ORIGINAL"),
-            intensity = json.optDouble("intensity", 1.0).toFloat().coerceIn(0f, 1f),
-            warmth = json.optDouble("warmth", 0.0).toFloat().coerceIn(-0.3f, 0.3f),
-            tint = json.optDouble("tint", 0.0).toFloat().coerceIn(-0.3f, 0.3f),
-            contrast = json.optDouble("contrast", 1.0).toFloat().coerceIn(0.7f, 1.4f),
-            saturation = json.optDouble("saturation", 1.0).toFloat().coerceIn(0f, 1.8f),
-            redGain = json.optDouble("redGain", 1.0).toFloat().coerceIn(0.5f, 1.5f),
-            greenGain = json.optDouble("greenGain", 1.0).toFloat().coerceIn(0.5f, 1.5f),
-            blueGain = json.optDouble("blueGain", 1.0).toFloat().coerceIn(0.5f, 1.5f),
-            colorRr = json.optDouble("colorRr", 1.0).toFloat().coerceIn(-4f, 4f),
-            colorRg = json.optDouble("colorRg", 0.0).toFloat().coerceIn(-4f, 4f),
-            colorRb = json.optDouble("colorRb", 0.0).toFloat().coerceIn(-4f, 4f),
-            colorGr = json.optDouble("colorGr", 0.0).toFloat().coerceIn(-4f, 4f),
-            colorGg = json.optDouble("colorGg", 1.0).toFloat().coerceIn(-4f, 4f),
-            colorGb = json.optDouble("colorGb", 0.0).toFloat().coerceIn(-4f, 4f),
-            colorBr = json.optDouble("colorBr", 0.0).toFloat().coerceIn(-4f, 4f),
-            colorBg = json.optDouble("colorBg", 0.0).toFloat().coerceIn(-4f, 4f),
-            colorBb = json.optDouble("colorBb", 1.0).toFloat().coerceIn(-4f, 4f)
-        )
-    } catch (_: Exception) { null }
-}
-
-
-private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
-    val archive = LmcXmlArchive.import(context, uri)
-    val mapping = LmcFilterImportMapper.map(archive.parameters)
-    return LmcImportResult(
-        config = mapping.config,
-        totalParameters = archive.parameters.size,
-        recognized = mapping.recognized,
-        skipped = mapping.skipped,
-        categorySummary = LmcParameterMapper.summarize(archive.parameters),
-        encodingDiagnostics = LmcParameterMapper.encodingDiagnostics(archive.parameters),
-        profileDiagnostics = LmcParameterMapper.cameraProfileDiagnostics(archive.parameters),
-        originalFile = archive.originalFile,
-        archiveFile = archive.archiveFile
-    )
-}
 private fun cameraFilterMatrix(c:CameraFilterConfig):android.graphics.ColorMatrix {
     val p=when(c.preset){"VIVID"->floatArrayOf(0.02f,1.12f,1.28f);"WARM"->floatArrayOf(0.16f,1.02f,1.08f);"COOL"->floatArrayOf(-0.12f,1.02f,1.06f);"MONO"->floatArrayOf(0f,1f,0f);"FILM"->floatArrayOf(0.04f,0.94f,0.88f);else->floatArrayOf(0f,1f,1f)}
     val strength=c.intensity.coerceIn(0f,1f)
@@ -445,157 +375,6 @@ private fun applyCameraFilterBitmap(src:Bitmap,c:CameraFilterConfig):Bitmap {
     return out
 }
 
-internal val studioPreviewPresetConfigs = listOf(
-    "VIVID NIGHT" to CameraFilterConfig(preset = "VIVID", intensity = 0.82f, warmth = 0.02f, contrast = 1.18f, saturation = 1.45f),
-    "CINEMATIC" to CameraFilterConfig(preset = "FILM", intensity = 0.72f, warmth = 0.04f, contrast = 1.22f, saturation = 0.82f),
-    "NEON POP" to CameraFilterConfig(preset = "VIVID", intensity = 1f, warmth = -0.02f, contrast = 1.32f, saturation = 1.8f),
-    "WARM FILM" to CameraFilterConfig(preset = "WARM", intensity = 0.78f, warmth = 0.18f, contrast = 1.08f, saturation = 1.2f),
-    "MONO X" to CameraFilterConfig(preset = "MONO", intensity = 0.9f, warmth = 0f, contrast = 1.25f, saturation = 0f)
-)
-
-private fun createStudioPreviewBitmap(source: Bitmap, config: CameraFilterConfig, targetWidth: Int, targetHeight: Int): Bitmap {
-    val scaled = Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true)
-    return try {
-        // The hardware renderer applies the exact same ColorMatrix used by the
-        // camera preview and photo pipeline; software rendering is its fallback.
-        GpuFilterRenderer.render(
-            source = scaled,
-            width = targetWidth,
-            height = targetHeight,
-            colorMatrix = cameraFilterMatrix(config)
-        )
-    } finally {
-        if (scaled !== source && !scaled.isRecycled) scaled.recycle()
-    }
-}
-
-private fun savePhotoWithFilter(
-    context: Context,
-    file: File,
-    name: String,
-    filter: CameraFilterConfig
-): Uri? {
-    val decoded = decodeRotatedBitmap(file) ?: return null
-    var filtered: Bitmap? = null
-    var uri: Uri? = null
-    try {
-        filtered = applyCameraFilterBitmap(decoded, filter)
-        if (filtered !== decoded) decoded.recycle()
-
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
-                put(MediaStore.MediaColumns.IS_PENDING, 1)
-            }
-        }
-        val outputBitmap = filtered ?: return null
-        val resolver = context.contentResolver
-        val destinationUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            ?: return null
-        uri = destinationUri
-
-        val compressed = resolver.openOutputStream(destinationUri, "w")?.use { output ->
-            outputBitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)
-        } ?: throw java.io.IOException("Tidak dapat membuka lokasi penyimpanan foto")
-        if (!compressed) throw java.io.IOException("Gagal mengompres foto")
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val ready = ContentValues().apply {
-                put(MediaStore.MediaColumns.IS_PENDING, 0)
-            }
-            if (resolver.update(destinationUri, ready, null, null) <= 0) {
-                throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
-            }
-        }
-        return destinationUri
-    } catch (_: Exception) {
-        uri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
-        return null
-    } finally {
-        if (filtered !== decoded && !decoded.isRecycled) decoded.recycle()
-        filtered?.let { if (!it.isRecycled) it.recycle() }
-        if (filtered == null && !decoded.isRecycled) decoded.recycle()
-    }
-}
-private data class TextTickerConfig(
-    val enabled: Boolean = false,
-    val text: String = "eMARK • Capture every moment • Your identity, your watermark",
-    val colorHex: Long = 0xFFFFFFFFL,
-    val bold: Boolean = true,
-    val speed: Int = 5,
-    val size: Int = 13
-)
-
-private data class WatermarkConfig(
-    val enabled: Boolean = true,
-    val logoEnabled: Boolean = true,
-    val logoPosition: String = "FOLLOW", // FOLLOW, TOP_LEFT, TOP_RIGHT, CENTER
-    val logoScale: Float = 1.0f,
-    val logoAlpha: Float = 1.0f,
-    val logoOutline: Boolean = true,
-    val logoRounded: Boolean = false,
-    val logoRemoveBg: Boolean = false,
-    val brandColorHex: Long = 0xFFF42A41L,
-    val companyEnabled: Boolean = false,
-    val companyText: String = "",
-    val nameEnabled: Boolean = false,
-    val nameText: String = "",
-    val timeEnabled: Boolean = true,
-    val addressEnabled: Boolean = false,
-    val addressText: String = "",
-    val coordEnabled: Boolean = false,
-    val coordText: String = "",
-    val weatherEnabled: Boolean = false,
-    val weatherText: String = "",
-    val altitudeEnabled: Boolean = false,
-    val altitudeText: String = "",
-    val photoCodeEnabled: Boolean = true,
-    val textSizeScale: Float = 1.0f,
-    val textFont: String = "SANS",
-    val textCase: String = "NORMAL",
-    val textWeight: String = "BOLD",
-    val textColorHex: Long = 0xFFFFFFFFL,
-    val miniMapEnabled: Boolean = false,
-    val miniMapStyle: String = "STANDARD",
-    val miniMapShowDirection: Boolean = false,
-    val miniMapSize: Float = 0.22f,
-    val miniMapOffsetX: Float = 0f,
-    val miniMapOffsetY: Float = 0f,
-    val globalOffsetX: Float = 0f,
-    val globalOffsetY: Float = 0f,
-)
-
-@ExperimentalCamera2Interop
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        lifecycleScope.launch(Dispatchers.IO) {
-            runCatching {
-                LmcXmlArchive.cleanupIncompleteArchives(File(filesDir, "emark_lmc_imports"))
-            }
-        }
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
-        setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = Color.Transparent) {
-                    CameraFoundationScreen()
-                }
-            }
-        }
-    }
-}
-
-@ExperimentalCamera2Interop
-@OptIn(markerClass = [UnstableApi::class])
-@UnstableApi
 @Composable
 private fun CameraFoundationScreen() {
     val context = LocalContext.current
@@ -4097,207 +3876,16 @@ private fun CameraQuickSettingsCard(
     onDismiss: () -> Unit
 ) {
     var showExperimental by remember { mutableStateOf(false) }
-    var showLmcConfig by remember { mutableStateOf(false) }
-    var showETag by remember { mutableStateOf(false) }
+    var showExperimental by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
 
-    val studioPresetPreferences = remember(context) {
-        context.getSharedPreferences("lmc_studio_presets", Context.MODE_PRIVATE)
-    }
-    var savedStudioPresets by remember {
-        mutableStateOf(LMC_STUDIO_PRESET_SLOTS.mapNotNull { slot ->
-            decodeStudioPreset(studioPresetPreferences.getString("slot_$slot", null))?.let { slot to it }
-        }.toMap())
-    }
-
-    var studioLivePreview by remember { mutableStateOf<Bitmap?>(null) }
-    var studioPresetPreviews by remember {
-        mutableStateOf<Map<String, Bitmap>>(emptyMap())
-    }
-    var studioBaseBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    val latestStudioFilter by rememberUpdatedState(cameraFilter)
-
-    var isLifecycleStarted by remember(lifecycleOwner) {
-        mutableStateOf(
-            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-        )
-    }
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> isLifecycleStarted = true
-                Lifecycle.Event.ON_STOP -> isLifecycleStarted = false
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    // Capture the camera exactly once when Studio opens. All Studio previews
-    // and preset thumbnails are derived from this small, stable source bitmap.
-    LaunchedEffect(
-        showLmcConfig,
-        isLifecycleStarted,
-        granted,
-        previewView,
-        cameraBindVersion,
-        cameraInstance,
-        isCameraFlipAnimating
-    ) {
-        val shouldCapture = showLmcConfig &&
-            isLifecycleStarted &&
-            granted &&
-            !isCameraFlipAnimating &&
-            cameraInstance != null
-
-        if (!shouldCapture) {
-            val oldBase = studioBaseBitmap
-            val oldLive = studioLivePreview
-            val oldThumbs = studioPresetPreviews.values.toSet()
-            studioBaseBitmap = null
-            studioLivePreview = null
-            studioPresetPreviews = emptyMap()
-            androidx.compose.runtime.withFrameNanos { }
-            oldLive?.let { if (!it.isRecycled) it.recycle() }
-            oldThumbs.forEach { if (!it.isRecycled) it.recycle() }
-            oldBase?.let { if (!it.isRecycled) it.recycle() }
-            return@LaunchedEffect
-        }
-
-        delay(300L)
-        if (!previewView.isAttachedToWindow ||
-            previewView.width <= 0 ||
-            previewView.height <= 0 ||
-            cameraInstance == null ||
-            isCameraFlipAnimating
-        ) return@LaunchedEffect
-
-        val raw = runCatching { previewView.bitmap }.getOrNull()
-            ?: return@LaunchedEffect
-        var small: Bitmap? = null
-        try {
-            small = withContext(Dispatchers.Default) {
-                Bitmap.createScaledBitmap(raw, 240, 135, true)
-            }
-            val previous = studioBaseBitmap
-            studioBaseBitmap = small
-            small = null
-            androidx.compose.runtime.withFrameNanos { }
-            previous?.let { if (!it.isRecycled) it.recycle() }
-        } finally {
-            if (!raw.isRecycled) raw.recycle()
-            small?.let { if (!it.isRecycled) it.recycle() }
-        }
-    }
-
-    // The live Studio preview is refreshed only when its source or active
-    // filter changes. It never requests another camera snapshot.
-    LaunchedEffect(studioBaseBitmap, cameraFilter, showLmcConfig) {
-        val base = studioBaseBitmap
-        if (!showLmcConfig || base == null || base.isRecycled) return@LaunchedEffect
-
-        var rendered: Bitmap? = null
-        try {
-            rendered = withContext(Dispatchers.Default) {
-                createStudioPreviewBitmap(
-                    source = base,
-                    config = cameraFilter,
-                    targetWidth = 480,
-                    targetHeight = 270
-                )
-            }
-            val previous = studioLivePreview
-            studioLivePreview = rendered
-            rendered = null
-            androidx.compose.runtime.withFrameNanos { }
-            previous?.let { if (!it.isRecycled) it.recycle() }
-        } finally {
-            rendered?.let { if (!it.isRecycled) it.recycle() }
-        }
-    }
-
-    // Build the complete preset cache once per captured source / preset set.
-    // Every thumbnail shares the same 240x135 camera snapshot.
-    LaunchedEffect(studioBaseBitmap, savedStudioPresets, showLmcConfig) {
-        val base = studioBaseBitmap
-        if (!showLmcConfig || base == null || base.isRecycled) return@LaunchedEffect
-
-        val previewConfigs = linkedMapOf<String, CameraFilterConfig>().apply {
-            studioPreviewPresetConfigs.forEach { (title, presetConfig) ->
-                put(title, presetConfig)
-            }
-            savedStudioPresets.forEach { (title, presetConfig) ->
-                put(title, presetConfig)
-            }
-        }
-        val generated = linkedMapOf<String, Bitmap>()
-        try {
-            withContext(Dispatchers.Default) {
-                previewConfigs.forEach { (title, config) ->
-                    generated[title] = createStudioPreviewBitmap(
-                        source = base,
-                        config = config,
-                        targetWidth = 144,
-                        targetHeight = 81
-                    )
-                }
-            }
-            val previous = studioPresetPreviews.values.toSet()
-            studioPresetPreviews = generated.toMap()
-            androidx.compose.runtime.withFrameNanos { }
-            previous.forEach { if (!it.isRecycled) it.recycle() }
-            generated.clear()
-        } finally {
-            generated.values.forEach { if (!it.isRecycled) it.recycle() }
-        }
-    }
-    var lmcImportStatus by remember { mutableStateOf("") }
-    var lmcImportMetrics by remember { mutableStateOf<LmcImportResult?>(null) }
-    fun storeStudioPreset(slot: String, config: CameraFilterConfig) {
-        if (slot !in LMC_STUDIO_PRESET_SLOTS) return
-        studioPresetPreferences.edit().putString("slot_$slot", encodeStudioPreset(config)).apply()
-        savedStudioPresets = savedStudioPresets + (slot to config)
-    }
-    fun removeStudioPreset(slot: String) {
-        if (slot !in LMC_STUDIO_PRESET_SLOTS) return
-        studioPresetPreferences.edit().remove("slot_$slot").apply()
-        savedStudioPresets = savedStudioPresets - slot
-    }
-    val lmcXmlLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try {
-                val imported = importLmcXml(context, uri)
-                lmcImportMetrics = imported
-                if (imported.recognized > 0) {
-                    onCameraFilterChange(imported.config)
-                    storeStudioPreset("XML IMPORT", imported.config)
-                } else {
-                    removeStudioPreset("XML IMPORT")
-                }
-                lmcImportStatus = listOf(
-                    "Disimpan: ${imported.totalParameters} • Diterapkan: ${imported.recognized} • Belum dipetakan: ${imported.skipped}",
-                    imported.categorySummary,
-                    imported.encodingDiagnostics,
-                    imported.profileDiagnostics,
-                    "XML & arsip aman"
-                ).filter { it.isNotBlank() }.joinToString(" • ")
-            } catch (error: Exception) {
-                lmcImportStatus = "Import gagal: ${error.message ?: "XML tidak valid"}"
-            }
-        }
-    }
     val resolutionDescriptions = mapOf(
         "8MP" to "Hemat memori",
         "12MP" to "Seimbang",
         "48MP" to "Paling detail"
     )
 
-    if (!showLmcConfig) {
+    
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -4329,22 +3917,14 @@ private fun CameraQuickSettingsCard(
                         .size(32.dp)
                         .clip(CircleShape)
                         .clickable {
-                            when {
-                                showLmcConfig -> showLmcConfig = false
-                                showETag -> showETag = false
-                                else -> onDismiss()
-                            }
+                            onDismiss()
                         },
                     contentAlignment = Alignment.Center
                 ) {
                     SettingsIcon(kind = "back", size = 18)
                 }
                 Text(
-                    text = when {
-                        showLmcConfig -> "LMC config"
-                        showETag -> "e-Tag"
-                        else -> "Pengaturan"
-                    },
+                    text = "Pengaturan",
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
@@ -4361,54 +3941,7 @@ private fun CameraQuickSettingsCard(
             }
         }
 
-        if (showLmcConfig) {
-            LmcStudioDashboardScreen(
-                cameraFilter = cameraFilter,
-                livePreview = studioLivePreview,
-                presetPreviews = studioPresetPreviews,
-                onCapture = onCapturePhoto,
-                importMetrics = lmcImportMetrics,
-                importStatus = lmcImportStatus,
-                cameraDiagnostic = camera2DiagnosticState.value,
-                zoom = zoomRatio,
-                minZoom = minZoom,
-                maxZoom = maxZoom,
-                onZoomChange = onZoomChange,
-                onCameraFilterChange = onCameraFilterChange,
-                onImportXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) },
-                    savedPresets = savedStudioPresets,
-                onApplyPreset = onCameraFilterChange,
-                onExtractPreset = {
-                    val imported = lmcImportMetrics
-                    val emptySlot = LMC_STUDIO_PRESET_SLOTS.firstOrNull { it !in savedStudioPresets }
-                    if (imported != null && imported.recognized > 0 && emptySlot != null) {
-                        storeStudioPreset(emptySlot, imported.config)
-                        emptySlot
-                    } else null
-                },
-                onSavePreset = { slot -> storeStudioPreset(slot, cameraFilter) },
-                onDeletePreset = { slot -> removeStudioPreset(slot) },
-                onDeleteImportedXml = {
-                    val directory = File(context.filesDir, "emark_lmc_imports")
-                    directory.listFiles()?.forEach { file ->
-                        if (file.isFile && Regex("lmc_[0-9]+_[a-fA-F0-9]+\\.(xml|json)(\\.tmp)?").matches(file.name)) file.delete()
-                    }
-                    lmcImportMetrics = null
-                    removeStudioPreset("XML IMPORT")
-                    lmcImportStatus = "Data import XML eMARK telah dihapus"
-                },
-                hasImportedXml = (lmcImportMetrics?.recognized ?: 0) > 0
-            )
-        } else if (showETag) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("e-Tag", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("Coming soon...", color = Color.White.copy(alpha = 0.58f), fontSize = 12.sp)
-            }
-        } else {
+
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = "Resolusi Foto",
@@ -4559,21 +4092,21 @@ private fun CameraQuickSettingsCard(
                 fontWeight = FontWeight.Bold
             )
         }
-        }
+        
     }
-    }
+    
 
 
     BackHandler(enabled = showExperimental) {
         showExperimental = false
-        showETag = false
+
     }
 
     if (showExperimental) {
         androidx.compose.ui.window.Dialog(
             onDismissRequest = {
                 showExperimental = false
-                showETag = false
+
             },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
@@ -4600,7 +4133,7 @@ private fun CameraQuickSettingsCard(
                     }
                     TextButton(onClick = {
                         showExperimental = false
-                        showETag = false
+
                     }) {
                         Text("TUTUP", color = labRed, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     }
@@ -4632,11 +4165,8 @@ private fun CameraQuickSettingsCard(
                             EMarkVectorIcon("experimental", labRed, 24) { SettingsIcon(kind = "edit", size = 24) }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(if (showETag) "e-TAG MODULE" else "EXPERIMENTAL MODULES", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.45.sp)
-                            Text(
-                                if (showETag) "Informasi modul" else "Pilih ruang kerja yang ingin dibuka",
-                                color = labMuted, fontSize = 10.sp
-                            )
+                            Text("CUSTOM WAKTU WATERMARK", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.45.sp)
+                            Text("Atur format waktu watermark.", color = labMuted, fontSize = 10.sp)
                         }
                         Text(
                             "BETA",
@@ -4648,7 +4178,7 @@ private fun CameraQuickSettingsCard(
                     }
                     HorizontalDivider(color = Color(0xFF34303A), thickness = 1.dp)
 
-                    if (!showETag) {
+
                         val cameraPrefs = remember(context) {
                             context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
                         }
@@ -4746,194 +4276,15 @@ private fun CameraQuickSettingsCard(
                             Text("Contoh: ${SimpleDateFormat(selectedTimeFormat, Locale("id", "ID")).format(Date())}  •  ${SimpleDateFormat(selectedDateFormat, Locale("id", "ID")).format(Date())}",
                                 color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp)
                         }
-                    }
+                    
 
-                    if (showETag) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(labCard)
-                                .border(1.dp, labRed.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
-                                .padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Box(
-                                Modifier.size(66.dp).clip(RoundedCornerShape(20.dp))
-                                    .background(labRed.copy(alpha = 0.12f))
-                                    .border(1.dp, labRed.copy(alpha = 0.65f), RoundedCornerShape(20.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("e", color = labRed, fontSize = 34.sp, fontWeight = FontWeight.Black)
-                            }
-                            Spacer(Modifier.height(18.dp))
-                            Text("e-Tag", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                            Text("COMING SOON", color = labRed, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                "Modul e-Tag sedang disiapkan dan belum tersedia untuk digunakan.",
-                                color = labMuted, fontSize = 11.sp, lineHeight = 17.sp, textAlign = TextAlign.Center
-                            )
-                            Spacer(Modifier.height(24.dp))
-                            TextButton(onClick = { showETag = false }) {
-                                Text("KEMBALI KE MODUL", color = labRed, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                            }
-                        }
-                    } else {
-                        Text("PILIH MODUL", color = labMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(11.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f).heightIn(min = 176.dp)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(labCard)
-                                    .border(1.dp, Color(0xFF71313D), RoundedCornerShape(20.dp))
-                                    .clickable { showETag = true }
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Box(
-                                        Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
-                                            .background(labRed.copy(alpha = 0.10f))
-                                            .border(1.dp, labRed.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("e", color = labRed, fontSize = 25.sp, fontWeight = FontWeight.Black)
-                                    }
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("e-Tag", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                                        Text("Tag & identitas media", color = labMuted, fontSize = 9.sp, lineHeight = 13.sp)
-                                    }
-                                }
-                                Text(
-                                    "COMING SOON  ›",
-                                    color = labRed, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.55.sp
-                                )
-                            }
 
-                            Column(
-                                modifier = Modifier.weight(1f).heightIn(min = 176.dp)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(
-                                        Brush.verticalGradient(listOf(Color(0xFF182130), labCard))
-                                    )
-                                    .border(1.2.dp, labRed.copy(alpha = 0.9f), RoundedCornerShape(20.dp))
-                                    .clickable {
-                                        showExperimental = false
-                                        showLmcConfig = true
-                                    }
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Box(
-                                        Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
-                                            .background(labRed.copy(alpha = 0.15f))
-                                            .border(1.dp, labRed.copy(alpha = 0.75f), RoundedCornerShape(13.dp)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        EMarkVectorIcon("experimental", Color(0xFFFF7185), 25) { SettingsIcon(kind = "edit", size = 25) }
-                                    }
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("LMC", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                                        Text("LMC config & filter studio", color = labMuted, fontSize = 9.sp, lineHeight = 13.sp)
-                                    }
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("BUKA STUDIO", color = Color(0xFFFF7185), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.55.sp)
-                                    Spacer(Modifier.weight(1f))
-                                    Text("↗", color = labRed, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF0D121B))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(Modifier.size(6.dp).clip(CircleShape).background(labRed))
-                            Text(
-                                "Fitur eksperimental dapat berubah selama pengembangan.",
-                                color = labMuted, fontSize = 9.sp, lineHeight = 13.sp
-                            )
-                        }
-                    }
                 }
             }
         }
     }
 
-    if (showLmcConfig) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showLmcConfig = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF070B19))
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("LMC STUDIO", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
-                    TextButton(onClick = { showLmcConfig = false }) {
-                        Text("TUTUP", color = Color(0xFF42E8F5), fontWeight = FontWeight.Bold)
-                    }
-                }
-                LmcStudioDashboardScreen(
-                    modifier = Modifier.weight(1f),
-                    cameraFilter = cameraFilter,
-                    livePreview = studioLivePreview,
-                    presetPreviews = studioPresetPreviews,
-                    onCapture = onCapturePhoto,
-                    importMetrics = lmcImportMetrics,
-                    importStatus = lmcImportStatus,
-                    cameraDiagnostic = camera2DiagnosticState.value,
-                    zoom = zoomRatio,
-                    minZoom = minZoom,
-                    maxZoom = maxZoom,
-                    onZoomChange = onZoomChange,
-                    onCameraFilterChange = onCameraFilterChange,
-                    onImportXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) },
-                    savedPresets = savedStudioPresets,
-                onApplyPreset = onCameraFilterChange,
-                onExtractPreset = {
-                    val imported = lmcImportMetrics
-                    val emptySlot = LMC_STUDIO_PRESET_SLOTS.firstOrNull { it !in savedStudioPresets }
-                    if (imported != null && imported.recognized > 0 && emptySlot != null) {
-                        storeStudioPreset(emptySlot, imported.config)
-                        emptySlot
-                    } else null
-                },
-                onSavePreset = { slot -> storeStudioPreset(slot, cameraFilter) },
-                onDeletePreset = { slot -> removeStudioPreset(slot) },
-                    onDeleteImportedXml = {
-                        val directory = File(context.filesDir, "emark_lmc_imports")
-                        directory.listFiles()?.forEach { file ->
-                            if (file.isFile && Regex("lmc_[0-9]+_[a-fA-F0-9]+\\.(xml|json)(\\.tmp)?").matches(file.name)) file.delete()
-                        }
-                        lmcImportMetrics = null
-                        removeStudioPreset("XML IMPORT")
-                        lmcImportStatus = "Data import XML eMARK telah dihapus"
-                    },
-                    hasImportedXml = (lmcImportMetrics?.recognized ?: 0) > 0
-                )
-            }
-        }
-    }
+
 }
 
 @Composable
