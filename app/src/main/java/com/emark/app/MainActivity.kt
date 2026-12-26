@@ -4104,94 +4104,177 @@ private fun CameraQuickSettingsCard(
 
 
 @Composable
-private fun CustomTimeScreen(onDismiss: () -> Unit) {
+private fun CustomTimeDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val cameraPrefs = remember(context) { context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE) }
-    val ink = Color(0xFF182D4A)
-    val muted = Color(0xFF82796D)
-    val purple = Color(0xFF7651A1)
-    val border = Color(0xFFE9E0D4)
-    val card = Color(0xFFFFFCF6)
-    val timeFormats = listOf("HH:mm", "hh:mm a", "HH:mm:ss")
-    val dateFormats = listOf("dd MMMM yyyy", "dd/MM/yyyy", "EEEE, dd MMM yyyy")
-    var selectedTimeFormat by remember { mutableStateOf(cameraPrefs.getString("wm_time_format", "HH:mm") ?: "HH:mm") }
-    var selectedDateFormat by remember { mutableStateOf(cameraPrefs.getString("wm_date_format", "dd MMMM yyyy") ?: "dd MMMM yyyy") }
-    var timeMode by remember { mutableStateOf(cameraPrefs.getString("wm_time_mode", "AUTO") ?: "AUTO") }
-    var manualDate by remember { mutableStateOf(cameraPrefs.getString("wm_manual_date", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) ?: "") }
-    var manualTime by remember { mutableStateOf(cameraPrefs.getString("wm_manual_time", SimpleDateFormat("HH:mm", Locale.US).format(Date())) ?: "") }
-    var offsetMinutes by remember { mutableStateOf(cameraPrefs.getInt("wm_offset_minutes", 0).toString()) }
-    var timeZoneId by remember { mutableStateOf(cameraPrefs.getString("wm_time_zone", "DEVICE") ?: "DEVICE") }
-    fun saveManualTime() {
-        runCatching { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }.parse("$manualDate $manualTime") }
-            .getOrNull()?.let { cameraPrefs.edit().putLong("wm_manual_epoch", it.time).putString("wm_manual_date", manualDate).putString("wm_manual_time", manualTime).apply() }
-    }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(Color(0xFFFFF8EE)).statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White).border(1.dp, border, CircleShape).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
-                    EMarkVectorIcon("back", ink, 20) { SettingsIcon("back", 20) }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = {
+            onDismiss()
+    
+        },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        val labRed = Color(0xFF7651A1)
+        val labMuted = Color(0xFF82796D)
+        val labCard = Color(0xFFFFFCF6)
+        Column(
+            modifier = Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .background(Color(0xFFFFF8EE))
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("CUSTOM TIME", color = Color(0xFF182D4A), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                    Text("PENGATURAN WAKTU WATERMARK", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.35.sp)
                 }
-                Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("CUSTOM TIME", color = ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .5.sp)
-                    Text("Pengaturan waktu watermark", color = muted, fontSize = 11.sp)
-                }
-                TextButton(onClick = onDismiss) { Text("SELESAI", color = purple, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
-            }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(card).border(1.dp, border, RoundedCornerShape(19.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("SUMBER WAKTU", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    listOf("AUTO" to "Otomatis", "MANUAL" to "Manual", "OFFSET" to "Koreksi").forEach { (mode, label) ->
-                        val active = timeMode == mode
-                        Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (active) purple else Color(0xFFF2EEE8)).border(1.dp, if (active) purple else border, RoundedCornerShape(10.dp)).clickable { timeMode = mode; cameraPrefs.edit().putString("wm_time_mode", mode).apply() }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                            Text(label, color = if (active) Color.White else ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-                if (timeMode == "MANUAL") {
-                    OutlinedTextField(manualDate, { manualDate = it; saveManualTime() }, Modifier.fillMaxWidth(), label = { Text("Tanggal (YYYY-MM-DD)") }, singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = ink, unfocusedTextColor = ink, cursorColor = purple, focusedBorderColor = purple, unfocusedBorderColor = border, focusedLabelColor = purple, unfocusedLabelColor = muted))
-                    OutlinedTextField(manualTime, { manualTime = it; saveManualTime() }, Modifier.fillMaxWidth(), label = { Text("Jam (HH:mm)") }, singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = ink, unfocusedTextColor = ink, cursorColor = purple, focusedBorderColor = purple, unfocusedBorderColor = border, focusedLabelColor = purple, unfocusedLabelColor = muted))
-                } else if (timeMode == "OFFSET") {
-                    OutlinedTextField(offsetMinutes, { value -> offsetMinutes = value.filter { it.isDigit() || it == '-' }.take(5); offsetMinutes.toIntOrNull()?.let { cameraPrefs.edit().putInt("wm_offset_minutes", it.coerceIn(-10080, 10080)).apply() } }, Modifier.fillMaxWidth(), label = { Text("Koreksi menit (+/-), contoh 120 atau -30") }, singleLine = true, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = ink, unfocusedTextColor = ink, cursorColor = purple, focusedBorderColor = purple, unfocusedBorderColor = border, focusedLabelColor = purple, unfocusedLabelColor = muted))
+                TextButton(onClick = {
+                    onDismiss()
+    
+                }) {
+                    Text("TUTUP", color = labRed, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
             }
-            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).clip(RoundedCornerShape(19.dp)).background(card).border(1.dp, border, RoundedCornerShape(19.dp)).padding(15.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                Text("ZONA WAKTU", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("DEVICE" to "Perangkat", "Asia/Jakarta" to "WIB", "Asia/Makassar" to "WITA", "Asia/Jayapura" to "WIT").forEach { (zone, label) ->
-                        val active = timeZoneId == zone
-                        Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (active) Color(0xFFEDE3FA) else Color(0xFFF5F1EB)).border(1.dp, if (active) purple else border, RoundedCornerShape(9.dp)).clickable { timeZoneId = zone; cameraPrefs.edit().putString("wm_time_zone", zone).apply() }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                            Text(label, color = if (active) purple else ink, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
+    
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFFFFFCF6), Color(0xFFF7F1E8))
+                        )
+                    )
+                    .border(1.6.dp, labRed, RoundedCornerShape(26.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Box(
+                        Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
+                            .background(labRed.copy(alpha = 0.13f))
+                            .border(1.dp, labRed.copy(alpha = 0.75f), RoundedCornerShape(13.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        EMarkVectorIcon("time", labRed, 24) { SettingsIcon(kind = "edit", size = 24) }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("CUSTOM WAKTU WATERMARK", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.45.sp)
+                        Text("Atur format waktu watermark.", color = labMuted, fontSize = 10.sp)
                     }
                 }
-                HorizontalDivider(color = border)
-                Text("FORMAT JAM", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    timeFormats.forEach { format ->
-                        val active = selectedTimeFormat == format
-                        Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (active) purple else Color(0xFFF5F1EB)).clickable { selectedTimeFormat = format; cameraPrefs.edit().putString("wm_time_format", format).apply() }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                            Text(format, color = if (active) Color.White else ink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        }
+                HorizontalDivider(color = Color(0xFFE9E0D4), thickness = 1.dp)
+    
+    
+                    val cameraPrefs = remember(context) {
+                        context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
                     }
-                }
-                HorizontalDivider(color = border)
-                Text("FORMAT TANGGAL", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp)
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    dateFormats.forEach { format ->
-                        val active = selectedDateFormat == format
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (active) Color(0xFFEDE3FA) else Color(0xFFF5F1EB)).border(1.dp, if (active) purple else border, RoundedCornerShape(10.dp)).clickable { selectedDateFormat = format; cameraPrefs.edit().putString("wm_date_format", format).apply() }.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(format, Modifier.weight(1f), color = if (active) purple else ink, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
-                            if (active) EMarkVectorIcon("check", purple, 16) { SettingsIcon("check", 16) }
+                    val timeFormats = listOf("HH:mm", "hh:mm a", "HH:mm:ss")
+                    val dateFormats = listOf("dd MMMM yyyy", "dd/MM/yyyy", "EEEE, dd MMM yyyy")
+                    var selectedTimeFormat by remember { mutableStateOf(cameraPrefs.getString("wm_time_format", "HH:mm") ?: "HH:mm") }
+                    var selectedDateFormat by remember { mutableStateOf(cameraPrefs.getString("wm_date_format", "dd MMMM yyyy") ?: "dd MMMM yyyy") }
+                    var timeMode by remember { mutableStateOf(cameraPrefs.getString("wm_time_mode", "AUTO") ?: "AUTO") }
+                    var manualDate by remember { mutableStateOf(cameraPrefs.getString("wm_manual_date", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) ?: "") }
+                    var manualTime by remember { mutableStateOf(cameraPrefs.getString("wm_manual_time", SimpleDateFormat("HH:mm", Locale.US).format(Date())) ?: "") }
+                    var offsetMinutes by remember { mutableStateOf(cameraPrefs.getInt("wm_offset_minutes", 0).toString()) }
+                    var timeZoneId by remember { mutableStateOf(cameraPrefs.getString("wm_time_zone", "DEVICE") ?: "DEVICE") }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                            .background(labCard).border(1.dp, labRed.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("CUSTOM WAKTU WATERMARK", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Atur format jam dan tanggal yang tercetak pada foto maupun video.", color = labMuted, fontSize = 10.sp)
+                        Text("SUMBER WAKTU", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("AUTO" to "Otomatis", "MANUAL" to "Manual", "OFFSET" to "Koreksi").forEach { (mode, label) ->
+                                val active = timeMode == mode
+                                Text(label, Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                                    .background(if (active) labRed else Color(0xFFF2EEE8))
+                                    .clickable { timeMode = mode; cameraPrefs.edit().putString("wm_time_mode", mode).apply() }
+                                    .padding(vertical = 9.dp), color = if (active) Color.White else labMuted,
+                                    fontSize = 10.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                            }
                         }
+                        if (timeMode == "MANUAL") {
+                            OutlinedTextField(value = manualDate, onValueChange = { value ->
+                                manualDate = value
+                                runCatching { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }.parse("$manualDate $manualTime") }
+                                    .getOrNull()?.let { cameraPrefs.edit().putLong("wm_manual_epoch", it.time).putString("wm_manual_date", manualDate).putString("wm_manual_time", manualTime).apply() }
+                            }, label = { Text("Tanggal (YYYY-MM-DD)") }, singleLine = true)
+                            OutlinedTextField(value = manualTime, onValueChange = { value ->
+                                manualTime = value
+                                runCatching { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }.parse("$manualDate $manualTime") }
+                                    .getOrNull()?.let { cameraPrefs.edit().putLong("wm_manual_epoch", it.time).putString("wm_manual_date", manualDate).putString("wm_manual_time", manualTime).apply() }
+                            }, label = { Text("Jam (HH:mm)") }, singleLine = true)
+                        } else if (timeMode == "OFFSET") {
+                            OutlinedTextField(value = offsetMinutes, onValueChange = { value ->
+                                offsetMinutes = value.filter { it.isDigit() || it == '-' }.take(5)
+                                offsetMinutes.toIntOrNull()?.let { cameraPrefs.edit().putInt("wm_offset_minutes", it.coerceIn(-10080, 10080)).apply() }
+                            }, label = { Text("Koreksi menit (+/-), contoh 120 atau -30") }, singleLine = true)
+                        }
+                        Text("ZONA WAKTU", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("DEVICE" to "Perangkat", "Asia/Jakarta" to "WIB", "Asia/Makassar" to "WITA", "Asia/Jayapura" to "WIT").forEach { (zone, label) ->
+                                val active = timeZoneId == zone
+                                Text(label, Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) labRed else Color(0xFF202938))
+                                    .clickable { timeZoneId = zone; cameraPrefs.edit().putString("wm_time_zone", zone).apply() }
+                                    .padding(vertical = 8.dp), color = if (active) Color.White else labMuted,
+                                    fontSize = 9.sp, textAlign = TextAlign.Center)
+                            }
+                        }
+                        Text("FORMAT JAM", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            timeFormats.forEach { format ->
+                                val active = selectedTimeFormat == format
+                                Text(
+                                    format,
+                                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                        .background(if (active) labRed else Color(0xFF202938))
+                                        .clickable {
+                                            selectedTimeFormat = format
+                                            cameraPrefs.edit().putString("wm_time_format", format).apply()
+                                        }.padding(vertical = 10.dp),
+                                    color = if (active) Color.White else labMuted,
+                                    fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        Text("FORMAT TANGGAL", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            dateFormats.forEach { format ->
+                                val active = selectedDateFormat == format
+                                Text(
+                                    format,
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                        .background(if (active) labRed.copy(alpha = 0.22f) else Color(0xFF202938))
+                                        .border(if (active) 1.dp else 0.dp, if (active) labRed else Color.Transparent, RoundedCornerShape(9.dp))
+                                        .clickable {
+                                            selectedDateFormat = format
+                                            cameraPrefs.edit().putString("wm_date_format", format).apply()
+                                        }.padding(horizontal = 11.dp, vertical = 9.dp),
+                                    color = if (active) Color.White else labMuted,
+                                    fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        }
+                        Text("Contoh: ${SimpleDateFormat(selectedTimeFormat, Locale("id", "ID")).format(Date())}  •  ${SimpleDateFormat(selectedDateFormat, Locale("id", "ID")).format(Date())}",
+                            color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp)
                     }
-                }
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).background(Color(0xFFF3F0EA)).padding(12.dp)) {
-                    val previewDate = watermarkDisplayDate(context, Date())
-                    val zone = if (timeZoneId == "DEVICE") java.util.TimeZone.getDefault() else java.util.TimeZone.getTimeZone(timeZoneId)
-                    val previewTime = SimpleDateFormat(selectedTimeFormat, Locale("id", "ID")).apply { timeZone = zone }.format(previewDate)
-                    val previewDay = SimpleDateFormat(selectedDateFormat, Locale("id", "ID")).apply { timeZone = zone }.format(previewDate)
-                    Text("Contoh: $previewTime  •  $previewDay", color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                }
+                
+    
+    
             }
         }
     }
@@ -4779,8 +4862,7 @@ private fun WatermarkTemplateEditorOverlay(
                 .padding(horizontal = 12.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                TemplateReferenceCard("IDENTITAS", "name", Color(0xFF263B5B), Color(0xFFFFE8D2), Modifier.weight(1f)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAli                TemplateReferenceCard("IDENTITAS", "name", Color(0xFF263B5B), Color(0xFFFFE8D2), Modifier.weight(1f)) {
                     TemplateReferenceValue("Nama", config.nameText.ifBlank { "Belum diatur" }, onClick = { editingFieldKey = "name"; editingFieldLabel = "Nama"; editingFieldValue = config.nameText })
                     TemplateReferenceValue("Perusahaan", config.companyText.ifBlank { "Belum diatur" }, onClick = { editingFieldKey = "company"; editingFieldLabel = "Perusahaan"; editingFieldValue = config.companyText })
                     TemplateReferenceValue("Waktu", dateLabel, enabled = config.timeEnabled, onEnabledChange = { v -> onUpdateConfig { it.copy(timeEnabled = v, enabled = true) } })
@@ -4803,7 +4885,7 @@ private fun WatermarkTemplateEditorOverlay(
                 }
             }
 
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                 TemplateReferenceCard("LOKASI & GPS", "address", Color(0xFF39835A), Color(0xFFE1F1E2), Modifier.weight(1f)) {
                     TemplateReferenceValue("Alamat", config.addressText.ifBlank { "Alamat belum tersedia" }, onClick = { editingFieldKey = "address"; editingFieldLabel = "Alamat"; editingFieldValue = config.addressText }, enabled = config.addressEnabled, onEnabledChange = { v -> onUpdateConfig { it.copy(addressEnabled = v, enabled = true) } })
                     TemplateReferenceValue("Koordinat", config.coordText.ifBlank { "Belum tersedia" }, onClick = { editingFieldKey = "coord"; editingFieldLabel = "Koordinat"; editingFieldValue = config.coordText }, enabled = config.coordEnabled, onEnabledChange = { v -> onUpdateConfig { it.copy(coordEnabled = v, enabled = true) } }, onCopy = { if (config.coordText.isNotBlank()) copyText(config.coordText) })
@@ -4814,43 +4896,61 @@ private fun WatermarkTemplateEditorOverlay(
                         Text(if (isFetchingLocation) "Memperbarui GPS…" else "Buka / Perbarui Lokasi", color = Color(0xFFB83D35), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TemplateReferenceCard("KODE & WARNA", "code", Color(0xFF7651A1), Color(0xFFEDE3FA), Modifier.fillMaxWidth()) {
-                        TemplateReferenceValue("Kode Foto", photoCode, onClick = { copyText(photoCode) }, enabled = config.photoCodeEnabled, onEnabledChange = { v ->
-                            if (v) onUpdateConfig { it.copy(photoCodeEnabled = true, enabled = true) }
-                            else { photoCodeTokenInput = ""; photoCodeTokenError = ""; showPhotoCodeTokenDialog = true }
-                        }, onCopy = { copyText(photoCode) })
-                        Text("Warna Tema", color = Color(0xFF77716A), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                        val brandChoices = listOf(0xFFD7263DL to "Red", 0xFFFF6A00L to "Orange", 0xFF183153L to "Navy", 0xFF7CA17CL to "Green", 0xFFE8D9BFL to "Cream")
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            brandChoices.forEach { (hex, label) ->
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Box(Modifier.size(27.dp).clip(CircleShape).background(Color(hex))
+                TemplateReferenceCard("KODE & WARNA", "code", Color(0xFF7651A1), Color(0xFFEDE3FA), Modifier.fillMaxWidth()) {
+                    TemplateReferenceValue("Kode Foto", photoCode, onClick = { copyText(photoCode) }, enabled = config.photoCodeEnabled, onEnabledChange = { v ->
+                        if (v) onUpdateConfig { it.copy(photoCodeEnabled = true, enabled = true) }
+                        else { photoCodeTokenInput = ""; photoCodeTokenError = ""; showPhotoCodeTokenDialog = true }
+                    }, onCopy = { copyText(photoCode) })
+                    Text("Warna Tema", color = Color(0xFF77716A), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    val brandChoices = listOf(
+                        0xFFD7263DL to "Red",
+                        0xFFFF6A00L to "Orange",
+                        0xFF183153L to "Navy",
+                        0xFF7CA17CL to "Green",
+                        0xFFE8D9BFL to "Cream"
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        brandChoices.forEach { (hex, label) ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Box(
+                                    Modifier.size(27.dp).clip(CircleShape).background(Color(hex))
                                         .border(if (config.brandColorHex == hex) 2.dp else 1.dp, if (config.brandColorHex == hex) Color(0xFF263B5B) else Color(0xFFD9D0C4), CircleShape)
-                                        .clickable { onUpdateConfig { it.copy(brandColorHex = hex, enabled = true) } })
-                                    Text(label, color = Color(0xFF5D5960), fontSize = 8.sp, maxLines = 1)
-                                }
+                                        .clickable { onUpdateConfig { it.copy(brandColorHex = hex, enabled = true) } }
+                                )
+                                Text(label, color = Color(0xFF5D5960), fontSize = 8.sp, maxLines = 1)
                             }
                         }
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xFFF3F0EA)).padding(horizontal = 9.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("#", color = Color(0xFF55515A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text(String.format(Locale.US, "%06X", 0xFFFFFF and config.brandColorHex.toInt()), Modifier.weight(1f).padding(start = 5.dp), color = Color(0xFF55515A), fontSize = 11.sp)
-                            Text("✓ Tersimpan", color = Color(0xFF4C8C68), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        }
                     }
-                    Spacer(Modifier.weight(1f))
-                    Row(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEDE3FA)).border(1.dp, Color(0xFFDCCCED), RoundedCornerShape(14.dp)).clickable { showCustomTime = true }.padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
-                            EMarkVectorIcon("time", Color(0xFF7651A1), 17) {}
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text("CUSTOM TIME", color = Color(0xFF49365F), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .25.sp)
-                            Text("Format tanggal & jam", color = Color(0xFF79678D), fontSize = 9.sp)
-                        }
-                        EMarkVectorIcon("chevron-right", Color(0xFF7651A1), 17) {}
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0xFFF3F0EA)).padding(horizontal = 9.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("#", color = Color(0xFF55515A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(String.format(Locale.US, "%06X", 0xFFFFFF and config.brandColorHex.toInt()), Modifier.weight(1f).padding(start = 5.dp), color = Color(0xFF55515A), fontSize = 11.sp)
+                        Text("✓ Tersimpan", color = Color(0xFF4C8C68), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+                    Spacer(Modifier.weight(1f))
+                    Row(
+                        Modifier.fillMaxWidth().height(44.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(Color(0xFFEDE3FA))
+                            .border(1.dp, Color(0xFFDCCCED), RoundedCornerShape(13.dp))
+                            .clickable { showCustomTime = true }
+                            .padding(horizontal = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        EMarkVectorIcon("time", Color(0xFF7651A1), 17) {}
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("CUSTOM TIME", color = Color(0xFF49365F), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Format tanggal & jam", color = Color(0xFF79678D), fontSize = 9.sp)
+                        }
+                        EMarkVectorIcon("chevron-right", Color(0xFF7651A1), 15) {}
+                    }
+                }
+
             }
+        }
 
         Box(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)
@@ -4866,7 +4966,7 @@ private fun WatermarkTemplateEditorOverlay(
         }
     }
 
-    if (showCustomTime) CustomTimeScreen(onDismiss = { showCustomTime = false })
+    if (showCustomTime) CustomTimeDialog(onDismiss = { showCustomTime = false })
 
     if(showMiniMapSettings) androidx.compose.ui.window.Dialog(onDismissRequest={showMiniMapSettings=false}) {
         Column(Modifier.fillMaxWidth().widthIn(max=380.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFFFFFEFB)).border(1.dp,Color(0xFFEADFCB),RoundedCornerShape(22.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
