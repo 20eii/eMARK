@@ -1,6 +1,12 @@
 package com.emark.app.ui.dashboard
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,7 +90,7 @@ internal fun SectionImportXmlCard(metrics: LmcImportResult?, status: String, onI
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 XmlSummaryPanel(metrics, Modifier.weight(1f))
-                XmlCategoryPanel(categories, Modifier.weight(1f))
+                XmlCategoryPanel(categories, metrics != null && categories.any { it.count > 0 }, Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 XmlSaturationPanel(Modifier.weight(1f))
@@ -138,10 +145,10 @@ private fun XmlSummaryPanel(metrics: LmcImportResult?, modifier: Modifier = Modi
 }
 
 @Composable
-private fun XmlCategoryPanel(categories: List<XmlCategory>, modifier: Modifier = Modifier) {
+private fun XmlCategoryPanel(categories: List<XmlCategory>, hasData: Boolean, modifier: Modifier = Modifier) {
     val maxCount = categories.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
-    // The reference axis is displayed in tens: 898 is plotted against a 90 tick ceiling.
-    val axisMax = (((maxCount + 299) / 300) * 30).coerceAtLeast(30)
+    // Scale the chart to the largest imported category; empty state keeps a 0–30 axis.
+    val axisMax = if (hasData) (((maxCount + 9) / 10) * 10).coerceAtLeast(10) else 10
     XmlPanelSurface(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(
@@ -160,12 +167,14 @@ private fun XmlCategoryPanel(categories: List<XmlCategory>, modifier: Modifier =
             verticalAlignment = Alignment.Bottom
         ) {
             Column(
-                Modifier.width(13.dp).height(83.dp),
+                Modifier.width(13.dp).height(72.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.End
             ) {
-                listOf(axisMax, axisMax * 2 / 3, axisMax / 3, 0).forEach { tick ->
-                    Text(tick.toString(), color = Color(0xFF66748C), fontSize = 6.sp, maxLines = 1)
+                val ticks = if (hasData) listOf(axisMax, axisMax * 2 / 3, axisMax / 3, 0) else listOf(30, 20, 10, 0)
+                ticks.forEach { tick ->
+                    Text(if (!hasData && tick == 0) "—" else tick.toString(),
+                        color = Color(0xFF66748C), fontSize = 6.sp, maxLines = 1)
                 }
             }
             categories.forEach { category ->
@@ -174,17 +183,25 @@ private fun XmlCategoryPanel(categories: List<XmlCategory>, modifier: Modifier =
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom
                 ) {
-                    Text(
-                        if (categories.any { it.count > 0 }) category.count.toString() else "—",
-                        color = category.color,
-                        fontSize = 7.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
+                    if (hasData) {
+                        Text(
+                            category.count.toString(),
+                            color = category.color,
+                            fontSize = 7.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    } else {
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    val barHeight = if (hasData) {
+                        (46f * category.count.coerceAtLeast(0) / axisMax.coerceAtLeast(1)).coerceAtLeast(0f)
+                    } else 5f
                     Box(
                         Modifier.fillMaxWidth()
-                            .height((5f + 55f * category.count.coerceAtLeast(0) / (axisMax * 10f)).dp)
-                            .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                            .height(barHeight.dp)
+                            .clip(if (hasData) RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)
+                                else RoundedCornerShape(5.dp))
                             .background(Brush.verticalGradient(listOf(category.color, category.color.copy(alpha = .5f))))
                     )
                     Text(
@@ -194,7 +211,7 @@ private fun XmlCategoryPanel(categories: List<XmlCategory>, modifier: Modifier =
                         maxLines = 1,
                         softWrap = false,
                         textAlign = TextAlign.Center,
-                        overflow = TextOverflow.Visible
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -219,6 +236,16 @@ private fun XmlSaturationPanel(modifier: Modifier = Modifier) {
 
 @Composable
 private fun XmlToneCurvePanel(modifier: Modifier = Modifier) {
+    val curveMotion = rememberInfiniteTransition(label = "xml-tone-curve")
+    val curvePhase by curveMotion.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "tone-curve-phase"
+    )
     XmlPanelSurface(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("∿", color = cyan, fontSize = 17.sp, fontWeight = FontWeight.Black)
@@ -235,7 +262,12 @@ private fun XmlToneCurvePanel(modifier: Modifier = Modifier) {
                 val x = l + (r - l) * i / 4f
                 drawLine(Color(0xFF1B263A), Offset(x, t), Offset(x, b), 1.dp.toPx())
             }
-            val p1 = Path().apply { moveTo(l, b); cubicTo(size.width * .20f, size.height * .72f, size.width * .45f, size.height * .22f, r, t) }
+            val p1 = Path().apply {
+                moveTo(l, b)
+                val control1Y = size.height * (.72f - .12f * curvePhase)
+                val control2Y = size.height * (.22f + .10f * curvePhase)
+                cubicTo(size.width * .20f, control1Y, size.width * .45f, control2Y, r, t)
+            }
             val p2 = Path().apply { moveTo(l, b); cubicTo(size.width * .25f, size.height * .84f, size.width * .62f, size.height * .10f, r, t) }
             drawPath(p1, cyan, style = Stroke(2.1.dp.toPx(), cap = StrokeCap.Round))
             drawPath(p2, Color(0xFFB6A5E8), style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round))
@@ -266,11 +298,16 @@ private fun parseXmlCategories(summary: String): List<XmlCategory> {
         it.groupValues[1].trim() to (it.groupValues[2].toIntOrNull() ?: 0)
     }
     fun count(label: String) = counts.entries.firstOrNull { it.key.equals(label, true) }?.value ?: 0
+    // Keep the chart aligned one-to-one with the nine groups produced by LmcParameterMapper.
     return listOf(
         XmlCategory("Warna", count("Warna & tonal"), pink),
         XmlCategory("Detail", count("Detail & noise"), cyan),
-        XmlCategory("LMC", count("Pemrosesan LMC"), purple),
-        XmlCategory("Efek", count("HDR & multi-frame") + count("RAW & format") + count("Video & stabilisasi") + count("Kontrol kamera"), yellow),
-        XmlCategory("Teks", count("Setelan aplikasi") + count("Lainnya"), orange)
+        XmlCategory("HDR", count("HDR & multi-frame"), purple),
+        XmlCategory("RAW", count("RAW & format"), blue),
+        XmlCategory("Video", count("Video & stabilisasi"), green),
+        XmlCategory("Kamera", count("Kontrol kamera"), yellow),
+        XmlCategory("LMC", count("Pemrosesan LMC"), orange),
+        XmlCategory("App", count("Setelan aplikasi"), cyan),
+        XmlCategory("Lain", count("Lainnya"), pink)
     )
 }
