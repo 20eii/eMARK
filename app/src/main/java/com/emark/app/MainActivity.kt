@@ -1996,12 +1996,16 @@ private fun CameraFoundationScreen() {
         granted -> {
             var headerBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             var cameraRootPosition by remember { mutableStateOf(Offset.Zero) }
+            var cameraRootIsLandscape by remember { mutableStateOf(false) }
             var zoomPresetBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             var filterPanelBoundsInRoot by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.80f))
+                    // Gunakan ukuran window aktual; LocalConfiguration dapat tertinggal sesaat
+                    // saat perangkat berputar dan membuat frame landscape mengecil di area portrait.
+                    .onSizeChanged { size -> cameraRootIsLandscape = size.width > size.height }
                     .onGloballyPositioned { cameraRootPosition = it.positionInRoot() }
                     .pointerInput(cameraControlsExpanded, selectedMode, cameraFilter.preset, showRatioPopup, showFlashPopup, showTimerPopup, showFilterPanel, filterAdjustmentExpanded, headerBoundsInRoot, filterPanelBoundsInRoot, cameraRootPosition) {
                         if (cameraControlsExpanded || showFilterPanel) {
@@ -2070,7 +2074,7 @@ private fun CameraFoundationScreen() {
                 // Layout kamera mengikuti orientasi layar, bukan mempertahankan frame portrait
                 // ketika perangkat diputar landscape. Rasio pilihan tetap sama secara semantik:
                 // 9:16 menjadi 16:9 di landscape, 3:4 menjadi 4:3, sedangkan 1:1 tetap.
-                val isLandscapeLayout = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                val isLandscapeLayout = cameraRootIsLandscape
                 val portraitPreviewAspectRatio = if (showTemplateEditor) {
                     1.58f
                 } else if (selectedMode == "VIDEO") {
