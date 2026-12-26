@@ -375,6 +375,130 @@ private fun applyCameraFilterBitmap(src:Bitmap,c:CameraFilterConfig):Bitmap {
     return out
 }
 
+
+
+private fun savePhotoWithFilter(
+    context: Context,
+    file: File,
+    name: String,
+    filter: CameraFilterConfig
+): Uri? {
+    val decoded = decodeRotatedBitmap(file) ?: return null
+    var filtered: Bitmap? = null
+    var uri: Uri? = null
+    try {
+        filtered = applyCameraFilterBitmap(decoded, filter)
+        if (filtered !== decoded) decoded.recycle()
+
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/eMARK")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+        }
+        val outputBitmap = filtered ?: return null
+        val resolver = context.contentResolver
+        val destinationUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: return null
+        uri = destinationUri
+
+        val compressed = resolver.openOutputStream(destinationUri, "w")?.use { output ->
+            outputBitmap.compress(Bitmap.CompressFormat.JPEG, 95, output)
+        } ?: throw java.io.IOException("Tidak dapat membuka lokasi penyimpanan foto")
+        if (!compressed) throw java.io.IOException("Gagal mengompres foto")
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val ready = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            if (resolver.update(destinationUri, ready, null, null) <= 0) {
+                throw java.io.IOException("Foto tersimpan sementara tetapi gagal difinalisasi")
+            }
+        }
+        return destinationUri
+    } catch (_: Exception) {
+        uri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+        return null
+    } finally {
+        if (filtered !== decoded && !decoded.isRecycled) decoded.recycle()
+        filtered?.let { if (!it.isRecycled) it.recycle() }
+        if (filtered == null && !decoded.isRecycled) decoded.recycle()
+    }
+}
+private data class TextTickerConfig(
+    val enabled: Boolean = false,
+    val text: String = "eMARK • Capture every moment • Your identity, your watermark",
+    val colorHex: Long = 0xFFFFFFFFL,
+    val bold: Boolean = true,
+    val speed: Int = 5,
+    val size: Int = 13
+)
+
+private data class WatermarkConfig(
+    val enabled: Boolean = true,
+    val logoEnabled: Boolean = true,
+    val logoPosition: String = "FOLLOW", // FOLLOW, TOP_LEFT, TOP_RIGHT, CENTER
+    val logoScale: Float = 1.0f,
+    val logoAlpha: Float = 1.0f,
+    val logoOutline: Boolean = true,
+    val logoRounded: Boolean = false,
+    val logoRemoveBg: Boolean = false,
+    val brandColorHex: Long = 0xFFF42A41L,
+    val companyEnabled: Boolean = false,
+    val companyText: String = "",
+    val nameEnabled: Boolean = false,
+    val nameText: String = "",
+    val timeEnabled: Boolean = true,
+    val addressEnabled: Boolean = false,
+    val addressText: String = "",
+    val coordEnabled: Boolean = false,
+    val coordText: String = "",
+    val weatherEnabled: Boolean = false,
+    val weatherText: String = "",
+    val altitudeEnabled: Boolean = false,
+    val altitudeText: String = "",
+    val photoCodeEnabled: Boolean = true,
+    val textSizeScale: Float = 1.0f,
+    val textFont: String = "SANS",
+    val textCase: String = "NORMAL",
+    val textWeight: String = "BOLD",
+    val textColorHex: Long = 0xFFFFFFFFL,
+    val miniMapEnabled: Boolean = false,
+    val miniMapStyle: String = "STANDARD",
+    val miniMapShowDirection: Boolean = false,
+    val miniMapSize: Float = 0.22f,
+    val miniMapOffsetX: Float = 0f,
+    val miniMapOffsetY: Float = 0f,
+    val globalOffsetX: Float = 0f,
+    val globalOffsetY: Float = 0f,
+)
+
+@ExperimentalCamera2Interop
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        setContent {
+            MaterialTheme {
+                Surface(modifier = Modifier.fillMaxSize(), color = Color.Transparent) {
+                    CameraFoundationScreen()
+                }
+            }
+        }
+    }
+}
+
+@ExperimentalCamera2Interop
+@OptIn(markerClass = [UnstableApi::class])
+@UnstableApi
 @Composable
 private fun CameraFoundationScreen() {
     val context = LocalContext.current
