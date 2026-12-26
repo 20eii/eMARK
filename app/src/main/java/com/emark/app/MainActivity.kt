@@ -4073,7 +4073,7 @@ private fun CameraQuickSettingsCard(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Eksperimental", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Uji filter live, import XML, dan diagnostik kamera", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
+                Text("Pengaturan format waktu watermark", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
             }
             SettingsIcon(kind = "chevron-right", size = 20)
         }
@@ -4168,13 +4168,6 @@ private fun CameraQuickSettingsCard(
                             Text("CUSTOM WAKTU WATERMARK", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.45.sp)
                             Text("Atur format waktu watermark.", color = labMuted, fontSize = 10.sp)
                         }
-                        Text(
-                            "BETA",
-                            Modifier.clip(RoundedCornerShape(50)).background(labRed.copy(alpha = 0.13f))
-                                .border(1.dp, labRed.copy(alpha = 0.55f), RoundedCornerShape(50))
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                            color = labRed, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp
-                        )
                     }
                     HorizontalDivider(color = Color(0xFF34303A), thickness = 1.dp)
 
