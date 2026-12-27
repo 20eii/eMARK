@@ -23,6 +23,22 @@ class CameraTouchArbitratorTest {
         assertEquals(CameraTouchArbitrator.Action.FINISHED, arena.up(700L).action)
     }
 
+    @Test fun delayedPointerUpAtLongPressDeadlineBecomesFocusLock() {
+        val arena = arbiter()
+        arena.down(10f, 10f, 100L)
+
+        // The event loop may receive UP after the 500 ms deadline before its timeout resumes.
+        assertEquals(CameraTouchArbitrator.Action.FOCUS_LOCK, arena.up(600L).action)
+        assertEquals(CameraTouchArbitrator.Owner.IDLE, arena.owner)
+    }
+
+    @Test fun pointerUpBeforeLongPressDeadlineRemainsFocusTap() {
+        val arena = arbiter()
+        arena.down(10f, 10f, 100L)
+
+        assertEquals(CameraTouchArbitrator.Action.FOCUS_TAP, arena.up(599L).action)
+    }
+
     @Test fun secondPointerCanClaimPinchEvenAfterLongDelay() {
         val arena = arbiter()
         arena.down(10f, 10f, 100L)
