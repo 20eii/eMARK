@@ -47,4 +47,14 @@ class AeAfPointStateTest {
         assertNull(state.snapshot().focusPoint)
         assertNull(state.snapshot().exposurePoint)
     }
+
+    @Test fun freshFocusTapRejoinsTheAfAndAePoints() {
+        val state = AeAfPointState()
+        val firstFocus = Offset(40f, 60f)
+        state.setFocusPoint(firstFocus)
+        state.moveExposurePoint(Offset(120f, 180f))
+        val nextFocus = Offset(90f, 110f)
+        state.setFocusPoint(nextFocus)
+        assertEquals(AeAfPointState.Snapshot(nextFocus, nextFocus), state.snapshot())
+    }
 }
