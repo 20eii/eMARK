@@ -965,6 +965,7 @@ private fun CameraFoundationScreen() {
     val previewDiagnosticsEnabled = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
     var showPreviewDiagnostics by remember { mutableStateOf(false) }
     var previewDiagnosticPosition by remember { mutableStateOf("0° • Tegak") }
+    @OptIn(androidx.camera.view.TransformExperimental::class)
     fun buildPreviewDiagnosticReport(): String {
         val activePreview = boundPreviewUseCase
         val resolutionInfo = runCatching { activePreview?.resolutionInfo }.getOrNull()
