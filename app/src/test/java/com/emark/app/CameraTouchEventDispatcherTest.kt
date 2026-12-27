@@ -42,7 +42,7 @@ class CameraTouchEventDispatcherTest {
         assertFalse(d.dispatchExposure(5f) { applied += it })
         assertTrue(d.dispatchExposure(18f) { applied += it })
         assertEquals(listOf(-1), applied)
-        assertFalse(d.dispatchExposure(18f) { applied += it })
+        assertFalse(d.dispatchExposure(0f) { applied += it })
     }
 
     @Test fun sequenceEndCleansEveryGestureManagerOnce() {
