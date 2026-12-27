@@ -38,6 +38,8 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Rational
 import android.view.Surface
+import android.view.OrientationEventListener
+import androidx.annotation.IntDef
 import android.widget.Toast
 import android.util.Size
 import androidx.activity.ComponentActivity
@@ -176,7 +178,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -476,6 +477,10 @@ private data class WatermarkConfig(
 )
 
 @ExperimentalCamera2Interop
+@IntDef(Surface.ROTATION_0, Surface.ROTATION_90, Surface.ROTATION_180, Surface.ROTATION_270)
+@Retention(AnnotationRetention.SOURCE)
+private annotation class CameraSurfaceRotation
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -504,6 +509,32 @@ private fun CameraFoundationScreen() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
+
+    // Activity tetap portrait; sensor hanya mengatur orientasi konten kamera dan kontrol.
+    var deviceOrientationDegrees by remember { mutableIntStateOf(0) }
+    DisposableEffect(context) {
+        val orientationListener = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(orientation: Int) {
+                if (orientation == ORIENTATION_UNKNOWN) return
+                val next = when (orientation) {
+                    in 315..359, in 0..44 -> 0
+                    in 45..134 -> 90
+                    in 135..224 -> 180
+                    else -> 270
+                }
+                if (deviceOrientationDegrees != next) deviceOrientationDegrees = next
+            }
+        }
+        if (orientationListener.canDetectOrientation()) orientationListener.enable()
+        onDispose { orientationListener.disable() }
+    }
+    @CameraSurfaceRotation
+    fun targetRotationForDevice(): Int = when (deviceOrientationDegrees) {
+        90 -> Surface.ROTATION_90
+        180 -> Surface.ROTATION_180
+        270 -> Surface.ROTATION_270
+        else -> Surface.ROTATION_0
+    }
     var islandNotice by remember { mutableStateOf<String?>(null) }
     var islandNoticeKind by remember { mutableStateOf("INFO") }
     fun showIslandNotice(message: String) {
@@ -778,6 +809,7 @@ private fun CameraFoundationScreen() {
     }
 
     var cameraInstance by remember { mutableStateOf<Camera?>(null) }
+    var boundPreviewUseCase by remember { mutableStateOf<Preview?>(null) }
     var cameraBindVersion by remember { mutableIntStateOf(0) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
@@ -790,6 +822,13 @@ private fun CameraFoundationScreen() {
     var shutterFlashAlpha by remember { mutableFloatStateOf(0f) }
     var countdownRemaining by remember { mutableIntStateOf(0) }
     var countdownIsActive by remember { mutableStateOf(false) }
+
+    LaunchedEffect(deviceOrientationDegrees) {
+        val targetRotation = targetRotationForDevice()
+        boundPreviewUseCase?.targetRotation = targetRotation
+        imageCapture?.targetRotation = targetRotation
+        videoCapture?.targetRotation = targetRotation
+    }
 
     var latestMediaUri by remember { mutableStateOf<Uri?>(null) }
     var latestThumbBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -1108,7 +1147,7 @@ private fun CameraFoundationScreen() {
                             "FULL" -> AspectRatio.RATIO_4_3 // FULL = sensor native, jangan paksa 16:9
                             else -> AspectRatio.RATIO_4_3 // 3:4
                         }
-                        val targetRotation = previewView.display?.rotation ?: Surface.ROTATION_0
+                        val targetRotation = targetRotationForDevice()
                         // ViewPort memakai rasio sesuai orientasi tampilan. Pada portrait,
                         // 16:9 menjadi 9:16 agar crop tidak memaksa preview terlihat zoom.
                         // FIX P0: 4:3 was always landscape Rational(4,3) even in portrait, so
@@ -1120,7 +1159,8 @@ private fun CameraFoundationScreen() {
                             "9:16" -> if (isPortrait) Rational(9, 16) else Rational(16, 9)
                             "1:1" -> Rational(1, 1)
                             "FULL" -> if (fullPreviewSize.width > 0 && fullPreviewSize.height > 0) {
-                                Rational(fullPreviewSize.width, fullPreviewSize.height)
+                                if (isPortrait) Rational(fullPreviewSize.width, fullPreviewSize.height)
+                                else Rational(fullPreviewSize.height, fullPreviewSize.width)
                             } else null
                             else -> if (isPortrait) Rational(3, 4) else Rational(4, 3) // 3:4
                         }
@@ -1143,7 +1183,10 @@ private fun CameraFoundationScreen() {
                                 Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
                                     if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
                             }
-                            return builder.build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                            return builder.build().also {
+                                it.setSurfaceProvider(previewView.surfaceProvider)
+                                boundPreviewUseCase = it
+                            }
                         }
 
                         fun createUseCaseGroup(previewUseCase: Preview, captureUseCase: UseCase): UseCaseGroup {
@@ -1203,6 +1246,7 @@ private fun CameraFoundationScreen() {
                         }
                         val preferredImageCapture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                            .setTargetRotation(targetRotation)
                             .apply {
                                 // Jangan memaksa ukuran statis jika HAL tidak melaporkan daftar JPEG.
                                 if (selectedJpegSize != null || (photoResolution.startsWith("48") && native48MpSize != null)) {
@@ -1238,9 +1282,12 @@ private fun CameraFoundationScreen() {
                             Camera2Interop.Extender(videoBuilder).setCaptureRequestOption(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
                                 if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
                         }
-                        val builtVideoCapture = videoBuilder.build()
+                        val builtVideoCapture = videoBuilder.build().also {
+                            it.targetRotation = targetRotation
+                        }
 
                         cameraProvider.unbindAll()
+                        boundPreviewUseCase = null
                         val binding = if (selectedMode == "VIDEO") {
                             val videoGroup = createUseCaseGroup(createPreviewUseCase(), builtVideoCapture)
                             Pair(
@@ -1614,6 +1661,7 @@ private fun CameraFoundationScreen() {
             showIslandNotice("Kamera belum siap — coba lagi")
             return
         }
+        capture.targetRotation = targetRotationForDevice()
         isCapturingPhoto = true
 
         coroutineScope.launch {
@@ -1792,6 +1840,7 @@ private fun CameraFoundationScreen() {
             showIslandNotice("Kamera video sedang disiapkan. Coba lagi.")
             return
         }
+        vidCap.targetRotation = targetRotationForDevice()
         isPreparingVideo = true
         val videoWatermarkConfig = wmConfig
         val videoWatermarkLogo = processedLogoBitmap
@@ -2067,10 +2116,8 @@ private fun CameraFoundationScreen() {
                     }
             ) {
                 Box(Modifier.fillMaxSize()) {
-                // Layout kamera mengikuti orientasi layar, bukan mempertahankan frame portrait
-                // ketika perangkat diputar landscape. Rasio pilihan tetap sama secara semantik:
-                // 9:16 menjadi 16:9 di landscape, 3:4 menjadi 4:3, sedangkan 1:1 tetap.
-                val isLandscapeLayout = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                // Koordinat UI kamera selalu portrait; rotasi fisik hanya memengaruhi sensor/use case.
+                val isLandscapeLayout = false
                 val portraitPreviewAspectRatio = if (showTemplateEditor) {
                     1.58f
                 } else if (selectedMode == "VIDEO") {
@@ -2082,11 +2129,7 @@ private fun CameraFoundationScreen() {
                     "3:4" -> 3f / 4f
                     else -> 3f / 4f
                 }
-                val previewAspectRatio = if (isLandscapeLayout && !showTemplateEditor) {
-                    1f / portraitPreviewAspectRatio.coerceAtLeast(0.01f)
-                } else {
-                    portraitPreviewAspectRatio
-                }
+                val previewAspectRatio = portraitPreviewAspectRatio
 
                 // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
                 // sehingga framing yang terlihat sama dengan crop hasil capture.
@@ -2314,13 +2357,13 @@ private fun CameraFoundationScreen() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (selectedMode == "VIDEO") {
-                            TopCameraIcon("flash", flashMode == "ON", enabled = !superSteadyEnabled) {
+                            TopCameraIcon("flash", flashMode == "ON", enabled = !superSteadyEnabled, rotationDegrees = deviceOrientationDegrees.toFloat()) {
                                 if (!superSteadyEnabled) {
                                     flashMode = if (flashMode == "ON") "OFF" else "ON"
                                     cameraInstance?.cameraControl?.enableTorch(flashMode == "ON" && !useFrontCamera)
                                 }
                             }
-                            TopCameraIcon("steady", superSteadyEnabled, "SS", enabled = videoStabilizationSupported) {
+                            TopCameraIcon("steady", superSteadyEnabled, "SS", enabled = videoStabilizationSupported, rotationDegrees = deviceOrientationDegrees.toFloat()) {
                                 if (!videoStabilizationSupported) {
                                     showIslandNotice("Stabilisasi video tidak didukung kamera ini")
                                 } else {
@@ -2333,7 +2376,7 @@ private fun CameraFoundationScreen() {
                                 cameraPreferences.edit().putBoolean("video_super_steady", superSteadyEnabled).apply()
                                 }
                             }
-                            TopCameraIcon("resolution", false, videoResolution, enabled = !superSteadyEnabled) {
+                            TopCameraIcon("resolution", false, videoResolution, enabled = !superSteadyEnabled, rotationDegrees = deviceOrientationDegrees.toFloat()) {
                                 if (!superSteadyEnabled) {
                                     draftVideoResolution = videoResolution
                                     draftVideoFps = videoFps.takeIf { it in availableVideoFpsByResolution[videoResolution].orEmpty() }
@@ -2344,7 +2387,7 @@ private fun CameraFoundationScreen() {
                                 }
                             }
                         } else {
-                            TopCameraIcon("flash", flashMode != "OFF") {
+                            TopCameraIcon("flash", flashMode != "OFF", rotationDegrees = deviceOrientationDegrees.toFloat()) {
                                 showSettings = false
                                 showRatioPopup = false
                                 showTimerPopup = false
@@ -2370,7 +2413,7 @@ private fun CameraFoundationScreen() {
                                     fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
                                 )
                             }
-                            if (selectedMode == "PHOTO") TopCameraIcon("filter", cameraFilter.preset != "ORIGINAL" || showFilterPanel) {
+                            if (selectedMode == "PHOTO") TopCameraIcon("filter", cameraFilter.preset != "ORIGINAL" || showFilterPanel, rotationDegrees = deviceOrientationDegrees.toFloat()) {
                                 if (!showFilterPanel) filterAdjustmentExpanded = false
                                 showFilterPanel = !showFilterPanel
                                 showZoomDial = false
@@ -2500,16 +2543,16 @@ private fun CameraFoundationScreen() {
                                             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(gap),verticalAlignment=Alignment.CenterVertically){
                                                 opts.forEach{v->Box(Modifier.size(iw,36.dp).clip(CircleShape).clickable(interactionSource=remember{MutableInteractionSource()},indication=ripple(bounded=true)){
                                                     if(selectedMode=="VIDEO"){videoAspectRatio=v;cameraPreferences.edit().putString("video_aspect_ratio",v).apply()}else{photoAspectRatio=v;cameraPreferences.edit().putString("photo_aspect_ratio",v).apply()}
-                                                },contentAlignment=Alignment.Center){Text(v,color=if(activeRatio==v)ScreenBlack else Color.White.copy(alpha=.88f),fontSize=12.sp,fontWeight=FontWeight.Bold)}}
+                                                },contentAlignment=Alignment.Center){Text(v,modifier=Modifier.graphicsLayer{rotationZ=deviceOrientationDegrees.toFloat()},color=if(activeRatio==v)ScreenBlack else Color.White.copy(alpha=.88f),fontSize=12.sp,fontWeight=FontWeight.Bold)}}
                                             }
                                         }
                                     }
                                     else -> Row(Modifier.fillMaxSize().padding(horizontal=4.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
-                                        TopCameraIcon("settings",showSettings){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=!showSettings}
-                                        TopCameraIcon("edit",showTemplateEditor){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=false;showTemplateEditor=true}
-                                        TopCameraIcon("timer",timerSeconds>0,timerSeconds.takeIf{it>0}?.let{"${it}s"}){showSettings=false;showRatioPopup=false;showFlashPopup=false;showTimerPopup=true}
-                                        TopCameraIcon("flash",flashMode!="OFF",if(flashMode=="AUTO")"AUTO" else if(flashMode=="ON")"ON" else null){showSettings=false;showRatioPopup=false;showTimerPopup=false;showFlashPopup=true}
-                                        TopCameraIcon("night",nightModeEnabled){
+                                        TopCameraIcon("settings",showSettings, rotationDegrees = deviceOrientationDegrees.toFloat()){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=!showSettings}
+                                        TopCameraIcon("edit",showTemplateEditor, rotationDegrees = deviceOrientationDegrees.toFloat()){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=false;showTemplateEditor=true}
+                                        TopCameraIcon("timer",timerSeconds>0,timerSeconds.takeIf{it>0}?.let{"${it}s"}, rotationDegrees = deviceOrientationDegrees.toFloat()){showSettings=false;showRatioPopup=false;showFlashPopup=false;showTimerPopup=true}
+                                        TopCameraIcon("flash",flashMode!="OFF",if(flashMode=="AUTO")"AUTO" else if(flashMode=="ON")"ON" else null, rotationDegrees = deviceOrientationDegrees.toFloat()){showSettings=false;showRatioPopup=false;showTimerPopup=false;showFlashPopup=true}
+                                        TopCameraIcon("night",nightModeEnabled, rotationDegrees = deviceOrientationDegrees.toFloat()){
                                             when { selectedMode!="PHOTO"->showIslandNotice("Mode malam hanya tersedia untuk foto")
                                                 useFrontCamera->showIslandNotice("Mode malam hanya tersedia di kamera belakang")
                                                 nightExtensionAvailable==true->{if(!nightModeEnabled)flashMode="OFF";nightModeEnabled=!nightModeEnabled}
@@ -2525,12 +2568,13 @@ private fun CameraFoundationScreen() {
                                         },contentAlignment=Alignment.Center){
                                             Text(
                                                 photoAspectRatio,
+                                                modifier = Modifier.graphicsLayer { rotationZ = deviceOrientationDegrees.toFloat() },
                                                 color = if (selectedMode == "VIDEO") Color.Gray else AccentYellow,
                                                 fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,softWrap=false
                                             )
                                         }
-                                        TopCameraIcon("grid",gridEnabled){gridEnabled=!gridEnabled;cameraPreferences.edit().putBoolean("grid_enabled",gridEnabled).apply()}
-                                        TopCameraIcon("close",false){showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;cameraControlsExpanded=false}
+                                        TopCameraIcon("grid",gridEnabled, rotationDegrees = deviceOrientationDegrees.toFloat()){gridEnabled=!gridEnabled;cameraPreferences.edit().putBoolean("grid_enabled",gridEnabled).apply()}
+                                        TopCameraIcon("close",false, rotationDegrees = deviceOrientationDegrees.toFloat()){showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;cameraControlsExpanded=false}
                                     }
                                 }
                             }
@@ -3089,7 +3133,8 @@ private fun CameraFoundationScreen() {
                                         zoomRatioStateHolder.floatValue = neutralZoom
                                         showZoomDial = false
                                         zoomPresetsExpanded = false
-                                    }
+                                    },
+                                    rotationDegrees = deviceOrientationDegrees.toFloat()
                                 )
                             }
                         }
@@ -3106,6 +3151,7 @@ private fun CameraFoundationScreen() {
                                 symbol = if (isRecordingPaused) "resume" else "pause",
                                 active = false,
                                 size = 46,
+                                rotationDegrees = deviceOrientationDegrees.toFloat(),
                                 onClick = { if (isRecording) toggleVideoPause() else openGallery() },
                                 onLongClick = { if (!isRecording) editLatestMedia() },
                                 gallery = !isRecording,
@@ -3128,6 +3174,7 @@ private fun CameraFoundationScreen() {
                                 symbol = "switch",
                                 active = false,
                                 size = 46,
+                                rotationDegrees = deviceOrientationDegrees.toFloat(),
                                 onClick = {
                                     if (countdownIsActive) cancelPhotoCountdown()
                                     if (!useFrontCamera && nightModeEnabled) {
@@ -7530,7 +7577,8 @@ fun IphoneArcZoomDial(
 fun ModeSelectorLiquidGlass(
     selectedMode: String,
     onModeSelected: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    rotationDegrees: Float = 0f
 ) {
     val modes = listOf("VIDEO", "PHOTO", "PORTRAIT")
     val selectedIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
@@ -7652,6 +7700,7 @@ fun ModeSelectorLiquidGlass(
                 ) {
                     Text(
                         text = mode,
+                        modifier = Modifier.graphicsLayer { rotationZ = rotationDegrees },
                         color = textColor,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -7670,6 +7719,7 @@ private fun TopCameraIcon(
     active: Boolean,
     valueLabel: String? = null,
     enabled: Boolean = true,
+    rotationDegrees: Float = 0f,
     onClick: () -> Unit
 ) {
     val tint = if (!enabled) Color.Gray else if (active) AccentYellow else Color.White
@@ -7692,6 +7742,7 @@ private fun TopCameraIcon(
         contentAlignment = Alignment.Center
     ) {
         Row(
+            modifier = Modifier.graphicsLayer { rotationZ = rotationDegrees },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -7738,6 +7789,7 @@ private fun RoundControl(
     symbol: String,
     active: Boolean = false,
     size: Int = 46,
+    rotationDegrees: Float = 0f,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     gallery: Boolean = false,
@@ -7778,11 +7830,13 @@ private fun RoundControl(
             contentAlignment = Alignment.Center
         ) {
             if (symbol == "pause" || symbol == "resume" || symbol == "switch") {
-                CanvasGlyph(
-                    kind = symbol,
-                    color = Color.White,
-                    size = if (symbol == "switch") 24 else 22
-                )
+                Box(Modifier.graphicsLayer { rotationZ = rotationDegrees }) {
+                    CanvasGlyph(
+                        kind = symbol,
+                        color = Color.White,
+                        size = if (symbol == "switch") 24 else 22
+                    )
+                }
             }
         }
     }
