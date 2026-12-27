@@ -24,8 +24,7 @@ class CameraPreviewGestureActionRouterTest {
             CameraTouchArbitrator.Action.FOCUS_LOCK
         )
         assertTrue(router.dispatchFocus(tap, onTap = { taps++ }, onLock = { locks++ }))
-        assertTrue(router.dispatchFocus(tap.copy(action = CameraTouchArbitrator.Action.FOCUS_LOCK),
-            onTap = { taps++ }, onLock = { locks++ }))
+        assertTrue(router.dispatchFocus(lock, onTap = { taps++ }, onLock = { locks++ }))
         assertEquals(1, taps)
         assertEquals(1, locks)
     }
