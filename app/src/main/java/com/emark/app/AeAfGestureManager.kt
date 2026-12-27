@@ -16,10 +16,13 @@ internal class AeAfGestureManager(
 ) {
     private val meteringPoints = AeAfPointState()
 
-    fun invalidateCamera() {
+    /** Invalidates pending callbacks and drops both metering points for a closed UI session. */
+    fun clearInteraction() {
         focusController.invalidate()
         meteringPoints.clear()
     }
+
+    fun invalidateCamera() = clearInteraction()
 
     fun setFocusPoint(point: Offset) = meteringPoints.setFocusPoint(point)
 
