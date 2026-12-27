@@ -1,12 +1,12 @@
 package com.emark.app
 
 /**
- * Maps a watermark authored in the video's displayed orientation back into the
- * encoded frame space used by Media3 effects before MP4 rotation metadata is applied.
+ * Describes the overlay coordinate space used by Media3's video effect pipeline.
  *
- * Android video rotation metadata represents the clockwise display rotation.
- * The overlay is counter-rotated in pixel space so the muxer's later clockwise
- * display rotation restores an upright watermark at the intended display-space anchor.
+ * The source track's rotation metadata is retained by the default muxer. For a
+ * half-turn, Media3's decoded/effect frame and the final display transform already
+ * account for that metadata; counter-rotating a display-authored overlay here
+ * would move it to the opposite corner and turn its text upside down.
  */
 internal data class VideoWatermarkFrameTransform(
     val encodedWidth: Int,
@@ -28,7 +28,14 @@ internal data class VideoWatermarkFrameTransform(
                 encodedHeight = height,
                 displayWidth = if (swapsAxes) height else width,
                 displayHeight = if (swapsAxes) width else height,
-                overlayCounterRotationDegrees = -clockwiseRotationDegrees
+                // A 180-degree source is already represented in Media3's effect
+                // coordinate space. Keep the overlay upright and at its authored
+                // anchor; applying -180 here causes the observed top-right inversion.
+                overlayCounterRotationDegrees = if (clockwiseRotationDegrees == 180) {
+                    0
+                } else {
+                    -clockwiseRotationDegrees
+                }
             )
         }
     }
