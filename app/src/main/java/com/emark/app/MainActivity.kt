@@ -3541,7 +3541,9 @@ private fun SafeTapFocus(
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                             val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change?.pressed == true) {
+                            if (change?.pressed == true &&
+                                (change.position - down.position).getDistance() > slop
+                            ) {
                                 mapFocusPointToPreview(change.position)?.let { previewPoint ->
                                     exposurePointOverlay = change.position
                                     aeAfGestureManager.moveExposurePoint(previewPoint)
@@ -3555,6 +3557,21 @@ private fun SafeTapFocus(
                         if (movedExposurePoint) {
                             aeAfGestureManager.startSeparatedFocus(currentCamera, lock = focusLocked) {
                                 focusSuccess = it
+                            }
+                        } else {
+                            // A tap on the AE handle remains a normal refocus gesture;
+                            // only a real drag separates the AE metering point.
+                            tapPos = down.position
+                            focusSuccess = null
+                            focusLocked = false
+                            focusUiRequest++
+                            showUi = true
+                            mapFocusPointToPreview(down.position)?.let { previewPoint ->
+                                exposurePointOverlay = down.position
+                                aeAfGestureManager.setFocusPoint(previewPoint)
+                                aeAfGestureManager.startSeparatedFocus(currentCamera, lock = false) {
+                                    focusSuccess = it
+                                }
                             }
                         }
                         touchDispatcher.finish(down.uptimeMillis + longPressTimeout)
