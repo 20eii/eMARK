@@ -128,10 +128,10 @@ internal fun AeAfOverlay(
                         .size(markerSize)
                         .onGloballyPositioned { onExposurePointBoundsChanged(it.boundsInRoot()) }
                         .background(Color.Black.copy(alpha = 0.78f), CircleShape)
-                        .border(1.dp, AccentYellow, CircleShape),
+                        .border(1.dp, AeAfAccentYellow, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("AE", color = AccentYellow, fontSize = 7.sp, fontWeight = FontWeight.Black)
+                    Text("AE", color = AeAfAccentYellow, fontSize = 7.sp, fontWeight = FontWeight.Black)
                 }
             }
 
