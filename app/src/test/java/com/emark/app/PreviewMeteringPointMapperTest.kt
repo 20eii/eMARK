@@ -18,7 +18,7 @@ class PreviewMeteringPointMapperTest {
 
     @Test fun mapsLandscapeQuarterTurnUsingSuppliedViewTransform() {
         val mapped = PreviewMeteringPointMapper.mapPoint(
-            point = Offset(100f, 300f),
+            point = Offset(1000f, 500f),
             previewWidth = 1920,
             previewHeight = 1080
         ) { point ->
@@ -26,7 +26,7 @@ class PreviewMeteringPointMapperTest {
             Offset(960f + (point.y - 540f), 540f - (point.x - 960f))
         }
 
-        assertEquals(Offset(720f, 1400f), mapped)
+        assertEquals(Offset(920f, 500f), mapped)
     }
 
     @Test fun rejectsPointsOutsideVisiblePreviewInsteadOfClamping() {
