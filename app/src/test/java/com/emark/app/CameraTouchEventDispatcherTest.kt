@@ -26,6 +26,15 @@ class CameraTouchEventDispatcherTest {
         assertEquals(CameraTouchArbitrator.Owner.IDLE, d.owner)
     }
 
+    @Test fun pinchZoomSideEffectIsRoutedThroughDispatcher() {
+        val d = dispatcher()
+        d.beginPinch(20f)
+        var applied: Float? = null
+        assertTrue(d.dispatchPinch(40f, 1f, 1f, 5f) { applied = it })
+        assertTrue(applied != null && applied!! > 1f)
+        assertFalse(d.dispatchPinch(40f, 1f, 1f, 5f) { applied = it })
+    }
+
     @Test fun sequenceEndCleansEveryGestureManagerOnce() {
         var calls = 0
         val d = dispatcher { calls++ }
