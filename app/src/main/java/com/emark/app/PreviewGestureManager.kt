@@ -1,23 +1,35 @@
 package com.emark.app
 
 /**
- * Owns preview-swipe side effects after CameraTouchArbitrator has granted
- * ownership. A claimed swipe is delivered once, never once per move event.
+ * Owns preview-swipe eligibility and side effects after the touch arbiter grants
+ * ownership. Edge-originating gestures are left to Android's system navigation.
  */
 internal class PreviewGestureManager {
     private var active = false
     private var swipeDispatched = false
+    private var swipeEligible = true
 
-    fun begin() {
+    fun begin(
+        startX: Float = 0f,
+        startY: Float = 0f,
+        width: Float = Float.POSITIVE_INFINITY,
+        height: Float = Float.POSITIVE_INFINITY,
+        systemGestureInsetPx: Float = 0f
+    ) {
         active = true
         swipeDispatched = false
+        val inset = systemGestureInsetPx.coerceAtLeast(0f)
+        swipeEligible = width.isFinite() && height.isFinite() &&
+            width > 0f && height > 0f &&
+            startX >= inset && startX <= width - inset &&
+            startY >= inset && startY <= height - inset
     }
 
     fun dispatch(
         decision: CameraTouchArbitrator.Decision,
         onSwipe: (CameraTouchArbitrator.SwipeAxis, Float, Float) -> Unit
     ): Boolean {
-        if (!active || swipeDispatched ||
+        if (!active || !swipeEligible || swipeDispatched ||
             decision.action != CameraTouchArbitrator.Action.PREVIEW_SWIPE
         ) return false
 
@@ -29,10 +41,12 @@ internal class PreviewGestureManager {
 
     fun finish() {
         active = false
+        swipeEligible = false
     }
 
     fun cancel() {
         active = false
         swipeDispatched = false
+        swipeEligible = false
     }
 }
