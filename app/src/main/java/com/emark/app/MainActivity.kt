@@ -3524,7 +3524,7 @@ private fun SafeTapFocus(
                             touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change?.pressed == true) {
-                                touchDispatcher.dragExposure(change.positionChange().y)?.let { next ->
+                                touchDispatcher.dispatchExposure(change.positionChange().y) { next ->
                                     exposureIndex = next
                                     aeAfGestureManager.setExposureCompensation(currentCamera, next)
                                 }
@@ -3568,8 +3568,7 @@ private fun SafeTapFocus(
                             showUi = true
                             mapFocusPointToPreview(down.position)?.let { previewPoint ->
                                 exposurePointOverlay = down.position
-                                aeAfGestureManager.setFocusPoint(previewPoint)
-                                aeAfGestureManager.startSeparatedFocus(currentCamera, lock = false) {
+                                aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = false) {
                                     focusSuccess = it
                                 }
                             }
@@ -3632,8 +3631,7 @@ private fun SafeTapFocus(
                                     showUi = true
                                     mapFocusPointToPreview(down.position)?.let { previewPoint ->
                                         exposurePointOverlay = down.position
-                                        aeAfGestureManager.setFocusPoint(previewPoint)
-                                        aeAfGestureManager.startSeparatedFocus(currentCamera, lock = true) { focusSuccess = it }
+                                        aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = true) { focusSuccess = it }
                                     }
                                 }
                                 continue
@@ -3690,8 +3688,7 @@ private fun SafeTapFocus(
                                 if (result.action == CameraTouchArbitrator.Action.FOCUS_TAP && currentCamera != null) {
                                     mapFocusPointToPreview(down.position)?.let { previewPoint ->
                                         exposurePointOverlay = down.position
-                                        aeAfGestureManager.setFocusPoint(previewPoint)
-                                        aeAfGestureManager.startSeparatedFocus(currentCamera, lock = false) { focusSuccess = it }
+                                        aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = false) { focusSuccess = it }
                                     }
                                 }
                                 finished = true
