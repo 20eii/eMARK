@@ -26,24 +26,24 @@ class CameraTouchArbitratorTest {
     @Test fun secondPointerCanClaimPinchEvenAfterLongDelay() {
         val arena = arbiter()
         arena.down(10f, 10f, 100L)
-        arena.move(15f, 12f, 350L)
+        arena.move(15f, 12f)
         assertEquals(CameraTouchArbitrator.Action.PINCH_START, arena.pointerDown(2).action)
-        assertEquals(CameraTouchArbitrator.Action.PINCH_UPDATE, arena.move(18f, 14f, 370L, pointerCount = 2).action)
+        assertEquals(CameraTouchArbitrator.Action.PINCH_UPDATE, arena.move(18f, 14f, pointerCount = 2).action)
         assertEquals(CameraTouchArbitrator.Action.FINISHED, arena.up(900L).action)
     }
 
     @Test fun movementBetweenSlopAndSwipeThresholdCancelsFocusWithoutSwipe() {
         val arena = arbiter()
         arena.down(10f, 10f, 100L)
-        assertEquals(CameraTouchArbitrator.Owner.TRACKING, arena.move(35f, 10f, 180L).owner)
+        assertEquals(CameraTouchArbitrator.Owner.TRACKING, arena.move(35f, 10f).owner)
         assertEquals(CameraTouchArbitrator.Action.NONE, arena.up(220L).action)
     }
 
     @Test fun swipeClaimsSequenceOnlyAfterThreshold() {
         val arena = arbiter()
         arena.down(10f, 10f, 100L)
-        assertEquals(CameraTouchArbitrator.Action.NONE, arena.move(40f, 12f, 180L).action)
-        val swipe = arena.move(70f, 12f, 220L)
+        assertEquals(CameraTouchArbitrator.Action.NONE, arena.move(40f, 12f).action)
+        val swipe = arena.move(70f, 12f)
         assertEquals(CameraTouchArbitrator.Action.PREVIEW_SWIPE, swipe.action)
         assertEquals(CameraTouchArbitrator.SwipeAxis.HORIZONTAL, swipe.swipeAxis)
     }
@@ -55,7 +55,7 @@ class CameraTouchArbitratorTest {
             arena.down(10f, 10f, 100L, startedOnExposureSlider = true).action
         )
         assertEquals(CameraTouchArbitrator.Owner.EXPOSURE, arena.pointerDown(2).owner)
-        assertEquals(CameraTouchArbitrator.Action.EXPOSURE_DRAG, arena.move(10f, 25f, 200L).action)
+        assertEquals(CameraTouchArbitrator.Action.EXPOSURE_DRAG, arena.move(10f, 25f).action)
     }
 
     @Test fun pinchDoesNotTurnIntoTapAfterOneFingerLifts() {
@@ -63,13 +63,14 @@ class CameraTouchArbitratorTest {
         arena.down(10f, 10f, 100L)
         arena.pointerDown(2)
         arena.pointerUp(1)
+        assertEquals(CameraTouchArbitrator.Action.NONE, arena.move(12f, 12f).action)
         assertEquals(CameraTouchArbitrator.Action.FINISHED, arena.up(300L).action)
     }
 
     @Test fun movementCancelsLongPress() {
         val arena = arbiter()
         arena.down(10f, 10f, 100L)
-        arena.move(30f, 10f, 200L)
+        arena.move(30f, 10f)
         assertEquals(CameraTouchArbitrator.Action.NONE, arena.longPress(700L).action)
     }
 }
