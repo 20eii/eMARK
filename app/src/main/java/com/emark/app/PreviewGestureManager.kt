@@ -2,7 +2,7 @@ package com.emark.app
 
 /**
  * Owns preview-swipe eligibility and side effects after the touch arbiter grants
- * ownership. Edge-originating gestures are left to Android's system navigation.
+ * ownership. System-navigation edge gestures remain owned by Android.
  */
 internal class PreviewGestureManager {
     private var active = false
@@ -14,15 +14,19 @@ internal class PreviewGestureManager {
         startY: Float = 0f,
         width: Float = Float.POSITIVE_INFINITY,
         height: Float = Float.POSITIVE_INFINITY,
-        systemGestureInsetPx: Float = 0f
+        leftSystemGestureInsetPx: Float = 0f,
+        rightSystemGestureInsetPx: Float = 0f,
+        bottomSystemGestureInsetPx: Float = 0f
     ) {
         active = true
         swipeDispatched = false
-        val inset = systemGestureInsetPx.coerceAtLeast(0f)
+        val left = leftSystemGestureInsetPx.coerceAtLeast(0f)
+        val right = rightSystemGestureInsetPx.coerceAtLeast(0f)
+        val bottom = bottomSystemGestureInsetPx.coerceAtLeast(0f)
         swipeEligible = width.isFinite() && height.isFinite() &&
             width > 0f && height > 0f &&
-            startX >= inset && startX <= width - inset &&
-            startY >= inset && startY <= height - inset
+            startX >= left && startX <= width - right &&
+            startY >= 0f && startY <= height - bottom
     }
 
     fun dispatch(
