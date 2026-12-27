@@ -1127,10 +1127,11 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, videoAspectRatio, photoResolution, photo48MpSize, availableJpegSizes, availableVideoResolutions, availableVideoFpsByResolution, availableCameraFpsRanges, fullPreviewSize, isRecording, videoResolution, videoFps, superSteadyEnabled) {
-        // FIX P1-10/11: jangan rebind (dan jangan stop recording) di tengah rekaman.
-        // Mode/kamera sudah diblokir di UI saat recording, jadi ini jaring pengaman terakhir.
-        if (isRecording) return@LaunchedEffect
+    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, videoAspectRatio, photoResolution, photo48MpSize, availableJpegSizes, availableVideoResolutions, availableVideoFpsByResolution, availableCameraFpsRanges, fullPreviewSize, isRecording, isPreparingVideo, videoResolution, videoFps, superSteadyEnabled) {
+        // Jangan rebind atau menghentikan Recording saat proses start belum mengirim
+        // VideoRecordEvent.Start maupun saat rekaman sedang berjalan. Perubahan state
+        // isPreparingVideo akan memicu binding ulang setelah persiapan gagal/selesai.
+        if (isRecording || isPreparingVideo) return@LaunchedEffect
         if (!granted) return@LaunchedEffect
 
         val bindVersion = ++cameraBindVersion
