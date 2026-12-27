@@ -3435,6 +3435,7 @@ private fun SafeTapFocus(
     val latestOnPreviewSwipe by rememberUpdatedState(onPreviewSwipe)
     val aeAfGestureManager = remember(previewView) { AeAfGestureManager(CameraFocusController(previewView), ContextCompat.getMainExecutor(previewView.context)) }
     val previewGestureManager = remember { PreviewGestureManager() }
+    val exposureController = remember(camera) { ExposureCompensationController() }
     val density = LocalDensity.current
 
     val animatedScale by animateFloatAsState(
@@ -3500,6 +3501,7 @@ private fun SafeTapFocus(
                         onSequenceEnd = {
                             scaleZoomManager.end()
                             previewGestureManager.cancel()
+                            exposureController.cancel()
                         }
                     )
                     touchEvents.down(
@@ -3509,30 +3511,28 @@ private fun SafeTapFocus(
                     )
                     try {
                     if (sliderHit && currentCamera != null && exposureRange != null) {
-                        var accumulated = 0f
-                        var currentValue = latestExposureIndex
                         val stepPx = with(density) { 18.dp.toPx() }
+                        exposureController.begin(
+                            initialIndex = latestExposureIndex,
+                            lowerBound = exposureRange.lower,
+                            upperBound = exposureRange.upper,
+                            stepSizePx = stepPx
+                        )
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             touchEvents.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change?.pressed == true) {
-                                accumulated += change.positionChange().y
-                                val steps = (accumulated / stepPx).toInt()
-                                if (steps != 0) {
-                                    val next = (currentValue - steps).coerceIn(exposureRange.lower, exposureRange.upper)
-                                    if (next != currentValue) {
-                                        currentValue = next
-                                        exposureIndex = next
-                                        aeAfGestureManager.setExposureCompensation(currentCamera, next)
-                                    }
-                                    accumulated -= steps * stepPx
+                                exposureController.drag(change.positionChange().y)?.let { next ->
+                                    exposureIndex = next
+                                    aeAfGestureManager.setExposureCompensation(currentCamera, next)
                                 }
                             }
                             // EV owns the complete pointer sequence, including a second finger.
                             event.changes.forEach { it.consume() }
                             if (event.changes.none { it.pressed }) break
                         }
+                        exposureController.finish()
                         touchEvents.finish(down.uptimeMillis + longPressTimeout)
                     } else {
                         tapPos = down.position
@@ -3543,7 +3543,18 @@ private fun SafeTapFocus(
                         var finished = false
                         var longPressClaimed = false
                         var lastEventTime = down.uptimeMillis
-                        previewGestureManager.begin()
+                        val systemInsets = androidx.core.view.ViewCompat
+                            .getRootWindowInsets(previewView)
+                            ?.getInsets(WindowInsetsCompat.Type.systemGestures())
+                        previewGestureManager.begin(
+                            startX = down.position.x,
+                            startY = down.position.y,
+                            width = size.width.toFloat(),
+                            height = size.height.toFloat(),
+                            leftSystemGestureInsetPx = systemInsets?.left?.toFloat() ?: 0f,
+                            rightSystemGestureInsetPx = systemInsets?.right?.toFloat() ?: 0f,
+                            bottomSystemGestureInsetPx = systemInsets?.bottom?.toFloat() ?: 0f
+                        )
 
                         val longPressDeadline = down.uptimeMillis + longPressTimeout
                         while (!finished && !longPressClaimed) {
