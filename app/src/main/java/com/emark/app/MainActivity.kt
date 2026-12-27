@@ -3523,7 +3523,7 @@ private fun SafeTapFocus(
                     } else if (exposurePointHit && currentCamera != null) {
                         var movedExposurePoint = false
                         while (true) {
-                            val event = awaitEvent(PointerEventPass.Initial)
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
                             touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change?.pressed == true) {
@@ -3600,10 +3600,10 @@ private fun SafeTapFocus(
                             val event = if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PENDING) {
                                 val remainingLongPress = (longPressDeadline - lastEventTime).coerceAtLeast(1L)
                                 withTimeoutOrNull(remainingLongPress) {
-                                    awaitEvent(PointerEventPass.Initial)
+                                    awaitPointerEvent(PointerEventPass.Initial)
                                 }
                             } else {
-                                awaitEvent(PointerEventPass.Initial)
+                                awaitPointerEvent(PointerEventPass.Initial)
                             }
                             if (event == null) {
                                 val decision = touchDispatcher.longPress(longPressDeadline)
@@ -3699,7 +3699,7 @@ private fun SafeTapFocus(
 
                         if (longPressClaimed) {
                             while (true) {
-                                val event = awaitEvent(PointerEventPass.Initial)
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
                                 // A focus lock owns all pointers until the complete sequence ends.
                                 touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                                 event.changes.forEach { it.consume() }
