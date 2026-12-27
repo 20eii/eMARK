@@ -67,4 +67,14 @@ class CameraTouchEventDispatcherTest {
         assertTrue(dispatched)
         d.finish(200L)
     }
+
+    @Test fun splitAeHandleDragIsOwnedUntilSequenceEnds() {
+        val d = dispatcher()
+        d.down(1L, 10f, 10f, 100L, startedOnExposurePoint = true)
+        assertEquals(CameraTouchArbitrator.Owner.EXPOSURE_POINT, d.owner)
+        assertEquals(CameraTouchArbitrator.Action.NONE, d.updatePointers(listOf(1L, 2L)).action)
+        assertEquals(CameraTouchArbitrator.Action.EXPOSURE_POINT_DRAG, d.move(1L, 30f, 35f).action)
+        d.finish(200L)
+        assertEquals(CameraTouchArbitrator.Owner.IDLE, d.owner)
+    }
 }
