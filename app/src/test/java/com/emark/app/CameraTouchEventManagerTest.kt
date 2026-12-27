@@ -76,4 +76,33 @@ class CameraTouchEventManagerTest {
         manager.down(2L, 5f, 5f, 300L)
         assertEquals(CameraTouchArbitrator.Action.FOCUS_TAP, manager.finish(400L).action)
     }
+    @Test fun sequenceEndCallbackRunsOnFinishAndCancel() {
+        var cleanups = 0
+        val manager = CameraTouchEventManager(
+            touchSlopPx = 12f,
+            swipeThresholdPx = 55f,
+            onSequenceEnd = { cleanups++ }
+        )
+        manager.down(1L, 0f, 0f, 100L)
+        assertEquals(0, cleanups)
+        manager.finish(200L)
+        assertEquals(1, cleanups)
+        manager.down(2L, 0f, 0f, 300L)
+        manager.cancel()
+        assertEquals(2, cleanups)
+    }
+
+    @Test fun repeatedCancelDoesNotDispatchDuplicateCleanup() {
+        var cleanups = 0
+        val manager = CameraTouchEventManager(
+            touchSlopPx = 12f,
+            swipeThresholdPx = 55f,
+            onSequenceEnd = { cleanups++ }
+        )
+        manager.down(1L, 0f, 0f, 100L)
+        manager.cancel()
+        manager.cancel()
+        assertEquals(1, cleanups)
+    }
+
 }
