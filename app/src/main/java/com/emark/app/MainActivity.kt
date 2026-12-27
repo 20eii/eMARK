@@ -961,6 +961,34 @@ private fun CameraFoundationScreen() {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
     }
+    // Debug-only trace to distinguish Preview layout changes from CameraX stream interruptions.
+    val previewLifecycleTrace = remember { java.util.concurrent.CopyOnWriteArrayList<String>() }
+    fun recordPreviewLifecycleEvent(message: String) {
+        if (!previewDiagnosticsEnabled) return
+        val entry = android.os.SystemClock.elapsedRealtime().toString() + "ms " + message
+        synchronized(previewLifecycleTrace) {
+            if (previewLifecycleTrace.size >= 48) previewLifecycleTrace.removeAt(0)
+            previewLifecycleTrace.add(entry)
+        }
+    }
+    DisposableEffect(previewView, lifecycleOwner, previewDiagnosticsEnabled) {
+        val layoutListener = android.view.View.OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                recordPreviewLifecycleEvent("layout=${right - left}x${bottom - top} old=${oldRight - oldLeft}x${oldBottom - oldTop}")
+            }
+        }
+        val streamObserver = androidx.lifecycle.Observer<PreviewView.StreamState> { state ->
+            recordPreviewLifecycleEvent("stream_state=${state ?: "null"}")
+        }
+        previewView.addOnLayoutChangeListener(layoutListener)
+        previewView.previewStreamState.observe(lifecycleOwner, streamObserver)
+        recordPreviewLifecycleEvent("observer_attached")
+        onDispose {
+            previewView.removeOnLayoutChangeListener(layoutListener)
+            previewView.previewStreamState.removeObserver(streamObserver)
+            recordPreviewLifecycleEvent("observer_detached")
+        }
+    }
     var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val previewDiagnosticsEnabled = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
     var showPreviewDiagnostics by remember { mutableStateOf(false) }
@@ -989,6 +1017,12 @@ private fun CameraFoundationScreen() {
         val sensorTransform = runCatching { previewView.sensorToViewTransform }.getOrNull()
         val viewMatrix = runCatching { previewView.matrix }.getOrNull()
         val childType = if (previewView.childCount > 0) previewView.getChildAt(0).javaClass.name else "none"
+        val childState = if (previewView.childCount > 0) {
+            val child = previewView.getChildAt(0)
+            child.javaClass.simpleName + "#" + System.identityHashCode(child) +
+                " " + child.width + "x" + child.height +
+                (if (child is android.view.TextureView) " available=${child.isAvailable} surface=${child.surfaceTexture != null}" else "")
+        } else "none"
         return buildString {
             appendLine("eMARK PREVIEW DIAGNOSTIC")
             appendLine("timestamp=" + java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", java.util.Locale.US).format(java.util.Date()))
@@ -1004,6 +1038,11 @@ private fun CameraFoundationScreen() {
             appendLine("preview_scale_type=" + previewView.scaleType)
             appendLine("preview_implementation_mode=" + previewView.implementationMode)
             appendLine("preview_child=" + childType)
+            appendLine("preview_child_state=" + childState)
+            appendLine("preview_stream_state=" + (previewView.previewStreamState.value?.toString() ?: "null"))
+            appendLine("preview_lifecycle_trace_begin")
+            synchronized(previewLifecycleTrace) { previewLifecycleTrace.forEach { appendLine(it) } }
+            appendLine("preview_lifecycle_trace_end")
             appendLine("preview_view_matrix=" + matrixValues(viewMatrix))
             appendLine("output_transform_matrix=unavailable_public_api_restricted")
             appendLine("sensor_to_view_matrix=" + matrixValues(sensorTransform))
