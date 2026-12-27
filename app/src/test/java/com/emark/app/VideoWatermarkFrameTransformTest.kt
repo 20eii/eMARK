@@ -30,9 +30,9 @@ class VideoWatermarkFrameTransformTest {
     }
 
     @Test
-    fun counterRotatesHalfTurnWithoutSwappingDimensions() {
+    fun keepsHalfTurnWatermarkInDisplayOrientationAndAnchor() {
         assertEquals(
-            VideoWatermarkFrameTransform(1920, 1080, 1920, 1080, -180),
+            VideoWatermarkFrameTransform(1920, 1080, 1920, 1080, 0),
             VideoWatermarkFrameTransform.fromEncodedFrame(1920, 1080, 180)
         )
     }
