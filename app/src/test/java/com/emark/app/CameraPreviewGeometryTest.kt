@@ -37,6 +37,14 @@ class CameraPreviewGeometryTest {
     }
 
     @Test
+    fun viewportRefreshKeyChangesOnlyWhenOrientationAxisChanges() {
+        assertEquals(false, CameraPreviewGeometry.isLandscapeOrientation(0))
+        assertEquals(false, CameraPreviewGeometry.isLandscapeOrientation(180))
+        assertEquals(true, CameraPreviewGeometry.isLandscapeOrientation(90))
+        assertEquals(true, CameraPreviewGeometry.isLandscapeOrientation(270))
+    }
+
+    @Test
     fun swapsPortraitRatioForLandscapeAndKeepsSquare() {
         assertEquals(9f / 16f, CameraPreviewGeometry.orientedAspectRatio(9f / 16f, false), 0.0001f)
         assertEquals(16f / 9f, CameraPreviewGeometry.orientedAspectRatio(9f / 16f, true), 0.0001f)
