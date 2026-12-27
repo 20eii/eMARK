@@ -64,7 +64,7 @@ class CameraPreviewGestureActionRouterTest {
         dispatcher.beginPinch(20f)
         var zoom: Float? = null
         assertTrue(router.dispatchPinch(40f, 1f, 1f, 5f) { zoom = it })
-        assertEquals(2f, zoom!!)
+        assertEquals(2f, zoom!!, 0.0001f)
     }
 
     @Test fun previewSwipeIsRoutedOnlyWhenDispatcherAllowsIt() {
