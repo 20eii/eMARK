@@ -517,12 +517,7 @@ private fun CameraFoundationScreen() {
         val orientationListener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(orientation: Int) {
                 if (orientation == ORIENTATION_UNKNOWN) return
-                val next = when (orientation) {
-                    in 315..359, in 0..44 -> 0
-                    in 45..134 -> 90
-                    in 135..224 -> 180
-                    else -> 270
-                }
+                val next = CameraPreviewGeometry.orientationBucket(orientation)
                 if (deviceOrientationDegrees != next) deviceOrientationDegrees = next
             }
         }
@@ -530,19 +525,10 @@ private fun CameraFoundationScreen() {
         onDispose { orientationListener.disable() }
     }
     @CameraSurfaceRotation
-    fun targetRotationForDevice(): Int = when (deviceOrientationDegrees) {
-        90 -> Surface.ROTATION_270
-        180 -> Surface.ROTATION_180
-        270 -> Surface.ROTATION_90
-        else -> Surface.ROTATION_0
-    }
+    fun targetRotationForDevice(): Int =
+        CameraPreviewGeometry.surfaceRotation(deviceOrientationDegrees)
     // Simulasikan rotasi isi kontrol seperti UI kamera yang mengikuti rotasi display.
-    val controlRotationDegrees = when (deviceOrientationDegrees) {
-        90 -> 270f
-        180 -> 180f
-        270 -> 90f
-        else -> 0f
-    }
+    val controlRotationDegrees = CameraPreviewGeometry.controlRotation(deviceOrientationDegrees)
     // Samsung menganimasikan rotasi setiap elemen UI secara terpisah (250 ms),
     // bukan memutar container kontrol. Terapkan animasi yang sama pada ikon dan teks.
     val animatedControlRotationDegrees by animateFloatAsState(
@@ -2162,11 +2148,10 @@ private fun CameraFoundationScreen() {
                 // Samsung: orientasi fisik + rasio pilihan menentukan Rect bingkai terlebih dahulu.
                 // Activity dan kontrol tetap portrait-locked; hanya Rect preview yang menjadi
                 // landscape. Contoh 9:16 -> 16:9, 3:4 -> 4:3, sedangkan 1:1 tetap.
-                val previewAspectRatio = if (isDeviceLandscape && !showTemplateEditor) {
-                    1f / portraitPreviewAspectRatio.coerceAtLeast(0.01f)
-                } else {
-                    portraitPreviewAspectRatio
-                }
+                val previewAspectRatio = CameraPreviewGeometry.orientedAspectRatio(
+                    portraitPreviewAspectRatio,
+                    isDeviceLandscape && !showTemplateEditor
+                )
 
                 // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
                 // sehingga framing yang terlihat sama dengan crop hasil capture.
@@ -2183,8 +2168,13 @@ private fun CameraFoundationScreen() {
                         },
                     contentAlignment = if (showTemplateEditor) Alignment.TopCenter else Alignment.Center
                 ) {
-                    val targetFrameWidth = minOf(maxWidth, maxHeight * previewAspectRatio)
-                    val targetFrameHeight = targetFrameWidth / previewAspectRatio
+                    val fittedFrame = CameraPreviewGeometry.fitFrame(
+                        maxWidth.value,
+                        maxHeight.value,
+                        previewAspectRatio
+                    )
+                    val targetFrameWidth = fittedFrame.widthDp.dp
+                    val targetFrameHeight = fittedFrame.heightDp.dp
                     // Ukuran dan anchor memakai spesifikasi animasi identik agar kedua tepi bergerak serempak.
                     val frameWidth by animateDpAsState(
                         targetValue = targetFrameWidth,
@@ -2198,7 +2188,11 @@ private fun CameraFoundationScreen() {
                     )
                     // 9:16 dan 3:4 berbagi anchor atas; 1:1 dan FULL bergerak simetris dari tengah.
                     val portraitAnchorAspect = 9f / 16f
-                    val portraitAnchorHeight = minOf(maxWidth, maxHeight * portraitAnchorAspect) / portraitAnchorAspect
+                    val portraitAnchorHeight = CameraPreviewGeometry.fitFrame(
+                        maxWidth.value,
+                        maxHeight.value,
+                        portraitAnchorAspect
+                    ).heightDp.dp
                     val targetFrameTopOffset = if (!isLandscapeLayout && !isDeviceLandscape && !showTemplateEditor &&
                         (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") && selectedMode != "VIDEO"
                     ) {
@@ -2374,8 +2368,13 @@ private fun CameraFoundationScreen() {
                             // Parent kontrol harus berada di atas scrim luar agar opsi rasio menerima tap.
                             .zIndex(if (showRatioPopup || showFlashPopup || showTimerPopup) 10f else 0f)
                     ) {
-                    val frameWidthForHeader = minOf(maxWidth, maxHeight * previewAspectRatio)
-                    val frameHeightForHeader = frameWidthForHeader / previewAspectRatio
+                    val headerFrame = CameraPreviewGeometry.fitFrame(
+                        maxWidth.value,
+                        maxHeight.value,
+                        previewAspectRatio
+                    )
+                    val frameWidthForHeader = headerFrame.widthDp.dp
+                    val frameHeightForHeader = headerFrame.heightDp.dp
                     val frameLeftForHeader = (maxWidth - frameWidthForHeader) / 2f
                     val frameTopForHeader = (maxHeight - frameHeightForHeader) / 2f
 
