@@ -518,7 +518,7 @@ private fun CameraFoundationScreen() {
 
     // Activity tetap portrait; sensor hanya mengatur orientasi konten kamera dan kontrol.
     var deviceOrientationDegrees by remember { mutableIntStateOf(0) }
-    DisposableEffect(context) {
+    DisposableEffect(context, lifecycleOwner) {
         val orientationListener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(orientation: Int) {
                 if (orientation == ORIENTATION_UNKNOWN) return
@@ -526,8 +526,27 @@ private fun CameraFoundationScreen() {
                 if (deviceOrientationDegrees != next) deviceOrientationDegrees = next
             }
         }
-        if (orientationListener.canDetectOrientation()) orientationListener.enable()
-        onDispose { orientationListener.disable() }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    if (orientationListener.canDetectOrientation()) orientationListener.enable()
+                }
+                Lifecycle.Event.ON_PAUSE,
+                Lifecycle.Event.ON_STOP,
+                Lifecycle.Event.ON_DESTROY -> orientationListener.disable()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+            orientationListener.canDetectOrientation()
+        ) {
+            orientationListener.enable()
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+            orientationListener.disable()
+        }
     }
     @CameraSurfaceRotation
     fun targetRotationForDevice(): Int =
