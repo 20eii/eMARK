@@ -3461,6 +3461,7 @@ private fun SafeTapFocus(
                 overlayCoordinates = it
             }
             .pointerInput(camera, previewView, exposureRange) {
+             val pointerEventCollector = CameraPointerEventCollector(this)
                 val slop = viewConfiguration.touchSlop
                 val swipeThreshold = with(density) { 55.dp.toPx() }
                 val longPressTimeout = viewConfiguration.longPressTimeoutMillis
@@ -3476,8 +3477,8 @@ private fun SafeTapFocus(
                         preview.localPositionOf(overlay, overlayPoint)
                     }
                 }
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                pointerEventCollector.collectGestures {
+                    val down = awaitDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val currentCamera = camera
                     val startRoot = down.position + latestRootPosition
                     val sliderHit = latestExposureBounds?.contains(startRoot) == true
@@ -3504,7 +3505,7 @@ private fun SafeTapFocus(
                             stepSizePx = stepPx
                         )
                         while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val event = awaitEvent(PointerEventPass.Initial)
                             touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change?.pressed == true) {
@@ -3522,7 +3523,7 @@ private fun SafeTapFocus(
                     } else if (exposurePointHit && currentCamera != null) {
                         var movedExposurePoint = false
                         while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val event = awaitEvent(PointerEventPass.Initial)
                             touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change?.pressed == true) {
@@ -3599,10 +3600,10 @@ private fun SafeTapFocus(
                             val event = if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PENDING) {
                                 val remainingLongPress = (longPressDeadline - lastEventTime).coerceAtLeast(1L)
                                 withTimeoutOrNull(remainingLongPress) {
-                                    awaitPointerEvent(PointerEventPass.Initial)
+                                    awaitEvent(PointerEventPass.Initial)
                                 }
                             } else {
-                                awaitPointerEvent(PointerEventPass.Initial)
+                                awaitEvent(PointerEventPass.Initial)
                             }
                             if (event == null) {
                                 val decision = touchDispatcher.longPress(longPressDeadline)
@@ -3698,7 +3699,7 @@ private fun SafeTapFocus(
 
                         if (longPressClaimed) {
                             while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val event = awaitEvent(PointerEventPass.Initial)
                                 // A focus lock owns all pointers until the complete sequence ends.
                                 touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                                 event.changes.forEach { it.consume() }
