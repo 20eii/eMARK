@@ -2409,6 +2409,7 @@ private fun CameraFoundationScreen() {
                                 Text(
                                     availablePhotoResolutions.firstOrNull { it == photoResolution }
                                         ?.substringBefore("MP")?.plus("MP") ?: "AUTO",
+                                    modifier = Modifier.graphicsLayer { rotationZ = deviceOrientationDegrees.toFloat() },
                                     color = if (availablePhotoResolutions.isNotEmpty()) Color.White else Color.Gray,
                                     fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
                                 )
