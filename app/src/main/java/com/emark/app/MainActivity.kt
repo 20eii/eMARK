@@ -3539,8 +3539,10 @@ private fun SafeTapFocus(
                         var longPressClaimed = false
                         var lastEventTime = down.uptimeMillis
 
+                        val longPressDeadline = down.uptimeMillis + longPressTimeout
                         while (!finished && !longPressClaimed) {
-                            val event = withTimeoutOrNull(longPressTimeout) {
+                            val remainingLongPress = (longPressDeadline - lastEventTime).coerceAtLeast(1L)
+                            val event = withTimeoutOrNull(remainingLongPress) {
                                 awaitPointerEvent(PointerEventPass.Initial)
                             }
                             if (event == null) {
@@ -3577,6 +3579,10 @@ private fun SafeTapFocus(
                                     event.changes.forEach { it.consume() }
                                 }
                             } else if (active.size == 1) {
+                                if (arena.owner == CameraTouchArbitrator.Owner.PINCH) {
+                                    arena.pointerUp(remainingPointerCount = 1)
+                                    lastSpan = 0f
+                                }
                                 val change = active.first()
                                 val decision = arena.move(change.position.x, change.position.y, pointerCount = 1)
                                 if (decision.action == CameraTouchArbitrator.Action.PREVIEW_SWIPE && !swipeDispatched) {
