@@ -51,7 +51,6 @@ dependencies {
     implementation("androidx.camera:camera-core:1.4.1")
     implementation(libs.androidx.media3.transformer)
     implementation(libs.androidx.media3.effect)
-    implementation(libs.androidx.media3.muxer)
     // Samakan versi coroutine dengan version catalog.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
