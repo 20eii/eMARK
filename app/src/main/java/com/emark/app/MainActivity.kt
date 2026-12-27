@@ -3605,7 +3605,7 @@ private fun SafeTapFocus(
                                 awaitPointerEvent(PointerEventPass.Initial)
                             }
                             if (event == null) {
-                                val decision = touchDispatcher.longPress(lastEventTime + longPressTimeout)
+                                val decision = touchDispatcher.longPress(longPressDeadline)
                                 if (currentCamera != null && actionRouter.dispatchFocus(
                                         decision,
                                         onTap = {},
