@@ -18,14 +18,15 @@ internal class PreviewGestureManager {
         height: Float = Float.POSITIVE_INFINITY,
         leftSystemGestureInsetPx: Float = 0f,
         rightSystemGestureInsetPx: Float = 0f,
-        bottomSystemGestureInsetPx: Float = 0f
+        bottomSystemGestureInsetPx: Float = 0f,
+        enabled: Boolean = true
     ) {
         active = true
         swipeDispatched = false
         val left = leftSystemGestureInsetPx.coerceAtLeast(0f)
         val right = rightSystemGestureInsetPx.coerceAtLeast(0f)
         val bottom = bottomSystemGestureInsetPx.coerceAtLeast(0f)
-        swipeEligible = width.isFinite() && height.isFinite() &&
+        swipeEligible = enabled && width.isFinite() && height.isFinite() &&
             width > 0f && height > 0f &&
             startX >= left && startX <= width - right &&
             startY >= 0f && startY <= height - bottom
