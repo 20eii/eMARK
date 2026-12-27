@@ -38,6 +38,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Rational
 import android.view.Surface
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.OrientationEventListener
 import androidx.annotation.IntDef
 import android.widget.Toast
@@ -96,6 +97,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.expandHorizontally
@@ -529,11 +531,15 @@ private fun CameraFoundationScreen() {
         CameraPreviewGeometry.surfaceRotation(deviceOrientationDegrees)
     // Simulasikan rotasi isi kontrol seperti UI kamera yang mengikuti rotasi display.
     val controlRotationDegrees = CameraPreviewGeometry.controlRotation(deviceOrientationDegrees)
-    // Samsung menganimasikan rotasi setiap elemen UI secara terpisah (250 ms),
-    // bukan memutar container kontrol. Terapkan animasi yang sama pada ikon dan teks.
+    // Samsung's simple ObjectAnimator overload uses 250 ms and does not set
+    // a custom interpolator; match Android's default AccelerateDecelerate curve.
+    val cameraRotationEasing = remember {
+        val interpolator = AccelerateDecelerateInterpolator()
+        Easing { fraction -> interpolator.getInterpolation(fraction) }
+    }
     val animatedControlRotationDegrees by animateFloatAsState(
         targetValue = controlRotationDegrees,
-        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 250, easing = cameraRotationEasing),
         label = "camera_control_orientation"
     )
     var islandNotice by remember { mutableStateOf<String?>(null) }
