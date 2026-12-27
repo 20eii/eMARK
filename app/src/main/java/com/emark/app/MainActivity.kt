@@ -1007,7 +1007,6 @@ private fun CameraFoundationScreen() {
             appendLine("preview_child=" + childType)
             appendLine("preview_view_matrix=" + matrixValues(viewMatrix))
             appendLine("output_transform_matrix=" + matrixValues(outputTransform?.matrix))
-            appendLine("output_transform_viewport=" + (outputTransform?.viewPortSize?.toString() ?: "null"))
             appendLine("sensor_to_view_matrix=" + matrixValues(sensorTransform))
             appendLine("compose_preview_size=" + (coordinates?.size?.toString() ?: "null"))
             appendLine("compose_preview_corners_root=" + corners)
