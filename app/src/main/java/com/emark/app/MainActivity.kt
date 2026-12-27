@@ -1016,12 +1016,22 @@ private fun CameraFoundationScreen() {
         } else "unavailable"
         val sensorTransform = runCatching { previewView.sensorToViewTransform }.getOrNull()
         val viewMatrix = runCatching { previewView.matrix }.getOrNull()
-        val childType = if (previewView.childCount > 0) previewView.getChildAt(0).javaClass.name else "none"
-        val childState = if (previewView.childCount > 0) {
-            val child = previewView.getChildAt(0)
-            child.javaClass.simpleName + "#" + System.identityHashCode(child) +
-                " " + child.width + "x" + child.height +
-                (if (child is android.view.TextureView) " available=${child.isAvailable} surface=${child.surfaceTexture != null}" else "")
+        val previewChild = if (previewView.childCount > 0) previewView.getChildAt(0) else null
+        val childType = previewChild?.javaClass?.name ?: "none"
+        val textureTransform = (previewChild as? android.view.TextureView)?.let { texture ->
+            runCatching { android.graphics.Matrix().also { texture.getTransform(it) } }.getOrNull()
+        }
+        val childViewMatrix = runCatching { previewChild?.matrix }.getOrNull()
+        val childState = if (previewChild != null) {
+            previewChild.javaClass.simpleName + "#" + System.identityHashCode(previewChild) +
+                " " + previewChild.width + "x" + previewChild.height +
+                " attached=${previewChild.isAttachedToWindow}" +
+                " visibility=${previewChild.visibility} alpha=${previewChild.alpha}" +
+                " pivot=${previewChild.pivotX},${previewChild.pivotY}" +
+                " scale=${previewChild.scaleX},${previewChild.scaleY}" +
+                " rotation=${previewChild.rotation}" +
+                " translation=${previewChild.translationX},${previewChild.translationY}" +
+                (if (previewChild is android.view.TextureView) " available=${previewChild.isAvailable} surface=${previewChild.surfaceTexture != null} hardware=${previewChild.isHardwareAccelerated}" else "")
         } else "none"
         return buildString {
             appendLine("eMARK PREVIEW DIAGNOSTIC")
@@ -1044,6 +1054,8 @@ private fun CameraFoundationScreen() {
             synchronized(previewLifecycleTrace) { previewLifecycleTrace.forEach { appendLine(it) } }
             appendLine("preview_lifecycle_trace_end")
             appendLine("preview_view_matrix=" + matrixValues(viewMatrix))
+            appendLine("preview_child_view_matrix=" + matrixValues(childViewMatrix))
+            appendLine("texture_view_transform_matrix=" + matrixValues(textureTransform))
             appendLine("output_transform_matrix=unavailable_public_api_restricted")
             appendLine("sensor_to_view_matrix=" + matrixValues(sensorTransform))
             appendLine("compose_preview_size=" + (coordinates?.size?.toString() ?: "null"))
