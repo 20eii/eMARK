@@ -45,6 +45,16 @@ internal object CameraPreviewGeometry {
         else -> 0f
     }
 
+    /**
+     * ViewPort crop rects are calculated at bind time. Only a portrait/landscape axis
+     * change requires a new ViewPort; flipping 0°<->180° or 90°<->270° does not.
+     */
+    fun isLandscapeOrientation(orientationDegrees: Int): Boolean = when (orientationDegrees) {
+        0, 180 -> false
+        90, 270 -> true
+        else -> throw IllegalArgumentException("Orientation must be a normalized quadrant")
+    }
+
     fun orientedAspectRatio(portraitAspectRatio: Float, isLandscape: Boolean): Float {
         val safeRatio = portraitAspectRatio.coerceAtLeast(0.01f)
         return if (isLandscape) 1f / safeRatio else safeRatio
