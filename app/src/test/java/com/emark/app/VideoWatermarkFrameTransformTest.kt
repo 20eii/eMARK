@@ -14,17 +14,17 @@ class VideoWatermarkFrameTransformTest {
     }
 
     @Test
-    fun mapsClockwisePortraitRotationBackToEncodedFrameSpace() {
+    fun keepsDisplayOrientedOverlayUnrotatedForClockwisePortraitRotation() {
         assertEquals(
-            VideoWatermarkFrameTransform(1920, 1080, 1080, 1920, -90),
+            VideoWatermarkFrameTransform(1920, 1080, 1080, 1920, 0),
             VideoWatermarkFrameTransform.fromEncodedFrame(1920, 1080, 90)
         )
     }
 
     @Test
-    fun mapsReversePortraitRotationBackToEncodedFrameSpace() {
+    fun keepsDisplayOrientedOverlayUnrotatedForReversePortraitRotation() {
         assertEquals(
-            VideoWatermarkFrameTransform(1920, 1080, 1080, 1920, -270),
+            VideoWatermarkFrameTransform(1920, 1080, 1080, 1920, 0),
             VideoWatermarkFrameTransform.fromEncodedFrame(1920, 1080, 270)
         )
     }
