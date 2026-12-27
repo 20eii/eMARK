@@ -2143,12 +2143,15 @@ private fun CameraFoundationScreen() {
                     "3:4" -> 3f / 4f
                     else -> 3f / 4f
                 }
-                // Activity tetap memakai koordinat portrait seperti rancangan kamera Samsung:
-                // rasio bingkai mengikuti pilihan pengguna, sedangkan orientasi landscape
-                // diterapkan pada bidang preview melalui transformasi view di bawah.
-                // Jangan membalik rasio di sini; itu mengecilkan tinggi bingkai saat landscape
-                // dan membuat preview tampak seperti strip.
-                val previewAspectRatio = portraitPreviewAspectRatio
+                // Geometri bingkai dihitung terpisah dari surface preview, mengikuti pola
+                // Samsung: orientasi fisik + rasio pilihan menentukan Rect bingkai terlebih dahulu.
+                // Activity dan kontrol tetap portrait-locked; hanya Rect preview yang menjadi
+                // landscape. Contoh 9:16 -> 16:9, 3:4 -> 4:3, sedangkan 1:1 tetap.
+                val previewAspectRatio = if (isDeviceLandscape && !showTemplateEditor) {
+                    1f / portraitPreviewAspectRatio.coerceAtLeast(0.01f)
+                } else {
+                    portraitPreviewAspectRatio
+                }
 
                 // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
                 // sehingga framing yang terlihat sama dengan crop hasil capture.
@@ -2181,7 +2184,7 @@ private fun CameraFoundationScreen() {
                     // 9:16 dan 3:4 berbagi anchor atas; 1:1 dan FULL bergerak simetris dari tengah.
                     val portraitAnchorAspect = 9f / 16f
                     val portraitAnchorHeight = minOf(maxWidth, maxHeight * portraitAnchorAspect) / portraitAnchorAspect
-                    val targetFrameTopOffset = if (!isLandscapeLayout && !showTemplateEditor &&
+                    val targetFrameTopOffset = if (!isLandscapeLayout && !isDeviceLandscape && !showTemplateEditor &&
                         (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") && selectedMode != "VIDEO"
                     ) {
                         (targetFrameHeight - portraitAnchorHeight) / 2f
