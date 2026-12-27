@@ -848,6 +848,7 @@ private fun CameraFoundationScreen() {
     var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
     var recordingDotVisible by remember { mutableStateOf(true) }
     var isPreparingVideo by remember { mutableStateOf(false) }
+    val isCameraReconfigurationBlocked = isRecording || isPreparingVideo
     var shutterFlashAlpha by remember { mutableFloatStateOf(0f) }
     var countdownRemaining by remember { mutableIntStateOf(0) }
     var countdownIsActive by remember { mutableStateOf(false) }
@@ -869,7 +870,7 @@ private fun CameraFoundationScreen() {
     var zoomPresetsExpanded by remember { mutableStateOf(false) }
 
     fun flipCameraTo(targetFront: Boolean) {
-        if (isCameraFlipAnimating || targetFront == useFrontCamera) return
+        if (isCameraReconfigurationBlocked || isCameraFlipAnimating || targetFront == useFrontCamera) return
         coroutineScope.launch {
             isCameraFlipAnimating = true
             try {
@@ -1846,8 +1847,8 @@ private fun CameraFoundationScreen() {
     // Dashboard Capture selalu mengambil foto. Jika kamera sedang di mode VIDEO,
     // pindah ke PHOTO lalu tunggu ImageCapture terikat sebelum memicu shutter.
     fun requestStudioPhotoCapture() {
-        if (isRecording) {
-            showIslandNotice("Hentikan rekaman sebelum mengambil foto")
+        if (isCameraReconfigurationBlocked) {
+            showIslandNotice(if (isPreparingVideo) "Tunggu persiapan video selesai sebelum mengambil foto" else "Hentikan rekaman sebelum mengambil foto")
             return
         }
         if (selectedMode == "PHOTO") {
@@ -2349,7 +2350,7 @@ private fun CameraFoundationScreen() {
                         previewSwipeEnabled = !showFilterPanel,
                         onPreviewSwipe = { axis, deltaX, deltaY ->
                             if (axis == CameraTouchArbitrator.SwipeAxis.HORIZONTAL) {
-                                if (!isRecording) {
+                                if (!isCameraReconfigurationBlocked) {
                                     val modes = listOf("VIDEO", "PHOTO", "PORTRAIT")
                                     val currentIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
                                     val nextIndex = (currentIndex + if (deltaX > 0f) 1 else -1).coerceIn(0, modes.lastIndex)
@@ -2370,7 +2371,7 @@ private fun CameraFoundationScreen() {
                                         zoomPresetsExpanded = false
                                     }
                                 }
-                            } else if (!isRecording && !isCameraFlipAnimating) {
+                            } else if (!isCameraReconfigurationBlocked && !isCameraFlipAnimating) {
                                 flipCameraTo(deltaY < 0f)
                             }
                         }
@@ -2439,7 +2440,7 @@ private fun CameraFoundationScreen() {
 
                     // Pintasan kanan atas: flash membuka opsi pada kapsul utama,
                     // resolusi langsung berpindah ke ukuran capture yang tersedia.
-                    if (!isRecording) Row(
+                    if (!isCameraReconfigurationBlocked) Row(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(top = 36.dp, end = 14.dp)
@@ -2562,7 +2563,7 @@ private fun CameraFoundationScreen() {
                     } ?: (maxHeight - 198.dp - capsuleHeight - 5.dp)
                     Box(
                         modifier = Modifier.offset(x = capsuleX, y = capsuleY)
-                            .width(capsuleWidth).height(if (isRecording || showFilterPanel) 0.dp else capsuleHeight).zIndex(10f)
+                            .width(capsuleWidth).height(if (isCameraReconfigurationBlocked || showFilterPanel) 0.dp else capsuleHeight).zIndex(10f)
                             .onGloballyPositioned { headerBoundsInRoot = it.boundsInRoot() }
                             .clickable(
                                 enabled = !cameraControlsExpanded,
@@ -2931,7 +2932,7 @@ private fun CameraFoundationScreen() {
                         Spacer(modifier = Modifier.height(12.dp))
 
                         AnimatedVisibility(
-                            visible = showFilterPanel && selectedMode == "PHOTO" && !isRecording,
+                            visible = showFilterPanel && selectedMode == "PHOTO" && !isCameraReconfigurationBlocked,
                             enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) +
                                 expandVertically(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Bottom) +
                                 scaleIn(initialScale = 0.97f, animationSpec = tween(240, easing = FastOutSlowInEasing)),
@@ -3205,12 +3206,15 @@ private fun CameraFoundationScreen() {
                             }
                         }
 
-                        if (!isRecording && !showFilterPanel) {
+                        if (!isCameraReconfigurationBlocked && !showFilterPanel) {
                             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                 ModeSelectorLiquidGlass(
                                     selectedMode = selectedMode,
                                     onModeSelected = {
-                                        if (isRecording) { showIslandNotice("Hentikan rekaman dulu sebelum ganti mode"); return@ModeSelectorLiquidGlass }
+                                        if (isCameraReconfigurationBlocked) {
+                                            showIslandNotice(if (isPreparingVideo) "Tunggu persiapan video selesai sebelum ganti mode" else "Hentikan rekaman dulu sebelum ganti mode")
+                                            return@ModeSelectorLiquidGlass
+                                        }
                                         if (countdownIsActive) cancelPhotoCountdown()
                                         if (it != "PHOTO") {
                                             showRatioPopup = false
@@ -3244,9 +3248,9 @@ private fun CameraFoundationScreen() {
                                 active = false,
                                 size = 46,
                                 rotationDegrees = animatedControlRotationDegrees,
-                                onClick = { if (isRecording) toggleVideoPause() else openGallery() },
-                                onLongClick = { if (!isRecording) editLatestMedia() },
-                                gallery = !isRecording,
+                                onClick = { if (isRecording) toggleVideoPause() else if (!isPreparingVideo) openGallery() },
+                                onLongClick = { if (!isCameraReconfigurationBlocked) editLatestMedia() },
+                                gallery = !isCameraReconfigurationBlocked,
                                 thumbnail = latestThumbBitmap
                             )
                             Box(
@@ -3262,7 +3266,7 @@ private fun CameraFoundationScreen() {
                                         else requestPhotoCapture()
                                     }
                             )
-                            if (!isRecording) RoundControl(
+                            if (!isCameraReconfigurationBlocked) RoundControl(
                                 symbol = "switch",
                                 active = false,
                                 size = 46,
