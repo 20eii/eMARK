@@ -1176,7 +1176,7 @@ private fun CameraFoundationScreen() {
                                 previewTargetResolution?.let { targetSize ->
                                     setResolutionStrategy(
                                         ResolutionStrategy(
-                                            targetSize,
+                                            Size(targetSize.widthPx, targetSize.heightPx),
                                             ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
                                         )
                                     )
