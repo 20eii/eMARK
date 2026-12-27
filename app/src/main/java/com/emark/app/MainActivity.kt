@@ -3652,13 +3652,12 @@ private fun SafeTapFocus(
                                     val span = (active[0].position - active[1].position).getDistance()
                                     val state = currentCamera?.cameraInfo?.zoomState?.value
                                     if (state != null) {
-                                        val nextZoom = touchDispatcher.updatePinch(
+                                        touchDispatcher.dispatchPinch(
                                             span = span,
                                             currentZoomRatio = state.zoomRatio,
                                             minZoomRatio = state.minZoomRatio,
                                             maxZoomRatio = state.maxZoomRatio
-                                        )
-                                        if (nextZoom != null) {
+                                        ) { nextZoom ->
                                             currentCamera.cameraControl.setZoomRatio(nextZoom)
                                             zoomRatioStateHolder.floatValue = nextZoom
                                         }
