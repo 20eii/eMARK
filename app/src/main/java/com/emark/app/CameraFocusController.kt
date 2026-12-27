@@ -29,6 +29,15 @@ internal class CameraFocusController(
     ) {
         val generation = ++requestGeneration
         try {
+            if (previewView.width <= 0 || previewView.height <= 0 ||
+                !point.x.isFinite() || !point.y.isFinite() ||
+                point.x < 0f || point.y < 0f ||
+                point.x > previewView.width.toFloat() ||
+                point.y > previewView.height.toFloat()
+            ) {
+                onResult(false)
+                return
+            }
             val meteringPoint = previewView.meteringPointFactory.createPoint(point.x, point.y)
             val builder = FocusMeteringAction.Builder(
                 meteringPoint,
