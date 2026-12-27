@@ -3542,8 +3542,8 @@ private fun SafeTapFocus(
                             touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change?.pressed == true) {
-                                exposurePointOverlay = change.position
                                 mapFocusPointToPreview(change.position)?.let { previewPoint ->
+                                    exposurePointOverlay = change.position
                                     aeAfGestureManager.moveExposurePoint(previewPoint)
                                     movedExposurePoint = true
                                 }
