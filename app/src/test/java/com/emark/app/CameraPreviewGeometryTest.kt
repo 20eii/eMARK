@@ -59,8 +59,8 @@ class CameraPreviewGeometryTest {
 
     @Test
     fun derivesLandscapePreviewSurfaceSizeFromPortraitBounds() {
-        assertEquals(android.util.Size(1920, 1080), CameraPreviewGeometry.fitSurfaceSize(1080, 2400, 16f / 9f))
-        assertEquals(android.util.Size(1440, 1080), CameraPreviewGeometry.fitSurfaceSize(1080, 2400, 4f / 3f))
+        assertEquals(CameraPreviewGeometry.SurfaceSize(1920, 1080), CameraPreviewGeometry.fitSurfaceSize(1080, 2400, 16f / 9f))
+        assertEquals(CameraPreviewGeometry.SurfaceSize(1440, 1080), CameraPreviewGeometry.fitSurfaceSize(1080, 2400, 4f / 3f))
     }
 
     @Test
