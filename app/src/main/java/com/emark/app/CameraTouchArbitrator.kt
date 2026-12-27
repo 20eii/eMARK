@@ -21,7 +21,7 @@ internal class CameraTouchArbitrator(
     }
 
     internal enum class Owner {
-        IDLE, PENDING, EXPOSURE, TRACKING, PINCH, FOCUS_LOCK, PREVIEW_SWIPE
+        IDLE, PENDING, EXPOSURE, TRACKING, PINCH, PINCH_FINISHED, FOCUS_LOCK, PREVIEW_SWIPE
     }
 
     internal enum class Action {
@@ -95,7 +95,6 @@ internal class CameraTouchArbitrator(
     fun move(
         x: Float,
         y: Float,
-        eventTimeMs: Long,
         pointerCount: Int = 1
     ): Decision {
         if (pointerCount >= 2) {
@@ -113,6 +112,7 @@ internal class CameraTouchArbitrator(
         return when (owner) {
             Owner.EXPOSURE -> Decision(owner, Action.EXPOSURE_DRAG, deltaX = stepX, deltaY = stepY)
             Owner.PINCH -> Decision(owner, Action.PINCH_UPDATE)
+            Owner.PINCH_FINISHED -> Decision(owner, Action.NONE)
             Owner.FOCUS_LOCK, Owner.PREVIEW_SWIPE, Owner.IDLE ->
                 Decision(owner, Action.NONE)
             Owner.PENDING, Owner.TRACKING -> {
@@ -154,9 +154,8 @@ internal class CameraTouchArbitrator(
 
     fun pointerUp(remainingPointerCount: Int): Decision {
         if (owner == Owner.PINCH && remainingPointerCount < 2) {
-            // Once a pinch has claimed the sequence, lifting one finger must not
-            // turn the remaining finger into a focus tap or preview swipe.
-            return Decision(owner, Action.NONE)
+            // Stop zoom updates and never reinterpret the remaining finger as a tap.
+            owner = Owner.PINCH_FINISHED
         }
         return Decision(owner, Action.NONE)
     }
@@ -164,7 +163,7 @@ internal class CameraTouchArbitrator(
     fun up(eventTimeMs: Long): Decision {
         val result = when {
             owner == Owner.EXPOSURE -> Decision(owner, Action.FINISHED)
-            owner == Owner.PINCH -> Decision(owner, Action.FINISHED)
+            owner == Owner.PINCH || owner == Owner.PINCH_FINISHED -> Decision(owner, Action.FINISHED)
             owner == Owner.PENDING &&
                 !movedBeyondSlop &&
                 eventTimeMs - downTimeMs < longPressTimeoutMs ->
