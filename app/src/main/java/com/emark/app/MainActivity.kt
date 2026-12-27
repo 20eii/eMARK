@@ -3478,7 +3478,7 @@ private fun SafeTapFocus(
                     }
                 }
                 pointerEventCollector.collectGestures {
-                    val down = awaitDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val currentCamera = camera
                     val startRoot = down.position + latestRootPosition
                     val sliderHit = latestExposureBounds?.contains(startRoot) == true
@@ -3505,7 +3505,7 @@ private fun SafeTapFocus(
                             stepSizePx = stepPx
                         )
                         while (true) {
-                            val event = awaitEvent(PointerEventPass.Initial)
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
                             touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change?.pressed == true) {
