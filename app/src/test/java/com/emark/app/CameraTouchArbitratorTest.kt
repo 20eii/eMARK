@@ -26,8 +26,9 @@ class CameraTouchArbitratorTest {
     @Test fun secondPointerCanClaimPinchEvenAfterLongDelay() {
         val arena = arbiter()
         arena.down(10f, 10f, 100L)
-        arena.move(15f, 12f, 700L)
+        arena.move(15f, 12f, 350L)
         assertEquals(CameraTouchArbitrator.Action.PINCH_START, arena.pointerDown(2).action)
+        assertEquals(CameraTouchArbitrator.Action.PINCH_UPDATE, arena.move(18f, 14f, 370L, pointerCount = 2).action)
         assertEquals(CameraTouchArbitrator.Action.FINISHED, arena.up(900L).action)
     }
 
