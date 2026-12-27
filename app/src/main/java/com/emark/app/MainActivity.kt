@@ -2130,7 +2130,12 @@ private fun CameraFoundationScreen() {
                 val portraitPreviewAspectRatio = if (showTemplateEditor) {
                     1.58f
                 } else if (selectedMode == "VIDEO") {
-                    9f / 16f
+                    when (videoAspectRatio) {
+                        "9:16" -> 9f / 16f
+                        "3:4" -> 3f / 4f
+                        "1:1" -> 1f
+                        else -> 9f / 16f
+                    }
                 } else when (photoAspectRatio) {
                     "9:16" -> 9f / 16f
                     "1:1" -> 1f
@@ -2201,7 +2206,6 @@ private fun CameraFoundationScreen() {
                                 scaleX = cameraFlipScale.value
                                 scaleY = cameraFlipScale.value
                             }
-                            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
                             .pointerInput(isRecording, useFrontCamera, isCameraFlipAnimating, selectedMode, showFilterPanel) {
                                 if (!showFilterPanel) {
                                     var horizontalDistance = 0f
@@ -2265,10 +2269,12 @@ private fun CameraFoundationScreen() {
                                     .size(width = frameHeight, height = frameWidth)
                                     .graphicsLayer { rotationZ = controlRotationDegrees }
                                     .clip(RoundedCornerShape(28.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
                             } else {
                                 Modifier
                                     .fillMaxSize()
                                     .clip(RoundedCornerShape(28.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
                             }
                         )
                     }
