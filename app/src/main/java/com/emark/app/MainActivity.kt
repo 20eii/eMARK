@@ -3570,14 +3570,25 @@ private fun SafeTapFocus(
                         val systemInsets = androidx.core.view.ViewCompat
                             .getRootWindowInsets(previewView)
                             ?.getInsets(WindowInsetsCompat.Type.systemGestures())
+                        val rootWidth = previewView.rootView.width.toFloat()
+                        val rootHeight = previewView.rootView.height.toFloat()
+                        val leftGestureInset = if (systemInsets != null) {
+                            (systemInsets.left - latestRootPosition.x).coerceAtLeast(0f)
+                        } else 0f
+                        val rightGestureInset = if (systemInsets != null && rootWidth > 0f) {
+                            (latestRootPosition.x + size.width - (rootWidth - systemInsets.right)).coerceAtLeast(0f)
+                        } else 0f
+                        val bottomGestureInset = if (systemInsets != null && rootHeight > 0f) {
+                            (latestRootPosition.y + size.height - (rootHeight - systemInsets.bottom)).coerceAtLeast(0f)
+                        } else 0f
                         touchDispatcher.beginPreviewSwipe(
                             startX = down.position.x,
                             startY = down.position.y,
                             width = size.width.toFloat(),
                             height = size.height.toFloat(),
-                            leftInset = systemInsets?.left?.toFloat() ?: 0f,
-                            rightInset = systemInsets?.right?.toFloat() ?: 0f,
-                            bottomInset = systemInsets?.bottom?.toFloat() ?: 0f
+                            leftInset = leftGestureInset,
+                            rightInset = rightGestureInset,
+                            bottomInset = bottomGestureInset
                         )
 
                         val longPressDeadline = down.uptimeMillis + longPressTimeout
