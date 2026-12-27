@@ -388,9 +388,19 @@ private fun savePhotoWithFilter(
     context: Context,
     file: File,
     name: String,
-    filter: CameraFilterConfig
+    filter: CameraFilterConfig,
+    mirrorHorizontally: Boolean = false
 ): Uri? {
-    val decoded = decodeRotatedBitmap(file) ?: return null
+    val decodedSource = decodeRotatedBitmap(file) ?: return null
+    val decoded = if (mirrorHorizontally) {
+        android.graphics.Bitmap.createBitmap(
+            decodedSource, 0, 0, decodedSource.width, decodedSource.height,
+            android.graphics.Matrix().apply {
+                setScale(-1f, 1f)
+                postTranslate(decodedSource.width.toFloat(), 0f)
+            }, true
+        ).also { decodedSource.recycle() }
+    } else decodedSource
     var filtered: Bitmap? = null
     var uri: Uri? = null
     try {
@@ -710,6 +720,9 @@ private fun CameraFoundationScreen() {
     }
     var shutterSoundEnabled by remember {
         mutableStateOf(cameraPreferences.getBoolean("shutter_sound_enabled", false))
+    }
+    var mirrorSelfieEnabled by remember {
+        mutableStateOf(cameraPreferences.getBoolean("mirror_selfie_enabled", false))
     }
     var textTickerConfig by remember {
         mutableStateOf(
@@ -1739,6 +1752,7 @@ private fun CameraFoundationScreen() {
                 // Lokasi memakai data terakhir yang tersimpan; shutter tidak menunggu GPS/geocoder/weather.
                 // Jika belum tersedia, foto tetap diproses dan baris lokasi kosong otomatis dilewati.
                 val configSnapshot = wmConfig
+                val mirrorSnapshot = useFrontCamera && mirrorSelfieEnabled
 
                 val now = Date()
                 val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(now)
@@ -1750,7 +1764,7 @@ private fun CameraFoundationScreen() {
                 }
                 shutterFlashAlpha = 0.55f
 
-                if (!configSnapshot.enabled && cameraFilter.isOriginal) {
+                if (!configSnapshot.enabled && cameraFilter.isOriginal && !mirrorSnapshot) {
                     val contentValues = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_$name.jpg")
                         put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
@@ -1800,8 +1814,8 @@ private fun CameraFoundationScreen() {
                                 try {
                                     val savedUri = withContext(Dispatchers.IO) {
                                         try {
-                                            if(configSnapshot.enabled) savePhotoWithWatermarkTemplate(context=context,sourceFile=tempFile,displayName="eMARK_$name.jpg",config=configSnapshot,logoBitmap=logoSnapshot,captureDate=now,photoCode=codeSnapshot,filter=filterSnapshot)
-                                            else savePhotoWithFilter(context,tempFile,"eMARK_$name.jpg",filterSnapshot)
+                                            if(configSnapshot.enabled) savePhotoWithWatermarkTemplate(context=context,sourceFile=tempFile,displayName="eMARK_$name.jpg",config=configSnapshot,logoBitmap=logoSnapshot,captureDate=now,photoCode=codeSnapshot,filter=filterSnapshot,mirrorHorizontally=mirrorSnapshot)
+                                            else savePhotoWithFilter(context,tempFile,"eMARK_$name.jpg",filterSnapshot,mirrorHorizontally=mirrorSnapshot)
                                         } finally { tempFile.delete() }
                                     }
                                     if (savedUri != null) {
@@ -3348,6 +3362,11 @@ private fun CameraFoundationScreen() {
                             shutterSoundEnabled = enabled
                             cameraPreferences.edit().putBoolean("shutter_sound_enabled", enabled).apply()
                         },
+                        isMirrorSelfieEnabled = mirrorSelfieEnabled,
+                        onMirrorSelfieToggle = { enabled ->
+                            mirrorSelfieEnabled = enabled
+                            cameraPreferences.edit().putBoolean("mirror_selfie_enabled", enabled).apply()
+                        },
                         tickerConfig = textTickerConfig,
                         onTickerConfigChange = { updated -> updateTextTicker { updated } },
                         cameraFilter = cameraFilter,
@@ -4072,6 +4091,8 @@ private fun CameraQuickSettingsCard(
     onGpsWeatherToggle: (Boolean) -> Unit,
     isShutterSoundEnabled: Boolean,
     onShutterSoundToggle: (Boolean) -> Unit,
+    isMirrorSelfieEnabled: Boolean,
+    onMirrorSelfieToggle: (Boolean) -> Unit,
     tickerConfig: TextTickerConfig,
     onTickerConfigChange: (TextTickerConfig) -> Unit,
     cameraFilter: CameraFilterConfig,
@@ -4225,6 +4246,19 @@ private fun CameraQuickSettingsCard(
             label = "Suara Shutter",
             checked = isShutterSoundEnabled,
             onCheckedChange = onShutterSoundToggle
+        )
+        SettingsRowDivider()
+        SettingsSwitchRow(
+            iconKind = "switch",
+            label = "Mirror Selfie",
+            checked = isMirrorSelfieEnabled,
+            onCheckedChange = onMirrorSelfieToggle
+        )
+        Text(
+            text = "Balik hasil foto kamera depan secara horizontal. Tidak memengaruhi kamera belakang atau preview.",
+            color = Color.White.copy(alpha = 0.52f),
+            fontSize = 10.sp,
+            modifier = Modifier.padding(start = 30.dp, top = 2.dp, bottom = 6.dp)
         )
         SettingsRowDivider()
         TextTickerSettingsSection(
@@ -6710,9 +6744,19 @@ private fun savePhotoWithWatermarkTemplate(
     logoBitmap: Bitmap?,
     captureDate: Date,
     photoCode: String,
-    filter: CameraFilterConfig = CameraFilterConfig()
+    filter: CameraFilterConfig = CameraFilterConfig(),
+    mirrorHorizontally: Boolean = false
 ): Uri? {
-    val baseBitmap = decodeRotatedBitmap(sourceFile) ?: return null
+    val decodedBase = decodeRotatedBitmap(sourceFile) ?: return null
+    val baseBitmap = if (mirrorHorizontally) {
+        android.graphics.Bitmap.createBitmap(
+            decodedBase, 0, 0, decodedBase.width, decodedBase.height,
+            android.graphics.Matrix().apply {
+                setScale(-1f, 1f)
+                postTranslate(decodedBase.width.toFloat(), 0f)
+            }, true
+        ).also { decodedBase.recycle() }
+    } else decodedBase
     var workingBitmap: Bitmap? = null
     var overlay: Bitmap? = null
     var uri: Uri? = null
