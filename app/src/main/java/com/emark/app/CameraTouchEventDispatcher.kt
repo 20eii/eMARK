@@ -98,5 +98,12 @@ internal class CameraTouchEventDispatcher(
 
     fun dragExposure(deltaY: Float): Int? = exposure.drag(deltaY)
 
+    /** Applies an EV drag result through the caller's single side-effect boundary. */
+    fun dispatchExposure(deltaY: Float, onExposureIndex: (Int) -> Unit): Boolean {
+        val nextIndex = dragExposure(deltaY) ?: return false
+        onExposureIndex(nextIndex)
+        return true
+    }
+
     fun finishExposure() = exposure.finish()
 }
