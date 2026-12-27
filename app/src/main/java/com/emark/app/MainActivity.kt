@@ -962,6 +962,59 @@ private fun CameraFoundationScreen() {
         }
     }
     var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val previewDiagnosticsEnabled = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    var showPreviewDiagnostics by remember { mutableStateOf(false) }
+    var previewDiagnosticPosition by remember { mutableStateOf("0° • Tegak") }
+    fun buildPreviewDiagnosticReport(): String {
+        val activePreview = boundPreviewUseCase
+        val resolutionInfo = runCatching { activePreview?.resolutionInfo }.getOrNull()
+        fun matrixValues(matrix: android.graphics.Matrix?): String {
+            if (matrix == null) return "null"
+            val values = FloatArray(9)
+            matrix.getValues(values)
+            return values.joinToString(prefix = "[", postfix = "]") { "%.4f".format(java.util.Locale.US, it) }
+        }
+        fun point(value: Offset): String = "(%.1f, %.1f)".format(java.util.Locale.US, value.x, value.y)
+        val coordinates = previewLayoutCoordinates
+        val corners = if (coordinates != null && coordinates.isAttached) {
+            val width = coordinates.size.width.toFloat()
+            val height = coordinates.size.height.toFloat()
+            listOf(
+                "TL" to Offset.Zero,
+                "TR" to Offset(width, 0f),
+                "BR" to Offset(width, height),
+                "BL" to Offset(0f, height)
+            ).joinToString("; ") { item -> item.first + "=" + point(coordinates.localToRoot(item.second)) }
+        } else "unavailable"
+        val outputTransform = runCatching { previewView.outputTransform }.getOrNull()
+        val sensorTransform = runCatching { previewView.sensorToViewTransform }.getOrNull()
+        val viewMatrix = runCatching { previewView.matrix }.getOrNull()
+        val childType = if (previewView.childCount > 0) previewView.getChildAt(0).javaClass.name else "none"
+        return buildString {
+            appendLine("eMARK PREVIEW DIAGNOSTIC")
+            appendLine("timestamp=" + java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", java.util.Locale.US).format(java.util.Date()))
+            appendLine("physical_label=" + previewDiagnosticPosition + " (manual)")
+            appendLine("device_orientation_bucket=" + deviceOrientationDegrees)
+            appendLine("target_rotation=" + (activePreview?.targetRotation?.toString() ?: "null"))
+            appendLine("camera=" + if (useFrontCamera) "FRONT" else "REAR")
+            appendLine("mode=" + selectedMode + " ratio=" + if (selectedMode == "VIDEO") videoAspectRatio else photoAspectRatio)
+            appendLine("preview_resolution=" + (resolutionInfo?.resolution?.let { it.width.toString() + "x" + it.height } ?: "null"))
+            appendLine("crop_rect=" + (resolutionInfo?.cropRect?.toString() ?: "null"))
+            appendLine("resolution_rotation_degrees=" + (resolutionInfo?.rotationDegrees?.toString() ?: "null"))
+            appendLine("preview_view_size=" + previewView.width + "x" + previewView.height)
+            appendLine("preview_scale_type=" + previewView.scaleType)
+            appendLine("preview_implementation_mode=" + previewView.implementationMode)
+            appendLine("preview_child=" + childType)
+            appendLine("preview_view_matrix=" + matrixValues(viewMatrix))
+            appendLine("output_transform_matrix=" + matrixValues(outputTransform?.matrix))
+            appendLine("output_transform_viewport=" + (outputTransform?.viewPortSize?.toString() ?: "null"))
+            appendLine("sensor_to_view_matrix=" + matrixValues(sensorTransform))
+            appendLine("compose_preview_size=" + (coordinates?.size?.toString() ?: "null"))
+            appendLine("compose_preview_corners_root=" + corners)
+            appendLine("compose_control_rotation_degrees=" + animatedControlRotationDegrees)
+            appendLine("recording=" + isRecording + " preparing_video=" + isPreparingVideo)
+        }
+    }
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(showFilterPanel, previewView) {
         if (showFilterPanel) {
@@ -2206,6 +2259,56 @@ private fun CameraFoundationScreen() {
                     }
             ) {
                 Box(Modifier.fillMaxSize()) {
+                if (previewDiagnosticsEnabled) {
+                    Box(
+                        modifier = Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 42.dp).zIndex(100f)
+                    ) {
+                        Text(
+                            text = "DIAG",
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xCC20242B))
+                                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                .clickable { showPreviewDiagnostics = true }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (showPreviewDiagnostics) {
+                        AlertDialog(
+                            onDismissRequest = { showPreviewDiagnostics = false },
+                            title = { Text("Preview diagnostics") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Pilih label posisi fisik sesuai posisi HP saat ini:")
+                                    listOf("0° • Tegak", "90° • Kanan", "180° • Terbalik", "270° • Kiri").forEach { label ->
+                                        Text(
+                                            text = if (previewDiagnosticPosition == label) "✓  " + label else label,
+                                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                                .background(if (previewDiagnosticPosition == label) Color(0x553B82F6) else Color(0x22111111))
+                                                .clickable { previewDiagnosticPosition = label }
+                                                .padding(9.dp),
+                                            color = Color.White, fontSize = 13.sp
+                                        )
+                                    }
+                                    Text("Salin satu rekaman setelah preview stabil pada posisi tersebut.", color = Color.LightGray, fontSize = 11.sp)
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    val report = buildPreviewDiagnosticReport()
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("eMARK Preview Diagnostic", report))
+                                    showPreviewDiagnostics = false
+                                    showIslandNotice("Data diagnostik berhasil disalin")
+                                }) { Text("SALIN DATA") }
+                            },
+                            dismissButton = { TextButton(onClick = { showPreviewDiagnostics = false }) { Text("TUTUP") } },
+                            containerColor = Color(0xFF20242B),
+                            titleContentColor = Color.White,
+                            textContentColor = Color.White
+                        )
+                    }
+                }
                 // Koordinat UI kamera selalu portrait; hanya bidang preview yang
                 // mengikuti orientasi fisik perangkat. Kontrol dan toolbar tidak diputar.
                 val isLandscapeLayout = false
