@@ -3454,7 +3454,7 @@ private fun SafeTapFocus(
         }
     }
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .onGloballyPositioned {
                 rootPosition = it.positionInRoot()
