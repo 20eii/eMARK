@@ -2293,6 +2293,7 @@ private fun CameraFoundationScreen() {
                         camera = cameraInstance,
                         previewCoordinates = previewLayoutCoordinates,
                         modifier = Modifier.matchParentSize(),
+                        previewSwipeEnabled = !showFilterPanel,
                         onPreviewSwipe = { axis, deltaX, deltaY ->
                             if (axis == CameraTouchArbitrator.SwipeAxis.HORIZONTAL) {
                                 if (!isRecording) {
@@ -3413,6 +3414,7 @@ private fun SafeTapFocus(
     camera: Camera?,
     previewCoordinates: LayoutCoordinates?,
     modifier: Modifier = Modifier,
+    previewSwipeEnabled: Boolean = true,
     onPreviewSwipe: (CameraTouchArbitrator.SwipeAxis, Float, Float) -> Unit
 ) {
     val uiSession = remember { AeAfUiSession() }
@@ -3431,6 +3433,7 @@ private fun SafeTapFocus(
     val latestRootPosition by rememberUpdatedState(rootPosition)
     val latestExposureIndex by rememberUpdatedState(exposureIndex)
     val latestOnPreviewSwipe by rememberUpdatedState(onPreviewSwipe)
+    val latestPreviewSwipeEnabled by rememberUpdatedState(previewSwipeEnabled)
     val aeAfPreviewController = remember(previewView) { AeAfPreviewController(previewView) }
     val density = LocalDensity.current
 
@@ -3592,7 +3595,8 @@ private fun SafeTapFocus(
                             height = size.height.toFloat(),
                             leftInset = gestureInsets.left,
                             rightInset = gestureInsets.right,
-                            bottomInset = gestureInsets.bottom
+                            bottomInset = gestureInsets.bottom,
+                            enabled = latestPreviewSwipeEnabled
                         )
 
                         val longPressDeadline = down.uptimeMillis + longPressTimeout
