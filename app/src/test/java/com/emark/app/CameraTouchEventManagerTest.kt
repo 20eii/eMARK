@@ -105,4 +105,13 @@ class CameraTouchEventManagerTest {
         assertEquals(1, cleanups)
     }
 
+
+    @Test fun exposurePointOwnershipBlocksSecondaryPointerAndTracksPrimaryDrag() {
+        val manager = manager()
+        manager.down(1L, 10f, 10f, 100L, startedOnExposurePoint = true)
+        assertEquals(CameraTouchArbitrator.Owner.EXPOSURE_POINT, manager.owner)
+        assertEquals(CameraTouchArbitrator.Action.NONE, manager.updatePointers(listOf(1L, 2L)).action)
+        assertEquals(CameraTouchArbitrator.Action.EXPOSURE_POINT_DRAG, manager.move(1L, 30f, 40f).action)
+        assertEquals(CameraTouchArbitrator.Action.FINISHED, manager.finish(300L).action)
+    }
 }
