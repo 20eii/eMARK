@@ -2219,57 +2219,7 @@ private fun CameraFoundationScreen() {
                                 scaleX = cameraFlipScale.value
                                 scaleY = cameraFlipScale.value
                             }
-                            .pointerInput(isRecording, useFrontCamera, isCameraFlipAnimating, selectedMode, showFilterPanel) {
-                                if (!showFilterPanel) {
-                                    var horizontalDistance = 0f
-                                    var verticalDistance = 0f
-                                    detectDragGestures(
-                                        onDrag = { change, dragAmount ->
-                                            change.consume()
-                                            horizontalDistance += dragAmount.x
-                                            verticalDistance += dragAmount.y
-                                        },
-                                        onDragEnd = {
-                                            val horizontal = kotlin.math.abs(horizontalDistance)
-                                            val vertical = kotlin.math.abs(verticalDistance)
-                                            if (maxOf(horizontal, vertical) >= 55f) {
-                                                if (horizontal > vertical) {
-                                                    if (!isRecording) {
-                                                        val modes = listOf("VIDEO", "PHOTO", "PORTRAIT")
-                                                        val currentIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
-                                                        val nextIndex = (currentIndex + if (horizontalDistance > 0f) 1 else -1)
-                                                            .coerceIn(0, modes.lastIndex)
-                                                        val nextMode = modes[nextIndex]
-                                                        if (nextMode != selectedMode) {
-                                                            if (countdownIsActive) cancelPhotoCountdown()
-                                                            if (nextMode != "PHOTO") {
-                                                                showRatioPopup = false
-                                                                if (nightModeEnabled) {
-                                                                    nightModeEnabled = false
-                                                                    showIslandNotice("Mode malam dimatikan")
-                                                                }
-                                                            }
-                                                            selectedMode = nextMode
-                                                            zoomRatio = 1.0f
-                                                            zoomRatioStateHolder.floatValue = 1.0f
-                                                            showZoomDial = false
-                                                            zoomPresetsExpanded = false
-                                                        }
-                                                    }
-                                                } else if (!isRecording && !isCameraFlipAnimating) {
-                                                    flipCameraTo(verticalDistance < 0f)
-                                                }
-                                            }
-                                            horizontalDistance = 0f
-                                            verticalDistance = 0f
-                                        },
-                                        onDragCancel = {
-                                            horizontalDistance = 0f
-                                            verticalDistance = 0f
-                                        }
-                                    )
-                                }
-                            }
+                            
                     ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -2331,7 +2281,34 @@ private fun CameraFoundationScreen() {
                     SafeTapFocus(
                         previewView = previewView,
                         camera = cameraInstance,
-                        modifier = Modifier.matchParentSize()
+                        modifier = Modifier.matchParentSize(),
+                        onPreviewSwipe = { axis, deltaX, deltaY ->
+                            if (axis == CameraTouchArbitrator.SwipeAxis.HORIZONTAL) {
+                                if (!isRecording) {
+                                    val modes = listOf("VIDEO", "PHOTO", "PORTRAIT")
+                                    val currentIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
+                                    val nextIndex = (currentIndex + if (deltaX > 0f) 1 else -1).coerceIn(0, modes.lastIndex)
+                                    val nextMode = modes[nextIndex]
+                                    if (nextMode != selectedMode) {
+                                        if (countdownIsActive) cancelPhotoCountdown()
+                                        if (nextMode != "PHOTO") {
+                                            showRatioPopup = false
+                                            if (nightModeEnabled) {
+                                                nightModeEnabled = false
+                                                showIslandNotice("Mode malam dimatikan")
+                                            }
+                                        }
+                                        selectedMode = nextMode
+                                        zoomRatio = 1.0f
+                                        zoomRatioStateHolder.floatValue = 1.0f
+                                        showZoomDial = false
+                                        zoomPresetsExpanded = false
+                                    }
+                                }
+                            } else if (!isRecording && !isCameraFlipAnimating) {
+                                flipCameraTo(deltaY < 0f)
+                            }
+                        }
                     )                    }
                     }
                 }
@@ -3423,7 +3400,8 @@ private fun RecordingStatusPill(
 private fun SafeTapFocus(
     previewView: PreviewView,
     camera: Camera?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPreviewSwipe: (CameraTouchArbitrator.SwipeAxis, Float, Float) -> Unit
 ) {
     var showUi by remember { mutableStateOf(false) }
     var tapPos by remember { mutableStateOf(Offset.Zero) }
@@ -3513,16 +3491,20 @@ private fun SafeTapFocus(
     BoxWithConstraints(
         modifier = modifier
             .onGloballyPositioned { rootPosition = it.positionInRoot() }
-            .pointerInput(camera, previewView, exposureRange) {
+            .pointerInput(camera, previewView, exposureRange, onPreviewSwipe) {
+                val slop = viewConfiguration.touchSlop
+                val swipeThreshold = with(density) { 55.dp.toPx() }
+                val longPressTimeout = viewConfiguration.longPressTimeoutMillis
                 awaitEachGesture {
-                    val down = awaitFirstDown(
-                        requireUnconsumed = false,
-                        pass = PointerEventPass.Initial
-                    )
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val currentCamera = camera
                     val startRoot = down.position + latestRootPosition
                     val sliderHit = latestExposureBounds?.contains(startRoot) == true
-                    val currentCamera = camera
-
+                    val arena = CameraTouchArbitrator(slop, swipeThreshold, longPressTimeout)
+                    arena.down(
+                        down.position.x, down.position.y, down.uptimeMillis,
+                        startedOnExposureSlider = sliderHit && currentCamera != null && exposureRange != null
+                    )
                     if (sliderHit && currentCamera != null && exposureRange != null) {
                         var accumulated = 0f
                         var currentValue = latestExposureIndex
@@ -3534,8 +3516,7 @@ private fun SafeTapFocus(
                             accumulated += change.positionChange().y
                             val steps = (accumulated / stepPx).toInt()
                             if (steps != 0) {
-                                val next = (currentValue - steps)
-                                    .coerceIn(exposureRange.lower, exposureRange.upper)
+                                val next = (currentValue - steps).coerceIn(exposureRange.lower, exposureRange.upper)
                                 if (next != currentValue) {
                                     currentValue = next
                                     exposureIndex = next
@@ -3545,97 +3526,89 @@ private fun SafeTapFocus(
                             }
                             change.consume()
                         }
+                        arena.up(down.uptimeMillis + longPressTimeout)
                     } else {
-                        var isPinch = false
-                        var lastSpan = 0f
-                        var moved = false
-                        var longPressed = false
                         tapPos = down.position
                         focusSuccess = null
                         focusLocked = false
                         focusUiRequest++
                         showUi = true
+                        var lastSpan = 0f
+                        var finished = false
+                        var swipeDispatched = false
+                        var longPressClaimed = false
+                        var lastEventTime = down.uptimeMillis
 
-                        // Beri kesempatan pointer kedua masuk agar pinch tetap berfungsi.
-                        var releasedDuringDetection = false
-                        var releaseEvent: PointerEvent? = null
-                        val second = withTimeoutOrNull(120L) {
-                            var found: PointerEvent? = null
-                            while (found == null && !releasedDuringDetection) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                if (event.changes.count { it.pressed } > 1) found = event
-                                if (event.changes.all { !it.pressed }) {
-                                    releasedDuringDetection = true
-                                    releaseEvent = event
-                                }
+                        while (!finished && !longPressClaimed) {
+                            val event = withTimeoutOrNull(longPressTimeout) {
+                                awaitPointerEvent(PointerEventPass.Initial)
                             }
-                            found
-                        }
+                            if (event == null) {
+                                val decision = arena.longPress(lastEventTime + longPressTimeout)
+                                if (decision.action == CameraTouchArbitrator.Action.FOCUS_LOCK && currentCamera != null) {
+                                    longPressClaimed = true
+                                    focusLocked = true
+                                    showUi = true
+                                    startFocus(currentCamera, down.position, lock = true)
+                                }
+                                continue
+                            }
 
-                        if (second != null) {
-                            isPinch = true
-                            showUi = false
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                if (event.changes.all { !it.pressed }) break
-                                if (event.changes.count { it.pressed } >= 2) {
-                                    val active = event.changes.filter { it.pressed }
+                            val active = event.changes.filter { it.pressed }
+                            lastEventTime = event.changes.maxOfOrNull { it.uptimeMillis } ?: lastEventTime
+                            if (active.size >= 2) {
+                                val claim = arena.pointerDown(active.size)
+                                if (claim.action == CameraTouchArbitrator.Action.PINCH_START) {
+                                    showUi = false
+                                    lastSpan = (active[0].position - active[1].position).getDistance()
+                                } else if (claim.action == CameraTouchArbitrator.Action.NONE && arena.owner != CameraTouchArbitrator.Owner.PINCH) {
+                                    // A higher-priority gesture already owns this sequence.
+                                }
+                                if (arena.owner == CameraTouchArbitrator.Owner.PINCH) {
                                     val span = (active[0].position - active[1].position).getDistance()
-                                    if (lastSpan > 0f && span > 0f) {
-                                        val state = currentCamera?.cameraInfo?.zoomState?.value
-                                        if (currentCamera != null && state != null) {
-                                            val factor = span / lastSpan
-                                            val nextZoom = (state.zoomRatio * factor)
-                                                .coerceIn(state.minZoomRatio, state.maxZoomRatio)
-                                            currentCamera.cameraControl.setZoomRatio(nextZoom)
-                                            zoomRatioStateHolder.value = nextZoom
-                                        }
+                                    val state = currentCamera?.cameraInfo?.zoomState?.value
+                                    if (lastSpan > 0f && span > 0f && state != null) {
+                                        val nextZoom = (state.zoomRatio * (span / lastSpan))
+                                            .coerceIn(state.minZoomRatio, state.maxZoomRatio)
+                                        currentCamera.cameraControl.setZoomRatio(nextZoom)
+                                        zoomRatioStateHolder.floatValue = nextZoom
                                     }
                                     lastSpan = span
+                                    event.changes.forEach { it.consume() }
                                 }
-                                event.changes.forEach { it.consume() }
+                            } else if (active.size == 1) {
+                                val change = active.first()
+                                val decision = arena.move(change.position.x, change.position.y, pointerCount = 1)
+                                if (decision.action == CameraTouchArbitrator.Action.PREVIEW_SWIPE && !swipeDispatched) {
+                                    swipeDispatched = true
+                                    onPreviewSwipe(decision.swipeAxis!!, decision.deltaX, decision.deltaY)
+                                    change.consume()
+                                } else if (arena.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED) {
+                                    // Do not reinterpret the remaining pointer as tap, focus, or swipe.
+                                    change.consume()
+                                }
+                            } else {
+                                val result = arena.up(lastEventTime)
+                                if (result.action == CameraTouchArbitrator.Action.FOCUS_TAP && currentCamera != null) {
+                                    startFocus(currentCamera, down.position, lock = false)
+                                }
+                                finished = true
                             }
                         }
 
-                        if (!isPinch) {
-                            if (releasedDuringDetection) {
-                                moved = releaseEvent?.changes?.firstOrNull { it.id == down.id }
-                                    ?.let { (it.position - down.position).getDistance() > 12.dp.toPx() } ?: false
-                            } else {
-                                // Tahan 500ms untuk mengunci fokus; gerakan jari membatalkan long-press.
-                                val completed = withTimeoutOrNull(500L) {
-                                    while (true) {
-                                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                                        val change = event.changes.firstOrNull { it.id == down.id }
-                                        if (change == null || !change.pressed) {
-                                            return@withTimeoutOrNull true
-                                        }
-                                        if ((change.position - down.position).getDistance() > 12.dp.toPx()) {
-                                            moved = true
-                                            return@withTimeoutOrNull true
-                                        }
-                                    }
-                                    @Suppress("UNREACHABLE_CODE")
-                                    false
-                                }
-                                longPressed = completed == null
+                        if (longPressClaimed) {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change == null || !change.pressed) break
+                                change.consume()
                             }
-
-                            if (longPressed && currentCamera != null) {
-                                focusLocked = true
-                                showUi = true
-                                startFocus(currentCamera, down.position, lock = true)
-                                // Pertahankan gesture sampai jari dilepas agar tidak menjadi tap kedua.
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull { it.id == down.id }
-                                    if (change == null || !change.pressed) break
-                                    change.consume()
-                                }
-                            } else if (!moved && currentCamera != null) {
+                            arena.up(lastEventTime)
+                        } else if (!finished) {
+                            // End/cancel any owned multi-pointer or swipe sequence.
+                            val result = arena.up(lastEventTime)
+                            if (result.action == CameraTouchArbitrator.Action.FOCUS_TAP && currentCamera != null) {
                                 startFocus(currentCamera, down.position, lock = false)
-                            } else if (moved) {
-                                showUi = false
                             }
                         }
                     }
