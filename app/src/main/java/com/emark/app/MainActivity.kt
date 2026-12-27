@@ -3646,7 +3646,8 @@ private fun SafeTapFocus(
                                     }) {
                                     change.consume()
                                 } else if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED ||
-                                    touchDispatcher.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
+                                    (touchDispatcher.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE &&
+                                        touchDispatcher.previewSwipeEligible)
                                 ) {
                                     // Keep the claimed gesture from leaking to another pointer recognizer.
                                     change.consume()
