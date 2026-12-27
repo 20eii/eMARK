@@ -54,6 +54,20 @@ internal class CameraTouchEventDispatcher(
     fun updatePinch(span: Float, currentZoomRatio: Float, minZoomRatio: Float, maxZoomRatio: Float): Float? =
         zoom.update(span, currentZoomRatio, minZoomRatio, maxZoomRatio)
 
+    /** Routes a claimed pinch update and applies the resulting zoom through one callback. */
+    fun dispatchPinch(
+        span: Float,
+        currentZoomRatio: Float,
+        minZoomRatio: Float,
+        maxZoomRatio: Float,
+        onZoomRatio: (Float) -> Unit
+    ): Boolean {
+        val nextZoomRatio = updatePinch(span, currentZoomRatio, minZoomRatio, maxZoomRatio)
+            ?: return false
+        onZoomRatio(nextZoomRatio)
+        return true
+    }
+
     fun endPinch() = zoom.end()
 
     fun beginPreviewSwipe(
