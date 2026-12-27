@@ -3434,8 +3434,6 @@ private fun SafeTapFocus(
     val latestExposureIndex by rememberUpdatedState(exposureIndex)
     val latestOnPreviewSwipe by rememberUpdatedState(onPreviewSwipe)
     val aeAfGestureManager = remember(previewView) { AeAfGestureManager(CameraFocusController(previewView), ContextCompat.getMainExecutor(previewView.context)) }
-    val previewGestureManager = remember { PreviewGestureManager() }
-    val exposureController = remember(camera) { ExposureCompensationController() }
     val density = LocalDensity.current
 
     val animatedScale by animateFloatAsState(
@@ -3493,18 +3491,12 @@ private fun SafeTapFocus(
                     val currentCamera = camera
                     val startRoot = down.position + latestRootPosition
                     val sliderHit = latestExposureBounds?.contains(startRoot) == true
-                    val scaleZoomManager = PreviewScaleZoomGestureManager()
-                    val touchEvents = CameraTouchEventManager(
+                    val touchDispatcher = CameraTouchEventDispatcher(
                         touchSlopPx = slop,
                         swipeThresholdPx = swipeThreshold,
-                        longPressTimeoutMs = longPressTimeout,
-                        onSequenceEnd = {
-                            scaleZoomManager.end()
-                            previewGestureManager.cancel()
-                            exposureController.cancel()
-                        }
+                        longPressTimeoutMs = longPressTimeout
                     )
-                    touchEvents.down(
+                    touchDispatcher.down(
                         down.id.value,
                         down.position.x, down.position.y, down.uptimeMillis,
                         startedOnExposureSlider = sliderHit && currentCamera != null && exposureRange != null
@@ -3512,7 +3504,7 @@ private fun SafeTapFocus(
                     try {
                     if (sliderHit && currentCamera != null && exposureRange != null) {
                         val stepPx = with(density) { 18.dp.toPx() }
-                        exposureController.begin(
+                        touchDispatcher.beginExposure(
                             initialIndex = latestExposureIndex,
                             lowerBound = exposureRange.lower,
                             upperBound = exposureRange.upper,
@@ -3520,10 +3512,10 @@ private fun SafeTapFocus(
                         )
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
-                            touchEvents.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
+                            touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change?.pressed == true) {
-                                exposureController.drag(change.positionChange().y)?.let { next ->
+                                touchDispatcher.dragExposure(change.positionChange().y)?.let { next ->
                                     exposureIndex = next
                                     aeAfGestureManager.setExposureCompensation(currentCamera, next)
                                 }
@@ -3532,8 +3524,8 @@ private fun SafeTapFocus(
                             event.changes.forEach { it.consume() }
                             if (event.changes.none { it.pressed }) break
                         }
-                        exposureController.finish()
-                        touchEvents.finish(down.uptimeMillis + longPressTimeout)
+                        touchDispatcher.finishExposure()
+                        touchDispatcher.finish(down.uptimeMillis + longPressTimeout)
                     } else {
                         tapPos = down.position
                         focusSuccess = null
@@ -3546,19 +3538,19 @@ private fun SafeTapFocus(
                         val systemInsets = androidx.core.view.ViewCompat
                             .getRootWindowInsets(previewView)
                             ?.getInsets(WindowInsetsCompat.Type.systemGestures())
-                        previewGestureManager.begin(
+                        touchDispatcher.beginPreviewSwipe(
                             startX = down.position.x,
                             startY = down.position.y,
                             width = size.width.toFloat(),
                             height = size.height.toFloat(),
-                            leftSystemGestureInsetPx = systemInsets?.left?.toFloat() ?: 0f,
-                            rightSystemGestureInsetPx = systemInsets?.right?.toFloat() ?: 0f,
-                            bottomSystemGestureInsetPx = systemInsets?.bottom?.toFloat() ?: 0f
+                            leftInset = systemInsets?.left?.toFloat() ?: 0f,
+                            rightInset = systemInsets?.right?.toFloat() ?: 0f,
+                            bottomInset = systemInsets?.bottom?.toFloat() ?: 0f
                         )
 
                         val longPressDeadline = down.uptimeMillis + longPressTimeout
                         while (!finished && !longPressClaimed) {
-                            val event = if (touchEvents.owner == CameraTouchArbitrator.Owner.PENDING) {
+                            val event = if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PENDING) {
                                 val remainingLongPress = (longPressDeadline - lastEventTime).coerceAtLeast(1L)
                                 withTimeoutOrNull(remainingLongPress) {
                                     awaitPointerEvent(PointerEventPass.Initial)
@@ -3567,7 +3559,7 @@ private fun SafeTapFocus(
                                 awaitPointerEvent(PointerEventPass.Initial)
                             }
                             if (event == null) {
-                                val decision = touchEvents.longPress(lastEventTime + longPressTimeout)
+                                val decision = touchDispatcher.longPress(lastEventTime + longPressTimeout)
                                 if (decision.action == CameraTouchArbitrator.Action.FOCUS_LOCK && currentCamera != null) {
                                     longPressClaimed = true
                                     focusLocked = true
@@ -3582,18 +3574,18 @@ private fun SafeTapFocus(
 
                             val active = event.changes.filter { it.pressed }
                             lastEventTime = event.changes.maxOfOrNull { it.uptimeMillis } ?: lastEventTime
-                            val pointerTransition = touchEvents.updatePointers(active.map { it.id.value })
+                            val pointerTransition = touchDispatcher.updatePointers(active.map { it.id.value })
                             if (active.size >= 2) {
                                 val claim = pointerTransition
                                 if (claim.action == CameraTouchArbitrator.Action.PINCH_START) {
                                     showUi = false
-                                    scaleZoomManager.begin((active[0].position - active[1].position).getDistance())
+                                    touchDispatcher.beginPinch((active[0].position - active[1].position).getDistance())
                                 }
-                                if (touchEvents.owner == CameraTouchArbitrator.Owner.PINCH) {
+                                if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PINCH) {
                                     val span = (active[0].position - active[1].position).getDistance()
                                     val state = currentCamera?.cameraInfo?.zoomState?.value
                                     if (state != null) {
-                                        val nextZoom = scaleZoomManager.update(
+                                        val nextZoom = touchDispatcher.updatePinch(
                                             span = span,
                                             currentZoomRatio = state.zoomRatio,
                                             minZoomRatio = state.minZoomRatio,
@@ -3605,29 +3597,29 @@ private fun SafeTapFocus(
                                         }
                                     }
                                     event.changes.forEach { it.consume() }
-                                } else if (touchEvents.owner == CameraTouchArbitrator.Owner.FOCUS_LOCK ||
-                                    touchEvents.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
+                                } else if (touchDispatcher.owner == CameraTouchArbitrator.Owner.FOCUS_LOCK ||
+                                    touchDispatcher.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
                                 ) {
                                     event.changes.forEach { it.consume() }
                                 }
                             } else if (active.size == 1) {
-                                if (touchEvents.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED) {
-                                    scaleZoomManager.end()
+                                if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED) {
+                                    touchDispatcher.endPinch()
                                 }
                                 val change = active.first()
-                                val decision = touchEvents.move(change.id.value, change.position.x, change.position.y)
-                                if (previewGestureManager.dispatch(decision) { axis, deltaX, deltaY ->
+                                val decision = touchDispatcher.move(change.id.value, change.position.x, change.position.y)
+                                if (touchDispatcher.dispatchPreviewSwipe(decision) { axis, deltaX, deltaY ->
                                         latestOnPreviewSwipe(axis, deltaX, deltaY)
                                     }) {
                                     change.consume()
-                                } else if (touchEvents.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED ||
-                                    touchEvents.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
+                                } else if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED ||
+                                    touchDispatcher.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
                                 ) {
                                     // Keep the claimed gesture from leaking to another pointer recognizer.
                                     change.consume()
                                 }
                             } else {
-                                val result = touchEvents.finish(lastEventTime)
+                                val result = touchDispatcher.finish(lastEventTime)
                                 if (result.action == CameraTouchArbitrator.Action.FOCUS_TAP && currentCamera != null) {
                                     mapFocusPointToPreview(down.position)?.let { previewPoint ->
                                         aeAfGestureManager.setFocusPoint(previewPoint)
@@ -3642,20 +3634,19 @@ private fun SafeTapFocus(
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
                                 // A focus lock owns all pointers until the complete sequence ends.
-                                touchEvents.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
+                                touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                                 event.changes.forEach { it.consume() }
                                 if (event.changes.none { it.pressed }) break
                             }
-                            touchEvents.finish(lastEventTime)
+                            touchDispatcher.finish(lastEventTime)
                         } else if (!finished) {
                             // A cancelled/incomplete stream must not retain gesture ownership.
-                            touchEvents.cancel()
+                            touchDispatcher.cancel()
                         }
-                        previewGestureManager.finish()
                     }
                     } finally {
                         // Also runs when pointerInput is cancelled by camera changes or composable disposal.
-                        touchEvents.cancel()
+                        touchDispatcher.cancel()
                     }
                 }
             }
