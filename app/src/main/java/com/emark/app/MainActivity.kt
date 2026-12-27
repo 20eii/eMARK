@@ -2074,15 +2074,19 @@ private fun CameraFoundationScreen() {
                                 val startRoot = startLocal + cameraRootPosition
                                 var endLocal = startLocal
                                 var moved = false
+                                var multiPointer = false
                                 do {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull() ?: continue
-                                    endLocal = change.position
-                                    if ((endLocal - startLocal).getDistance() > 12f) moved = true
+                                    if (event.changes.count { it.pressed } > 1) multiPointer = true
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                    if (change != null) {
+                                        endLocal = change.position
+                                        if ((endLocal - startLocal).getDistance() > 12f) moved = true
+                                    }
                                 } while (event.changes.any { it.pressed })
 
                                 val deltaX = endLocal.x - startLocal.x
-                                if (showFilterPanel && selectedMode == "PHOTO" && filterPanelBoundsInRoot?.contains(startRoot) != true && kotlin.math.abs(deltaX) > 42.dp.toPx() &&
+                                if (!multiPointer && showFilterPanel && selectedMode == "PHOTO" && filterPanelBoundsInRoot?.contains(startRoot) != true && kotlin.math.abs(deltaX) > 42.dp.toPx() &&
                                     kotlin.math.abs(deltaX) > kotlin.math.abs(endLocal.y - startLocal.y) * 1.15f
                                 ) {
                                     val presets = listOf("ORIGINAL", "VIVID", "WARM", "COOL", "MONO", "FILM")
@@ -2091,7 +2095,7 @@ private fun CameraFoundationScreen() {
                                     if (nextIndex != currentIndex) {
                                         updateCameraFilter(cameraFilter.copy(preset = presets[nextIndex]))
                                     }
-                                } else if (!moved && headerBoundsInRoot?.contains(startRoot) != true &&
+                                } else if (!multiPointer && !moved && headerBoundsInRoot?.contains(startRoot) != true &&
                                     (!showFilterPanel || filterPanelBoundsInRoot?.contains(startRoot) != true)
                                 ) {
                                     if (showFilterPanel) {
@@ -2118,11 +2122,13 @@ private fun CameraFoundationScreen() {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                 val start = down.position + cameraRootPosition
                                 var moved = false
+                                var multiPointer = false
                                 do {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    if (event.changes.any { (it.position - down.position).getDistance() > 12f }) moved = true
+                                    if (event.changes.count { it.pressed } > 1) multiPointer = true
+                                    if (event.changes.any { it.id == down.id && (it.position - down.position).getDistance() > 12f }) moved = true
                                 } while (event.changes.any { it.pressed })
-                                if (!moved && zoomPresetBoundsInRoot?.contains(start) != true) {
+                                if (!multiPointer && !moved && zoomPresetBoundsInRoot?.contains(start) != true) {
                                     zoomPresetsExpanded = false
                                 }
                             }
@@ -3473,19 +3479,22 @@ private fun SafeTapFocus(
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change == null || !change.pressed) break
-                            accumulated += change.positionChange().y
-                            val steps = (accumulated / stepPx).toInt()
-                            if (steps != 0) {
-                                val next = (currentValue - steps).coerceIn(exposureRange.lower, exposureRange.upper)
-                                if (next != currentValue) {
-                                    currentValue = next
-                                    exposureIndex = next
-                                    aeAfGestureManager.setExposureCompensation(currentCamera, next)
+                            if (change?.pressed == true) {
+                                accumulated += change.positionChange().y
+                                val steps = (accumulated / stepPx).toInt()
+                                if (steps != 0) {
+                                    val next = (currentValue - steps).coerceIn(exposureRange.lower, exposureRange.upper)
+                                    if (next != currentValue) {
+                                        currentValue = next
+                                        exposureIndex = next
+                                        aeAfGestureManager.setExposureCompensation(currentCamera, next)
+                                    }
+                                    accumulated -= steps * stepPx
                                 }
-                                accumulated -= steps * stepPx
                             }
-                            change.consume()
+                            // EV owns the complete pointer sequence, including a second finger.
+                            event.changes.forEach { it.consume() }
+                            if (event.changes.none { it.pressed }) break
                         }
                         arena.up(down.uptimeMillis + longPressTimeout)
                     } else {
@@ -3579,9 +3588,9 @@ private fun SafeTapFocus(
                         if (longPressClaimed) {
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val change = event.changes.firstOrNull { it.id == down.id }
-                                if (change == null || !change.pressed) break
-                                change.consume()
+                                // A focus lock owns all pointers until the complete sequence ends.
+                                event.changes.forEach { it.consume() }
+                                if (event.changes.none { it.pressed }) break
                             }
                             arena.up(lastEventTime)
                         } else if (!finished) {
