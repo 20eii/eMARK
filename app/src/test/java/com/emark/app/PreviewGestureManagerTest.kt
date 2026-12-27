@@ -52,15 +52,27 @@ class PreviewGestureManagerTest {
         assertFalse(manager.dispatch(swipeDecision()) { _, _, _ -> })
     }
 
-    @Test fun systemEdgeOriginDoesNotClaimPreviewSwipe() {
+    @Test fun leftAndRightSystemGestureEdgesDoNotClaimPreviewSwipe() {
+        for (x in listOf(8f, 292f)) {
+            val manager = PreviewGestureManager()
+            manager.begin(startX = x, startY = 200f, width = 300f, height = 600f,
+                leftSystemGestureInsetPx = 24f, rightSystemGestureInsetPx = 24f)
+            assertFalse(manager.dispatch(swipeDecision()) { _, _, _ -> })
+        }
+    }
+
+    @Test fun bottomSystemNavigationInsetDoesNotClaimPreviewSwipe() {
         val manager = PreviewGestureManager()
-        manager.begin(startX = 8f, startY = 200f, width = 300f, height = 600f, systemGestureInsetPx = 24f)
+        manager.begin(startX = 140f, startY = 590f, width = 300f, height = 600f,
+            bottomSystemGestureInsetPx = 24f)
         assertFalse(manager.dispatch(swipeDecision()) { _, _, _ -> })
     }
 
-    @Test fun gesturesInsideSystemInsetsRemainEligible() {
+    @Test fun gestureInsideSystemInsetsRemainsEligible() {
         val manager = PreviewGestureManager()
-        manager.begin(startX = 40f, startY = 200f, width = 300f, height = 600f, systemGestureInsetPx = 24f)
+        manager.begin(startX = 40f, startY = 200f, width = 300f, height = 600f,
+            leftSystemGestureInsetPx = 24f, rightSystemGestureInsetPx = 24f,
+            bottomSystemGestureInsetPx = 24f)
         assertTrue(manager.dispatch(swipeDecision()) { _, _, _ -> })
     }
 }
