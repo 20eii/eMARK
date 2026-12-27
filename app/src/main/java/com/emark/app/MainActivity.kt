@@ -3505,6 +3505,7 @@ private fun SafeTapFocus(
                         swipeThresholdPx = swipeThreshold,
                         longPressTimeoutMs = longPressTimeout
                     )
+                    val actionRouter = CameraPreviewGestureActionRouter(touchDispatcher)
                     touchDispatcher.down(
                         down.id.value,
                         down.position.x, down.position.y, down.uptimeMillis,
@@ -3525,7 +3526,7 @@ private fun SafeTapFocus(
                             touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change?.pressed == true) {
-                                touchDispatcher.dispatchExposure(change.positionChange().y) { next ->
+                                actionRouter.dispatchExposure(change.positionChange().y) { next ->
                                     exposureIndex = next
                                     aeAfGestureManager.setExposureCompensation(currentCamera, next)
                                 }
@@ -3548,7 +3549,7 @@ private fun SafeTapFocus(
                                     change.position.x,
                                     change.position.y
                                 )
-                                if (decision.action == CameraTouchArbitrator.Action.EXPOSURE_POINT_DRAG) {
+                                actionRouter.dispatchExposurePoint(decision) {
                                     mapFocusPointToPreview(change.position)?.let { previewPoint ->
                                         exposurePointOverlay = change.position
                                         aeAfGestureManager.moveExposurePoint(previewPoint)
@@ -3631,14 +3632,21 @@ private fun SafeTapFocus(
                             }
                             if (event == null) {
                                 val decision = touchDispatcher.longPress(lastEventTime + longPressTimeout)
-                                if (decision.action == CameraTouchArbitrator.Action.FOCUS_LOCK && currentCamera != null) {
-                                    longPressClaimed = true
-                                    focusLocked = true
-                                    showUi = true
-                                    mapFocusPointToPreview(down.position)?.let { previewPoint ->
-                                        exposurePointOverlay = down.position
-                                        aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = true) { focusSuccess = it }
-                                    }
+                                if (currentCamera != null && actionRouter.dispatchFocus(
+                                        decision,
+                                        onTap = {},
+                                        onLock = {
+                                            longPressClaimed = true
+                                            focusLocked = true
+                                            showUi = true
+                                            mapFocusPointToPreview(down.position)?.let { previewPoint ->
+                                                exposurePointOverlay = down.position
+                                                aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = true) { focusSuccess = it }
+                                            }
+                                        }
+                                    )
+                                ) {
+                                    // Focus lock was claimed and routed to the AE/AF controller.
                                 }
                                 continue
                             }
@@ -3656,7 +3664,7 @@ private fun SafeTapFocus(
                                     val span = (active[0].position - active[1].position).getDistance()
                                     val state = currentCamera?.cameraInfo?.zoomState?.value
                                     if (state != null) {
-                                        touchDispatcher.dispatchPinch(
+                                        actionRouter.dispatchPinch(
                                             span = span,
                                             currentZoomRatio = state.zoomRatio,
                                             minZoomRatio = state.minZoomRatio,
@@ -3678,7 +3686,7 @@ private fun SafeTapFocus(
                                 }
                                 val change = active.first()
                                 val decision = touchDispatcher.move(change.id.value, change.position.x, change.position.y)
-                                if (touchDispatcher.dispatchPreviewSwipe(decision) { axis, deltaX, deltaY ->
+                                if (actionRouter.dispatchPreviewSwipe(decision) { axis, deltaX, deltaY ->
                                         latestOnPreviewSwipe(axis, deltaX, deltaY)
                                     }) {
                                     change.consume()
@@ -3691,11 +3699,17 @@ private fun SafeTapFocus(
                                 }
                             } else {
                                 val result = touchDispatcher.finish(lastEventTime)
-                                if (result.action == CameraTouchArbitrator.Action.FOCUS_TAP && currentCamera != null) {
-                                    mapFocusPointToPreview(down.position)?.let { previewPoint ->
-                                        exposurePointOverlay = down.position
-                                        aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = false) { focusSuccess = it }
-                                    }
+                                if (currentCamera != null) {
+                                    actionRouter.dispatchFocus(
+                                        result,
+                                        onTap = {
+                                            mapFocusPointToPreview(down.position)?.let { previewPoint ->
+                                                exposurePointOverlay = down.position
+                                                aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = false) { focusSuccess = it }
+                                            }
+                                        },
+                                        onLock = {}
+                                    )
                                 }
                                 finished = true
                             }
