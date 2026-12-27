@@ -28,6 +28,7 @@ internal class CameraTouchEventDispatcher(
 
     val owner: CameraTouchArbitrator.Owner get() = events.owner
     val pointerCount: Int get() = events.pointerCount
+    val previewSwipeEligible: Boolean get() = preview.canDispatchSwipe
 
     fun down(
         pointerId: Long,
