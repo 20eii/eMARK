@@ -14,7 +14,20 @@ internal class AeAfGestureManager(
     private val focusController: CameraFocusController,
     private val mainExecutor: Executor
 ) {
-    fun invalidateCamera() = focusController.invalidate()
+    private val meteringPoints = AeAfPointState()
+
+    fun invalidateCamera() {
+        focusController.invalidate()
+        meteringPoints.clear()
+    }
+
+    fun setFocusPoint(point: Offset) = meteringPoints.setFocusPoint(point)
+
+    fun moveExposurePoint(point: Offset) = meteringPoints.moveExposurePoint(point)
+
+    fun moveFocusPoint(point: Offset) = meteringPoints.moveFocusPoint(point)
+
+    fun clearMeteringPoints() = meteringPoints.clear()
 
     fun startFocus(
         camera: Camera,
@@ -25,11 +38,14 @@ internal class AeAfGestureManager(
 
     fun startSeparatedFocus(
         camera: Camera,
-        focusPoint: Offset,
-        exposurePoint: Offset,
         lock: Boolean,
         onResult: (Boolean) -> Unit
-    ) = focusController.startSeparatedFocus(camera, focusPoint, exposurePoint, lock, onResult)
+    ) {
+        val points = meteringPoints.snapshot()
+        val focusPoint = points.focusPoint ?: return onResult(false)
+        val exposurePoint = points.exposurePoint ?: focusPoint
+        focusController.startSeparatedFocus(camera, focusPoint, exposurePoint, lock, onResult)
+    }
 
     fun setExposureCompensation(camera: Camera, value: Int) {
         try {
