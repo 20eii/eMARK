@@ -64,6 +64,36 @@ class CameraPreviewGeometryTest {
     }
 
     @Test
+    fun landscapePreviewBoundsProduceTheSameLandscapeSurfaceTargets() {
+        assertEquals(
+            CameraPreviewGeometry.SurfaceSize(1920, 1080),
+            CameraPreviewGeometry.fitSurfaceSize(2400, 1080, 16f / 9f)
+        )
+        assertEquals(
+            CameraPreviewGeometry.SurfaceSize(1440, 1080),
+            CameraPreviewGeometry.fitSurfaceSize(2400, 1080, 4f / 3f)
+        )
+    }
+
+    @Test
+    fun selectedSurfaceTargetNeverExceedsEitherBoundsDimension() {
+        val cases = listOf(
+            Triple(1080, 2400, 16f / 9f),
+            Triple(2400, 1080, 16f / 9f),
+            Triple(720, 1280, 4f / 3f),
+            Triple(1280, 720, 4f / 3f),
+            Triple(100, 100, 16f / 9f)
+        )
+        cases.forEach { (width, height, ratio) ->
+            val target = CameraPreviewGeometry.fitSurfaceSize(width, height, ratio)
+            requireNotNull(target)
+            assertEquals(true, target.widthPx <= maxOf(width, height))
+            assertEquals(true, target.heightPx <= minOf(width, height))
+            assertEquals(ratio, target.widthPx.toFloat() / target.heightPx.toFloat(), 0.01f)
+        }
+    }
+
+    @Test
     fun unavailablePreviewBoundsDoNotForceASurfaceSize() {
         assertEquals(null, CameraPreviewGeometry.fitSurfaceSize(0, 2400, 16f / 9f))
     }
