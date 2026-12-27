@@ -3428,8 +3428,11 @@ private fun SafeTapFocus(
     val latestPreviewCoordinates by rememberUpdatedState(previewCoordinates)
     val latestOverlayCoordinates by rememberUpdatedState(overlayCoordinates)
     var exposureBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var exposurePointOverlay by remember { mutableStateOf<Offset?>(null) }
+    var exposurePointBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val exposureRange = camera?.cameraInfo?.exposureState?.exposureCompensationRange
     val latestExposureBounds by rememberUpdatedState(exposureBounds)
+    val latestExposurePointBounds by rememberUpdatedState(exposurePointBounds)
     val latestRootPosition by rememberUpdatedState(rootPosition)
     val latestExposureIndex by rememberUpdatedState(exposureIndex)
     val latestOnPreviewSwipe by rememberUpdatedState(onPreviewSwipe)
@@ -3450,6 +3453,8 @@ private fun SafeTapFocus(
         showUi = false
         focusLocked = false
         focusSuccess = null
+        exposurePointOverlay = null
+        exposurePointBounds = null
         exposureIndex = camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0
     }
 
@@ -3461,6 +3466,8 @@ private fun SafeTapFocus(
             focusSuccess = null
         } else if (!showUi) {
             exposureBounds = null
+            exposurePointBounds = null
+            exposurePointOverlay = null
         }
     }
 
@@ -3491,6 +3498,7 @@ private fun SafeTapFocus(
                     val currentCamera = camera
                     val startRoot = down.position + latestRootPosition
                     val sliderHit = latestExposureBounds?.contains(startRoot) == true
+                    val exposurePointHit = latestExposurePointBounds?.contains(startRoot) == true
                     val touchDispatcher = CameraTouchEventDispatcher(
                         touchSlopPx = slop,
                         swipeThresholdPx = swipeThreshold,
@@ -3499,7 +3507,8 @@ private fun SafeTapFocus(
                     touchDispatcher.down(
                         down.id.value,
                         down.position.x, down.position.y, down.uptimeMillis,
-                        startedOnExposureSlider = sliderHit && currentCamera != null && exposureRange != null
+                        startedOnExposureSlider = sliderHit && currentCamera != null && exposureRange != null,
+                        startedOnExposurePoint = !sliderHit && exposurePointHit && currentCamera != null
                     )
                     try {
                     if (sliderHit && currentCamera != null && exposureRange != null) {
@@ -3525,6 +3534,29 @@ private fun SafeTapFocus(
                             if (event.changes.none { it.pressed }) break
                         }
                         touchDispatcher.finishExposure()
+                        touchDispatcher.finish(down.uptimeMillis + longPressTimeout)
+                    } else if (exposurePointHit && currentCamera != null) {
+                        var movedExposurePoint = false
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change?.pressed == true) {
+                                exposurePointOverlay = change.position
+                                mapFocusPointToPreview(change.position)?.let { previewPoint ->
+                                    aeAfGestureManager.moveExposurePoint(previewPoint)
+                                    movedExposurePoint = true
+                                }
+                            }
+                            // AE handle owns the complete sequence; it cannot become pinch or preview swipe.
+                            event.changes.forEach { it.consume() }
+                            if (event.changes.none { it.pressed }) break
+                        }
+                        if (movedExposurePoint) {
+                            aeAfGestureManager.startSeparatedFocus(currentCamera, lock = focusLocked) {
+                                focusSuccess = it
+                            }
+                        }
                         touchDispatcher.finish(down.uptimeMillis + longPressTimeout)
                     } else {
                         tapPos = down.position
@@ -3565,6 +3597,7 @@ private fun SafeTapFocus(
                                     focusLocked = true
                                     showUi = true
                                     mapFocusPointToPreview(down.position)?.let { previewPoint ->
+                                        exposurePointOverlay = down.position
                                         aeAfGestureManager.setFocusPoint(previewPoint)
                                         aeAfGestureManager.startSeparatedFocus(currentCamera, lock = true) { focusSuccess = it }
                                     }
@@ -3622,6 +3655,7 @@ private fun SafeTapFocus(
                                 val result = touchDispatcher.finish(lastEventTime)
                                 if (result.action == CameraTouchArbitrator.Action.FOCUS_TAP && currentCamera != null) {
                                     mapFocusPointToPreview(down.position)?.let { previewPoint ->
+                                        exposurePointOverlay = down.position
                                         aeAfGestureManager.setFocusPoint(previewPoint)
                                         aeAfGestureManager.startSeparatedFocus(currentCamera, lock = false) { focusSuccess = it }
                                     }
@@ -3698,6 +3732,26 @@ private fun SafeTapFocus(
                     drawLine(c, Offset(0f, size.height), Offset(0f, size.height - arm), strokeWidth = stroke, cap = StrokeCap.Round)
                     drawLine(c, Offset(size.width, size.height), Offset(size.width - arm, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
                     drawLine(c, Offset(size.width, size.height), Offset(size.width, size.height - arm), strokeWidth = stroke, cap = StrokeCap.Round)
+                }
+            }
+
+            exposurePointOverlay?.let { point ->
+                val markerSize = 20.dp
+                val markerSizePx = with(density) { markerSize.toPx() }
+                val markerLeft = (point.x - markerSizePx / 2f)
+                    .coerceIn(0f, (constraints.maxWidth.toFloat() - markerSizePx).coerceAtLeast(0f))
+                val markerTop = (point.y - markerSizePx / 2f)
+                    .coerceIn(0f, (constraints.maxHeight.toFloat() - markerSizePx).coerceAtLeast(0f))
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(markerLeft.toInt(), markerTop.toInt()) }
+                        .size(markerSize)
+                        .onGloballyPositioned { exposurePointBounds = it.boundsInRoot() }
+                        .background(Color.Black.copy(alpha = 0.78f), CircleShape)
+                        .border(1.dp, AccentYellow, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("AE", color = AccentYellow, fontSize = 7.sp, fontWeight = FontWeight.Black)
                 }
             }
 
