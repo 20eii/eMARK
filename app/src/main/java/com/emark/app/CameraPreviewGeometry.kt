@@ -1,7 +1,6 @@
 package com.emark.app
 
 import android.view.Surface
-import android.util.Size
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -15,6 +14,11 @@ internal object CameraPreviewGeometry {
     internal data class FrameSize(
         val widthDp: Float,
         val heightDp: Float
+    )
+
+    internal data class SurfaceSize(
+        val widthPx: Int,
+        val heightPx: Int
     )
 
     fun orientationBucket(sensorDegrees: Int): Int {
@@ -50,7 +54,7 @@ internal object CameraPreviewGeometry {
      * Chooses a landscape camera-stream target from the available preview bounds.
      * CameraX then resolves this target against sizes supported by the active camera.
      */
-    fun fitSurfaceSize(boundsWidthPx: Int, boundsHeightPx: Int, aspectRatio: Float): Size? {
+    fun fitSurfaceSize(boundsWidthPx: Int, boundsHeightPx: Int, aspectRatio: Float): SurfaceSize? {
         require(boundsWidthPx >= 0 && boundsHeightPx >= 0) {
             "Surface bounds cannot be negative"
         }
@@ -63,7 +67,7 @@ internal object CameraPreviewGeometry {
         val shortSide = min(boundsWidthPx, boundsHeightPx)
         val width = min(longSide, (shortSide * aspectRatio).roundToInt()).coerceAtLeast(1)
         val height = (width / aspectRatio).roundToInt().coerceAtLeast(1)
-        return Size(width, height)
+        return SurfaceSize(width, height)
     }
 
     /** Fits a requested width/height ratio inside the available portrait UI bounds. */
