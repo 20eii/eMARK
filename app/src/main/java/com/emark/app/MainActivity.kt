@@ -2123,8 +2123,10 @@ private fun CameraFoundationScreen() {
                     }
             ) {
                 Box(Modifier.fillMaxSize()) {
-                // Koordinat UI kamera selalu portrait; rotasi fisik hanya memengaruhi sensor/use case.
+                // Koordinat UI kamera selalu portrait; hanya bidang preview yang
+                // mengikuti orientasi fisik perangkat. Kontrol dan toolbar tidak diputar.
                 val isLandscapeLayout = false
+                val isDeviceLandscape = deviceOrientationDegrees == 90 || deviceOrientationDegrees == 270
                 val portraitPreviewAspectRatio = if (showTemplateEditor) {
                     1.58f
                 } else if (selectedMode == "VIDEO") {
@@ -2136,7 +2138,13 @@ private fun CameraFoundationScreen() {
                     "3:4" -> 3f / 4f
                     else -> 3f / 4f
                 }
-                val previewAspectRatio = portraitPreviewAspectRatio
+                // Saat landscape, tukar rasio bidang preview (9:16 -> 16:9,
+                // 3:4 -> 4:3). Rasio persegi tetap sama.
+                val previewAspectRatio = if (isDeviceLandscape && !showTemplateEditor) {
+                    1f / portraitPreviewAspectRatio
+                } else {
+                    portraitPreviewAspectRatio
+                }
 
                 // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
                 // sehingga framing yang terlihat sama dengan crop hasil capture.
@@ -2169,7 +2177,7 @@ private fun CameraFoundationScreen() {
                     // 9:16 dan 3:4 berbagi anchor atas; 1:1 dan FULL bergerak simetris dari tengah.
                     val portraitAnchorAspect = 9f / 16f
                     val portraitAnchorHeight = minOf(maxWidth, maxHeight * portraitAnchorAspect) / portraitAnchorAspect
-                    val targetFrameTopOffset = if (!isLandscapeLayout && !showTemplateEditor &&
+                    val targetFrameTopOffset = if (!isLandscapeLayout && !isDeviceLandscape && !showTemplateEditor &&
                         (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") && selectedMode != "VIDEO"
                     ) {
                         (targetFrameHeight - portraitAnchorHeight) / 2f
