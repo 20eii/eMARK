@@ -991,7 +991,6 @@ private fun CameraFoundationScreen() {
         }
     }
     var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val previewDiagnosticsEnabled = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
     var showPreviewDiagnostics by remember { mutableStateOf(false) }
     var previewDiagnosticPosition by remember { mutableStateOf("0° • Tegak") }
     fun buildPreviewDiagnosticReport(): String {
