@@ -83,8 +83,9 @@ class CameraTouchArbitratorTest {
         assertEquals(CameraTouchArbitrator.Action.NONE, arbiter.move(25f, 25f, pointerCount = 2).action)
         val drag = arbiter.move(35f, 45f, pointerCount = 2)
         assertEquals(CameraTouchArbitrator.Action.EXPOSURE_POINT_DRAG, drag.action)
-        assertEquals(15f, drag.deltaX)
-        assertEquals(25f, drag.deltaY)
+        // Delta is incremental from the immediately preceding pointer event.
+        assertEquals(10f, drag.deltaX)
+        assertEquals(20f, drag.deltaY)
         assertEquals(CameraTouchArbitrator.Action.FINISHED, arbiter.up(200L).action)
     }
 }
