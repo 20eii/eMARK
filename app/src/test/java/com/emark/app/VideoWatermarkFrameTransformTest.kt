@@ -1,0 +1,49 @@
+package com.emark.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class VideoWatermarkFrameTransformTest {
+
+    @Test
+    fun keepsLandscapeFrameUnchangedAtZeroDegrees() {
+        assertEquals(
+            VideoWatermarkFrameTransform(1920, 1080, 1920, 1080, 0),
+            VideoWatermarkFrameTransform.fromEncodedFrame(1920, 1080, 0)
+        )
+    }
+
+    @Test
+    fun mapsClockwisePortraitRotationBackToEncodedFrameSpace() {
+        assertEquals(
+            VideoWatermarkFrameTransform(1920, 1080, 1080, 1920, -90),
+            VideoWatermarkFrameTransform.fromEncodedFrame(1920, 1080, 90)
+        )
+    }
+
+    @Test
+    fun mapsReversePortraitRotationBackToEncodedFrameSpace() {
+        assertEquals(
+            VideoWatermarkFrameTransform(1920, 1080, 1080, 1920, -270),
+            VideoWatermarkFrameTransform.fromEncodedFrame(1920, 1080, 270)
+        )
+    }
+
+    @Test
+    fun counterRotatesHalfTurnWithoutSwappingDimensions() {
+        assertEquals(
+            VideoWatermarkFrameTransform(1920, 1080, 1920, 1080, -180),
+            VideoWatermarkFrameTransform.fromEncodedFrame(1920, 1080, 180)
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnsupportedRotationInsteadOfSilentlyMisplacingWatermark() {
+        VideoWatermarkFrameTransform.fromEncodedFrame(1920, 1080, 45)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsEmptyFrameDimensions() {
+        VideoWatermarkFrameTransform.fromEncodedFrame(0, 1080, 0)
+    }
+}
