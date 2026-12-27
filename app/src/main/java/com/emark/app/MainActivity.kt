@@ -3573,7 +3573,8 @@ private fun SafeTapFocus(
                                     focusLocked = true
                                     showUi = true
                                     mapFocusPointToPreview(down.position)?.let { previewPoint ->
-                                        aeAfGestureManager.startFocus(currentCamera, previewPoint, lock = true) { focusSuccess = it }
+                                        aeAfGestureManager.setFocusPoint(previewPoint)
+                                        aeAfGestureManager.startSeparatedFocus(currentCamera, lock = true) { focusSuccess = it }
                                     }
                                 }
                                 continue
@@ -3629,7 +3630,8 @@ private fun SafeTapFocus(
                                 val result = touchEvents.finish(lastEventTime)
                                 if (result.action == CameraTouchArbitrator.Action.FOCUS_TAP && currentCamera != null) {
                                     mapFocusPointToPreview(down.position)?.let { previewPoint ->
-                                        aeAfGestureManager.startFocus(currentCamera, previewPoint, lock = false) { focusSuccess = it }
+                                        aeAfGestureManager.setFocusPoint(previewPoint)
+                                        aeAfGestureManager.startSeparatedFocus(currentCamera, lock = false) { focusSuccess = it }
                                     }
                                 }
                                 finished = true
