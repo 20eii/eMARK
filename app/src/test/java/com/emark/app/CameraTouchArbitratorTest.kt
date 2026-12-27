@@ -74,4 +74,16 @@ class CameraTouchArbitratorTest {
         arena.move(30f, 10f)
         assertEquals(CameraTouchArbitrator.Action.NONE, arena.longPress(700L).action)
     }
+
+    @Test fun exposurePointOwnsDragAndBlocksPinch() {
+        val arbiter = CameraTouchArbitrator(12f, 55f)
+        arbiter.down(20f, 20f, 100L, startedOnExposurePoint = true)
+        assertEquals(CameraTouchArbitrator.Owner.EXPOSURE_POINT, arbiter.owner)
+        assertEquals(CameraTouchArbitrator.Action.NONE, arbiter.pointerDown(2).action)
+        val drag = arbiter.move(35f, 45f, pointerCount = 2)
+        assertEquals(CameraTouchArbitrator.Action.EXPOSURE_POINT_DRAG, drag.action)
+        assertEquals(15f, drag.deltaX)
+        assertEquals(25f, drag.deltaY)
+        assertEquals(CameraTouchArbitrator.Action.FINISHED, arbiter.up(200L).action)
+    }
 }
