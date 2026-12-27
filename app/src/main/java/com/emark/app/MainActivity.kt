@@ -3681,7 +3681,15 @@ private fun SafeTapFocus(
                                                 aeAfPreviewController.focusAt(currentCamera, previewPoint, lock = false) { uiSession.setFocusResult(it) }
                                             }
                                         },
-                                        onLock = {}
+                                        onLock = {
+                                            uiSession.lockFocus()
+                                            mapFocusPointToPreview(down.position)?.let { previewPoint ->
+                                                uiSession.setExposurePoint(down.position)
+                                                aeAfPreviewController.focusAt(currentCamera, previewPoint, lock = true) {
+                                                    uiSession.setFocusResult(it)
+                                                }
+                                            }
+                                        }
                                     )
                                 }
                                 finished = true
