@@ -7080,6 +7080,7 @@ private suspend fun createPhotoWatermarkOverlayForVideo(
             .build()
         kotlinx.coroutines.suspendCancellableCoroutine<Unit> { continuation ->
             val transformer = Transformer.Builder(context)
+                .setMuxerFactory(VideoOutputRotationMuxerFactory())
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         if (continuation.isActive) continuation.resume(Unit)
