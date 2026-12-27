@@ -3474,6 +3474,8 @@ private fun SafeTapFocus(
                         down.position.x, down.position.y, down.uptimeMillis,
                         startedOnExposureSlider = sliderHit && currentCamera != null && exposureRange != null
                     )
+                    val scaleZoomManager = PreviewScaleZoomGestureManager()
+                    try {
                     if (sliderHit && currentCamera != null && exposureRange != null) {
                         var accumulated = 0f
                         var currentValue = latestExposureIndex
@@ -3506,7 +3508,6 @@ private fun SafeTapFocus(
                         focusLocked = false
                         focusUiRequest++
                         showUi = true
-                        val scaleZoomManager = PreviewScaleZoomGestureManager()
                         var finished = false
                         var longPressClaimed = false
                         var lastEventTime = down.uptimeMillis
@@ -3603,6 +3604,12 @@ private fun SafeTapFocus(
                             previewGestureManager.cancel()
                         }
                         previewGestureManager.finish()
+                    }
+                    } finally {
+                        // Also runs when pointerInput is cancelled by camera changes or composable disposal.
+                        touchEvents.cancel()
+                        scaleZoomManager.end()
+                        previewGestureManager.cancel()
                     }
                 }
             }
