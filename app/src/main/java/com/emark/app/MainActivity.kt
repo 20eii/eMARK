@@ -3445,10 +3445,7 @@ private fun SafeTapFocus(
 
     LaunchedEffect(camera) {
         aeAfGestureManager.invalidateCamera()
-        uiSession.showUi = false
-        uiSession.focusLocked = false
-        uiSession.focusSuccess = null
-        uiSession.exposurePointOverlay = null
+        uiSession.onCameraChanged()
         exposurePointBounds = null
         exposureIndex = camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0
     }
