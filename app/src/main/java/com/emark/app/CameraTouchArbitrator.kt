@@ -114,7 +114,16 @@ internal class CameraTouchArbitrator(
         return when (owner) {
             // EV owns the sequence: a secondary pointer must not cancel its drag.
             Owner.EXPOSURE -> Decision(owner, Action.EXPOSURE_DRAG, deltaX = stepX, deltaY = stepY)
-            Owner.EXPOSURE_POINT -> Decision(owner, Action.EXPOSURE_POINT_DRAG, deltaX = stepX, deltaY = stepY)
+            Owner.EXPOSURE_POINT -> {
+                if (hypot(deltaX, deltaY) > touchSlopPx) {
+                    movedBeyondSlop = true
+                }
+                if (movedBeyondSlop) {
+                    Decision(owner, Action.EXPOSURE_POINT_DRAG, deltaX = stepX, deltaY = stepY)
+                } else {
+                    Decision(owner, Action.NONE, deltaX = stepX, deltaY = stepY)
+                }
+            }
             Owner.PINCH -> Decision(owner, Action.PINCH_UPDATE)
             Owner.PINCH_FINISHED -> Decision(owner, Action.NONE)
             Owner.FOCUS_LOCK, Owner.PREVIEW_SWIPE, Owner.IDLE ->
