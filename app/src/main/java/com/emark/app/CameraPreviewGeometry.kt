@@ -1,7 +1,10 @@
 package com.emark.app
 
 import android.view.Surface
+import android.util.Size
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Pure calculations for sensor orientation and the visible camera preview frame.
@@ -41,6 +44,26 @@ internal object CameraPreviewGeometry {
     fun orientedAspectRatio(portraitAspectRatio: Float, isLandscape: Boolean): Float {
         val safeRatio = portraitAspectRatio.coerceAtLeast(0.01f)
         return if (isLandscape) 1f / safeRatio else safeRatio
+    }
+
+    /**
+     * Chooses a landscape camera-stream target from the available preview bounds.
+     * CameraX then resolves this target against sizes supported by the active camera.
+     */
+    fun fitSurfaceSize(boundsWidthPx: Int, boundsHeightPx: Int, aspectRatio: Float): Size? {
+        require(boundsWidthPx >= 0 && boundsHeightPx >= 0) {
+            "Surface bounds cannot be negative"
+        }
+        require(aspectRatio > 1f && aspectRatio.isFinite()) {
+            "Camera surface aspect ratio must be finite and landscape"
+        }
+        if (boundsWidthPx == 0 || boundsHeightPx == 0) return null
+
+        val longSide = max(boundsWidthPx, boundsHeightPx)
+        val shortSide = min(boundsWidthPx, boundsHeightPx)
+        val width = min(longSide, (shortSide * aspectRatio).roundToInt()).coerceAtLeast(1)
+        val height = (width / aspectRatio).roundToInt().coerceAtLeast(1)
+        return Size(width, height)
     }
 
     /** Fits a requested width/height ratio inside the available portrait UI bounds. */
