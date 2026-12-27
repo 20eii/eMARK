@@ -97,7 +97,7 @@ internal class CameraTouchArbitrator(
         y: Float,
         pointerCount: Int = 1
     ): Decision {
-        if (pointerCount >= 2) {
+        if (pointerCount >= 2 && owner != Owner.EXPOSURE) {
             return if (owner == Owner.PINCH) Decision(owner, Action.PINCH_UPDATE)
             else pointerDown(pointerCount)
         }
@@ -110,6 +110,7 @@ internal class CameraTouchArbitrator(
         lastY = y
 
         return when (owner) {
+            // EV owns the sequence: a secondary pointer must not cancel its drag.
             Owner.EXPOSURE -> Decision(owner, Action.EXPOSURE_DRAG, deltaX = stepX, deltaY = stepY)
             Owner.PINCH -> Decision(owner, Action.PINCH_UPDATE)
             Owner.PINCH_FINISHED -> Decision(owner, Action.NONE)
