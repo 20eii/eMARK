@@ -3418,7 +3418,7 @@ private fun SafeTapFocus(
     val latestRootPosition by rememberUpdatedState(rootPosition)
     val latestExposureIndex by rememberUpdatedState(exposureIndex)
     val latestOnPreviewSwipe by rememberUpdatedState(onPreviewSwipe)
-    val focusController = remember(previewView) { CameraFocusController(previewView) }
+    val aeAfGestureManager = remember(previewView) { AeAfGestureManager(CameraFocusController(previewView), ContextCompat.getMainExecutor(previewView.context)) }
     val density = LocalDensity.current
 
     val animatedScale by animateFloatAsState(
@@ -3431,7 +3431,7 @@ private fun SafeTapFocus(
     )
 
     LaunchedEffect(camera) {
-        focusController.invalidate()
+        aeAfGestureManager.invalidateCamera()
         showUi = false
         focusLocked = false
         focusSuccess = null
@@ -3448,22 +3448,6 @@ private fun SafeTapFocus(
             exposureBounds = null
         }
     }
-
-    fun applyExposure(value: Int, activeCamera: Camera) {
-        try {
-            val future = activeCamera.cameraControl.setExposureCompensationIndex(value)
-            future.addListener({
-                try {
-                    future.get()
-                } catch (e: Exception) {
-                    android.util.Log.e("SafeTapFocus", "Gagal menerapkan exposure", e)
-                }
-            }, ContextCompat.getMainExecutor(previewView.context))
-        } catch (e: Exception) {
-            android.util.Log.e("SafeTapFocus", "Gagal mengirim exposure", e)
-        }
-    }
-
 
     BoxWithConstraints(
         modifier = modifier
@@ -3497,7 +3481,7 @@ private fun SafeTapFocus(
                                 if (next != currentValue) {
                                     currentValue = next
                                     exposureIndex = next
-                                    applyExposure(next, currentCamera)
+                                    aeAfGestureManager.setExposureCompensation(currentCamera, next)
                                 }
                                 accumulated -= steps * stepPx
                             }
@@ -3532,7 +3516,7 @@ private fun SafeTapFocus(
                                     longPressClaimed = true
                                     focusLocked = true
                                     showUi = true
-                                    focusController.startFocus(currentCamera, down.position, lock = true) { focusSuccess = it }
+                                    aeAfGestureManager.startFocus(currentCamera, down.position, lock = true) { focusSuccess = it }
                                 }
                                 continue
                             }
@@ -3586,7 +3570,7 @@ private fun SafeTapFocus(
                             } else {
                                 val result = arena.up(lastEventTime)
                                 if (result.action == CameraTouchArbitrator.Action.FOCUS_TAP && currentCamera != null) {
-                                    focusController.startFocus(currentCamera, down.position, lock = false) { focusSuccess = it }
+                                    aeAfGestureManager.startFocus(currentCamera, down.position, lock = false) { focusSuccess = it }
                                 }
                                 finished = true
                             }
@@ -3604,7 +3588,7 @@ private fun SafeTapFocus(
                             // End/cancel any owned multi-pointer or swipe sequence.
                             val result = arena.up(lastEventTime)
                             if (result.action == CameraTouchArbitrator.Action.FOCUS_TAP && currentCamera != null) {
-                                startFocus(currentCamera, down.position, lock = false)
+                                aeAfGestureManager.startFocus(currentCamera, down.position, lock = false)
                             }
                         }
                     }
