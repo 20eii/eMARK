@@ -1014,6 +1014,60 @@ private fun CameraFoundationScreen() {
                 "BL" to Offset(0f, height)
             ).joinToString("; ") { item -> item.first + "=" + point(coordinates.localToRoot(item.second)) }
         } else "unavailable"
+        // Capture the pixels PreviewView itself reports as displayed. This distinguishes
+        // a CameraX/TextureView-side blank frame from a later Compose AndroidView/layer issue.
+        // getBitmap() is a public PreviewView API and this runs only from the debug DIAG action.
+        val previewBitmapSummary = runCatching {
+            val bitmap = previewView.bitmap
+            if (bitmap == null) {
+                "null"
+            } else {
+                try {
+                    val width = bitmap.width
+                    val height = bitmap.height
+                    if (width <= 0 || height <= 0) {
+                        "empty ${width}x${height}"
+                    } else {
+                        val stepX = maxOf(1, width / 64)
+                        val stepY = maxOf(1, height / 64)
+                        var sampleCount = 0
+                        var lumaSum = 0.0
+                        var lumaSquaredSum = 0.0
+                        var nonDarkCount = 0
+                        val sampledColors = HashSet<Int>()
+                        var y = 0
+                        while (y < height) {
+                            var x = 0
+                            while (x < width) {
+                                val color = bitmap.getPixel(x, y)
+                                val red = android.graphics.Color.red(color)
+                                val green = android.graphics.Color.green(color)
+                                val blue = android.graphics.Color.blue(color)
+                                val luma = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+                                lumaSum += luma
+                                lumaSquaredSum += luma * luma
+                                if (luma > 24.0) nonDarkCount++
+                                sampledColors.add(
+                                    ((red shr 4) shl 8) or ((green shr 4) shl 4) or (blue shr 4)
+                                )
+                                sampleCount++
+                                x += stepX
+                            }
+                            y += stepY
+                        }
+                        val mean = lumaSum / sampleCount
+                        val variance = maxOf(0.0, lumaSquaredSum / sampleCount - mean * mean)
+                        "ok ${width}x${height} samples=${sampleCount}" +
+                            " luma_mean=${"%.1f".format(java.util.Locale.US, mean)}" +
+                            " luma_std=${"%.1f".format(java.util.Locale.US, kotlin.math.sqrt(variance))}" +
+                            " non_dark_pct=${"%.1f".format(java.util.Locale.US, 100.0 * nonDarkCount / sampleCount)}" +
+                            " color_bins=${sampledColors.size}"
+                    }
+                } finally {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
+            }
+        }.getOrElse { "error:${it.javaClass.simpleName}" }
         val sensorTransform = runCatching { previewView.sensorToViewTransform }.getOrNull()
         val viewMatrix = runCatching { previewView.matrix }.getOrNull()
         val previewChild = if (previewView.childCount > 0) previewView.getChildAt(0) else null
