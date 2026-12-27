@@ -3434,15 +3434,6 @@ private fun SafeTapFocus(
     val aeAfPreviewController = remember(previewView) { AeAfPreviewController(previewView) }
     val density = LocalDensity.current
 
-    val animatedScale by animateFloatAsState(
-        targetValue = if (uiSession.showUi) 1f else 1.45f,
-        animationSpec = spring(
-            dampingRatio = 0.92f,
-            stiffness = 260f
-        ),
-        label = "tap_focus_scale"
-    )
-
     LaunchedEffect(camera) {
         aeAfPreviewController.onCameraChanged()
         uiSession.onCameraChanged()
