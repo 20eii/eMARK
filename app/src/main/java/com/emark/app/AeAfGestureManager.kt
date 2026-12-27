@@ -23,6 +23,14 @@ internal class AeAfGestureManager(
         onResult: (Boolean) -> Unit
     ) = focusController.startFocus(camera, point, lock, onResult)
 
+    fun startSeparatedFocus(
+        camera: Camera,
+        focusPoint: Offset,
+        exposurePoint: Offset,
+        lock: Boolean,
+        onResult: (Boolean) -> Unit
+    ) = focusController.startSeparatedFocus(camera, focusPoint, exposurePoint, lock, onResult)
+
     fun setExposureCompensation(camera: Camera, value: Int) {
         try {
             val future = camera.cameraControl.setExposureCompensationIndex(value)
