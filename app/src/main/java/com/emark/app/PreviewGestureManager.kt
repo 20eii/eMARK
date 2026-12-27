@@ -9,6 +9,8 @@ internal class PreviewGestureManager {
     private var swipeDispatched = false
     private var swipeEligible = true
 
+    val canDispatchSwipe: Boolean get() = active && swipeEligible
+
     fun begin(
         startX: Float = 0f,
         startY: Float = 0f,
