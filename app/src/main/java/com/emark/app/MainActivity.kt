@@ -3415,11 +3415,7 @@ private fun SafeTapFocus(
     modifier: Modifier = Modifier,
     onPreviewSwipe: (CameraTouchArbitrator.SwipeAxis, Float, Float) -> Unit
 ) {
-    var showUi by remember { mutableStateOf(false) }
-    var tapPos by remember { mutableStateOf(Offset.Zero) }
-    var focusSuccess by remember { mutableStateOf<Boolean?>(null) }
-    var focusLocked by remember { mutableStateOf(false) }
-    var focusUiRequest by remember { mutableIntStateOf(0) }
+    val uiSession = remember { AeAfUiSession() }
     var exposureIndex by remember(camera) {
         mutableIntStateOf(camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0)
     }
@@ -3428,7 +3424,6 @@ private fun SafeTapFocus(
     val latestPreviewCoordinates by rememberUpdatedState(previewCoordinates)
     val latestOverlayCoordinates by rememberUpdatedState(overlayCoordinates)
     var exposureBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    var exposurePointOverlay by remember { mutableStateOf<Offset?>(null) }
     var exposurePointBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val exposureRange = camera?.cameraInfo?.exposureState?.exposureCompensationRange
     val latestExposureBounds by rememberUpdatedState(exposureBounds)
@@ -3440,7 +3435,7 @@ private fun SafeTapFocus(
     val density = LocalDensity.current
 
     val animatedScale by animateFloatAsState(
-        targetValue = if (showUi) 1f else 1.45f,
+        targetValue = if (uiSession.showUi) 1f else 1.45f,
         animationSpec = spring(
             dampingRatio = 0.92f,
             stiffness = 260f
@@ -3450,25 +3445,24 @@ private fun SafeTapFocus(
 
     LaunchedEffect(camera) {
         aeAfGestureManager.invalidateCamera()
-        showUi = false
-        focusLocked = false
-        focusSuccess = null
-        exposurePointOverlay = null
+        uiSession.showUi = false
+        uiSession.focusLocked = false
+        uiSession.focusSuccess = null
+        uiSession.exposurePointOverlay = null
         exposurePointBounds = null
         exposureIndex = camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0
     }
 
     // Long-press lock tidak memakai timer; tap biasa tetap menyembunyikan overlay setelah 3 detik.
-    LaunchedEffect(showUi, focusUiRequest, focusLocked) {
-        if (showUi && !focusLocked) {
+    LaunchedEffect(uiSession.showUi, uiSession.focusUiRequest, uiSession.focusLocked) {
+        if (uiSession.showUi && !uiSession.focusLocked) {
             delay(3_000L)
-            showUi = false
-            focusSuccess = null
-        } else if (!showUi) {
+            uiSession.hide()
+        } else if (!uiSession.showUi) {
             aeAfGestureManager.clearInteraction()
             exposureBounds = null
             exposurePointBounds = null
-            exposurePointOverlay = null
+            uiSession.exposurePointOverlay = null
         }
     }
 
@@ -3551,7 +3545,7 @@ private fun SafeTapFocus(
                                 )
                                 actionRouter.dispatchExposurePoint(decision) {
                                     mapFocusPointToPreview(change.position)?.let { previewPoint ->
-                                        exposurePointOverlay = change.position
+                                        uiSession.exposurePointOverlay = change.position
                                         aeAfGestureManager.moveExposurePoint(previewPoint)
                                         movedExposurePoint = true
                                     }
@@ -3562,31 +3556,23 @@ private fun SafeTapFocus(
                             if (event.changes.none { it.pressed }) break
                         }
                         if (movedExposurePoint) {
-                            aeAfGestureManager.startSeparatedFocus(currentCamera, lock = focusLocked) {
-                                focusSuccess = it
+                            aeAfGestureManager.startSeparatedFocus(currentCamera, lock = uiSession.focusLocked) {
+                                uiSession.focusSuccess = it
                             }
                         } else {
                             // A tap on the AE handle remains a normal refocus gesture;
                             // only a real drag separates the AE metering point.
-                            tapPos = down.position
-                            focusSuccess = null
-                            focusLocked = false
-                            focusUiRequest++
-                            showUi = true
+                            uiSession.beginFocus(down.position)
                             mapFocusPointToPreview(down.position)?.let { previewPoint ->
-                                exposurePointOverlay = down.position
+                                uiSession.exposurePointOverlay = down.position
                                 aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = false) {
-                                    focusSuccess = it
+                                    uiSession.focusSuccess = it
                                 }
                             }
                         }
                         touchDispatcher.finish(down.uptimeMillis + longPressTimeout)
                     } else {
-                        tapPos = down.position
-                        focusSuccess = null
-                        focusLocked = false
-                        focusUiRequest++
-                        showUi = true
+                        uiSession.beginFocus(down.position)
                         var finished = false
                         var longPressClaimed = false
                         var lastEventTime = down.uptimeMillis
@@ -3637,11 +3623,10 @@ private fun SafeTapFocus(
                                         onTap = {},
                                         onLock = {
                                             longPressClaimed = true
-                                            focusLocked = true
-                                            showUi = true
+                                            uiSession.lockFocus()
                                             mapFocusPointToPreview(down.position)?.let { previewPoint ->
-                                                exposurePointOverlay = down.position
-                                                aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = true) { focusSuccess = it }
+                                                uiSession.exposurePointOverlay = down.position
+                                                aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = true) { uiSession.focusSuccess = it }
                                             }
                                         }
                                     )
@@ -3657,7 +3642,7 @@ private fun SafeTapFocus(
                             if (active.size >= 2) {
                                 val claim = pointerTransition
                                 if (claim.action == CameraTouchArbitrator.Action.PINCH_START) {
-                                    showUi = false
+                                    uiSession.showUi = false
                                     touchDispatcher.beginPinch((active[0].position - active[1].position).getDistance())
                                 }
                                 if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PINCH) {
@@ -3704,8 +3689,8 @@ private fun SafeTapFocus(
                                         result,
                                         onTap = {
                                             mapFocusPointToPreview(down.position)?.let { previewPoint ->
-                                                exposurePointOverlay = down.position
-                                                aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = false) { focusSuccess = it }
+                                                uiSession.exposurePointOverlay = down.position
+                                                aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = false) { uiSession.focusSuccess = it }
                                             }
                                         },
                                         onLock = {}
@@ -3741,8 +3726,8 @@ private fun SafeTapFocus(
         val sliderWidthPx = with(density) { 28.dp.toPx() }
         val maxLeft = (constraints.maxWidth.toFloat() - boxSizePx).coerceAtLeast(0f)
         val maxTop = (constraints.maxHeight.toFloat() - boxSizePx).coerceAtLeast(0f)
-        val focusLeft = (tapPos.x - boxSizePx / 2f).coerceIn(0f, maxLeft)
-        val focusTop = (tapPos.y - boxSizePx / 2f).coerceIn(0f, maxTop)
+        val focusLeft = (uiSession.tapPos.x - boxSizePx / 2f).coerceIn(0f, maxLeft)
+        val focusTop = (uiSession.tapPos.y - boxSizePx / 2f).coerceIn(0f, maxTop)
 
         // EV selalu di sisi luar kotak fokus: kiri jika tersedia, selain itu otomatis ke kanan.
         val canPlaceSliderLeft = focusLeft >= sliderWidthPx + sliderGapPx
@@ -3753,7 +3738,7 @@ private fun SafeTapFocus(
                 .coerceAtMost((constraints.maxWidth.toFloat() - sliderWidthPx).coerceAtLeast(0f))
         }
 
-        if (showUi) {
+        if (uiSession.showUi) {
             Box(
                 modifier = Modifier
                     .offset { IntOffset(focusLeft.toInt(), focusTop.toInt()) }
@@ -3769,7 +3754,7 @@ private fun SafeTapFocus(
                 ) {
                     val arm = 17.dp.toPx()
                     val stroke = 2.dp.toPx()
-                    val c = when (focusSuccess) {
+                    val c = when (uiSession.focusSuccess) {
                         true -> Color.Yellow
                         false -> Color.Red
                         null -> Color.White
@@ -3786,7 +3771,7 @@ private fun SafeTapFocus(
                 }
             }
 
-            exposurePointOverlay?.let { point ->
+            uiSession.exposurePointOverlay?.let { point ->
                 val markerSize = 20.dp
                 val markerSizePx = with(density) { markerSize.toPx() }
                 val markerLeft = (point.x - markerSizePx / 2f)
