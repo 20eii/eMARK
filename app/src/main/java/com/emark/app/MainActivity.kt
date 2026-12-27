@@ -1115,6 +1115,7 @@ private fun CameraFoundationScreen() {
             appendLine("texture_view_transform_matrix=" + matrixValues(textureTransform))
             appendLine("surface_texture_transform_matrix=" + (surfaceTextureTransform?.joinToString(prefix = "[", postfix = "]") { "%.6f".format(java.util.Locale.US, it) } ?: "unavailable"))
             appendLine("output_transform_matrix=unavailable_public_api_restricted")
+            appendLine("preview_bitmap_content=" + previewBitmapSummary)
             appendLine("sensor_to_view_matrix=" + matrixValues(sensorTransform))
             appendLine("compose_preview_size=" + (coordinates?.size?.toString() ?: "null"))
             appendLine("compose_preview_corners_root=" + corners)
