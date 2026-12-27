@@ -1,0 +1,86 @@
+package com.emark.app
+
+/**
+ * Single facade for the complete preview-touch lifecycle. Compose remains the
+ * platform event source, while ownership, pinch, preview-swipe, EV and cleanup
+ * are coordinated here so individual recognizers cannot outlive the sequence.
+ */
+internal class CameraTouchEventDispatcher(
+    touchSlopPx: Float,
+    swipeThresholdPx: Float,
+    longPressTimeoutMs: Long = 500L,
+    private val onSequenceEnd: () -> Unit = {}
+) {
+    private val zoom = PreviewScaleZoomGestureManager()
+    private val preview = PreviewGestureManager()
+    private val exposure = ExposureCompensationController()
+    private val events = CameraTouchEventManager(
+        touchSlopPx = touchSlopPx,
+        swipeThresholdPx = swipeThresholdPx,
+        longPressTimeoutMs = longPressTimeoutMs,
+        onSequenceEnd = {
+            zoom.end()
+            preview.cancel()
+            exposure.cancel()
+            onSequenceEnd()
+        }
+    )
+
+    val owner: CameraTouchArbitrator.Owner get() = events.owner
+    val pointerCount: Int get() = events.pointerCount
+
+    fun down(
+        pointerId: Long,
+        x: Float,
+        y: Float,
+        eventTimeMs: Long,
+        startedOnExposureSlider: Boolean = false
+    ) = events.down(pointerId, x, y, eventTimeMs, startedOnExposureSlider)
+
+    fun updatePointers(pointerIds: List<Long>) = events.updatePointers(pointerIds)
+
+    fun move(pointerId: Long, x: Float, y: Float) = events.move(pointerId, x, y)
+
+    fun longPress(eventTimeMs: Long) = events.longPress(eventTimeMs)
+
+    fun finish(eventTimeMs: Long) = events.finish(eventTimeMs)
+
+    fun cancel() = events.cancel()
+
+    fun beginPinch(span: Float) = zoom.begin(span)
+
+    fun updatePinch(span: Float, currentZoomRatio: Float, minZoomRatio: Float, maxZoomRatio: Float): Float? =
+        zoom.update(span, currentZoomRatio, minZoomRatio, maxZoomRatio)
+
+    fun endPinch() = zoom.end()
+
+    fun beginPreviewSwipe(
+        startX: Float,
+        startY: Float,
+        width: Float,
+        height: Float,
+        leftInset: Float,
+        rightInset: Float,
+        bottomInset: Float
+    ) = preview.begin(
+        startX = startX,
+        startY = startY,
+        width = width,
+        height = height,
+        leftSystemGestureInsetPx = leftInset,
+        rightSystemGestureInsetPx = rightInset,
+        bottomSystemGestureInsetPx = bottomInset
+    )
+
+    fun dispatchPreviewSwipe(
+        decision: CameraTouchArbitrator.Decision,
+        onSwipe: (CameraTouchArbitrator.SwipeAxis, Float, Float) -> Unit
+    ) = preview.dispatch(decision, onSwipe)
+
+    fun beginExposure(initialIndex: Int, lowerBound: Int, upperBound: Int, stepSizePx: Float) =
+        exposure.begin(initialIndex, lowerBound, upperBound, stepSizePx)
+
+    fun dragExposure(deltaY: Float): Int? = exposure.drag(deltaY)
+
+    fun finishExposure() = exposure.finish()
+}
