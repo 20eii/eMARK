@@ -77,7 +77,8 @@ internal class CameraTouchEventDispatcher(
         height: Float,
         leftInset: Float,
         rightInset: Float,
-        bottomInset: Float
+        bottomInset: Float,
+        enabled: Boolean = true
     ) = preview.begin(
         startX = startX,
         startY = startY,
@@ -85,7 +86,8 @@ internal class CameraTouchEventDispatcher(
         height = height,
         leftSystemGestureInsetPx = leftInset,
         rightSystemGestureInsetPx = rightInset,
-        bottomSystemGestureInsetPx = bottomInset
+        bottomSystemGestureInsetPx = bottomInset,
+        enabled = enabled
     )
 
     fun dispatchPreviewSwipe(
