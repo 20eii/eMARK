@@ -173,6 +173,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -922,6 +923,7 @@ private fun CameraFoundationScreen() {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
     }
+    var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(showFilterPanel, previewView) {
         if (showFilterPanel) {
@@ -2240,7 +2242,9 @@ private fun CameraFoundationScreen() {
                         }
                         AndroidView(
                             factory = { previewView },
-                            modifier = rotatedPreviewModifier.clip(RoundedCornerShape(28.dp))
+                            modifier = rotatedPreviewModifier
+                                .clip(RoundedCornerShape(28.dp))
+                                .onGloballyPositioned { previewLayoutCoordinates = it }
                         )
                         // Bingkai mengikuti rasio foto/video yang dipilih dan ikut
                         // berputar bersama preview, tanpa memutar overlay watermark.
@@ -2287,6 +2291,7 @@ private fun CameraFoundationScreen() {
                     SafeTapFocus(
                         previewView = previewView,
                         camera = cameraInstance,
+                        previewCoordinates = previewLayoutCoordinates,
                         modifier = Modifier.matchParentSize(),
                         onPreviewSwipe = { axis, deltaX, deltaY ->
                             if (axis == CameraTouchArbitrator.SwipeAxis.HORIZONTAL) {
@@ -3406,6 +3411,7 @@ private fun RecordingStatusPill(
 private fun SafeTapFocus(
     previewView: PreviewView,
     camera: Camera?,
+    previewCoordinates: LayoutCoordinates?,
     modifier: Modifier = Modifier,
     onPreviewSwipe: (CameraTouchArbitrator.SwipeAxis, Float, Float) -> Unit
 ) {
@@ -3418,6 +3424,9 @@ private fun SafeTapFocus(
         mutableIntStateOf(camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0)
     }
     var rootPosition by remember { mutableStateOf(Offset.Zero) }
+    var overlayCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val latestPreviewCoordinates by rememberUpdatedState(previewCoordinates)
+    val latestOverlayCoordinates by rememberUpdatedState(overlayCoordinates)
     var exposureBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val exposureRange = camera?.cameraInfo?.exposureState?.exposureCompensationRange
     val latestExposureBounds by rememberUpdatedState(exposureBounds)
@@ -3458,11 +3467,26 @@ private fun SafeTapFocus(
 
     BoxWithConstraints(
         modifier = modifier
-            .onGloballyPositioned { rootPosition = it.positionInRoot() }
+            .onGloballyPositioned {
+                rootPosition = it.positionInRoot()
+                overlayCoordinates = it
+            }
             .pointerInput(camera, previewView, exposureRange) {
                 val slop = viewConfiguration.touchSlop
                 val swipeThreshold = with(density) { 55.dp.toPx() }
                 val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+                fun mapFocusPointToPreview(point: Offset): Offset? {
+                    val overlay = latestOverlayCoordinates ?: return null
+                    val preview = latestPreviewCoordinates ?: return null
+                    if (!overlay.isAttached || !preview.isAttached) return null
+                    return PreviewMeteringPointMapper.mapPoint(
+                        point = point,
+                        previewWidth = preview.size.width,
+                        previewHeight = preview.size.height
+                    ) { overlayPoint ->
+                        preview.localPositionOf(overlay, overlayPoint)
+                    }
+                }
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val currentCamera = camera
@@ -3537,7 +3561,9 @@ private fun SafeTapFocus(
                                     longPressClaimed = true
                                     focusLocked = true
                                     showUi = true
-                                    aeAfGestureManager.startFocus(currentCamera, down.position, lock = true) { focusSuccess = it }
+                                    mapFocusPointToPreview(down.position)?.let { previewPoint ->
+                                        aeAfGestureManager.startFocus(currentCamera, previewPoint, lock = true) { focusSuccess = it }
+                                    }
                                 }
                                 continue
                             }
@@ -3591,7 +3617,9 @@ private fun SafeTapFocus(
                             } else {
                                 val result = touchEvents.finish(lastEventTime)
                                 if (result.action == CameraTouchArbitrator.Action.FOCUS_TAP && currentCamera != null) {
-                                    aeAfGestureManager.startFocus(currentCamera, down.position, lock = false) { focusSuccess = it }
+                                    mapFocusPointToPreview(down.position)?.let { previewPoint ->
+                                        aeAfGestureManager.startFocus(currentCamera, previewPoint, lock = false) { focusSuccess = it }
+                                    }
                                 }
                                 finished = true
                             }
