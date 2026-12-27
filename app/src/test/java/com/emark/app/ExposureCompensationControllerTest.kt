@@ -11,7 +11,7 @@ class ExposureCompensationControllerTest {
         val controller = ExposureCompensationController()
         controller.begin(initialIndex = 0, lowerBound = -3, upperBound = 3, stepSizePx = 18f)
         assertNull(controller.drag(8f))
-        assertEquals(1, controller.drag(10f))
+        assertEquals(-1, controller.drag(10f))
     }
 
     @Test fun downwardMovementLowersEvAndUpwardMovementRaisesIt() {
