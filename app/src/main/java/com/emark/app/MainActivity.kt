@@ -3467,7 +3467,8 @@ private fun SafeTapFocus(
                 val pointerEventCollector = CameraPointerEventCollector(this)
                 val slop = viewConfiguration.touchSlop
                 val swipeThreshold = with(density) { 55.dp.toPx() }
-                val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+                // Camera focus gesture contract: tap < 500 ms, AF/AE lock >= 500 ms.
+                val longPressTimeout = 500L
                 fun mapFocusPointToPreview(point: Offset): Offset? {
                     val overlay = latestOverlayCoordinates ?: return null
                     val preview = latestPreviewCoordinates ?: return null
@@ -3600,6 +3601,26 @@ private fun SafeTapFocus(
                         )
 
                         val longPressDeadline = down.uptimeMillis + longPressTimeout
+                        fun claimLongPress(): Boolean {
+                            val decision = touchDispatcher.longPress(longPressDeadline)
+                            return actionRouter.dispatchFocus(
+                                decision,
+                                onTap = {},
+                                onLock = {
+                                    // Claim the sequence even if the camera was rebound or detached.
+                                    longPressClaimed = true
+                                    if (currentCamera != null) {
+                                        uiSession.lockFocus()
+                                        mapFocusPointToPreview(down.position)?.let { point ->
+                                            uiSession.setExposurePoint(down.position)
+                                            aeAfPreviewController.focusAt(currentCamera, point, lock = true) {
+                                                uiSession.setFocusResult(it)
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        }
                         while (!finished && !longPressClaimed) {
                             val event = if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PENDING) {
                                 val remainingLongPress = (longPressDeadline - lastEventTime).coerceAtLeast(1L)
@@ -3610,27 +3631,24 @@ private fun SafeTapFocus(
                                 awaitPointerEvent(PointerEventPass.Initial)
                             }
                             if (event == null) {
-                                val decision = touchDispatcher.longPress(longPressDeadline)
-                                if (currentCamera != null && actionRouter.dispatchFocus(
-                                        decision,
-                                        onTap = {},
-                                        onLock = {
-                                            longPressClaimed = true
-                                            uiSession.lockFocus()
-                                            mapFocusPointToPreview(down.position)?.let { previewPoint ->
-                                                uiSession.setExposurePoint(down.position)
-                                                aeAfPreviewController.focusAt(currentCamera, previewPoint, lock = true) { uiSession.setFocusResult(it) }
-                                            }
-                                        }
-                                    )
-                                ) {
-                                    // Focus lock was claimed and routed to the AE/AF controller.
-                                }
+                                claimLongPress()
                                 continue
                             }
 
                             val active = event.changes.filter { it.pressed }
                             lastEventTime = event.changes.maxOfOrNull { it.uptimeMillis } ?: lastEventTime
+                            // Resolve the deadline from event uptime before a late move or
+                            // second pointer can claim swipe/pinch ownership.
+                            if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PENDING &&
+                                lastEventTime >= longPressDeadline && claimLongPress()
+                            ) {
+                                event.changes.forEach { it.consume() }
+                                if (active.isEmpty()) {
+                                    touchDispatcher.finish(lastEventTime)
+                                    finished = true
+                                }
+                                continue
+                            }
                             val pointerTransition = touchDispatcher.updatePointers(active.map { it.id.value })
                             if (active.size >= 2) {
                                 val claim = pointerTransition
@@ -3701,7 +3719,7 @@ private fun SafeTapFocus(
                             }
                         }
 
-                        if (longPressClaimed) {
+                        if (longPressClaimed && !finished) {
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
                                 // A focus lock owns all pointers until the complete sequence ends.
