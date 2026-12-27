@@ -23,6 +23,17 @@ internal class AeAfGestureManager(
 
     fun setFocusPoint(point: Offset) = meteringPoints.setFocusPoint(point)
 
+    /** Starts a normal AF/AE interaction at one preview point. */
+    fun focusAt(
+        camera: Camera,
+        point: Offset,
+        lock: Boolean,
+        onResult: (Boolean) -> Unit
+    ) {
+        meteringPoints.setFocusPoint(point)
+        startSeparatedFocus(camera, lock, onResult)
+    }
+
     fun moveExposurePoint(point: Offset) = meteringPoints.moveExposurePoint(point)
 
     fun moveFocusPoint(point: Offset) = meteringPoints.moveFocusPoint(point)
