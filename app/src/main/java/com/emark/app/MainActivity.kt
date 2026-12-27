@@ -3465,6 +3465,7 @@ private fun SafeTapFocus(
             showUi = false
             focusSuccess = null
         } else if (!showUi) {
+            aeAfGestureManager.clearInteraction()
             exposureBounds = null
             exposurePointBounds = null
             exposurePointOverlay = null
