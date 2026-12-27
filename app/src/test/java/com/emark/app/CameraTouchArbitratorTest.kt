@@ -80,6 +80,7 @@ class CameraTouchArbitratorTest {
         arbiter.down(20f, 20f, 100L, startedOnExposurePoint = true)
         assertEquals(CameraTouchArbitrator.Owner.EXPOSURE_POINT, arbiter.owner)
         assertEquals(CameraTouchArbitrator.Action.NONE, arbiter.pointerDown(2).action)
+        assertEquals(CameraTouchArbitrator.Action.NONE, arbiter.move(25f, 25f, pointerCount = 2).action)
         val drag = arbiter.move(35f, 45f, pointerCount = 2)
         assertEquals(CameraTouchArbitrator.Action.EXPOSURE_POINT_DRAG, drag.action)
         assertEquals(15f, drag.deltaX)
