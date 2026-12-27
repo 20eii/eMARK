@@ -3718,120 +3718,18 @@ private fun SafeTapFocus(
                 }
             }
     ) {
-        val boxSizePx = with(density) { 80.dp.toPx() }
-        val sliderGapPx = with(density) { 8.dp.toPx() }
-        val sliderWidthPx = with(density) { 28.dp.toPx() }
-        val maxLeft = (constraints.maxWidth.toFloat() - boxSizePx).coerceAtLeast(0f)
-        val maxTop = (constraints.maxHeight.toFloat() - boxSizePx).coerceAtLeast(0f)
-        val focusLeft = (uiSession.tapPos.x - boxSizePx / 2f).coerceIn(0f, maxLeft)
-        val focusTop = (uiSession.tapPos.y - boxSizePx / 2f).coerceIn(0f, maxTop)
-
-        // EV selalu di sisi luar kotak fokus: kiri jika tersedia, selain itu otomatis ke kanan.
-        val canPlaceSliderLeft = focusLeft >= sliderWidthPx + sliderGapPx
-        val sliderLeft = if (canPlaceSliderLeft) {
-            focusLeft - sliderWidthPx - sliderGapPx
-        } else {
-            (focusLeft + boxSizePx + sliderGapPx)
-                .coerceAtMost((constraints.maxWidth.toFloat() - sliderWidthPx).coerceAtLeast(0f))
-        }
-
-        if (uiSession.showUi) {
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(focusLeft.toInt(), focusTop.toInt()) }
-                    .size(80.dp)
-            ) {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = animatedScale
-                            scaleY = animatedScale
-                        }
-                ) {
-                    val arm = 17.dp.toPx()
-                    val stroke = 2.dp.toPx()
-                    val c = when (uiSession.focusSuccess) {
-                        true -> Color.Yellow
-                        false -> Color.Red
-                        null -> Color.White
-                    }
-                    // Empat bracket sudut berbentuk L, tanpa garis penghubung.
-                    drawLine(c, Offset(0f, 0f), Offset(arm, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(0f, 0f), Offset(0f, arm), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(size.width, 0f), Offset(size.width - arm, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(size.width, 0f), Offset(size.width, arm), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(0f, size.height), Offset(arm, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(0f, size.height), Offset(0f, size.height - arm), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(size.width, size.height), Offset(size.width - arm, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(size.width, size.height), Offset(size.width, size.height - arm), strokeWidth = stroke, cap = StrokeCap.Round)
-                }
-            }
-
-            uiSession.exposurePointOverlay?.let { point ->
-                val markerSize = 20.dp
-                val markerSizePx = with(density) { markerSize.toPx() }
-                val markerLeft = (point.x - markerSizePx / 2f)
-                    .coerceIn(0f, (constraints.maxWidth.toFloat() - markerSizePx).coerceAtLeast(0f))
-                val markerTop = (point.y - markerSizePx / 2f)
-                    .coerceIn(0f, (constraints.maxHeight.toFloat() - markerSizePx).coerceAtLeast(0f))
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(markerLeft.toInt(), markerTop.toInt()) }
-                        .size(markerSize)
-                        .onGloballyPositioned { exposurePointBounds = it.boundsInRoot() }
-                        .background(Color.Black.copy(alpha = 0.78f), CircleShape)
-                        .border(1.dp, AccentYellow, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("AE", color = AccentYellow, fontSize = 7.sp, fontWeight = FontWeight.Black)
-                }
-            }
-
-            if (camera != null && exposureRange != null &&
-                exposureRange.upper > exposureRange.lower
-            ) {
-                val progress = (
-                    (exposureIndex - exposureRange.lower).toFloat() /
-                        (exposureRange.upper - exposureRange.lower).toFloat()
-                    ).coerceIn(0f, 1f)
-
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(sliderLeft.toInt(), focusTop.toInt()) }
-                        .size(width = 28.dp, height = 80.dp)
-                        .onGloballyPositioned { exposureBounds = it.boundsInRoot() }
-                        .background(Color.Black.copy(alpha = 0.48f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxHeight().padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        CanvasGlyph(kind = "sun", color = Color.White, size = 12)
-                        Box(
-                            modifier = Modifier
-                                .width(2.dp)
-                                .weight(1f)
-                                .background(Color.White.copy(alpha = 0.35f), CircleShape)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .offset {
-                                        val trackHeight = with(density) { 44.dp.toPx() }
-                                        IntOffset(0, ((1f - progress) * trackHeight).toInt())
-                                    }
-                                    .size(14.dp)
-                                    .background(Color.White, CircleShape)
-                            )
-                        }
-                        CanvasGlyph(kind = "moon", color = Color.White, size = 12)
-                    }
-                }
-            }
-        }
+        AeAfOverlay(
+            showUi = uiSession.showUi,
+            tapPosition = uiSession.tapPos,
+            focusSuccess = uiSession.focusSuccess,
+            exposurePoint = uiSession.exposurePointOverlay,
+            exposureIndex = exposureIndex,
+            exposureLower = exposureRange?.lower,
+            exposureUpper = exposureRange?.upper,
+            onExposureBoundsChanged = { exposureBounds = it },
+            onExposurePointBoundsChanged = { exposurePointBounds = it },
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 
