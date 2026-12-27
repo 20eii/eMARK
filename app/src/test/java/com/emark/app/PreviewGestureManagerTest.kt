@@ -76,6 +76,13 @@ class PreviewGestureManagerTest {
         assertTrue(manager.dispatch(swipeDecision()) { _, _, _ -> })
     }
 
+    @Test fun disabledPreviewSwipeDoesNotClaimSwipeDispatch() {
+        val manager = PreviewGestureManager()
+        manager.begin(startX = 150f, startY = 200f, width = 300f, height = 600f, enabled = false)
+        assertFalse(manager.canDispatchSwipe)
+        assertFalse(manager.dispatch(swipeDecision()) { _, _, _ -> })
+    }
+
     @Test fun edgeGestureRemainsAvailableToSystemNavigation() {
         val manager = PreviewGestureManager()
         manager.begin(startX = 4f, startY = 200f, width = 300f, height = 600f,
