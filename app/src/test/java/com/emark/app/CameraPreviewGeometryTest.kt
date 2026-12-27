@@ -1,0 +1,66 @@
+package com.emark.app
+
+import android.view.Surface
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CameraPreviewGeometryTest {
+
+    @Test
+    fun mapsSensorAnglesToStableQuadrants() {
+        assertEquals(0, CameraPreviewGeometry.orientationBucket(0))
+        assertEquals(0, CameraPreviewGeometry.orientationBucket(44))
+        assertEquals(90, CameraPreviewGeometry.orientationBucket(45))
+        assertEquals(90, CameraPreviewGeometry.orientationBucket(134))
+        assertEquals(180, CameraPreviewGeometry.orientationBucket(135))
+        assertEquals(180, CameraPreviewGeometry.orientationBucket(224))
+        assertEquals(270, CameraPreviewGeometry.orientationBucket(225))
+        assertEquals(270, CameraPreviewGeometry.orientationBucket(314))
+        assertEquals(0, CameraPreviewGeometry.orientationBucket(315))
+        assertEquals(0, CameraPreviewGeometry.orientationBucket(359))
+    }
+
+    @Test
+    fun mapsPhysicalOrientationToCameraXSurfaceRotation() {
+        assertEquals(Surface.ROTATION_0, CameraPreviewGeometry.surfaceRotation(0))
+        assertEquals(Surface.ROTATION_270, CameraPreviewGeometry.surfaceRotation(90))
+        assertEquals(Surface.ROTATION_180, CameraPreviewGeometry.surfaceRotation(180))
+        assertEquals(Surface.ROTATION_90, CameraPreviewGeometry.surfaceRotation(270))
+    }
+
+    @Test
+    fun rotatesControlsWithoutChangingTheirLayoutBounds() {
+        assertEquals(0f, CameraPreviewGeometry.controlRotation(0), 0f)
+        assertEquals(270f, CameraPreviewGeometry.controlRotation(90), 0f)
+        assertEquals(180f, CameraPreviewGeometry.controlRotation(180), 0f)
+        assertEquals(90f, CameraPreviewGeometry.controlRotation(270), 0f)
+    }
+
+    @Test
+    fun swapsPortraitRatioForLandscapeAndKeepsSquare() {
+        assertEquals(9f / 16f, CameraPreviewGeometry.orientedAspectRatio(9f / 16f, false), 0.0001f)
+        assertEquals(16f / 9f, CameraPreviewGeometry.orientedAspectRatio(9f / 16f, true), 0.0001f)
+        assertEquals(1f, CameraPreviewGeometry.orientedAspectRatio(1f, true), 0.0001f)
+    }
+
+    @Test
+    fun fitsFrameInsideAvailableBounds() {
+        val frame = CameraPreviewGeometry.fitFrame(400f, 800f, 16f / 9f)
+        assertEquals(400f, frame.widthDp, 0.001f)
+        assertEquals(225f, frame.heightDp, 0.001f)
+    }
+
+    @Test
+    fun usesHeightAsConstraintWhenFrameIsTooTall() {
+        val frame = CameraPreviewGeometry.fitFrame(400f, 500f, 9f / 16f)
+        assertEquals(281.25f, frame.widthDp, 0.001f)
+        assertEquals(500f, frame.heightDp, 0.001f)
+    }
+
+    @Test
+    fun zeroBoundsProduceAnEmptyFrame() {
+        val frame = CameraPreviewGeometry.fitFrame(0f, 500f, 1f)
+        assertEquals(0f, frame.widthDp, 0f)
+        assertEquals(0f, frame.heightDp, 0f)
+    }
+}
