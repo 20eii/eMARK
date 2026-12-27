@@ -3468,8 +3468,9 @@ private fun SafeTapFocus(
                     val currentCamera = camera
                     val startRoot = down.position + latestRootPosition
                     val sliderHit = latestExposureBounds?.contains(startRoot) == true
-                    val arena = CameraTouchArbitrator(slop, swipeThreshold, longPressTimeout)
-                    arena.down(
+                    val touchEvents = CameraTouchEventManager(slop, swipeThreshold, longPressTimeout)
+                    touchEvents.down(
+                        down.id.value,
                         down.position.x, down.position.y, down.uptimeMillis,
                         startedOnExposureSlider = sliderHit && currentCamera != null && exposureRange != null
                     )
@@ -3479,6 +3480,7 @@ private fun SafeTapFocus(
                         val stepPx = with(density) { 18.dp.toPx() }
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
+                            touchEvents.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change?.pressed == true) {
                                 accumulated += change.positionChange().y
@@ -3497,7 +3499,7 @@ private fun SafeTapFocus(
                             event.changes.forEach { it.consume() }
                             if (event.changes.none { it.pressed }) break
                         }
-                        arena.up(down.uptimeMillis + longPressTimeout)
+                        touchEvents.finish(down.uptimeMillis + longPressTimeout)
                     } else {
                         tapPos = down.position
                         focusSuccess = null
@@ -3512,7 +3514,7 @@ private fun SafeTapFocus(
 
                         val longPressDeadline = down.uptimeMillis + longPressTimeout
                         while (!finished && !longPressClaimed) {
-                            val event = if (arena.owner == CameraTouchArbitrator.Owner.PENDING) {
+                            val event = if (touchEvents.owner == CameraTouchArbitrator.Owner.PENDING) {
                                 val remainingLongPress = (longPressDeadline - lastEventTime).coerceAtLeast(1L)
                                 withTimeoutOrNull(remainingLongPress) {
                                     awaitPointerEvent(PointerEventPass.Initial)
@@ -3521,7 +3523,7 @@ private fun SafeTapFocus(
                                 awaitPointerEvent(PointerEventPass.Initial)
                             }
                             if (event == null) {
-                                val decision = arena.longPress(lastEventTime + longPressTimeout)
+                                val decision = touchEvents.longPress(lastEventTime + longPressTimeout)
                                 if (decision.action == CameraTouchArbitrator.Action.FOCUS_LOCK && currentCamera != null) {
                                     longPressClaimed = true
                                     focusLocked = true
@@ -3533,13 +3535,14 @@ private fun SafeTapFocus(
 
                             val active = event.changes.filter { it.pressed }
                             lastEventTime = event.changes.maxOfOrNull { it.uptimeMillis } ?: lastEventTime
+                            val pointerTransition = touchEvents.updatePointers(active.map { it.id.value })
                             if (active.size >= 2) {
-                                val claim = arena.pointerDown(active.size)
+                                val claim = pointerTransition
                                 if (claim.action == CameraTouchArbitrator.Action.PINCH_START) {
                                     showUi = false
                                     scaleZoomManager.begin((active[0].position - active[1].position).getDistance())
                                 }
-                                if (arena.owner == CameraTouchArbitrator.Owner.PINCH) {
+                                if (touchEvents.owner == CameraTouchArbitrator.Owner.PINCH) {
                                     val span = (active[0].position - active[1].position).getDistance()
                                     val state = currentCamera?.cameraInfo?.zoomState?.value
                                     if (state != null) {
@@ -3555,30 +3558,29 @@ private fun SafeTapFocus(
                                         }
                                     }
                                     event.changes.forEach { it.consume() }
-                                } else if (arena.owner == CameraTouchArbitrator.Owner.FOCUS_LOCK ||
-                                    arena.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
+                                } else if (touchEvents.owner == CameraTouchArbitrator.Owner.FOCUS_LOCK ||
+                                    touchEvents.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
                                 ) {
                                     event.changes.forEach { it.consume() }
                                 }
                             } else if (active.size == 1) {
-                                if (arena.owner == CameraTouchArbitrator.Owner.PINCH) {
-                                    arena.pointerUp(remainingPointerCount = 1)
+                                if (touchEvents.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED) {
                                     scaleZoomManager.end()
                                 }
                                 val change = active.first()
-                                val decision = arena.move(change.position.x, change.position.y, pointerCount = 1)
+                                val decision = touchEvents.move(change.id.value, change.position.x, change.position.y)
                                 if (previewGestureManager.dispatch(decision) { axis, deltaX, deltaY ->
                                         latestOnPreviewSwipe(axis, deltaX, deltaY)
                                     }) {
                                     change.consume()
-                                } else if (arena.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED ||
-                                    arena.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
+                                } else if (touchEvents.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED ||
+                                    touchEvents.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
                                 ) {
                                     // Keep the claimed gesture from leaking to another pointer recognizer.
                                     change.consume()
                                 }
                             } else {
-                                val result = arena.up(lastEventTime)
+                                val result = touchEvents.finish(lastEventTime)
                                 if (result.action == CameraTouchArbitrator.Action.FOCUS_TAP && currentCamera != null) {
                                     aeAfGestureManager.startFocus(currentCamera, down.position, lock = false) { focusSuccess = it }
                                 }
@@ -3590,13 +3592,14 @@ private fun SafeTapFocus(
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
                                 // A focus lock owns all pointers until the complete sequence ends.
+                                touchEvents.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                                 event.changes.forEach { it.consume() }
                                 if (event.changes.none { it.pressed }) break
                             }
-                            arena.up(lastEventTime)
+                            touchEvents.finish(lastEventTime)
                         } else if (!finished) {
                             // A cancelled/incomplete stream must not retain gesture ownership.
-                            arena.cancel()
+                            touchEvents.cancel()
                             previewGestureManager.cancel()
                         }
                         previewGestureManager.finish()
