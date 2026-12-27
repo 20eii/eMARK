@@ -3568,8 +3568,6 @@ private fun SafeTapFocus(
                                 if (claim.action == CameraTouchArbitrator.Action.PINCH_START) {
                                     showUi = false
                                     lastSpan = (active[0].position - active[1].position).getDistance()
-                                } else if (claim.action == CameraTouchArbitrator.Action.NONE && arena.owner != CameraTouchArbitrator.Owner.PINCH) {
-                                    // A higher-priority gesture already owns this sequence.
                                 }
                                 if (arena.owner == CameraTouchArbitrator.Owner.PINCH) {
                                     val span = (active[0].position - active[1].position).getDistance()
@@ -3581,6 +3579,10 @@ private fun SafeTapFocus(
                                         zoomRatioStateHolder.floatValue = nextZoom
                                     }
                                     lastSpan = span
+                                    event.changes.forEach { it.consume() }
+                                } else if (arena.owner == CameraTouchArbitrator.Owner.FOCUS_LOCK ||
+                                    arena.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
+                                ) {
                                     event.changes.forEach { it.consume() }
                                 }
                             } else if (active.size == 1) {
@@ -3594,8 +3596,10 @@ private fun SafeTapFocus(
                                     swipeDispatched = true
                                     latestOnPreviewSwipe(decision.swipeAxis!!, decision.deltaX, decision.deltaY)
                                     change.consume()
-                                } else if (arena.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED) {
-                                    // Do not reinterpret the remaining pointer as tap, focus, or swipe.
+                                } else if (arena.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED ||
+                                    arena.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
+                                ) {
+                                    // Keep the claimed gesture from leaking to another pointer recognizer.
                                     change.consume()
                                 }
                             } else {
