@@ -177,9 +177,12 @@ internal class CameraTouchArbitrator(
         val result = when {
             owner == Owner.EXPOSURE || owner == Owner.EXPOSURE_POINT -> Decision(owner, Action.FINISHED)
             owner == Owner.PINCH || owner == Owner.PINCH_FINISHED -> Decision(owner, Action.FINISHED)
-            owner == Owner.PENDING &&
-                !movedBeyondSlop &&
-                eventTimeMs - downTimeMs < longPressTimeoutMs ->
+            owner == Owner.PENDING && !movedBeyondSlop &&
+                eventTimeMs - downTimeMs >= longPressTimeoutMs ->
+                // Pointer-up can arrive after the long-press deadline when event delivery is delayed.
+                // Resolve the elapsed hold before classifying the sequence as a tap.
+                Decision(Owner.FOCUS_LOCK, Action.FOCUS_LOCK)
+            owner == Owner.PENDING && !movedBeyondSlop ->
                 Decision(owner, Action.FOCUS_TAP)
             owner == Owner.FOCUS_LOCK -> Decision(owner, Action.FINISHED)
             owner == Owner.PREVIEW_SWIPE -> Decision(owner, Action.FINISHED)
