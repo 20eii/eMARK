@@ -3417,6 +3417,7 @@ private fun SafeTapFocus(
     val latestExposureBounds by rememberUpdatedState(exposureBounds)
     val latestRootPosition by rememberUpdatedState(rootPosition)
     val latestExposureIndex by rememberUpdatedState(exposureIndex)
+    val latestOnPreviewSwipe by rememberUpdatedState(onPreviewSwipe)
     val density = LocalDensity.current
 
     val animatedScale by animateFloatAsState(
@@ -3491,7 +3492,7 @@ private fun SafeTapFocus(
     BoxWithConstraints(
         modifier = modifier
             .onGloballyPositioned { rootPosition = it.positionInRoot() }
-            .pointerInput(camera, previewView, exposureRange, onPreviewSwipe) {
+            .pointerInput(camera, previewView, exposureRange) {
                 val slop = viewConfiguration.touchSlop
                 val swipeThreshold = with(density) { 55.dp.toPx() }
                 val longPressTimeout = viewConfiguration.longPressTimeoutMillis
@@ -3541,8 +3542,12 @@ private fun SafeTapFocus(
 
                         val longPressDeadline = down.uptimeMillis + longPressTimeout
                         while (!finished && !longPressClaimed) {
-                            val remainingLongPress = (longPressDeadline - lastEventTime).coerceAtLeast(1L)
-                            val event = withTimeoutOrNull(remainingLongPress) {
+                            val event = if (arena.owner == CameraTouchArbitrator.Owner.PENDING) {
+                                val remainingLongPress = (longPressDeadline - lastEventTime).coerceAtLeast(1L)
+                                withTimeoutOrNull(remainingLongPress) {
+                                    awaitPointerEvent(PointerEventPass.Initial)
+                                }
+                            } else {
                                 awaitPointerEvent(PointerEventPass.Initial)
                             }
                             if (event == null) {
@@ -3587,7 +3592,7 @@ private fun SafeTapFocus(
                                 val decision = arena.move(change.position.x, change.position.y, pointerCount = 1)
                                 if (decision.action == CameraTouchArbitrator.Action.PREVIEW_SWIPE && !swipeDispatched) {
                                     swipeDispatched = true
-                                    onPreviewSwipe(decision.swipeAxis!!, decision.deltaX, decision.deltaY)
+                                    latestOnPreviewSwipe(decision.swipeAxis!!, decision.deltaX, decision.deltaY)
                                     change.consume()
                                 } else if (arena.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED) {
                                     // Do not reinterpret the remaining pointer as tap, focus, or swipe.
