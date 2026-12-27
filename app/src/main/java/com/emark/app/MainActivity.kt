@@ -2517,61 +2517,60 @@ private fun CameraFoundationScreen() {
                             }
                             
                     ) {
-                    // Keep PreviewView's measured Surface size tied to the final fitted frame,
-                    // not the animated outer frame. For a 90°/270° layout the local dimensions
-                    // are swapped before graphicsLayer rotation, so portrait and landscape use
-                    // the same pre-rotation Surface dimensions for a given selected aspect ratio.
-                    // Only the outer frame animates; clipping reveals the new geometry without
-                    // repeatedly resizing the CameraX TextureView during the transition.
-                    val rotatedPreviewModifier = if (isDeviceLandscape && !showTemplateEditor) {
+                    // Keep the camera surface in its natural portrait-local coordinate space.
+                    // Rotate one Compose container so PreviewView, frame and grid share exactly
+                    // the same transform instead of creating independent AndroidView/Canvas layers.
+                    val previewContentModifier = if (isDeviceLandscape && !showTemplateEditor) {
                         Modifier
+                            .align(Alignment.Center)
                             .requiredSize(width = targetFrameHeight, height = targetFrameWidth)
                             .graphicsLayer { rotationZ = animatedControlRotationDegrees }
                     } else {
-                        Modifier
-                            .requiredSize(width = targetFrameWidth, height = targetFrameHeight)
+                        Modifier.align(Alignment.Center).fillMaxSize()
                     }
                     Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = previewContentModifier,
                         contentAlignment = Alignment.Center
                     ) {
                         AndroidView(
                             factory = { previewView },
-                            modifier = rotatedPreviewModifier
+                            modifier = Modifier
+                                .fillMaxSize()
                                 .clip(RoundedCornerShape(28.dp))
                                 .onGloballyPositioned { previewLayoutCoordinates = it }
                         )
-                        // Bingkai mengikuti rasio foto/video yang dipilih dan ikut
-                        // berputar bersama preview, tanpa memutar overlay watermark.
+                        // Bingkai dan grid berada pada lapisan rotasi yang sama dengan preview.
                         Box(
-                            modifier = rotatedPreviewModifier
+                            modifier = Modifier
+                                .fillMaxSize()
                                 .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
                         )
-                    }
-
-
-                    if (gridEnabled) {
-                        Canvas(
-                            modifier = rotatedPreviewModifier.clip(RoundedCornerShape(28.dp))
-                        ) {
-                            val thirdWidth = size.width / 3f
-                            val thirdHeight = size.height / 3f
-                            for (line in 1..2) {
-                                drawLine(
-                                    Color.White.copy(alpha = 0.48f),
-                                    Offset(thirdWidth * line, 0f),
-                                    Offset(thirdWidth * line, size.height),
-                                    strokeWidth = 1.dp.toPx()
-                                )
-                                drawLine(
-                                    Color.White.copy(alpha = 0.48f),
-                                    Offset(0f, thirdHeight * line),
-                                    Offset(size.width, thirdHeight * line),
-                                    strokeWidth = 1.dp.toPx()
-                                )
+                        if (gridEnabled) {
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(28.dp))
+                            ) {
+                                val thirdWidth = size.width / 3f
+                                val thirdHeight = size.height / 3f
+                                for (line in 1..2) {
+                                    drawLine(
+                                        Color.White.copy(alpha = 0.48f),
+                                        Offset(thirdWidth * line, 0f),
+                                        Offset(thirdWidth * line, size.height),
+                                        strokeWidth = 1.dp.toPx()
+                                    )
+                                    drawLine(
+                                        Color.White.copy(alpha = 0.48f),
+                                        Offset(0f, thirdHeight * line),
+                                        Offset(size.width, thirdHeight * line),
+                                        strokeWidth = 1.dp.toPx()
+                                    )
+                                }
                             }
                         }
                     }
+
 
                     // Pratinjau Watermark Timemark-style langsung di layar kamera
                     if (wmConfig.enabled && selectedMode in listOf("PHOTO", "PORTRAIT", "VIDEO") && !showTemplateEditor) {
