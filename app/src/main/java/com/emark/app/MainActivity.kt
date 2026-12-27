@@ -2430,6 +2430,7 @@ private fun CameraFoundationScreen() {
                     Box(
                         modifier = Modifier
                             .size(width = frameWidth, height = frameHeight)
+                            .clipToBounds()
                             .offset(y = when {
                                 showTemplateEditor -> 70.dp
                                 isLandscapeLayout -> 0.dp
@@ -2445,12 +2446,19 @@ private fun CameraFoundationScreen() {
                             }
                             
                     ) {
+                    // Keep PreviewView's measured Surface size tied to the final fitted frame,
+                    // not the animated outer frame. For a 90°/270° layout the local dimensions
+                    // are swapped before graphicsLayer rotation, so portrait and landscape use
+                    // the same pre-rotation Surface dimensions for a given selected aspect ratio.
+                    // Only the outer frame animates; clipping reveals the new geometry without
+                    // repeatedly resizing the CameraX TextureView during the transition.
                     val rotatedPreviewModifier = if (isDeviceLandscape && !showTemplateEditor) {
                         Modifier
-                            .requiredSize(width = frameHeight, height = frameWidth)
+                            .requiredSize(width = targetFrameHeight, height = targetFrameWidth)
                             .graphicsLayer { rotationZ = animatedControlRotationDegrees }
                     } else {
-                        Modifier.fillMaxSize()
+                        Modifier
+                            .requiredSize(width = targetFrameWidth, height = targetFrameHeight)
                     }
                     Box(
                         modifier = Modifier.fillMaxSize(),
