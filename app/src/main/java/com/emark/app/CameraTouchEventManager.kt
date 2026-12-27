@@ -10,7 +10,8 @@ package com.emark.app
 internal class CameraTouchEventManager(
     touchSlopPx: Float,
     swipeThresholdPx: Float,
-    longPressTimeoutMs: Long = 500L
+    longPressTimeoutMs: Long = 500L,
+    private val onSequenceEnd: () -> Unit = {}
 ) {
     private val arbitrator = CameraTouchArbitrator(
         touchSlopPx = touchSlopPx,
@@ -96,8 +97,10 @@ internal class CameraTouchEventManager(
     }
 
     private fun clearSequence() {
+        val wasActive = sequenceActive
         activePointerIds.clear()
         primaryPointerId = null
         sequenceActive = false
+        if (wasActive) onSequenceEnd()
     }
 }
