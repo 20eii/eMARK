@@ -2143,9 +2143,15 @@ private fun CameraFoundationScreen() {
                     "3:4" -> 3f / 4f
                     else -> 3f / 4f
                 }
-                // Bingkai tetap memakai koordinat portrait. Saat landscape,
-                // hanya PreviewView yang diputar di dalam bingkai dengan ukuran terswap.
-                val previewAspectRatio = portraitPreviewAspectRatio
+                // Rasio yang dipilih selalu dinyatakan dalam orientasi portrait.
+                // Saat perangkat landscape, bingkai pada koordinat Activity portrait
+                // memakai rasio kebalikan agar setelah preview diputar bentuk fisiknya
+                // menjadi landscape (9:16 -> 16:9, 3:4 -> 4:3, 1:1 tetap persegi).
+                val previewAspectRatio = if (isDeviceLandscape && !showTemplateEditor) {
+                    1f / portraitPreviewAspectRatio
+                } else {
+                    portraitPreviewAspectRatio
+                }
 
                 // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
                 // sehingga framing yang terlihat sama dengan crop hasil capture.
