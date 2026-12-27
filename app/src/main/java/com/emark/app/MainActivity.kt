@@ -3425,6 +3425,7 @@ private fun SafeTapFocus(
     val latestExposureIndex by rememberUpdatedState(exposureIndex)
     val latestOnPreviewSwipe by rememberUpdatedState(onPreviewSwipe)
     val aeAfGestureManager = remember(previewView) { AeAfGestureManager(CameraFocusController(previewView), ContextCompat.getMainExecutor(previewView.context)) }
+    val previewGestureManager = remember { PreviewGestureManager() }
     val density = LocalDensity.current
 
     val animatedScale by animateFloatAsState(
@@ -3505,9 +3506,9 @@ private fun SafeTapFocus(
                         showUi = true
                         val scaleZoomManager = PreviewScaleZoomGestureManager()
                         var finished = false
-                        var swipeDispatched = false
                         var longPressClaimed = false
                         var lastEventTime = down.uptimeMillis
+                        previewGestureManager.begin()
 
                         val longPressDeadline = down.uptimeMillis + longPressTimeout
                         while (!finished && !longPressClaimed) {
@@ -3566,9 +3567,9 @@ private fun SafeTapFocus(
                                 }
                                 val change = active.first()
                                 val decision = arena.move(change.position.x, change.position.y, pointerCount = 1)
-                                if (decision.action == CameraTouchArbitrator.Action.PREVIEW_SWIPE && !swipeDispatched) {
-                                    swipeDispatched = true
-                                    latestOnPreviewSwipe(decision.swipeAxis!!, decision.deltaX, decision.deltaY)
+                                if (previewGestureManager.dispatch(decision) { axis, deltaX, deltaY ->
+                                        latestOnPreviewSwipe(axis, deltaX, deltaY)
+                                    }) {
                                     change.consume()
                                 } else if (arena.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED ||
                                     arena.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
@@ -3594,12 +3595,11 @@ private fun SafeTapFocus(
                             }
                             arena.up(lastEventTime)
                         } else if (!finished) {
-                            // End/cancel any owned multi-pointer or swipe sequence.
-                            val result = arena.up(lastEventTime)
-                            if (result.action == CameraTouchArbitrator.Action.FOCUS_TAP && currentCamera != null) {
-                                aeAfGestureManager.startFocus(currentCamera, down.position, lock = false)
-                            }
+                            // A cancelled/incomplete stream must not retain gesture ownership.
+                            arena.cancel()
+                            previewGestureManager.cancel()
                         }
+                        previewGestureManager.finish()
                     }
                 }
             }
