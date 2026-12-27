@@ -2262,20 +2262,22 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
+                        val rotatedPreviewModifier = if (isDeviceLandscape && !showTemplateEditor) {
+                            Modifier
+                                .size(width = frameHeight, height = frameWidth)
+                                .graphicsLayer { rotationZ = controlRotationDegrees }
+                        } else {
+                            Modifier.fillMaxSize()
+                        }
                         AndroidView(
                             factory = { previewView },
-                            modifier = if (isDeviceLandscape && !showTemplateEditor) {
-                                Modifier
-                                    .size(width = frameHeight, height = frameWidth)
-                                    .graphicsLayer { rotationZ = controlRotationDegrees }
-                                    .clip(RoundedCornerShape(28.dp))
-                                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
-                            } else {
-                                Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(28.dp))
-                                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
-                            }
+                            modifier = rotatedPreviewModifier.clip(RoundedCornerShape(28.dp))
+                        )
+                        // Bingkai mengikuti rasio foto/video yang dipilih dan ikut
+                        // berputar bersama preview, tanpa memutar overlay watermark.
+                        Box(
+                            modifier = rotatedPreviewModifier
+                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
                         )
                     }
 
