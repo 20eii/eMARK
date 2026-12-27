@@ -21,13 +21,14 @@ internal class CameraTouchArbitrator(
     }
 
     internal enum class Owner {
-        IDLE, PENDING, EXPOSURE, TRACKING, PINCH, PINCH_FINISHED, FOCUS_LOCK, PREVIEW_SWIPE
+        IDLE, PENDING, EXPOSURE, EXPOSURE_POINT, TRACKING, PINCH, PINCH_FINISHED, FOCUS_LOCK, PREVIEW_SWIPE
     }
 
     internal enum class Action {
         NONE,
         EXPOSURE_START,
         EXPOSURE_DRAG,
+        EXPOSURE_POINT_DRAG,
         PINCH_START,
         PINCH_UPDATE,
         FOCUS_TAP,
@@ -61,7 +62,8 @@ internal class CameraTouchArbitrator(
         x: Float,
         y: Float,
         eventTimeMs: Long,
-        startedOnExposureSlider: Boolean = false
+        startedOnExposureSlider: Boolean = false,
+        startedOnExposurePoint: Boolean = false
     ): Decision {
         reset()
         downX = x
@@ -69,7 +71,7 @@ internal class CameraTouchArbitrator(
         lastX = x
         lastY = y
         downTimeMs = eventTimeMs
-        owner = if (startedOnExposureSlider) Owner.EXPOSURE else Owner.PENDING
+        owner = when { startedOnExposureSlider -> Owner.EXPOSURE; startedOnExposurePoint -> Owner.EXPOSURE_POINT; else -> Owner.PENDING }
         return Decision(
             owner = owner,
             action = if (owner == Owner.EXPOSURE) Action.EXPOSURE_START else Action.NONE
@@ -82,7 +84,7 @@ internal class CameraTouchArbitrator(
      */
     fun pointerDown(pointerCount: Int): Decision {
         if (pointerCount < 2) return Decision(owner, Action.NONE)
-        if (owner == Owner.EXPOSURE || owner == Owner.FOCUS_LOCK ||
+        if (owner == Owner.EXPOSURE || owner == Owner.EXPOSURE_POINT || owner == Owner.FOCUS_LOCK ||
             owner == Owner.PREVIEW_SWIPE || owner == Owner.PINCH_FINISHED || owner == Owner.IDLE
         ) {
             return Decision(owner, Action.NONE)
@@ -97,7 +99,7 @@ internal class CameraTouchArbitrator(
         y: Float,
         pointerCount: Int = 1
     ): Decision {
-        if (pointerCount >= 2 && owner != Owner.EXPOSURE) {
+        if (pointerCount >= 2 && owner != Owner.EXPOSURE && owner != Owner.EXPOSURE_POINT) {
             return if (owner == Owner.PINCH) Decision(owner, Action.PINCH_UPDATE)
             else pointerDown(pointerCount)
         }
@@ -112,6 +114,7 @@ internal class CameraTouchArbitrator(
         return when (owner) {
             // EV owns the sequence: a secondary pointer must not cancel its drag.
             Owner.EXPOSURE -> Decision(owner, Action.EXPOSURE_DRAG, deltaX = stepX, deltaY = stepY)
+            Owner.EXPOSURE_POINT -> Decision(owner, Action.EXPOSURE_POINT_DRAG, deltaX = stepX, deltaY = stepY)
             Owner.PINCH -> Decision(owner, Action.PINCH_UPDATE)
             Owner.PINCH_FINISHED -> Decision(owner, Action.NONE)
             Owner.FOCUS_LOCK, Owner.PREVIEW_SWIPE, Owner.IDLE ->
@@ -163,7 +166,7 @@ internal class CameraTouchArbitrator(
 
     fun up(eventTimeMs: Long): Decision {
         val result = when {
-            owner == Owner.EXPOSURE -> Decision(owner, Action.FINISHED)
+            owner == Owner.EXPOSURE || owner == Owner.EXPOSURE_POINT -> Decision(owner, Action.FINISHED)
             owner == Owner.PINCH || owner == Owner.PINCH_FINISHED -> Decision(owner, Action.FINISHED)
             owner == Owner.PENDING &&
                 !movedBeyondSlop &&
