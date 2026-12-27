@@ -64,6 +64,9 @@ import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.ViewPort
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.extensions.ExtensionMode
 import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -1148,13 +1151,38 @@ private fun CameraFoundationScreen() {
                     try {
                         // Video selalu 16:9; foto mengikuti rasio yang dipilih pengguna.
                         val ratioKey = if (selectedMode == "VIDEO") videoAspectRatio else photoAspectRatio
-                        // FIX V3: 3:4 & 9:16 punya targetAspect sendiri. FULL = tanpa crop (lihat viewPort=null).
-                        val targetAspect = when (ratioKey) {
+                        // Rasio stream kamera dipilih terpisah dari rasio bingkai UI.
+                        // 1:1 dan FULL memakai stream native 4:3 lalu ViewPort menyamakan framing.
+                        val cameraStreamAspectRatio = when (ratioKey) {
                             "9:16" -> AspectRatio.RATIO_16_9
-                            "1:1" -> AspectRatio.RATIO_4_3 // 1:1 dicapai via ViewPort crop, bukan targetAspect
-                            "FULL" -> AspectRatio.RATIO_4_3 // FULL = sensor native, jangan paksa 16:9
-                            else -> AspectRatio.RATIO_4_3 // 3:4
+                            else -> AspectRatio.RATIO_4_3
                         }
+                        val streamAspectRatioValue =
+                            if (cameraStreamAspectRatio == AspectRatio.RATIO_16_9) 16f / 9f else 4f / 3f
+                        val previewTargetResolution = CameraPreviewGeometry.fitSurfaceSize(
+                            fullPreviewSize.width,
+                            fullPreviewSize.height,
+                            streamAspectRatioValue
+                        )
+                        val previewAspectRatioStrategy =
+                            if (cameraStreamAspectRatio == AspectRatio.RATIO_16_9) {
+                                AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+                            } else {
+                                AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+                            }
+                        val previewResolutionSelector = ResolutionSelector.Builder()
+                            .setAspectRatioStrategy(previewAspectRatioStrategy)
+                            .apply {
+                                previewTargetResolution?.let { targetSize ->
+                                    setResolutionStrategy(
+                                        ResolutionStrategy(
+                                            targetSize,
+                                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                                        )
+                                    )
+                                }
+                            }
+                            .build()
                         val targetRotation = targetRotationForDevice()
                         // ViewPort memakai rasio sesuai orientasi tampilan. Pada portrait,
                         // 16:9 menjadi 9:16 agar crop tidak memaksa preview terlihat zoom.
@@ -1174,15 +1202,15 @@ private fun CameraFoundationScreen() {
                         }
 
                         // Preview dan hasil capture memakai viewport crop yang sama.
-                        // FIX V3: ViewPort HANYA jika ada crop. FULL = null -> preview & capture pakai sensor penuh,
-                        // jadi yang lu lihat di preview = yang kesimpan (tidak ada crop tersembunyi).
+                        // FULL mengikuti rasio area preview yang terukur; stream native tetap dipilih
+                        // terpisah, lalu ViewPort menerapkan framing yang sama pada preview dan foto.
                         val viewPort = cropRatio?.let {
                             ViewPort.Builder(it, targetRotation).setScaleType(ViewPort.FILL_CENTER).build()
                         }
 
                         fun createPreviewUseCase(): Preview {
                             val builder = Preview.Builder()
-                                .setTargetAspectRatio(targetAspect)
+                                .setResolutionSelector(previewResolutionSelector)
                                 .setTargetRotation(targetRotation)
                             if (selectedMode == "VIDEO") runCatching {
                                 fpsRangeForTarget(availableCameraFpsRanges, videoFps)?.let { range ->
@@ -1314,7 +1342,7 @@ private fun CameraFoundationScreen() {
                                 val fallbackImageCapture = ImageCapture.Builder()
                                     .setTargetRotation(targetRotation)
                                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                                    .setTargetAspectRatio(targetAspect)
+                                    .setTargetAspectRatio(cameraStreamAspectRatio)
                                     .setFlashMode(
                                         when (flashMode) {
                                             "ON" -> ImageCapture.FLASH_MODE_ON
