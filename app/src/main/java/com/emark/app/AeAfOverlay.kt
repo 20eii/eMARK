@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Text
 
+private val AeAfAccentYellow = Color(0xFFF3DE45)
+
 /**
  * Visual-only AE/AF overlay for one camera preview.
  *
