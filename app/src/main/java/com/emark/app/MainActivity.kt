@@ -7017,19 +7017,46 @@ private suspend fun createPhotoWatermarkOverlayForVideo(
             val sourceHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
                 ?: throw IOException("Tinggi video tidak terbaca")
             val rotation = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-            if (rotation == 90 || rotation == 270) sourceHeight to sourceWidth else sourceWidth to sourceHeight
+            VideoWatermarkFrameTransform.fromEncodedFrame(sourceWidth, sourceHeight, rotation)
         } finally {
             retriever.release()
         }
-        createPhotoWatermarkOverlay(
+        val displayOverlay = createPhotoWatermarkOverlay(
             context = context,
-            width = dimensions.first,
-            height = dimensions.second,
+            width = dimensions.displayWidth,
+            height = dimensions.displayHeight,
             config = config,
             logoBitmap = logoBitmap,
             captureDate = captureDate,
             photoCode = photoCode
         )
+        if (dimensions.overlayCounterRotationDegrees == 0) {
+            displayOverlay
+        } else {
+            val rotationMatrix = android.graphics.Matrix().apply {
+                setRotate(dimensions.overlayCounterRotationDegrees.toFloat())
+            }
+            try {
+                val frameOverlay = Bitmap.createBitmap(
+                    displayOverlay,
+                    0,
+                    0,
+                    displayOverlay.width,
+                    displayOverlay.height,
+                    rotationMatrix,
+                    true
+                )
+                if (frameOverlay.width != dimensions.encodedWidth ||
+                    frameOverlay.height != dimensions.encodedHeight
+                ) {
+                    frameOverlay.recycle()
+                    throw IOException("Dimensi watermark tidak cocok dengan frame video")
+                }
+                frameOverlay
+            } finally {
+                displayOverlay.recycle()
+            }
+        }
     } else null
 
     try {
