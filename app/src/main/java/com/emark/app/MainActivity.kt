@@ -3570,25 +3570,31 @@ private fun SafeTapFocus(
                         val systemInsets = androidx.core.view.ViewCompat
                             .getRootWindowInsets(previewView)
                             ?.getInsets(WindowInsetsCompat.Type.systemGestures())
-                        val rootWidth = previewView.rootView.width.toFloat()
-                        val rootHeight = previewView.rootView.height.toFloat()
-                        val leftGestureInset = if (systemInsets != null) {
-                            (systemInsets.left - latestRootPosition.x).coerceAtLeast(0f)
-                        } else 0f
-                        val rightGestureInset = if (systemInsets != null && rootWidth > 0f) {
-                            (latestRootPosition.x + size.width - (rootWidth - systemInsets.right)).coerceAtLeast(0f)
-                        } else 0f
-                        val bottomGestureInset = if (systemInsets != null && rootHeight > 0f) {
-                            (latestRootPosition.y + size.height - (rootHeight - systemInsets.bottom)).coerceAtLeast(0f)
-                        } else 0f
+                        val windowWidth = previewView.rootView.width.toFloat()
+                        val windowHeight = previewView.rootView.height.toFloat()
+                        val overlayWindowOrigin = latestOverlayCoordinates
+                            ?.takeIf { it.isAttached }
+                            ?.localToWindow(Offset.Zero) ?: Offset.Zero
+                        val gestureInsets = if (systemInsets != null) {
+                            PreviewGestureInsetsMapper.map(
+                                overlayWindowOrigin = overlayWindowOrigin,
+                                overlayWidth = size.width.toFloat(),
+                                overlayHeight = size.height.toFloat(),
+                                windowWidth = windowWidth,
+                                windowHeight = windowHeight,
+                                systemLeft = systemInsets.left.toFloat(),
+                                systemRight = systemInsets.right.toFloat(),
+                                systemBottom = systemInsets.bottom.toFloat()
+                            )
+                        } else PreviewGestureInsetsMapper.Insets(0f, 0f, 0f)
                         touchDispatcher.beginPreviewSwipe(
                             startX = down.position.x,
                             startY = down.position.y,
                             width = size.width.toFloat(),
                             height = size.height.toFloat(),
-                            leftInset = leftGestureInset,
-                            rightInset = rightGestureInset,
-                            bottomInset = bottomGestureInset
+                            leftInset = gestureInsets.left,
+                            rightInset = gestureInsets.right,
+                            bottomInset = gestureInsets.bottom
                         )
 
                         val longPressDeadline = down.uptimeMillis + longPressTimeout
