@@ -2,6 +2,10 @@ package com.emark.app
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +15,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -18,19 +24,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.drawLine
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material.Text
+import androidx.compose.material3.Text
 
 /**
  * Visual-only AE/AF overlay for one camera preview.
@@ -59,10 +65,7 @@ internal fun AeAfOverlay(
     )
 
     BoxWithConstraints(modifier = modifier) {
-        if (!showUi) {
-            onExposureBoundsChanged(null)
-            onExposurePointBoundsChanged(null)
-        } else {
+        if (showUi) {
             val density = androidx.compose.ui.platform.LocalDensity.current
             val boxSizePx = with(density) { 80.dp.toPx() }
             val sliderGapPx = with(density) { 8.dp.toPx() }
@@ -130,7 +133,7 @@ internal fun AeAfOverlay(
                 ) {
                     Text("AE", color = AccentYellow, fontSize = 7.sp, fontWeight = FontWeight.Black)
                 }
-            } ?: onExposurePointBoundsChanged(null)
+            }
 
             if (exposureLower != null && exposureUpper != null && exposureUpper > exposureLower) {
                 val progress = (
@@ -151,7 +154,7 @@ internal fun AeAfOverlay(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        CanvasGlyph(kind = "sun", color = Color.White, size = 12)
+                        Icon(Icons.Rounded.WbSunny, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
                         Box(
                             modifier = Modifier
                                 .width(2.dp)
@@ -169,11 +172,9 @@ internal fun AeAfOverlay(
                                     .background(Color.White, CircleShape)
                             )
                         }
-                        CanvasGlyph(kind = "moon", color = Color.White, size = 12)
+                        Icon(Icons.Rounded.DarkMode, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
                     }
                 }
-            } else {
-                onExposureBoundsChanged(null)
             }
         }
     }
