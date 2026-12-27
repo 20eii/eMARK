@@ -2138,13 +2138,9 @@ private fun CameraFoundationScreen() {
                     "3:4" -> 3f / 4f
                     else -> 3f / 4f
                 }
-                // Saat landscape, tukar rasio bidang preview (9:16 -> 16:9,
-                // 3:4 -> 4:3). Rasio persegi tetap sama.
-                val previewAspectRatio = if (isDeviceLandscape && !showTemplateEditor) {
-                    1f / portraitPreviewAspectRatio
-                } else {
-                    portraitPreviewAspectRatio
-                }
+                // Bingkai tetap memakai koordinat portrait. Saat landscape,
+                // hanya PreviewView yang diputar di dalam bingkai dengan ukuran terswap.
+                val previewAspectRatio = portraitPreviewAspectRatio
 
                 // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
                 // sehingga framing yang terlihat sama dengan crop hasil capture.
@@ -2177,7 +2173,7 @@ private fun CameraFoundationScreen() {
                     // 9:16 dan 3:4 berbagi anchor atas; 1:1 dan FULL bergerak simetris dari tengah.
                     val portraitAnchorAspect = 9f / 16f
                     val portraitAnchorHeight = minOf(maxWidth, maxHeight * portraitAnchorAspect) / portraitAnchorAspect
-                    val targetFrameTopOffset = if (!isLandscapeLayout && !isDeviceLandscape && !showTemplateEditor &&
+                    val targetFrameTopOffset = if (!isLandscapeLayout && !showTemplateEditor &&
                         (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") && selectedMode != "VIDEO"
                     ) {
                         (targetFrameHeight - portraitAnchorHeight) / 2f
@@ -2258,12 +2254,24 @@ private fun CameraFoundationScreen() {
                                 }
                             }
                     ) {
-                    AndroidView(
-                        factory = { previewView },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(28.dp))
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AndroidView(
+                            factory = { previewView },
+                            modifier = if (isDeviceLandscape && !showTemplateEditor) {
+                                Modifier
+                                    .size(width = frameHeight, height = frameWidth)
+                                    .graphicsLayer { rotationZ = controlRotationDegrees }
+                                    .clip(RoundedCornerShape(28.dp))
+                            } else {
+                                Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(28.dp))
+                            }
+                        )
+                    }
 
 
                     if (gridEnabled) {
