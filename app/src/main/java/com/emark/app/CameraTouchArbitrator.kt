@@ -56,7 +56,6 @@ internal class CameraTouchArbitrator(
     private var lastX = 0f
     private var lastY = 0f
     private var movedBeyondSlop = false
-    private var pinchWasUsed = false
 
     fun down(
         x: Float,
@@ -88,8 +87,8 @@ internal class CameraTouchArbitrator(
         ) {
             return Decision(owner, Action.NONE)
         }
+        if (owner == Owner.PINCH) return Decision(owner, Action.PINCH_UPDATE)
         owner = Owner.PINCH
-        pinchWasUsed = true
         return Decision(owner, Action.PINCH_START)
     }
 
@@ -99,7 +98,10 @@ internal class CameraTouchArbitrator(
         eventTimeMs: Long,
         pointerCount: Int = 1
     ): Decision {
-        if (pointerCount >= 2) return pointerDown(pointerCount)
+        if (pointerCount >= 2) {
+            return if (owner == Owner.PINCH) Decision(owner, Action.PINCH_UPDATE)
+            else pointerDown(pointerCount)
+        }
 
         val deltaX = x - downX
         val deltaY = y - downY
@@ -189,6 +191,5 @@ internal class CameraTouchArbitrator(
         lastX = 0f
         lastY = 0f
         movedBeyondSlop = false
-        pinchWasUsed = false
     }
 }
