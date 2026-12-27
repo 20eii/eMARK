@@ -1021,6 +1021,9 @@ private fun CameraFoundationScreen() {
         val textureTransform = (previewChild as? android.view.TextureView)?.let { texture ->
             runCatching { android.graphics.Matrix().also { texture.getTransform(it) } }.getOrNull()
         }
+        val surfaceTextureTransform = (previewChild as? android.view.TextureView)?.surfaceTexture?.let { surfaceTexture ->
+            runCatching { FloatArray(16).also { surfaceTexture.getTransformMatrix(it) } }.getOrNull()
+        }
         val childViewMatrix = runCatching { previewChild?.matrix }.getOrNull()
         val childState = if (previewChild != null) {
             previewChild.javaClass.simpleName + "#" + System.identityHashCode(previewChild) +
@@ -1056,6 +1059,7 @@ private fun CameraFoundationScreen() {
             appendLine("preview_view_matrix=" + matrixValues(viewMatrix))
             appendLine("preview_child_view_matrix=" + matrixValues(childViewMatrix))
             appendLine("texture_view_transform_matrix=" + matrixValues(textureTransform))
+            appendLine("surface_texture_transform_matrix=" + (surfaceTextureTransform?.joinToString(prefix = "[", postfix = "]") { "%.6f".format(java.util.Locale.US, it) } ?: "unavailable"))
             appendLine("output_transform_matrix=unavailable_public_api_restricted")
             appendLine("sensor_to_view_matrix=" + matrixValues(sensorTransform))
             appendLine("compose_preview_size=" + (coordinates?.size?.toString() ?: "null"))
