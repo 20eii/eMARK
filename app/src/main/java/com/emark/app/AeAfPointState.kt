@@ -16,8 +16,10 @@ internal class AeAfPointState {
     private var exposurePoint: Offset? = null
 
     fun setFocusPoint(point: Offset) {
+        // A fresh tap focus starts both metering regions together; dragging the
+        // AE handle afterwards separates them without moving the AF region.
         focusPoint = point
-        if (exposurePoint == null) exposurePoint = point
+        exposurePoint = point
     }
 
     fun setExposurePoint(point: Offset) {
