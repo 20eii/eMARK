@@ -3542,13 +3542,18 @@ private fun SafeTapFocus(
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                             val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change?.pressed == true &&
-                                (change.position - down.position).getDistance() > slop
-                            ) {
-                                mapFocusPointToPreview(change.position)?.let { previewPoint ->
-                                    exposurePointOverlay = change.position
-                                    aeAfGestureManager.moveExposurePoint(previewPoint)
-                                    movedExposurePoint = true
+                            if (change?.pressed == true) {
+                                val decision = touchDispatcher.move(
+                                    change.id.value,
+                                    change.position.x,
+                                    change.position.y
+                                )
+                                if (decision.action == CameraTouchArbitrator.Action.EXPOSURE_POINT_DRAG) {
+                                    mapFocusPointToPreview(change.position)?.let { previewPoint ->
+                                        exposurePointOverlay = change.position
+                                        aeAfGestureManager.moveExposurePoint(previewPoint)
+                                        movedExposurePoint = true
+                                    }
                                 }
                             }
                             // AE handle owns the complete sequence; it cannot become pinch or preview swipe.
