@@ -849,6 +849,16 @@ private fun CameraFoundationScreen() {
     var recordingDotVisible by remember { mutableStateOf(true) }
     var isPreparingVideo by remember { mutableStateOf(false) }
     val isCameraReconfigurationBlocked = isRecording || isPreparingVideo
+
+    LaunchedEffect(isCameraReconfigurationBlocked) {
+        if (isCameraReconfigurationBlocked) {
+            cameraControlsExpanded = false
+            showRatioPopup = false
+            showFlashPopup = false
+            showTimerPopup = false
+            showFilterPanel = false
+        }
+    }
     var shutterFlashAlpha by remember { mutableFloatStateOf(0f) }
     var countdownRemaining by remember { mutableIntStateOf(0) }
     var countdownIsActive by remember { mutableStateOf(false) }
