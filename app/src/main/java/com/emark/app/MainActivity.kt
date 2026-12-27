@@ -965,7 +965,6 @@ private fun CameraFoundationScreen() {
     val previewDiagnosticsEnabled = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
     var showPreviewDiagnostics by remember { mutableStateOf(false) }
     var previewDiagnosticPosition by remember { mutableStateOf("0° • Tegak") }
-    @androidx.annotation.OptIn(markerClass = [androidx.camera.view.TransformExperimental::class])
     fun buildPreviewDiagnosticReport(): String {
         val activePreview = boundPreviewUseCase
         val resolutionInfo = runCatching { activePreview?.resolutionInfo }.getOrNull()
@@ -987,7 +986,6 @@ private fun CameraFoundationScreen() {
                 "BL" to Offset(0f, height)
             ).joinToString("; ") { item -> item.first + "=" + point(coordinates.localToRoot(item.second)) }
         } else "unavailable"
-        val outputTransform = runCatching { previewView.outputTransform }.getOrNull()
         val sensorTransform = runCatching { previewView.sensorToViewTransform }.getOrNull()
         val viewMatrix = runCatching { previewView.matrix }.getOrNull()
         val childType = if (previewView.childCount > 0) previewView.getChildAt(0).javaClass.name else "none"
