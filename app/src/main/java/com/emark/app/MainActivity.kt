@@ -3459,7 +3459,7 @@ private fun SafeTapFocus(
             aeAfGestureManager.clearInteraction()
             exposureBounds = null
             exposurePointBounds = null
-            uiSession.exposurePointOverlay = null
+            uiSession.setExposurePoint(null)
         }
     }
 
@@ -3542,7 +3542,7 @@ private fun SafeTapFocus(
                                 )
                                 actionRouter.dispatchExposurePoint(decision) {
                                     mapFocusPointToPreview(change.position)?.let { previewPoint ->
-                                        uiSession.exposurePointOverlay = change.position
+                                        uiSession.setExposurePoint(change.position)
                                         aeAfGestureManager.moveExposurePoint(previewPoint)
                                         movedExposurePoint = true
                                     }
@@ -3554,16 +3554,16 @@ private fun SafeTapFocus(
                         }
                         if (movedExposurePoint) {
                             aeAfGestureManager.startSeparatedFocus(currentCamera, lock = uiSession.focusLocked) {
-                                uiSession.focusSuccess = it
+                                uiSession.setFocusResult(it)
                             }
                         } else {
                             // A tap on the AE handle remains a normal refocus gesture;
                             // only a real drag separates the AE metering point.
                             uiSession.beginFocus(down.position)
                             mapFocusPointToPreview(down.position)?.let { previewPoint ->
-                                uiSession.exposurePointOverlay = down.position
+                                uiSession.setExposurePoint(down.position)
                                 aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = false) {
-                                    uiSession.focusSuccess = it
+                                    uiSession.setFocusResult(it)
                                 }
                             }
                         }
@@ -3622,8 +3622,8 @@ private fun SafeTapFocus(
                                             longPressClaimed = true
                                             uiSession.lockFocus()
                                             mapFocusPointToPreview(down.position)?.let { previewPoint ->
-                                                uiSession.exposurePointOverlay = down.position
-                                                aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = true) { uiSession.focusSuccess = it }
+                                                uiSession.setExposurePoint(down.position)
+                                                aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = true) { uiSession.setFocusResult(it) }
                                             }
                                         }
                                     )
@@ -3639,7 +3639,7 @@ private fun SafeTapFocus(
                             if (active.size >= 2) {
                                 val claim = pointerTransition
                                 if (claim.action == CameraTouchArbitrator.Action.PINCH_START) {
-                                    uiSession.showUi = false
+                                    uiSession.hide()
                                     touchDispatcher.beginPinch((active[0].position - active[1].position).getDistance())
                                 }
                                 if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PINCH) {
@@ -3686,8 +3686,8 @@ private fun SafeTapFocus(
                                         result,
                                         onTap = {
                                             mapFocusPointToPreview(down.position)?.let { previewPoint ->
-                                                uiSession.exposurePointOverlay = down.position
-                                                aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = false) { uiSession.focusSuccess = it }
+                                                uiSession.setExposurePoint(down.position)
+                                                aeAfGestureManager.focusAt(currentCamera, previewPoint, lock = false) { uiSession.setFocusResult(it) }
                                             }
                                         },
                                         onLock = {}
