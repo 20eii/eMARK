@@ -1,12 +1,12 @@
 package com.emark.app
 
 /**
- * Describes the overlay coordinate space used by Media3's video effect pipeline.
+ * Describes the display-oriented overlay bitmap used by Media3's video effect pipeline.
  *
- * The source track's rotation metadata is retained by the default muxer. For a
- * half-turn, Media3's decoded/effect frame and the final display transform already
- * account for that metadata; counter-rotating a display-authored overlay here
- * would move it to the opposite corner and turn its text upside down.
+ * The bitmap is authored in display dimensions. Media3's effect pipeline and the
+ * retained track rotation metadata handle mapping that display-oriented overlay
+ * to the encoded frame. Pre-rotating it here applies a second rotation: on portrait
+ * recordings this made the watermark vertical and moved it to a side edge.
  */
 internal data class VideoWatermarkFrameTransform(
     val encodedWidth: Int,
@@ -28,14 +28,9 @@ internal data class VideoWatermarkFrameTransform(
                 encodedHeight = height,
                 displayWidth = if (swapsAxes) height else width,
                 displayHeight = if (swapsAxes) width else height,
-                // A 180-degree source is already represented in Media3's effect
-                // coordinate space. Keep the overlay upright and at its authored
-                // anchor; applying -180 here causes the observed top-right inversion.
-                overlayCounterRotationDegrees = if (clockwiseRotationDegrees == 180) {
-                    0
-                } else {
-                    -clockwiseRotationDegrees
-                }
+                // Keep the display-authored bitmap unrotated. Media3 handles the
+                // source-frame orientation when rendering the overlay.
+                overlayCounterRotationDegrees = 0
             )
         }
     }
