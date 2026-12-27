@@ -954,6 +954,7 @@ private fun CameraFoundationScreen() {
         }
     }
 
+    val previewDiagnosticsEnabled = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
     val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
