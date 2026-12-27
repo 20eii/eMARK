@@ -1,0 +1,60 @@
+package com.emark.app
+
+import android.util.Log
+import androidx.camera.core.Camera
+import androidx.camera.core.FocusMeteringAction
+import androidx.camera.view.PreviewView
+import androidx.compose.ui.geometry.Offset
+import androidx.core.content.ContextCompat
+import java.util.concurrent.TimeUnit
+
+/**
+ * Owns CameraX focus requests and prevents stale asynchronous results from
+ * overwriting the indicator for a newer request or camera instance.
+ */
+internal class CameraFocusController(
+    private val previewView: PreviewView
+) {
+    private var requestGeneration = 0L
+
+    fun invalidate() {
+        requestGeneration++
+    }
+
+    fun startFocus(
+        camera: Camera,
+        point: Offset,
+        lock: Boolean,
+        onResult: (Boolean) -> Unit
+    ) {
+        val generation = ++requestGeneration
+        try {
+            val meteringPoint = previewView.meteringPointFactory.createPoint(point.x, point.y)
+            val builder = FocusMeteringAction.Builder(
+                meteringPoint,
+                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
+            )
+            if (lock) {
+                builder.disableAutoCancel()
+            } else {
+                builder.setAutoCancelDuration(3, TimeUnit.SECONDS)
+            }
+
+            val future = camera.cameraControl.startFocusAndMetering(builder.build())
+            future.addListener({
+                if (generation != requestGeneration) return@addListener
+                try {
+                    onResult(future.get().isFocusSuccessful)
+                } catch (error: Exception) {
+                    Log.e("CameraFocusController", "Autofocus request failed", error)
+                    onResult(false)
+                }
+            }, ContextCompat.getMainExecutor(previewView.context))
+        } catch (error: Exception) {
+            if (generation == requestGeneration) {
+                Log.e("CameraFocusController", "Unable to start autofocus", error)
+                onResult(false)
+            }
+        }
+    }
+}
