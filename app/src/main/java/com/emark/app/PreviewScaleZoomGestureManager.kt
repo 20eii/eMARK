@@ -21,6 +21,9 @@ internal class PreviewScaleZoomGestureManager {
         val nextZoom = (currentZoomRatio * (span / previousSpan))
             .coerceIn(minZoomRatio, maxZoomRatio)
         previousSpan = span
+        // Avoid issuing redundant CameraX zoom requests when the span is unchanged
+        // or the zoom has already reached a configured bound.
+        if (kotlin.math.abs(nextZoom - currentZoomRatio) < 0.0001f) return null
         return nextZoom
     }
 
