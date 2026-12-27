@@ -1,9 +1,10 @@
 package com.emark.app
 
 import android.media.MediaCodec
-import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Metadata
+import androidx.media3.common.util.UnstableApi
+import androidx.annotation.OptIn
 import androidx.media3.muxer.Muxer
 import androidx.media3.transformer.DefaultMuxer
 import androidx.media3.transformer.Transformer
@@ -21,8 +22,8 @@ import java.nio.ByteBuffer
  * Keep quarter-turn metadata intact: those paths rely on the container rotation
  * to present landscape-encoded portrait footage.
  */
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-@androidx.media3.common.util.UnstableApi
+@OptIn(markerClass = [UnstableApi::class])
+@UnstableApi
 internal class VideoOutputRotationMuxerFactory(
     private val delegate: Muxer.Factory = DefaultMuxer.Factory()
 ) : Muxer.Factory {
@@ -32,10 +33,8 @@ internal class VideoOutputRotationMuxerFactory(
         return object : Muxer {
             override fun addTrack(format: Format): Muxer.TrackToken {
                 val isVideo = format.sampleMimeType?.startsWith("video/") == true
-                val outputFormat = if (
-                    isVideo && normalizeProcessedVideoRotationMetadata(format.rotationDegrees) == 0 &&
-                    Math.floorMod(format.rotationDegrees, 360) == 180
-                ) {
+                val normalizedRotation = normalizeProcessedVideoRotationMetadata(format.rotationDegrees)
+                val outputFormat = if (isVideo && normalizedRotation != format.rotationDegrees) {
                     format.buildUpon().setRotationDegrees(0).build()
                 } else {
                     format
