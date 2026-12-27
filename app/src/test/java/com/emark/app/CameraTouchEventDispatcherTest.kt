@@ -35,6 +35,16 @@ class CameraTouchEventDispatcherTest {
         assertFalse(d.dispatchPinch(40f, 1f, 1f, 5f) { applied = it })
     }
 
+    @Test fun exposureResultIsAppliedOnlyWhenTheIndexChanges() {
+        val d = dispatcher()
+        d.beginExposure(0, -2, 2, 18f)
+        val applied = mutableListOf<Int>()
+        assertFalse(d.dispatchExposure(5f) { applied += it })
+        assertTrue(d.dispatchExposure(18f) { applied += it })
+        assertEquals(listOf(-1), applied)
+        assertFalse(d.dispatchExposure(18f) { applied += it })
+    }
+
     @Test fun sequenceEndCleansEveryGestureManagerOnce() {
         var calls = 0
         val d = dispatcher { calls++ }
