@@ -2264,7 +2264,7 @@ private fun CameraFoundationScreen() {
                     ) {
                         val rotatedPreviewModifier = if (isDeviceLandscape && !showTemplateEditor) {
                             Modifier
-                                .size(width = frameHeight, height = frameWidth)
+                                .requiredSize(width = frameHeight, height = frameWidth)
                                 .graphicsLayer { rotationZ = controlRotationDegrees }
                         } else {
                             Modifier.fillMaxSize()
