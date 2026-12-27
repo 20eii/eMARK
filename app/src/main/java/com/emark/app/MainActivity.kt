@@ -3468,13 +3468,21 @@ private fun SafeTapFocus(
                     val currentCamera = camera
                     val startRoot = down.position + latestRootPosition
                     val sliderHit = latestExposureBounds?.contains(startRoot) == true
-                    val touchEvents = CameraTouchEventManager(slop, swipeThreshold, longPressTimeout)
+                    val scaleZoomManager = PreviewScaleZoomGestureManager()
+                    val touchEvents = CameraTouchEventManager(
+                        touchSlopPx = slop,
+                        swipeThresholdPx = swipeThreshold,
+                        longPressTimeoutMs = longPressTimeout,
+                        onSequenceEnd = {
+                            scaleZoomManager.end()
+                            previewGestureManager.cancel()
+                        }
+                    )
                     touchEvents.down(
                         down.id.value,
                         down.position.x, down.position.y, down.uptimeMillis,
                         startedOnExposureSlider = sliderHit && currentCamera != null && exposureRange != null
                     )
-                    val scaleZoomManager = PreviewScaleZoomGestureManager()
                     try {
                     if (sliderHit && currentCamera != null && exposureRange != null) {
                         var accumulated = 0f
@@ -3601,15 +3609,12 @@ private fun SafeTapFocus(
                         } else if (!finished) {
                             // A cancelled/incomplete stream must not retain gesture ownership.
                             touchEvents.cancel()
-                            previewGestureManager.cancel()
                         }
                         previewGestureManager.finish()
                     }
                     } finally {
                         // Also runs when pointerInput is cancelled by camera changes or composable disposal.
                         touchEvents.cancel()
-                        scaleZoomManager.end()
-                        previewGestureManager.cancel()
                     }
                 }
             }
