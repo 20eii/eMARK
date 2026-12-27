@@ -3418,6 +3418,7 @@ private fun SafeTapFocus(
     val latestRootPosition by rememberUpdatedState(rootPosition)
     val latestExposureIndex by rememberUpdatedState(exposureIndex)
     val latestOnPreviewSwipe by rememberUpdatedState(onPreviewSwipe)
+    val focusController = remember(previewView) { CameraFocusController(previewView) }
     val density = LocalDensity.current
 
     val animatedScale by animateFloatAsState(
@@ -3430,6 +3431,7 @@ private fun SafeTapFocus(
     )
 
     LaunchedEffect(camera) {
+        focusController.invalidate()
         showUi = false
         focusLocked = false
         focusSuccess = null
@@ -3462,32 +3464,6 @@ private fun SafeTapFocus(
         }
     }
 
-    fun startFocus(activeCamera: Camera, point: Offset, lock: Boolean) {
-        try {
-            val meteringPoint = previewView.meteringPointFactory.createPoint(point.x, point.y)
-            val builder = FocusMeteringAction.Builder(
-                meteringPoint,
-                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
-            )
-            if (lock) {
-                builder.disableAutoCancel()
-            } else {
-                builder.setAutoCancelDuration(3, TimeUnit.SECONDS)
-            }
-            val future = activeCamera.cameraControl.startFocusAndMetering(builder.build())
-            future.addListener({
-                try {
-                    focusSuccess = future.get().isFocusSuccessful
-                } catch (e: Exception) {
-                    focusSuccess = false
-                    android.util.Log.e("SafeTapFocus", "Autofocus gagal", e)
-                }
-            }, ContextCompat.getMainExecutor(previewView.context))
-        } catch (e: Exception) {
-            focusSuccess = false
-            android.util.Log.e("SafeTapFocus", "Gagal memulai autofocus", e)
-        }
-    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -3534,7 +3510,7 @@ private fun SafeTapFocus(
                         focusLocked = false
                         focusUiRequest++
                         showUi = true
-                        var lastSpan = 0f
+                        val scaleZoomManager = PreviewScaleZoomGestureManager()
                         var finished = false
                         var swipeDispatched = false
                         var longPressClaimed = false
@@ -3556,7 +3532,7 @@ private fun SafeTapFocus(
                                     longPressClaimed = true
                                     focusLocked = true
                                     showUi = true
-                                    startFocus(currentCamera, down.position, lock = true)
+                                    focusController.startFocus(currentCamera, down.position, lock = true) { focusSuccess = it }
                                 }
                                 continue
                             }
@@ -3567,18 +3543,23 @@ private fun SafeTapFocus(
                                 val claim = arena.pointerDown(active.size)
                                 if (claim.action == CameraTouchArbitrator.Action.PINCH_START) {
                                     showUi = false
-                                    lastSpan = (active[0].position - active[1].position).getDistance()
+                                    scaleZoomManager.begin((active[0].position - active[1].position).getDistance())
                                 }
                                 if (arena.owner == CameraTouchArbitrator.Owner.PINCH) {
                                     val span = (active[0].position - active[1].position).getDistance()
                                     val state = currentCamera?.cameraInfo?.zoomState?.value
-                                    if (lastSpan > 0f && span > 0f && state != null) {
-                                        val nextZoom = (state.zoomRatio * (span / lastSpan))
-                                            .coerceIn(state.minZoomRatio, state.maxZoomRatio)
-                                        currentCamera.cameraControl.setZoomRatio(nextZoom)
-                                        zoomRatioStateHolder.floatValue = nextZoom
+                                    if (state != null) {
+                                        val nextZoom = scaleZoomManager.update(
+                                            span = span,
+                                            currentZoomRatio = state.zoomRatio,
+                                            minZoomRatio = state.minZoomRatio,
+                                            maxZoomRatio = state.maxZoomRatio
+                                        )
+                                        if (nextZoom != null) {
+                                            currentCamera.cameraControl.setZoomRatio(nextZoom)
+                                            zoomRatioStateHolder.floatValue = nextZoom
+                                        }
                                     }
-                                    lastSpan = span
                                     event.changes.forEach { it.consume() }
                                 } else if (arena.owner == CameraTouchArbitrator.Owner.FOCUS_LOCK ||
                                     arena.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
@@ -3588,7 +3569,7 @@ private fun SafeTapFocus(
                             } else if (active.size == 1) {
                                 if (arena.owner == CameraTouchArbitrator.Owner.PINCH) {
                                     arena.pointerUp(remainingPointerCount = 1)
-                                    lastSpan = 0f
+                                    scaleZoomManager.end()
                                 }
                                 val change = active.first()
                                 val decision = arena.move(change.position.x, change.position.y, pointerCount = 1)
@@ -3605,7 +3586,7 @@ private fun SafeTapFocus(
                             } else {
                                 val result = arena.up(lastEventTime)
                                 if (result.action == CameraTouchArbitrator.Action.FOCUS_TAP && currentCamera != null) {
-                                    startFocus(currentCamera, down.position, lock = false)
+                                    focusController.startFocus(currentCamera, down.position, lock = false) { focusSuccess = it }
                                 }
                                 finished = true
                             }
