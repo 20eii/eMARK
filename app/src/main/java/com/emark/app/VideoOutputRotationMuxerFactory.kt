@@ -11,16 +11,16 @@ import androidx.media3.transformer.Transformer
 import java.nio.ByteBuffer
 
 /**
- * Corrects the 180-degree metadata emitted after Media3 has already rotated the
- * decoded frame pixels for encoding.
+ * Applies the current, still-unverified 180-degree output metadata workaround.
  *
- * Media3 1.5.1's VideoSampleExporter rotates decoded frames in the VideoGraph and
- * preserves an equivalent input rotation in the output Format. For a half-turn,
- * the resulting encoded pixels are already upright, so retaining 180 degrees in
- * the MP4 display matrix rotates the video a second time during playback.
+ * Device playback evidence contradicts the assumption that every 180-degree
+ * Media3 transcode has already normalized its frame pixels. A processed filter-only
+ * sample with this metadata cleared still plays upside down. Do not treat this
+ * wrapper as a proven orientation fix; trace the Media3 1.5.1 input rotation,
+ * VideoGraph transform, encoder input and muxer format together before changing
+ * this behavior.
  *
- * Keep quarter-turn metadata intact: those paths rely on the container rotation
- * to present landscape-encoded portrait footage.
+ * Quarter-turn metadata is deliberately left untouched pending that audit.
  */
 @OptIn(markerClass = [UnstableApi::class])
 @UnstableApi
