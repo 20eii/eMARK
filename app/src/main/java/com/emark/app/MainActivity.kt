@@ -476,11 +476,11 @@ private data class WatermarkConfig(
     val globalOffsetY: Float = 0f,
 )
 
-@ExperimentalCamera2Interop
 @IntDef(Surface.ROTATION_0, Surface.ROTATION_90, Surface.ROTATION_180, Surface.ROTATION_270)
 @Retention(AnnotationRetention.SOURCE)
 private annotation class CameraSurfaceRotation
 
+@ExperimentalCamera2Interop
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
