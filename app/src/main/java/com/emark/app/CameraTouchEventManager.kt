@@ -34,13 +34,14 @@ internal class CameraTouchEventManager(
         x: Float,
         y: Float,
         eventTimeMs: Long,
-        startedOnExposureSlider: Boolean = false
+        startedOnExposureSlider: Boolean = false,
+        startedOnExposurePoint: Boolean = false
     ): CameraTouchArbitrator.Decision {
         cancel()
         sequenceActive = true
         primaryPointerId = pointerId
         activePointerIds += pointerId
-        return arbitrator.down(x, y, eventTimeMs, startedOnExposureSlider)
+        return arbitrator.down(x, y, eventTimeMs, startedOnExposureSlider, startedOnExposurePoint)
     }
 
     /**
