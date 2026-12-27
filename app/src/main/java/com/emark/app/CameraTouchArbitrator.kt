@@ -83,7 +83,7 @@ internal class CameraTouchArbitrator(
     fun pointerDown(pointerCount: Int): Decision {
         if (pointerCount < 2) return Decision(owner, Action.NONE)
         if (owner == Owner.EXPOSURE || owner == Owner.FOCUS_LOCK ||
-            owner == Owner.PREVIEW_SWIPE || owner == Owner.IDLE
+            owner == Owner.PREVIEW_SWIPE || owner == Owner.PINCH_FINISHED || owner == Owner.IDLE
         ) {
             return Decision(owner, Action.NONE)
         }
