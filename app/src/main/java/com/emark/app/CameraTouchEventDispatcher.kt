@@ -34,8 +34,9 @@ internal class CameraTouchEventDispatcher(
         x: Float,
         y: Float,
         eventTimeMs: Long,
-        startedOnExposureSlider: Boolean = false
-    ) = events.down(pointerId, x, y, eventTimeMs, startedOnExposureSlider)
+        startedOnExposureSlider: Boolean = false,
+        startedOnExposurePoint: Boolean = false
+    ) = events.down(pointerId, x, y, eventTimeMs, startedOnExposureSlider, startedOnExposurePoint)
 
     fun updatePointers(pointerIds: List<Long>) = events.updatePointers(pointerIds)
 
