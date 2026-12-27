@@ -3461,7 +3461,7 @@ private fun SafeTapFocus(
                 overlayCoordinates = it
             }
             .pointerInput(camera, previewView, exposureRange) {
-             val pointerEventCollector = CameraPointerEventCollector(this)
+                val pointerEventCollector = CameraPointerEventCollector(this)
                 val slop = viewConfiguration.touchSlop
                 val swipeThreshold = with(density) { 55.dp.toPx() }
                 val longPressTimeout = viewConfiguration.longPressTimeoutMillis
