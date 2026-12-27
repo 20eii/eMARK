@@ -530,10 +530,17 @@ private fun CameraFoundationScreen() {
     }
     @CameraSurfaceRotation
     fun targetRotationForDevice(): Int = when (deviceOrientationDegrees) {
-        90 -> Surface.ROTATION_90
+        90 -> Surface.ROTATION_270
         180 -> Surface.ROTATION_180
-        270 -> Surface.ROTATION_270
+        270 -> Surface.ROTATION_90
         else -> Surface.ROTATION_0
+    }
+    // Simulasikan rotasi isi kontrol seperti UI kamera yang mengikuti rotasi display.
+    val controlRotationDegrees = when (deviceOrientationDegrees) {
+        90 -> 270f
+        180 -> 180f
+        270 -> 90f
+        else -> 0f
     }
     var islandNotice by remember { mutableStateOf<String?>(null) }
     var islandNoticeKind by remember { mutableStateOf("INFO") }
@@ -2357,13 +2364,13 @@ private fun CameraFoundationScreen() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (selectedMode == "VIDEO") {
-                            TopCameraIcon("flash", flashMode == "ON", enabled = !superSteadyEnabled, rotationDegrees = deviceOrientationDegrees.toFloat()) {
+                            TopCameraIcon("flash", flashMode == "ON", enabled = !superSteadyEnabled, rotationDegrees = controlRotationDegrees) {
                                 if (!superSteadyEnabled) {
                                     flashMode = if (flashMode == "ON") "OFF" else "ON"
                                     cameraInstance?.cameraControl?.enableTorch(flashMode == "ON" && !useFrontCamera)
                                 }
                             }
-                            TopCameraIcon("steady", superSteadyEnabled, "SS", enabled = videoStabilizationSupported, rotationDegrees = deviceOrientationDegrees.toFloat()) {
+                            TopCameraIcon("steady", superSteadyEnabled, "SS", enabled = videoStabilizationSupported, rotationDegrees = controlRotationDegrees) {
                                 if (!videoStabilizationSupported) {
                                     showIslandNotice("Stabilisasi video tidak didukung kamera ini")
                                 } else {
@@ -2376,7 +2383,7 @@ private fun CameraFoundationScreen() {
                                 cameraPreferences.edit().putBoolean("video_super_steady", superSteadyEnabled).apply()
                                 }
                             }
-                            TopCameraIcon("resolution", false, videoResolution, enabled = !superSteadyEnabled, rotationDegrees = deviceOrientationDegrees.toFloat()) {
+                            TopCameraIcon("resolution", false, videoResolution, enabled = !superSteadyEnabled, rotationDegrees = controlRotationDegrees) {
                                 if (!superSteadyEnabled) {
                                     draftVideoResolution = videoResolution
                                     draftVideoFps = videoFps.takeIf { it in availableVideoFpsByResolution[videoResolution].orEmpty() }
@@ -2387,7 +2394,7 @@ private fun CameraFoundationScreen() {
                                 }
                             }
                         } else {
-                            TopCameraIcon("flash", flashMode != "OFF", rotationDegrees = deviceOrientationDegrees.toFloat()) {
+                            TopCameraIcon("flash", flashMode != "OFF", rotationDegrees = controlRotationDegrees) {
                                 showSettings = false
                                 showRatioPopup = false
                                 showTimerPopup = false
@@ -2409,12 +2416,12 @@ private fun CameraFoundationScreen() {
                                 Text(
                                     availablePhotoResolutions.firstOrNull { it == photoResolution }
                                         ?.substringBefore("MP")?.plus("MP") ?: "AUTO",
-                                    modifier = Modifier.graphicsLayer { rotationZ = deviceOrientationDegrees.toFloat() },
+                                    modifier = Modifier.graphicsLayer { rotationZ = controlRotationDegrees },
                                     color = if (availablePhotoResolutions.isNotEmpty()) Color.White else Color.Gray,
                                     fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
                                 )
                             }
-                            if (selectedMode == "PHOTO") TopCameraIcon("filter", cameraFilter.preset != "ORIGINAL" || showFilterPanel, rotationDegrees = deviceOrientationDegrees.toFloat()) {
+                            if (selectedMode == "PHOTO") TopCameraIcon("filter", cameraFilter.preset != "ORIGINAL" || showFilterPanel, rotationDegrees = controlRotationDegrees) {
                                 if (!showFilterPanel) filterAdjustmentExpanded = false
                                 showFilterPanel = !showFilterPanel
                                 showZoomDial = false
@@ -2544,16 +2551,16 @@ private fun CameraFoundationScreen() {
                                             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(gap),verticalAlignment=Alignment.CenterVertically){
                                                 opts.forEach{v->Box(Modifier.size(iw,36.dp).clip(CircleShape).clickable(interactionSource=remember{MutableInteractionSource()},indication=ripple(bounded=true)){
                                                     if(selectedMode=="VIDEO"){videoAspectRatio=v;cameraPreferences.edit().putString("video_aspect_ratio",v).apply()}else{photoAspectRatio=v;cameraPreferences.edit().putString("photo_aspect_ratio",v).apply()}
-                                                },contentAlignment=Alignment.Center){Text(v,modifier=Modifier.graphicsLayer{rotationZ=deviceOrientationDegrees.toFloat()},color=if(activeRatio==v)ScreenBlack else Color.White.copy(alpha=.88f),fontSize=12.sp,fontWeight=FontWeight.Bold)}}
+                                                },contentAlignment=Alignment.Center){Text(v,modifier=Modifier.graphicsLayer{rotationZ=controlRotationDegrees},color=if(activeRatio==v)ScreenBlack else Color.White.copy(alpha=.88f),fontSize=12.sp,fontWeight=FontWeight.Bold)}}
                                             }
                                         }
                                     }
                                     else -> Row(Modifier.fillMaxSize().padding(horizontal=4.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
-                                        TopCameraIcon("settings",showSettings, rotationDegrees = deviceOrientationDegrees.toFloat()){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=!showSettings}
-                                        TopCameraIcon("edit",showTemplateEditor, rotationDegrees = deviceOrientationDegrees.toFloat()){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=false;showTemplateEditor=true}
-                                        TopCameraIcon("timer",timerSeconds>0,timerSeconds.takeIf{it>0}?.let{"${it}s"}, rotationDegrees = deviceOrientationDegrees.toFloat()){showSettings=false;showRatioPopup=false;showFlashPopup=false;showTimerPopup=true}
-                                        TopCameraIcon("flash",flashMode!="OFF",if(flashMode=="AUTO")"AUTO" else if(flashMode=="ON")"ON" else null, rotationDegrees = deviceOrientationDegrees.toFloat()){showSettings=false;showRatioPopup=false;showTimerPopup=false;showFlashPopup=true}
-                                        TopCameraIcon("night",nightModeEnabled, rotationDegrees = deviceOrientationDegrees.toFloat()){
+                                        TopCameraIcon("settings",showSettings, rotationDegrees = controlRotationDegrees){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=!showSettings}
+                                        TopCameraIcon("edit",showTemplateEditor, rotationDegrees = controlRotationDegrees){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=false;showTemplateEditor=true}
+                                        TopCameraIcon("timer",timerSeconds>0,timerSeconds.takeIf{it>0}?.let{"${it}s"}, rotationDegrees = controlRotationDegrees){showSettings=false;showRatioPopup=false;showFlashPopup=false;showTimerPopup=true}
+                                        TopCameraIcon("flash",flashMode!="OFF",if(flashMode=="AUTO")"AUTO" else if(flashMode=="ON")"ON" else null, rotationDegrees = controlRotationDegrees){showSettings=false;showRatioPopup=false;showTimerPopup=false;showFlashPopup=true}
+                                        TopCameraIcon("night",nightModeEnabled, rotationDegrees = controlRotationDegrees){
                                             when { selectedMode!="PHOTO"->showIslandNotice("Mode malam hanya tersedia untuk foto")
                                                 useFrontCamera->showIslandNotice("Mode malam hanya tersedia di kamera belakang")
                                                 nightExtensionAvailable==true->{if(!nightModeEnabled)flashMode="OFF";nightModeEnabled=!nightModeEnabled}
@@ -2569,13 +2576,13 @@ private fun CameraFoundationScreen() {
                                         },contentAlignment=Alignment.Center){
                                             Text(
                                                 photoAspectRatio,
-                                                modifier = Modifier.graphicsLayer { rotationZ = deviceOrientationDegrees.toFloat() },
+                                                modifier = Modifier.graphicsLayer { rotationZ = controlRotationDegrees },
                                                 color = if (selectedMode == "VIDEO") Color.Gray else AccentYellow,
                                                 fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,softWrap=false
                                             )
                                         }
-                                        TopCameraIcon("grid",gridEnabled, rotationDegrees = deviceOrientationDegrees.toFloat()){gridEnabled=!gridEnabled;cameraPreferences.edit().putBoolean("grid_enabled",gridEnabled).apply()}
-                                        TopCameraIcon("close",false, rotationDegrees = deviceOrientationDegrees.toFloat()){showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;cameraControlsExpanded=false}
+                                        TopCameraIcon("grid",gridEnabled, rotationDegrees = controlRotationDegrees){gridEnabled=!gridEnabled;cameraPreferences.edit().putBoolean("grid_enabled",gridEnabled).apply()}
+                                        TopCameraIcon("close",false, rotationDegrees = controlRotationDegrees){showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;cameraControlsExpanded=false}
                                     }
                                 }
                             }
@@ -3135,7 +3142,7 @@ private fun CameraFoundationScreen() {
                                         showZoomDial = false
                                         zoomPresetsExpanded = false
                                     },
-                                    rotationDegrees = deviceOrientationDegrees.toFloat()
+                                    rotationDegrees = controlRotationDegrees
                                 )
                             }
                         }
@@ -3152,7 +3159,7 @@ private fun CameraFoundationScreen() {
                                 symbol = if (isRecordingPaused) "resume" else "pause",
                                 active = false,
                                 size = 46,
-                                rotationDegrees = deviceOrientationDegrees.toFloat(),
+                                rotationDegrees = controlRotationDegrees,
                                 onClick = { if (isRecording) toggleVideoPause() else openGallery() },
                                 onLongClick = { if (!isRecording) editLatestMedia() },
                                 gallery = !isRecording,
@@ -3175,7 +3182,7 @@ private fun CameraFoundationScreen() {
                                 symbol = "switch",
                                 active = false,
                                 size = 46,
-                                rotationDegrees = deviceOrientationDegrees.toFloat(),
+                                rotationDegrees = controlRotationDegrees,
                                 onClick = {
                                     if (countdownIsActive) cancelPhotoCountdown()
                                     if (!useFrontCamera && nightModeEnabled) {
