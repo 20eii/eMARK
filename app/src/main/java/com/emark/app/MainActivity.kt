@@ -2223,17 +2223,17 @@ private fun CameraFoundationScreen() {
                             }
                             
                     ) {
+                    val rotatedPreviewModifier = if (isDeviceLandscape && !showTemplateEditor) {
+                        Modifier
+                            .requiredSize(width = frameHeight, height = frameWidth)
+                            .graphicsLayer { rotationZ = animatedControlRotationDegrees }
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        val rotatedPreviewModifier = if (isDeviceLandscape && !showTemplateEditor) {
-                            Modifier
-                                .requiredSize(width = frameHeight, height = frameWidth)
-                                .graphicsLayer { rotationZ = animatedControlRotationDegrees }
-                        } else {
-                            Modifier.fillMaxSize()
-                        }
                         AndroidView(
                             factory = { previewView },
                             modifier = rotatedPreviewModifier
@@ -2250,7 +2250,9 @@ private fun CameraFoundationScreen() {
 
 
                     if (gridEnabled) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
+                        Canvas(
+                            modifier = rotatedPreviewModifier.clip(RoundedCornerShape(28.dp))
+                        ) {
                             val thirdWidth = size.width / 3f
                             val thirdHeight = size.height / 3f
                             for (line in 1..2) {
