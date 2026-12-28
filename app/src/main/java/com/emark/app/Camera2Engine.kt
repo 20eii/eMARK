@@ -465,11 +465,8 @@ internal class Camera2Engine(
     }
 
     fun captureStill(onError: (String) -> Unit = {}) {
-        val device = cameraDevice
-        val session = captureSession
-        val jpeg = imageReader?.surface
         val handler = worker
-        if (device == null || session == null || jpeg == null || handler == null) {
+        if (handler == null || closed.get()) {
             mainHandler.post { onError("Kamera belum siap untuk mengambil foto") }
             return
         }
@@ -481,13 +478,16 @@ internal class Camera2Engine(
                 mainHandler.post { onError(message) }
             }
         }
-        handler.post {
-            // The request may have been queued just before a lens switch, surface
-            // teardown, or Activity disposal. Never submit it to an obsolete session.
-            if (closed.get() || cameraDevice !== device || captureSession !== session ||
-                imageReader?.surface !== jpeg
+        if (!handler.post {
+            // Snapshot every camera-owned reference on the worker. Reading these fields
+            // on the UI thread can race a lens switch or TextureView teardown.
+            val device = cameraDevice
+            val session = captureSession
+            val jpeg = imageReader?.surface
+            if (closed.get() || device == null || session == null || jpeg == null ||
+                previewSurface == null || !textureView.isAvailable
             ) {
-                mainHandler.post { onError("Sesi kamera berubah sebelum foto diambil") }
+                mainHandler.post { onError("Kamera belum siap untuk mengambil foto") }
                 return@post
             }
             if (!stillCapturePending.compareAndSet(false, true)) {
@@ -538,6 +538,8 @@ internal class Camera2Engine(
             } catch (error: Exception) {
                 reportFailure(error.message ?: "Gagal mengambil foto")
             }
+        }) {
+            mainHandler.post { onError("Layanan kamera sedang ditutup") }
         }
     }
 
