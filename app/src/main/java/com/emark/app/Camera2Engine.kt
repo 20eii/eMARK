@@ -333,7 +333,7 @@ internal class Camera2Engine(
                         textureView.surfaceTexture == null
                     ) {
                         camera.close()
-                        if (cameraDevice == null && activeCameraId == selected.first) closeCamera()
+                        if (cameraGeneration == openGeneration && cameraDevice == null && activeCameraId == selected.first) closeCamera()
                         return
                     }
                     cameraDevice = camera
