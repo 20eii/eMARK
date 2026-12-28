@@ -896,7 +896,6 @@ private fun CameraFoundationScreen() {
         boundPreviewUseCase?.targetRotation = targetRotation
         imageCapture?.targetRotation = targetRotation
         videoCapture?.targetRotation = targetRotation
-        camera2Engine?.setPhysicalOrientation(deviceOrientationDegrees)
     }
 
     var latestMediaUri by remember { mutableStateOf<Uri?>(null) }
@@ -984,6 +983,10 @@ private fun CameraFoundationScreen() {
     var camera2PreviewActive by remember { mutableStateOf(false) }
     var camera2PreviewReady by remember { mutableStateOf(false) }
     var pendingCamera2PhotoHandler by remember { mutableStateOf<((ByteArray) -> Unit)?>(null) }
+
+    LaunchedEffect(camera2Engine, deviceOrientationDegrees) {
+        camera2Engine?.setPhysicalOrientation(deviceOrientationDegrees)
+    }
 
     // Debug-only trace to distinguish Preview layout changes from CameraX stream interruptions.
     val previewLifecycleTrace = remember { java.util.concurrent.CopyOnWriteArrayList<String>() }
