@@ -60,6 +60,8 @@ internal class Camera2Engine(
     private var activeCameraId: String? = null
     // Invalidates asynchronous CameraDevice callbacks after every close/reopen.
     private var cameraGeneration: Long = 0L
+    // Invalidates asynchronous capture-session callbacks when a newer session takes ownership.
+    private var sessionGeneration: Long = 0L
     private var sensorOrientation = 90
     // Seed the requested lens/orientation before attach() opens the first device.
     // This avoids briefly opening the rear camera when the UI is already on selfie.
@@ -418,6 +420,7 @@ internal class Camera2Engine(
     }
 
     private fun createPreviewSession() {
+        val sessionToken = ++sessionGeneration
         val device = cameraDevice ?: return
         val preview = previewSurface ?: return
         val jpeg = imageReader?.surface ?: return
@@ -427,9 +430,9 @@ internal class Camera2Engine(
                     // Session configuration is asynchronous. A lens switch or a newer
                     // session can supersede this callback before it arrives; only the
                     // session for the currently active device may become the preview owner.
-                    if (closed.get() || cameraDevice !== device ||
-                        activeCameraId == null || !textureView.isAvailable ||
-                        textureView.surfaceTexture == null
+                    if (closed.get() || sessionGeneration != sessionToken ||
+                        cameraDevice !== device || activeCameraId == null ||
+                        !textureView.isAvailable || textureView.surfaceTexture == null
                     ) {
                         session.close()
                         if (cameraDevice === device && (closed.get() || !textureView.isAvailable)) {
@@ -449,7 +452,7 @@ internal class Camera2Engine(
 
                 override fun onConfigureFailed(session: CameraCaptureSession) {
                     session.close()
-                    if (cameraDevice === device && !closed.get()) {
+                    if (sessionGeneration == sessionToken && cameraDevice === device && !closed.get()) {
                         emitState(State.ERROR, "Gagal mengonfigurasi sesi Camera2")
                     }
                 }
@@ -613,14 +616,17 @@ internal class Camera2Engine(
                     setOrientationHint(videoOrientationHint())
                     prepare()
                 }
+                val recordingSessionToken = ++sessionGeneration
                 device.createCaptureSession(
                     listOf(preview, recorder.surface),
                     object : CameraCaptureSession.StateCallback() {
                         override fun onConfigured(session: CameraCaptureSession) {
                             // createCaptureSession() completes asynchronously. A lens switch or
                             // Activity teardown can invalidate this recorder before configuration.
-                            if (closed.get() || cameraDevice !== device || activeCameraId == null ||
-                                !textureView.isAvailable || textureView.surfaceTexture == null
+                            if (closed.get() || sessionGeneration != recordingSessionToken ||
+                                cameraDevice !== device || activeCameraId == null ||
+                                !textureView.isAvailable || textureView.surfaceTexture == null ||
+                                mediaRecorder !== recorder
                             ) {
                                 session.close()
                                 recordingPreparing = false
@@ -827,6 +833,7 @@ internal class Camera2Engine(
     private fun closeCamera() {
         // Invalidate openCamera callbacks that may still arrive after close/reopen.
         cameraGeneration++
+        sessionGeneration++
         stillCapturePending.set(false)
         // A lens switch or surface teardown can interrupt a recording before its
         // normal finalize callback. Such a partial MP4 must never be left behind.
