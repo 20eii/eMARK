@@ -60,7 +60,7 @@ internal class Camera2Engine(
     // Camera2 callbacks and ImageReader share the camera worker; pair JPEGs to the
     // exact capture by SENSOR_TIMESTAMP so a delayed frame cannot satisfy a newer shutter.
     private var expectedStillTimestamp: Long? = null
-    private var waitingStillImage: Pair<Long, ByteArray>? = null
+    private val waitingStillImages = LinkedHashMap<Long, ByteArray>()
     private var activeCameraId: String? = null
     // Invalidates asynchronous CameraDevice callbacks after every close/reopen.
     private var cameraGeneration: Long = 0L
@@ -316,7 +316,7 @@ internal class Camera2Engine(
                     if (stillCapturePending.get()) {
                         val expectedTimestamp = expectedStillTimestamp
                         if (expectedTimestamp == null) {
-                            waitingStillImage = imageTimestamp to bytes
+                            waitingStillImages[imageTimestamp] = bytes
                         } else if (imageTimestamp == expectedTimestamp) {
                             deliverStillJpeg(bytes)
                         }
@@ -367,7 +367,7 @@ internal class Camera2Engine(
     private fun deliverStillJpeg(bytes: ByteArray) {
         if (!stillCapturePending.compareAndSet(true, false)) return
         expectedStillTimestamp = null
-        waitingStillImage = null
+        waitingStillImages.clear()
         mainHandler.post {
             // The Activity may dispose the engine after the JPEG leaves the camera worker.
             if (closed.get()) return@post
@@ -566,9 +566,9 @@ internal class Camera2Engine(
                         val timestamp = result.get(android.hardware.camera2.CaptureResult.SENSOR_TIMESTAMP)
                         if (timestamp != null) {
                             expectedStillTimestamp = timestamp
-                            val waiting = waitingStillImage
-                            waitingStillImage = null
-                            if (waiting?.first == timestamp) deliverStillJpeg(waiting.second)
+                            val matchingJpeg = waitingStillImages.remove(timestamp)
+                            waitingStillImages.clear()
+                            if (matchingJpeg != null) deliverStillJpeg(matchingJpeg)
                         }
                         runCatching { updateRepeatingRequest() }
                     }
