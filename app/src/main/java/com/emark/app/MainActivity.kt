@@ -1624,9 +1624,21 @@ private fun CameraFoundationScreen() {
             cameraProviderFuture.addListener(camera2ProviderListener@{
                 if (bindVersion != cameraBindVersion) return@camera2ProviderListener
                 try {
-                    cameraProviderFuture.get().unbindAll()
+                    val cameraProvider = cameraProviderFuture.get()
+                    cameraProvider.unbindAll()
                     boundPreviewUseCase = null
                     cameraInstance = null
+                    nightExtensionAvailable = null
+                    val extensionSelector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA
+                        else CameraSelector.DEFAULT_BACK_CAMERA
+                    val nightExtensionsFuture = ExtensionsManager.getInstanceAsync(context, cameraProvider)
+                    nightExtensionsFuture.addListener({
+                        if (bindVersion == cameraBindVersion) {
+                            nightExtensionAvailable = runCatching {
+                                nightExtensionsFuture.get().isExtensionAvailable(extensionSelector, ExtensionMode.NIGHT)
+                            }.getOrDefault(false)
+                        }
+                    }, mainExecutor)
                     val attachCamera2 = {
                         if (bindVersion == cameraBindVersion) {
                             val engine = Camera2Engine(
@@ -4221,7 +4233,7 @@ private fun SafeTapFocus(
 
     fun focusAtPreviewPoint(currentCamera: Camera?, point: Offset, lock: Boolean, onResult: (Boolean) -> Unit) {
         if (currentCamera != null) {
-            aeAfPreviewController.focusAt(currentCamera, point, lock = lock, onResult)
+            aeAfPreviewController.focusAt(currentCamera, point, lock = lock) { onResult(it) }
         } else {
             val engine = latestCamera2Engine ?: return
             val preview = latestPreviewCoordinates ?: return
