@@ -2674,16 +2674,18 @@ private fun CameraFoundationScreen() {
             if (isRecordingPaused) {
                 engine.resumeVideoRecording { success ->
                     camera2VideoPausePending = false
-                    if (camera2VideoStopPending || !isRecording) return@resumeVideoRecording
-                    if (success) isRecordingPaused = false
-                    else showIslandNotice("Video gagal dilanjutkan")
+                    if (!camera2VideoStopPending && isRecording) {
+                        if (success) isRecordingPaused = false
+                        else showIslandNotice("Video gagal dilanjutkan")
+                    }
                 }
             } else {
                 engine.pauseVideoRecording { success ->
                     camera2VideoPausePending = false
-                    if (camera2VideoStopPending || !isRecording) return@pauseVideoRecording
-                    if (success) isRecordingPaused = true
-                    else showIslandNotice("Video gagal dijeda")
+                    if (!camera2VideoStopPending && isRecording) {
+                        if (success) isRecordingPaused = true
+                        else showIslandNotice("Video gagal dijeda")
+                    }
                 }
             }
             return
