@@ -3011,6 +3011,7 @@ private fun CameraFoundationScreen() {
                         previewView = previewView,
                         camera = cameraInstance,
                         previewCoordinates = previewLayoutCoordinates,
+                        camera2Engine = camera2Engine,
                         modifier = Modifier.matchParentSize(),
                         previewSwipeEnabled = !showFilterPanel,
                         onPreviewSwipe = { axis, deltaX, deltaY ->
@@ -4145,6 +4146,7 @@ private fun SafeTapFocus(
     previewView: PreviewView,
     camera: Camera?,
     previewCoordinates: LayoutCoordinates?,
+    camera2Engine: Camera2Engine? = null,
     modifier: Modifier = Modifier,
     previewSwipeEnabled: Boolean = true,
     onPreviewSwipe: (CameraTouchArbitrator.SwipeAxis, Float, Float) -> Unit
@@ -4157,6 +4159,7 @@ private fun SafeTapFocus(
     var overlayCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val latestPreviewCoordinates by rememberUpdatedState(previewCoordinates)
     val latestOverlayCoordinates by rememberUpdatedState(overlayCoordinates)
+    val latestCamera2Engine by rememberUpdatedState(camera2Engine)
     var exposureBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var exposurePointBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val exposureRange = camera?.cameraInfo?.exposureState?.exposureCompensationRange
@@ -4169,7 +4172,24 @@ private fun SafeTapFocus(
     val aeAfPreviewController = remember(previewView) { AeAfPreviewController(previewView) }
     val density = LocalDensity.current
 
-    LaunchedEffect(camera) {
+    fun focusAtPreviewPoint(currentCamera: Camera?, point: Offset, lock: Boolean, onResult: (Boolean) -> Unit) {
+        if (currentCamera != null) {
+            aeAfPreviewController.focusAt(currentCamera, point, lock = lock, onResult)
+        } else {
+            val engine = latestCamera2Engine ?: return
+            val preview = latestPreviewCoordinates ?: return
+            if (preview.size.width <= 0 || preview.size.height <= 0) return
+            engine.focusAt(
+                (point.x / preview.size.width).coerceIn(0f, 1f),
+                (point.y / preview.size.height).coerceIn(0f, 1f),
+                preview.size.width,
+                preview.size.height
+            )
+            onResult(true)
+        }
+    }
+
+    LaunchedEffect(camera, camera2Engine) {
         aeAfPreviewController.onCameraChanged()
         uiSession.onCameraChanged()
         exposurePointBounds = null
@@ -4195,7 +4215,7 @@ private fun SafeTapFocus(
                 rootPosition = it.positionInRoot()
                 overlayCoordinates = it
             }
-            .pointerInput(camera, previewView, exposureRange) {
+            .pointerInput(camera, camera2Engine, previewView, exposureRange) {
                 val pointerEventCollector = CameraPointerEventCollector(this)
                 val slop = viewConfiguration.touchSlop
                 val swipeThreshold = with(density) { 55.dp.toPx() }
@@ -4341,7 +4361,7 @@ private fun SafeTapFocus(
                                 onLock = {
                                     // Claim the sequence even if the camera was rebound or detached.
                                     longPressClaimed = true
-                                    if (currentCamera != null) {
+                                    if (currentCamera != null || latestCamera2Engine != null) {
                                         uiSession.lockFocus()
                                         mapFocusPointToPreview(down.position)?.let { point ->
                                             uiSession.setExposurePoint(down.position)
@@ -4433,7 +4453,7 @@ private fun SafeTapFocus(
                                         onTap = {
                                             mapFocusPointToPreview(down.position)?.let { previewPoint ->
                                                 uiSession.setExposurePoint(down.position)
-                                                aeAfPreviewController.focusAt(currentCamera, previewPoint, lock = false) { uiSession.setFocusResult(it) }
+                                                focusAtPreviewPoint(currentCamera, previewPoint, lock = false) { uiSession.setFocusResult(it) }
                                             }
                                         },
                                         onLock = {
