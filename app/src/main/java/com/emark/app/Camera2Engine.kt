@@ -271,12 +271,14 @@ internal class Camera2Engine(
             }
             cameraManager.openCamera(selected.first, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
-                    // openCamera() is asynchronous: the TextureView can be destroyed
-                    // while the device is opening. Never build a session against a stale
-                    // SurfaceTexture; release all resources on the Camera2 worker.
-                    if (closed.get() || !textureView.isAvailable || textureView.surfaceTexture == null) {
+                    // openCamera() is asynchronous: the TextureView or selected lens may
+                    // change before the callback arrives. Reject callbacks for an obsolete
+                    // camera ID instead of letting an old device replace the active owner.
+                    if (closed.get() || activeCameraId != selected.first ||
+                        !textureView.isAvailable || textureView.surfaceTexture == null
+                    ) {
                         camera.close()
-                        closeCamera()
+                        if (cameraDevice == null && activeCameraId == selected.first) closeCamera()
                         return
                     }
                     cameraDevice = camera
@@ -284,15 +286,21 @@ internal class Camera2Engine(
                 }
 
                 override fun onDisconnected(camera: CameraDevice) {
-                    camera.close()
-                    cameraDevice = null
-                    emitState(State.ERROR, "Kamera terputus")
+                    if (cameraDevice === camera) {
+                        closeCamera()
+                        emitState(State.ERROR, "Kamera terputus")
+                    } else {
+                        camera.close()
+                    }
                 }
 
                 override fun onError(camera: CameraDevice, error: Int) {
-                    camera.close()
-                    cameraDevice = null
-                    emitState(State.ERROR, "Camera2 error: $error")
+                    if (cameraDevice === camera) {
+                        closeCamera()
+                        emitState(State.ERROR, "Camera2 error: $error")
+                    } else {
+                        camera.close()
+                    }
                 }
             }, handler)
         } catch (error: Exception) {
