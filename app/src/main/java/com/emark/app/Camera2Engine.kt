@@ -263,8 +263,15 @@ internal class Camera2Engine(
                     // consume an image; stale frames are closed and discarded.
                     if (stillCapturePending.compareAndSet(true, false)) {
                         mainHandler.post {
-                            onJpegCaptured(bytes)
-                            emitState(State.PREVIEW, null)
+                            // The Activity may dispose the engine after the JPEG leaves the
+                            // camera worker but before this main-thread callback is delivered.
+                            if (closed.get()) return@post
+                            try {
+                                onJpegCaptured(bytes)
+                                emitState(State.PREVIEW, null)
+                            } catch (error: Exception) {
+                                emitState(State.ERROR, error.message ?: "Gagal memproses hasil foto Camera2")
+                            }
                         }
                     }
                 }, handler)
