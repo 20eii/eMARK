@@ -372,6 +372,16 @@ internal class Camera2Engine(
                     }
                 }
             }, handler)
+            // Some camera services can accept openCamera() but never deliver a callback.
+            // Bound OPENING so the UI is not left waiting forever.
+            handler.postDelayed({
+                if (!closed.get() && cameraGeneration == openGeneration &&
+                    cameraDevice == null && activeCameraId == selected.first
+                ) {
+                    closeCamera()
+                    emitState(State.ERROR, "Waktu membuka kamera habis — coba lagi")
+                }
+            }, 10_000L)
         } catch (error: Exception) {
             // Surface/ImageReader creation and openCamera() can fail independently.
             // Release any partially-created resources so a later attach/retry starts clean.
