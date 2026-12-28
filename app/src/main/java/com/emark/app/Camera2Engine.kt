@@ -41,7 +41,7 @@ internal class Camera2Engine(
     private val onJpegCaptured: (ByteArray) -> Unit = {},
     private val requestedPhotoResolution: String = "",
     private val enableStillCapture: Boolean = true,
-    private val onCameraInfo: (jpegSizes: List<Size>, minZoom: Float, maxZoom: Float, exposureRange: android.util.Range<Int>, recorderSizes: List<Size>, fpsRanges: List<android.util.Range<Int>>, stabilizationSupported: Boolean) -> Unit = { _, _, _, _, _, _, _ -> },
+    private val onCameraInfo: (jpegSizes: List<Size>, minZoom: Float, maxZoom: Float, exposureRange: android.util.Range<Int>, recorderSizes: List<Size>, recorderFrameDurations: Map<Size, Long>, fpsRanges: List<android.util.Range<Int>>, stabilizationSupported: Boolean) -> Unit = { _, _, _, _, _, _, _, _ -> },
 ) {
     internal enum class State { CLOSED, OPENING, PREVIEW, CAPTURING, ERROR }
 
@@ -371,6 +371,9 @@ internal class Camera2Engine(
                         selected.second.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
                             ?: android.util.Range(0, 0),
                         map.getOutputSizes(MediaRecorder::class.java)?.toList().orEmpty(),
+                        map.getOutputSizes(MediaRecorder::class.java)?.associateWith { size ->
+                            runCatching { map.getOutputMinFrameDuration(MediaRecorder::class.java, size) }.getOrDefault(0L)
+                        }.orEmpty(),
                         selected.second.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.toList().orEmpty(),
                         selected.second.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)
                             ?.contains(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON) == true
