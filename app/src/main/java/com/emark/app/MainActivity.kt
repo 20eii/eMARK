@@ -984,6 +984,7 @@ private fun CameraFoundationScreen() {
     var camera2PreviewReady by remember { mutableStateOf(false) }
     var camera2ExposureRange by remember { mutableStateOf<android.util.Range<Int>?>(null) }
     var camera2ForceCameraX by remember { mutableStateOf(false) }
+    var camera2VideoFinalize by remember { mutableStateOf<((File?, String?) -> Unit)?>(null) }
     LaunchedEffect(selectedMode, useFrontCamera, photoResolution, photoAspectRatio) {
         camera2ForceCameraX = false
     }
@@ -2563,8 +2564,19 @@ private fun CameraFoundationScreen() {
     }
 
     fun toggleVideoPause() {
-        val recording = activeRecording ?: return
         if (!isRecording) return
+        if (camera2PreviewActive && selectedMode == "VIDEO") {
+            val engine = camera2Engine ?: return
+            if (isRecordingPaused) {
+                engine.resumeVideoRecording()
+                isRecordingPaused = false
+            } else {
+                engine.pauseVideoRecording()
+                isRecordingPaused = true
+            }
+            return
+        }
+        val recording = activeRecording ?: return
         if (isRecordingPaused) {
             recording.resume()
             isRecordingPaused = false
@@ -2575,6 +2587,121 @@ private fun CameraFoundationScreen() {
     }
 
     fun toggleVideoRecording() {
+        if (selectedMode == "VIDEO" && camera2PreviewActive) {
+            val engine = camera2Engine
+            if (isRecording) {
+                if (engine == null) {
+                    showIslandNotice("Kamera video terputus")
+                    return
+                }
+                val finalize = camera2VideoFinalize
+                engine.stopVideoRecording { file, error ->
+                    if (finalize != null) finalize(file, error)
+                    else {
+                        file?.delete()
+                        isRecording = false
+                        isRecordingPaused = false
+                        isPreparingVideo = false
+                    }
+                }
+                return
+            }
+            if (isPreparingVideo) return
+            if (engine == null || !camera2PreviewReady) {
+                showIslandNotice("Kamera video sedang disiapkan. Coba lagi.")
+                return
+            }
+
+            val videoWatermarkConfig = wmConfig
+            val videoWatermarkLogo = processedLogoBitmap
+            val videoWatermarkDate = Date()
+            val videoWatermarkCode = generatePhotoCode()
+            val videoCameraFilter = cameraFilter
+            val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(videoWatermarkDate)
+            val file = File(context.cacheDir, "emark_video_$name.mp4")
+            val longSide = when (videoResolution) {
+                "UHD" -> 3840
+                "HD" -> 1280
+                "SD" -> 640
+                else -> 1920
+            }
+            // Camera2 recorder output sizes are reported in sensor/landscape coordinates.
+            // The orientation hint rotates playback for portrait capture.
+            val requestedVideoSize = when (videoAspectRatio) {
+                "3:4" -> Size(longSide, longSide * 3 / 4)
+                "1:1" -> Size(longSide, longSide)
+                else -> Size(longSide, longSide * 9 / 16)
+            }
+            val hasAudioPermission = audioGranted &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+            val finalizeCamera2Video: (File?, String?) -> Unit = { finalizedFile, error ->
+                camera2VideoFinalize = null
+                isRecording = false
+                isRecordingPaused = false
+                isPreparingVideo = false
+                if (finalizedFile == null || !finalizedFile.exists() || finalizedFile.length() <= 0L) {
+                    finalizedFile?.delete()
+                    file.delete()
+                    showIslandNotice("Perekaman gagal: ${error ?: "file video tidak terbentuk"}")
+                } else {
+                    coroutineScope.launch {
+                        try {
+                            val processedFile = if (videoWatermarkConfig.enabled || !videoCameraFilter.isOriginal) {
+                                val processed = File(context.cacheDir, "emark_video_processed_$name.mp4")
+                                try {
+                                    createPhotoWatermarkOverlayForVideo(
+                                        context = context,
+                                        sourceFile = finalizedFile,
+                                        outputFile = processed,
+                                        config = videoWatermarkConfig,
+                                        logoBitmap = videoWatermarkLogo,
+                                        captureDate = videoWatermarkDate,
+                                        photoCode = videoWatermarkCode,
+                                        filter = videoCameraFilter
+                                    )
+                                    processed
+                                } catch (exception: Exception) {
+                                    processed.delete()
+                                    throw exception
+                                }
+                            } else finalizedFile
+                            val savedUri = try {
+                                withContext(Dispatchers.IO) {
+                                    saveVideoToMediaStore(context, processedFile, "eMARK_VID_$name.mp4")
+                                }
+                            } finally {
+                                if (processedFile != finalizedFile) processedFile.delete()
+                            }
+                            latestMediaUri = savedUri
+                            latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
+                            showIslandNotice(if (videoWatermarkConfig.enabled) "Video dengan watermark tersimpan" else "Video tersimpan")
+                        } catch (exception: Exception) {
+                            showIslandNotice("Gagal menyimpan video: ${exception.localizedMessage ?: exception.javaClass.simpleName}")
+                        } finally {
+                            finalizedFile.delete()
+                        }
+                    }
+                }
+            }
+            camera2VideoFinalize = finalizeCamera2Video
+            isPreparingVideo = true
+            engine.setVideoOptions(videoFps, superSteadyEnabled)
+            engine.startVideoRecording(
+                outputFile = file,
+                withAudio = hasAudioPermission,
+                requestedSize = requestedVideoSize,
+                onStarted = {
+                    isPreparingVideo = false
+                    recordingElapsedSeconds = 0
+                    isRecording = true
+                    isRecordingPaused = false
+                },
+                onFinalized = finalizeCamera2Video
+            )
+            return
+        }
+
         val currentRec = activeRecording
         if (currentRec != null && isRecording) {
             currentRec.stop()
