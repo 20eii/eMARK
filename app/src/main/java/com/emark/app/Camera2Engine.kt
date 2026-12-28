@@ -1080,8 +1080,10 @@ internal class Camera2Engine(
             runCatching { recorder?.release() }
             mediaRecorder = null
             recordingFile = null
+            // createPreviewSession() configures asynchronously. Do not publish PREVIEW
+            // here: its onConfigured callback is the only point that proves the new
+            // repeating request is active and safe for another capture/recording.
             createPreviewSession()
-            emitState(State.PREVIEW, null)
             val finalizedFile = if (error == null && file?.exists() == true && file.length() > 0L) file else null
             mainHandler.post { onFinalized(finalizedFile, error) }
         }) {
