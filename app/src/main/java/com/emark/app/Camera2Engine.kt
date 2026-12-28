@@ -1019,13 +1019,34 @@ internal class Camera2Engine(
                                     addTarget(preview)
                                     addTarget(recorder.surface)
                                     set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-                                    set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+                                    val characteristics = activeCameraId?.let {
+                                        cameraManager.getCameraCharacteristics(it)
+                                    }
+                                    set(
+                                        CaptureRequest.CONTROL_AF_MODE,
+                                        characteristics?.let {
+                                            supportedAfMode(
+                                                it,
+                                                CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO,
+                                                CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE,
+                                                CaptureRequest.CONTROL_AF_MODE_AUTO
+                                            )
+                                        } ?: CaptureRequest.CONTROL_AF_MODE_OFF
+                                    )
+                                    focusMeteringRegion?.let { region ->
+                                        if ((characteristics?.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0) > 0) {
+                                            set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(region))
+                                        }
+                                        if ((characteristics?.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE) ?: 0) > 0) {
+                                            set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(region))
+                                        }
+                                    }
                                     set(CaptureRequest.CONTROL_AE_MODE, if (flashMode == "AUTO" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
                                         CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON)
                                     set(CaptureRequest.FLASH_MODE, if (flashMode == "ON" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
                                         CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
                                     zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
-                                    val characteristics = activeCameraId?.let { cameraManager.getCameraCharacteristics(it) }
+                                    set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, exposureCompensation)
                                     val fpsRanges = characteristics?.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
                                     val fpsRange = fpsRanges?.filter { requestedVideoFps in it.lower..it.upper }
                                         ?.minByOrNull { it.upper - it.lower }
