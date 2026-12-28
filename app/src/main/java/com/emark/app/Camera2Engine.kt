@@ -462,6 +462,14 @@ internal class Camera2Engine(
             }
         }
         handler.post {
+            // The request may have been queued just before a lens switch, surface
+            // teardown, or Activity disposal. Never submit it to an obsolete session.
+            if (closed.get() || cameraDevice !== device || captureSession !== session ||
+                imageReader?.surface !== jpeg
+            ) {
+                mainHandler.post { onError("Sesi kamera berubah sebelum foto diambil") }
+                return@post
+            }
             if (!stillCapturePending.compareAndSet(false, true)) {
                 mainHandler.post { onError("Pengambilan foto sebelumnya masih diproses") }
                 return@post
@@ -565,7 +573,11 @@ internal class Camera2Engine(
                     listOf(preview, recorder.surface),
                     object : CameraCaptureSession.StateCallback() {
                         override fun onConfigured(session: CameraCaptureSession) {
-                            if (closed.get() || !textureView.isAvailable || textureView.surfaceTexture == null) {
+                            // createCaptureSession() completes asynchronously. A lens switch or
+                            // Activity teardown can invalidate this recorder before configuration.
+                            if (closed.get() || cameraDevice !== device || activeCameraId == null ||
+                                !textureView.isAvailable || textureView.surfaceTexture == null
+                            ) {
                                 session.close()
                                 recordingPreparing = false
                                 runCatching { recorder.reset() }
@@ -612,7 +624,10 @@ internal class Camera2Engine(
                                 recordingStarted = true
                                 recordingPreparing = false
                                 emitState(State.CAPTURING, null)
-                                onStarted()
+                                // Compose/UI state callbacks must always run on the main thread.
+                                mainHandler.post {
+                                    if (!closed.get() && cameraDevice === device) onStarted()
+                                }
                             } catch (error: Exception) {
                                 recordingPreparing = false
                                 runCatching { recorder.reset() }
