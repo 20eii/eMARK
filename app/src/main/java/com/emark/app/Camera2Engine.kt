@@ -222,8 +222,15 @@ internal class Camera2Engine(
 
     @SuppressLint("MissingPermission")
     private fun open() {
-        if (closed.get() || !textureView.isAvailable || cameraDevice != null) return
         val handler = worker ?: return
+        // SurfaceTexture callbacks arrive on the UI thread, while lens switching and
+        // teardown are serialized on the Camera2 worker. Keep every open operation on
+        // that same worker to prevent open/close racing during fast orientation/lens changes.
+        if (Looper.myLooper() != handler.looper) {
+            handler.post { open() }
+            return
+        }
+        if (closed.get() || !textureView.isAvailable || cameraDevice != null) return
         emitState(State.OPENING, null)
         try {
             val selected = chooseCamera() ?: throw IllegalStateException("Kamera tidak ditemukan")
