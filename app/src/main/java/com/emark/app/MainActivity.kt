@@ -2622,6 +2622,7 @@ private fun CameraFoundationScreen() {
                     if (finalize != null) finalize(file, error)
                     else {
                         file?.delete()
+                        camera2VideoStopPending = false
                         isRecording = false
                         isRecordingPaused = false
                         isPreparingVideo = false
@@ -2717,6 +2718,7 @@ private fun CameraFoundationScreen() {
                 }
             }
             camera2VideoFinalize = finalizeCamera2Video
+            camera2VideoStopPending = false
             isPreparingVideo = true
             engine.setVideoOptions(videoFps, superSteadyEnabled)
             engine.startVideoRecording(
