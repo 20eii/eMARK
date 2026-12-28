@@ -1729,10 +1729,16 @@ private fun CameraFoundationScreen() {
                         }
                     } else attachCamera2()
                 } catch (exception: Exception) {
-                    camera2PreviewActive = false
-                    camera2PreviewReady = false
-                    camera2Engine = null
                     camera2ForceCameraX = true
+                    val failedEngine = camera2Engine
+                    failedEngine?.close {
+                        if (camera2Engine === failedEngine) camera2Engine = null
+                        camera2PreviewActive = false
+                        camera2PreviewReady = false
+                    } ?: run {
+                        camera2PreviewActive = false
+                        camera2PreviewReady = false
+                    }
                     showIslandNotice("Camera2 gagal diaktifkan: ${exception.localizedMessage}")
                 }
             }, mainExecutor)
