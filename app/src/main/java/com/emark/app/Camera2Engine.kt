@@ -852,6 +852,13 @@ internal class Camera2Engine(
                         request: CaptureRequest,
                         result: android.hardware.camera2.TotalCaptureResult
                     ) {
+                        // A still-capture completion may arrive after a lens switch, session
+                        // replacement, timeout, or a newer shutter request. Only the capture
+                        // that still owns the pending token may claim its JPEG timestamp or
+                        // restore the preview repeating request.
+                        if (stillCaptureGeneration != captureToken || !stillCapturePending.get() ||
+                            closed.get() || cameraDevice !== device || captureSession !== session
+                        ) return
                         val timestamp = result.get(android.hardware.camera2.CaptureResult.SENSOR_TIMESTAMP)
                         if (timestamp != null) {
                             expectedStillTimestamp = timestamp
