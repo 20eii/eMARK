@@ -629,7 +629,8 @@ internal class Camera2Engine(
                                 mediaRecorder !== recorder
                             ) {
                                 session.close()
-                                recordingPreparing = false
+                                val stillOwnsRecorder = mediaRecorder === recorder || recordingFile === outputFile
+                                if (stillOwnsRecorder) recordingPreparing = false
                                 runCatching { recorder.reset() }
                                 recorder.release()
                                 if (mediaRecorder === recorder) mediaRecorder = null
@@ -692,13 +693,19 @@ internal class Camera2Engine(
 
                         override fun onConfigureFailed(session: CameraCaptureSession) {
                             session.close()
-                            recordingPreparing = false
+                            val isCurrentAttempt = sessionGeneration == recordingSessionToken &&
+                                cameraDevice === device && mediaRecorder === recorder
+                            if (mediaRecorder === recorder || recordingFile === outputFile) {
+                                recordingPreparing = false
+                            }
                             runCatching { recorder.reset() }
                             recorder.release()
                             if (mediaRecorder === recorder) mediaRecorder = null
                             outputFile.delete()
                             if (recordingFile === outputFile) recordingFile = null
-                            createPreviewSession()
+                            // A delayed failure from an obsolete recording session must not
+                            // replace a newer preview/recording session.
+                            if (isCurrentAttempt) createPreviewSession()
                             mainHandler.post { onFinalized(null, "Sesi perekaman Camera2 gagal") }
                         }
                     },
