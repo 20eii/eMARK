@@ -177,10 +177,24 @@ internal class Camera2Engine(
         val characteristics = runCatching { cameraManager.getCameraCharacteristics(id) }.getOrNull() ?: return
         val active = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return
         val crop = zoomCropRegion ?: active
-        val px = x.coerceIn(0f, 1f)
-        val py = y.coerceIn(0f, 1f)
-        val sensorX = crop.left + (crop.width() * px).toInt()
-        val sensorY = crop.top + (crop.height() * py).toInt()
+        val viewX = x.coerceIn(0f, 1f)
+        val viewY = y.coerceIn(0f, 1f)
+        // applyPreviewTransform() rotates the sensor-oriented buffer by the relative
+        // camera/device rotation. Focus coordinates arrive in the visible, rotated
+        // TextureView space, so invert that rotation before mapping into SENSOR_INFO_ACTIVE_ARRAY_SIZE.
+        val relativeRotation = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+            (sensorOrientation + deviceOrientation) % 360
+        } else {
+            (sensorOrientation - deviceOrientation + 360) % 360
+        }
+        val (sensorXRatio, sensorYRatio) = when (relativeRotation) {
+            90 -> viewY to (1f - viewX)
+            180 -> (1f - viewX) to (1f - viewY)
+            270 -> (1f - viewY) to viewX
+            else -> viewX to viewY
+        }
+        val sensorX = crop.left + (crop.width() * sensorXRatio).toInt()
+        val sensorY = crop.top + (crop.height() * sensorYRatio).toInt()
         val halfW = (crop.width() * 0.06f).toInt().coerceAtLeast(1)
         val halfH = (crop.height() * 0.06f).toInt().coerceAtLeast(1)
         val rect = android.graphics.Rect(
