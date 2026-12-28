@@ -62,6 +62,8 @@ internal class Camera2Engine(
     private var flashMode: String = "AUTO"
     private var focusMeteringRegion: android.hardware.camera2.params.MeteringRectangle? = null
     private var exposureCompensation: Int = 0
+    private var requestedVideoFps: Int = 30
+    private var videoStabilizationEnabled: Boolean = false
 
     private val textureListener = object : TextureView.SurfaceTextureListener {
         override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
@@ -123,6 +125,12 @@ internal class Camera2Engine(
     fun setFlashMode(mode: String) {
         flashMode = mode.uppercase().takeIf { it == "OFF" || it == "AUTO" || it == "ON" } ?: "AUTO"
         worker?.post { updateRepeatingRequest() }
+    }
+
+    /** Configure frame rate and optical/electronic video stabilization for the next recording. */
+    fun setVideoOptions(fps: Int, stabilization: Boolean) {
+        requestedVideoFps = fps.coerceIn(15, 120)
+        videoStabilizationEnabled = stabilization
     }
 
     /** Apply exposure compensation in the active camera's supported EV-step range. */
@@ -435,7 +443,24 @@ internal class Camera2Engine(
                                     addTarget(recorder.surface)
                                     set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
                                     set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
-                                    set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                                    set(CaptureRequest.CONTROL_AE_MODE, if (flashMode == "AUTO" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
+                                        CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON)
+                                    set(CaptureRequest.FLASH_MODE, if (flashMode == "ON" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
+                                        CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
+                                    zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
+                                    val characteristics = activeCameraId?.let { cameraManager.getCameraCharacteristics(it) }
+                                    val fpsRanges = characteristics?.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+                                    val fpsRange = fpsRanges?.filter { requestedVideoFps in it.lower..it.upper }
+                                        ?.minByOrNull { it.upper - it.lower }
+                                        ?: fpsRanges?.minByOrNull { kotlin.math.abs(it.upper - requestedVideoFps) + kotlin.math.abs(it.lower - requestedVideoFps) }
+                                    fpsRange?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
+                                    if (videoStabilizationEnabled) {
+                                        set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                                            CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON)
+                                    } else {
+                                        set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                                            CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
+                                    }
                                 }.build()
                                 session.setRepeatingRequest(request, null, worker)
                                 recorder.start()
