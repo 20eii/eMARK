@@ -21,6 +21,7 @@ import android.util.Size
 import android.view.Surface
 import android.view.TextureView
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Native Camera2 owner for eMARK.
@@ -90,7 +91,47 @@ internal class Camera2Engine(
         in 225..314 -> 270
         else -> 0
     }
-    private var previewSize = Size(1280, 720)
+    @Volatile private var previewSize = Size(1280, 720)
+    @Volatile private var diagnosticSensorOrientation = 90
+    @Volatile private var diagnosticDeviceOrientation = 0
+    @Volatile private var diagnosticRelativeRotation = 90
+    private val textureUpdateCount = AtomicLong(0L)
+    private val lastTextureUpdateElapsedMs = AtomicLong(0L)
+    private val previewCaptureCount = AtomicLong(0L)
+    private val lastPreviewFrameNumber = AtomicLong(-1L)
+    private val lastPreviewSensorTimestampNs = AtomicLong(0L)
+    private val lastPreviewCaptureElapsedMs = AtomicLong(0L)
+
+    fun previewDiagnosticSnapshot(): String {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val textureAt = lastTextureUpdateElapsedMs.get()
+        val captureAt = lastPreviewCaptureElapsedMs.get()
+        return buildString {
+            append("buffer=${previewSize.width}x${previewSize.height}")
+            append(" sensor=${diagnosticSensorOrientation}")
+            append(" device=${diagnosticDeviceOrientation}")
+            append(" relative=${diagnosticRelativeRotation}")
+            append(" texture_updates=${textureUpdateCount.get()}")
+            append(" texture_age_ms=${if (textureAt > 0L) now - textureAt else -1L}")
+            append(" capture_frames=${previewCaptureCount.get()}")
+            append(" last_frame=${lastPreviewFrameNumber.get()}")
+            append(" sensor_timestamp_ns=${lastPreviewSensorTimestampNs.get()}")
+            append(" capture_age_ms=${if (captureAt > 0L) now - captureAt else -1L}")
+        }
+    }
+
+    private val previewCaptureCallback = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(
+            session: CameraCaptureSession,
+            request: CaptureRequest,
+            result: android.hardware.camera2.TotalCaptureResult
+        ) {
+            previewCaptureCount.incrementAndGet()
+            lastPreviewFrameNumber.set(result.frameNumber)
+            lastPreviewSensorTimestampNs.set(result.get(android.hardware.camera2.CaptureResult.SENSOR_TIMESTAMP) ?: 0L)
+            lastPreviewCaptureElapsedMs.set(android.os.SystemClock.elapsedRealtime())
+        }
+    }
     private var zoomCropRegion: android.graphics.Rect? = null
     private var flashMode: String = "AUTO"
     private var focusMeteringRegion: android.hardware.camera2.params.MeteringRectangle? = null
@@ -122,7 +163,10 @@ internal class Camera2Engine(
             return false
         }
 
-        override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) = Unit
+        override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) {
+            textureUpdateCount.incrementAndGet()
+            lastTextureUpdateElapsedMs.set(android.os.SystemClock.elapsedRealtime())
+        }
     }
 
     fun attach() {
@@ -147,6 +191,7 @@ internal class Camera2Engine(
         // Compose/UI thread while an in-flight capture or recording reads it.
         worker?.post {
             deviceOrientation = orientation
+            diagnosticDeviceOrientation = orientation
             applyPreviewTransform(textureView.width, textureView.height)
             updateRepeatingRequest()
         }
@@ -406,12 +451,18 @@ internal class Camera2Engine(
             val selected = chooseCamera() ?: throw IllegalStateException("Kamera tidak ditemukan")
             activeCameraId = selected.first
             sensorOrientation = selected.second.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+            diagnosticSensorOrientation = sensorOrientation
             lensFacing = selected.second.get(CameraCharacteristics.LENS_FACING) ?: CameraCharacteristics.LENS_FACING_BACK
             val maxDigitalZoom = selected.second.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f
             val map = selected.second.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
                 ?: throw IllegalStateException("Konfigurasi stream kamera tidak tersedia")
             val sizes = map.getOutputSizes(android.graphics.SurfaceTexture::class.java)?.toList().orEmpty()
             previewSize = choosePreviewSize(sizes, textureView.width, textureView.height)
+            diagnosticRelativeRotation = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+                (sensorOrientation + deviceOrientation) % 360
+            } else {
+                (sensorOrientation - deviceOrientation + 360) % 360
+            }
             val jpegSizes = map.getOutputSizes(android.graphics.ImageFormat.JPEG)?.toList().orEmpty()
             val requestedDimensions = requestedPhotoResolution.substringAfter("·", "")
                 .trim().replace("×", "x")
@@ -775,7 +826,7 @@ internal class Camera2Engine(
                 }
             }.build()
             previewRequest = request
-            session.setRepeatingRequest(request, null, worker)
+            session.setRepeatingRequest(request, previewCaptureCallback, worker)
             true
         } catch (error: CameraAccessException) {
             emitState(State.ERROR, error.message)
