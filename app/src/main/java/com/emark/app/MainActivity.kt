@@ -999,6 +999,15 @@ private fun CameraFoundationScreen() {
         pendingCamera2PhotoCancel = null
         pendingCamera2PhotoHandler = null
     }
+    val previewLifecycleTrace = remember { java.util.concurrent.CopyOnWriteArrayList<String>() }
+    fun recordPreviewLifecycleEvent(message: String) {
+        if (!previewDiagnosticsEnabled) return
+        val entry = android.os.SystemClock.elapsedRealtime().toString() + "ms " + message
+        synchronized(previewLifecycleTrace) {
+            if (previewLifecycleTrace.size >= 48) previewLifecycleTrace.removeAt(0)
+            previewLifecycleTrace.add(entry)
+        }
+    }
     var camera2LifecycleTick by remember { mutableIntStateOf(0) }
     // Keep one lifecycle observer for the owner. Keying this effect to camera2Engine
     // re-adds the observer on every engine replacement; Lifecycle immediately replays
@@ -1010,6 +1019,9 @@ private fun CameraFoundationScreen() {
     val latestIsPreparingVideo by rememberUpdatedState(isPreparingVideo)
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
+            recordPreviewLifecycleEvent(
+                "camera2_lifecycle_event=$event state=${lifecycleOwner.lifecycle.currentState} tick=$camera2LifecycleTick"
+            )
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
                     cancelPendingCamera2Photo()
@@ -1037,7 +1049,11 @@ private fun CameraFoundationScreen() {
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        recordPreviewLifecycleEvent("camera2_lifecycle_observer_attached state=${lifecycleOwner.lifecycle.currentState}")
+        onDispose {
+            recordPreviewLifecycleEvent("camera2_lifecycle_observer_detached state=${lifecycleOwner.lifecycle.currentState}")
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
 
 
@@ -1045,16 +1061,7 @@ private fun CameraFoundationScreen() {
         camera2Engine?.setPhysicalOrientation(deviceOrientationDegrees)
     }
 
-    // Debug-only trace to distinguish Preview layout changes from CameraX stream interruptions.
-    val previewLifecycleTrace = remember { java.util.concurrent.CopyOnWriteArrayList<String>() }
-    fun recordPreviewLifecycleEvent(message: String) {
-        if (!previewDiagnosticsEnabled) return
-        val entry = android.os.SystemClock.elapsedRealtime().toString() + "ms " + message
-        synchronized(previewLifecycleTrace) {
-            if (previewLifecycleTrace.size >= 48) previewLifecycleTrace.removeAt(0)
-            previewLifecycleTrace.add(entry)
-        }
-    }
+    // Debug-only trace for CameraX and Camera2 preview lifecycle events.
     var previousLoggedOrientationBucket by remember { mutableIntStateOf(deviceOrientationDegrees) }
     LaunchedEffect(deviceOrientationDegrees) {
         val previous = previousLoggedOrientationBucket
@@ -1406,6 +1413,17 @@ private fun CameraFoundationScreen() {
             appendLine("crop_rect=" + (resolutionInfo?.cropRect?.toString() ?: "null"))
             appendLine("resolution_rotation_degrees=" + (resolutionInfo?.rotationDegrees?.toString() ?: "null"))
             appendLine("preview_view_size=" + previewView.width + "x" + previewView.height)
+            appendLine("camera2_preview_active=" + camera2PreviewActive)
+            appendLine("camera2_preview_ready=" + camera2PreviewReady)
+            appendLine("camera2_engine_present=" + (camera2Engine != null))
+            appendLine("camera2_texture_size=" + camera2TextureView.width + "x" + camera2TextureView.height)
+            appendLine("camera2_texture_available=" + camera2TextureView.isAvailable)
+            appendLine("camera2_texture_surface_present=" + (camera2TextureView.surfaceTexture != null))
+            appendLine("camera2_texture_attached=" + camera2TextureView.isAttachedToWindow)
+            appendLine("camera2_texture_visibility=" + camera2TextureView.visibility)
+            appendLine("camera2_texture_alpha=" + camera2TextureView.alpha)
+            appendLine("camera2_texture_parent=" + (camera2TextureView.parent?.javaClass?.simpleName ?: "null"))
+            appendLine("camera2_texture_transform=" + matrixValues(android.graphics.Matrix().also { camera2TextureView.getTransform(it) }))
             appendLine("preview_scale_type=" + previewView.scaleType)
             appendLine("preview_implementation_mode=" + previewView.implementationMode)
             appendLine("preview_child=" + childType)
@@ -1720,6 +1738,11 @@ private fun CameraFoundationScreen() {
                                 onStateChanged = { state, message ->
                                     if (bindVersion == cameraBindVersion) {
                                         camera2PreviewReady = state == Camera2Engine.State.PREVIEW
+                                        recordPreviewLifecycleEvent(
+                                            "camera2_state version=$bindVersion state=$state message=${message ?: "none"} " +
+                                                "textureAvailable=${camera2TextureView.isAvailable} " +
+                                                "textureSize=${camera2TextureView.width}x${camera2TextureView.height}"
+                                        )
                                         if (state == Camera2Engine.State.ERROR) {
                                             if (!message.isNullOrBlank()) showIslandNotice(message)
                                             if (selectedMode == "VIDEO" && (isRecording || isPreparingVideo)) {
