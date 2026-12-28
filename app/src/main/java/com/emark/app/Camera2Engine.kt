@@ -1219,16 +1219,13 @@ internal class Camera2Engine(
             // Stop can race the asynchronous createCaptureSession phase. Invalidate that
             // setup and report cancellation instead of returning an empty MP4 as finalized.
             if (recordingPreparing && !recordingStarted) {
-                sessionGeneration++
-                recordingPreparing = false
-                runCatching { captureSession?.close() }
-                captureSession = null
-                runCatching { recorder?.reset() }
-                runCatching { recorder?.release() }
-                mediaRecorder = null
-                recordingFile = null
-                file?.delete()
-                createPreviewSession()
+                // createCaptureSession() may still be configuring recorder.surface while
+                // captureSession is null. Closing only the (not-yet-assigned) session and
+                // releasing MediaRecorder here races the camera service just like the
+                // preparation timeout path. Tear down the owning CameraDevice first, then
+                // reopen a clean preview session after the pending callback is invalidated.
+                closeCamera()
+                open()
                 mainHandler.post { onFinalized(null, "Perekaman dibatalkan sebelum dimulai") }
                 return@post
             }
