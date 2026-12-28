@@ -1082,8 +1082,16 @@ internal class Camera2Engine(
                                 }
                             } catch (error: Exception) {
                                 recordingPreparing = false
+                                // The configured session may already be streaming to the
+                                // recorder surface even if MediaRecorder.start() fails.
+                                // Relinquish that surface from the HAL before releasing the
+                                // recorder, then create a fresh preview-only session.
+                                runCatching { session.stopRepeating() }
+                                runCatching { session.abortCaptures() }
+                                runCatching { session.close() }
+                                if (captureSession === session) captureSession = null
                                 runCatching { recorder.reset() }
-                                recorder.release()
+                                runCatching { recorder.release() }
                                 if (mediaRecorder === recorder) mediaRecorder = null
                                 outputFile.delete()
                                 if (recordingFile === outputFile) recordingFile = null
