@@ -58,6 +58,8 @@ internal class Camera2Engine(
     private var recordingPreparing = false
     private val stillCapturePending = AtomicBoolean(false)
     private var activeCameraId: String? = null
+    // Invalidates asynchronous CameraDevice callbacks after every close/reopen.
+    private var cameraGeneration: Long = 0L
     private var sensorOrientation = 90
     // Seed the requested lens/orientation before attach() opens the first device.
     // This avoids briefly opening the rear camera when the UI is already on selfie.
@@ -320,13 +322,15 @@ internal class Camera2Engine(
                     }
                 }, handler)
             }
+            val openGeneration = ++cameraGeneration
             cameraManager.openCamera(selected.first, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
                     // openCamera() is asynchronous: the TextureView or selected lens may
                     // change before the callback arrives. Reject callbacks for an obsolete
                     // camera ID instead of letting an old device replace the active owner.
-                    if (closed.get() || activeCameraId != selected.first ||
-                        !textureView.isAvailable || textureView.surfaceTexture == null
+                    if (closed.get() || cameraGeneration != openGeneration ||
+                        activeCameraId != selected.first || !textureView.isAvailable ||
+                        textureView.surfaceTexture == null
                     ) {
                         camera.close()
                         if (cameraDevice == null && activeCameraId == selected.first) closeCamera()
@@ -337,7 +341,7 @@ internal class Camera2Engine(
                 }
 
                 override fun onDisconnected(camera: CameraDevice) {
-                    if (cameraDevice === camera) {
+                    if (cameraGeneration == openGeneration && cameraDevice === camera) {
                         closeCamera()
                         emitState(State.ERROR, "Kamera terputus")
                     } else {
@@ -346,7 +350,7 @@ internal class Camera2Engine(
                 }
 
                 override fun onError(camera: CameraDevice, error: Int) {
-                    if (cameraDevice === camera) {
+                    if (cameraGeneration == openGeneration && cameraDevice === camera) {
                         closeCamera()
                         emitState(State.ERROR, "Camera2 error: $error")
                     } else {
@@ -821,6 +825,8 @@ internal class Camera2Engine(
     }
 
     private fun closeCamera() {
+        // Invalidate openCamera callbacks that may still arrive after close/reopen.
+        cameraGeneration++
         stillCapturePending.set(false)
         // A lens switch or surface teardown can interrupt a recording before its
         // normal finalize callback. Such a partial MP4 must never be left behind.
