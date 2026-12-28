@@ -1153,16 +1153,12 @@ internal class Camera2Engine(
                     if (sessionGeneration == recordingSessionToken && recordingPreparing &&
                         cameraDevice === device && mediaRecorder === recorder
                     ) {
-                        sessionGeneration++
-                        recordingPreparing = false
-                        runCatching { captureSession?.close() }
-                        captureSession = null
-                        runCatching { recorder.reset() }
-                        runCatching { recorder.release() }
-                        if (mediaRecorder === recorder) mediaRecorder = null
-                        outputFile.delete()
-                        if (recordingFile === outputFile) recordingFile = null
-                        createPreviewSession()
+                        // The session callback has not arrived, so captureSession may still
+                        // be null while the camera service is configuring recorder.surface.
+                        // Close the owning CameraDevice before releasing that surface; a late
+                        // onConfigured callback is then rejected by the invalidated generation.
+                        closeCamera()
+                        emitState(State.ERROR, "Waktu menyiapkan kamera video habis — coba lagi")
                         mainHandler.post {
                             onFinalized(null, "Waktu menyiapkan kamera video habis — coba lagi")
                         }
@@ -1373,12 +1369,14 @@ internal class Camera2Engine(
         runCatching { captureSession?.abortCaptures() }
         runCatching { captureSession?.close() }
         captureSession = null
+        // Closing CameraDevice also cancels any createCaptureSession request whose
+        // asynchronous callback has not arrived yet. Only then release recorder.surface.
+        runCatching { cameraDevice?.close() }
+        cameraDevice = null
         runCatching { mediaRecorder?.reset() }
         runCatching { mediaRecorder?.release() }
         mediaRecorder = null
         recordingFile = null
-        runCatching { cameraDevice?.close() }
-        cameraDevice = null
         runCatching { previewSurface?.release() }
         previewSurface = null
         runCatching { imageReader?.close() }
