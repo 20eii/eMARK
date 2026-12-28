@@ -1093,6 +1093,7 @@ private fun CameraFoundationScreen() {
             val bitmap = Bitmap.createBitmap(rect.width(), rect.height(), Bitmap.Config.ARGB_8888)
             val handlerThread = android.os.HandlerThread("eMARK-PixelCopy-Diagnostic").apply { start() }
             val latch = java.util.concurrent.CountDownLatch(1)
+            val timedOut = java.util.concurrent.atomic.AtomicBoolean(false)
             var copyResult = -1
             try {
                 android.view.PixelCopy.request(
@@ -1102,11 +1103,17 @@ private fun CameraFoundationScreen() {
                     { result ->
                         copyResult = result
                         latch.countDown()
+                        if (timedOut.get()) {
+                            if (!bitmap.isRecycled) bitmap.recycle()
+                            handlerThread.quitSafely()
+                        }
                     },
                     android.os.Handler(handlerThread.looper)
                 )
                 val completed = latch.await(1500L, TimeUnit.MILLISECONDS)
                 if (!completed) {
+                    timedOut.set(true)
+                    if (latch.count == 0L && !bitmap.isRecycled) bitmap.recycle()
                     "timeout"
                 } else if (copyResult != android.view.PixelCopy.SUCCESS) {
                     "copy_error=$copyResult"
@@ -1141,8 +1148,10 @@ private fun CameraFoundationScreen() {
                         " non_dark_pct=${"%.1f".format(java.util.Locale.US, 100.0 * nonDark / samples)}"
                 }
             } finally {
-                handlerThread.quitSafely()
-                if (!bitmap.isRecycled) bitmap.recycle()
+                if (!timedOut.get()) {
+                    handlerThread.quitSafely()
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
             }
         }.getOrElse { "error:${it.javaClass.simpleName}" }
         val sensorTransform = runCatching { previewView.sensorToViewTransform }.getOrNull()
