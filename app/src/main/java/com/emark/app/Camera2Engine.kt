@@ -218,8 +218,25 @@ internal class Camera2Engine(
             val active = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
                 ?: return@post
             val crop = zoomCropRegion ?: active
+            // Camera2 may center-crop the requested sensor region again when its aspect
+            // ratio differs from the configured preview stream. Map focus into that
+            // effective stream-shaped sensor region, not the wider SCALER_CROP_REGION.
+            val meteringCrop = android.graphics.Rect(crop)
+            val streamAspect = previewSize.width.toFloat() / previewSize.height.toFloat()
+            val cropAspect = crop.width().toFloat() / crop.height().toFloat()
+            if (cropAspect > streamAspect) {
+                val effectiveWidth = (crop.height() * streamAspect).toInt().coerceAtLeast(1)
+                val centerX = crop.centerX()
+                meteringCrop.left = centerX - effectiveWidth / 2
+                meteringCrop.right = meteringCrop.left + effectiveWidth
+            } else if (cropAspect < streamAspect) {
+                val effectiveHeight = (crop.width() / streamAspect).toInt().coerceAtLeast(1)
+                val centerY = crop.centerY()
+                meteringCrop.top = centerY - effectiveHeight / 2
+                meteringCrop.bottom = meteringCrop.top + effectiveHeight
+            }
             // The preview uses a centered FILL crop; remove the portions outside the view
-            // before inverse-mapping the rotated coordinates into the sensor array.
+            // before inverse-mapping the rotated coordinates into the effective sensor crop.
             val relativeRotation = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
                 (sensorOrientation + deviceOrientation) % 360
             } else {
@@ -250,15 +267,15 @@ internal class Camera2Engine(
                 270 -> (1f - bufferY) to bufferX
                 else -> bufferX to bufferY
             }
-            val sensorX = crop.left + (crop.width() * sensorXRatio).toInt()
-            val sensorY = crop.top + (crop.height() * sensorYRatio).toInt()
-            val halfW = (crop.width() * 0.06f).toInt().coerceAtLeast(1)
-            val halfH = (crop.height() * 0.06f).toInt().coerceAtLeast(1)
+            val sensorX = meteringCrop.left + (meteringCrop.width() * sensorXRatio).toInt()
+            val sensorY = meteringCrop.top + (meteringCrop.height() * sensorYRatio).toInt()
+            val halfW = (meteringCrop.width() * 0.06f).toInt().coerceAtLeast(1)
+            val halfH = (meteringCrop.height() * 0.06f).toInt().coerceAtLeast(1)
             val rect = android.graphics.Rect(
-                (sensorX - halfW).coerceAtLeast(crop.left),
-                (sensorY - halfH).coerceAtLeast(crop.top),
-                (sensorX + halfW).coerceAtMost(crop.right),
-                (sensorY + halfH).coerceAtMost(crop.bottom)
+                (sensorX - halfW).coerceAtLeast(meteringCrop.left),
+                (sensorY - halfH).coerceAtLeast(meteringCrop.top),
+                (sensorX + halfW).coerceAtMost(meteringCrop.right),
+                (sensorY + halfH).coerceAtMost(meteringCrop.bottom)
             )
             focusMeteringRegion = android.hardware.camera2.params.MeteringRectangle(
                 rect, android.hardware.camera2.params.MeteringRectangle.METERING_WEIGHT_MAX
