@@ -1673,6 +1673,7 @@ private fun CameraFoundationScreen() {
                                 initialFront = useFrontCamera,
                                 initialPhysicalOrientation = deviceOrientationDegrees,
                                 requestedPhotoResolution = photoResolution,
+                                enableStillCapture = selectedMode == "PHOTO",
                                 onStateChanged = { state, message ->
                                     if (bindVersion == cameraBindVersion) {
                                         camera2PreviewReady = state == Camera2Engine.State.PREVIEW
