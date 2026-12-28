@@ -1068,8 +1068,9 @@ private fun CameraFoundationScreen() {
                 }
             }
         }.getOrElse { "error:${it.javaClass.simpleName}" }
-        // PixelCopy captures the final Activity window, including Compose/AndroidView layers.
-        // PreviewView.getBitmap() alone cannot reveal an opaque ancestor or a Compose compositing issue.
+        // PixelCopy captures the final Activity window after the diagnostic dialog is dismissed.
+        // Compare it with PreviewView.getBitmap(): a dark window crop with a healthy PreviewView
+        // bitmap isolates the fault to Compose/AndroidView composition rather than camera frames.
         val windowPreviewPixelSummary = runCatching {
             val activity = context as? android.app.Activity
                 ?: return@runCatching "activity_unavailable"
