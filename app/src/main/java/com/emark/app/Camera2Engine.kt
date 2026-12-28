@@ -264,8 +264,12 @@ internal class Camera2Engine(
             }
             cameraManager.openCamera(selected.first, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
-                    if (closed.get()) {
+                    // openCamera() is asynchronous: the TextureView can be destroyed
+                    // while the device is opening. Never build a session against a stale
+                    // SurfaceTexture; release all resources on the Camera2 worker.
+                    if (closed.get() || !textureView.isAvailable || textureView.surfaceTexture == null) {
                         camera.close()
+                        closeCamera()
                         return
                     }
                     cameraDevice = camera
@@ -324,8 +328,11 @@ internal class Camera2Engine(
         try {
             device.createCaptureSession(listOf(preview, jpeg), object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(session: CameraCaptureSession) {
-                    if (closed.get()) {
+                    // A session may finish configuring after TextureView teardown.
+                    // Do not publish PREVIEW or start repeating on a released surface.
+                    if (closed.get() || !textureView.isAvailable || textureView.surfaceTexture == null) {
                         session.close()
+                        closeCamera()
                         return
                     }
                     captureSession = session
