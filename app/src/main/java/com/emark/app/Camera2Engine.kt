@@ -60,6 +60,8 @@ internal class Camera2Engine(
     private var previewSize = Size(1280, 720)
     private var zoomCropRegion: android.graphics.Rect? = null
     private var flashMode: String = "AUTO"
+    private var focusMeteringRegion: android.hardware.camera2.params.MeteringRectangle? = null
+    private var exposureCompensation: Int = 0
 
     private val textureListener = object : TextureView.SurfaceTextureListener {
         override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
@@ -121,6 +123,69 @@ internal class Camera2Engine(
     fun setFlashMode(mode: String) {
         flashMode = mode.uppercase().takeIf { it == "OFF" || it == "AUTO" || it == "ON" } ?: "AUTO"
         worker?.post { updateRepeatingRequest() }
+    }
+
+    /** Apply exposure compensation in the active camera's supported EV-step range. */
+    fun setExposureCompensation(value: Int) {
+        val id = activeCameraId ?: return
+        val range = runCatching {
+            cameraManager.getCameraCharacteristics(id)
+                .get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
+        }.getOrNull() ?: return
+        exposureCompensation = value.coerceIn(range.lower, range.upper)
+        worker?.post { updateRepeatingRequest() }
+    }
+
+    /** Focus and meter at a normalized point inside the visible preview (0..1). */
+    fun focusAt(x: Float, y: Float, viewWidth: Int, viewHeight: Int) {
+        if (viewWidth <= 0 || viewHeight <= 0) return
+        val id = activeCameraId ?: return
+        val characteristics = runCatching { cameraManager.getCameraCharacteristics(id) }.getOrNull() ?: return
+        val active = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return
+        val crop = zoomCropRegion ?: active
+        val px = x.coerceIn(0f, 1f)
+        val py = y.coerceIn(0f, 1f)
+        val sensorX = crop.left + (crop.width() * px).toInt()
+        val sensorY = crop.top + (crop.height() * py).toInt()
+        val halfW = (crop.width() * 0.06f).toInt().coerceAtLeast(1)
+        val halfH = (crop.height() * 0.06f).toInt().coerceAtLeast(1)
+        val rect = android.graphics.Rect(
+            (sensorX - halfW).coerceAtLeast(crop.left),
+            (sensorY - halfH).coerceAtLeast(crop.top),
+            (sensorX + halfW).coerceAtMost(crop.right),
+            (sensorY + halfH).coerceAtMost(crop.bottom)
+        )
+        worker?.post {
+            focusMeteringRegion = android.hardware.camera2.params.MeteringRectangle(
+                rect, android.hardware.camera2.params.MeteringRectangle.METERING_WEIGHT_MAX
+            )
+            val device = cameraDevice ?: return@post
+            val session = captureSession ?: return@post
+            val surface = previewSurface ?: return@post
+            try {
+                val request = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                    addTarget(surface)
+                    set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
+                    set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
+                    set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(focusMeteringRegion))
+                    set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(focusMeteringRegion))
+                    set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
+                    zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
+                    set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, exposureCompensation)
+                }.build()
+                session.capture(request, object : CameraCaptureSession.CaptureCallback() {
+                    override fun onCaptureCompleted(
+                        session: CameraCaptureSession,
+                        request: CaptureRequest,
+                        result: android.hardware.camera2.TotalCaptureResult
+                    ) {
+                        updateRepeatingRequest()
+                    }
+                }, worker)
+            } catch (error: Exception) {
+                emitState(State.ERROR, error.message ?: "Gagal mengatur fokus")
+            }
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -254,6 +319,11 @@ internal class Camera2Engine(
                 set(CaptureRequest.FLASH_MODE, if (flashMode == "ON" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
                     CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
                 zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
+                focusMeteringRegion?.let {
+                    set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(it))
+                    set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(it))
+                }
+                set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, exposureCompensation)
             }.build()
             previewRequest = request
             session.setRepeatingRequest(request, null, worker)
