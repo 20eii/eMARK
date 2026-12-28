@@ -40,6 +40,7 @@ internal class Camera2Engine(
     private val onStateChanged: (State, String?) -> Unit = { _, _ -> },
     private val onJpegCaptured: (ByteArray) -> Unit = {},
     private val requestedPhotoResolution: String = "",
+    private val enableStillCapture: Boolean = true,
     private val onCameraInfo: (jpegSizes: List<Size>, minZoom: Float, maxZoom: Float, exposureRange: android.util.Range<Int>) -> Unit = { _, _, _, _ -> },
 ) {
     internal enum class State { CLOSED, OPENING, PREVIEW, CAPTURING, ERROR }
@@ -345,7 +346,9 @@ internal class Camera2Engine(
 
             textureView.surfaceTexture?.setDefaultBufferSize(previewSize.width, previewSize.height)
             previewSurface = Surface(textureView.surfaceTexture)
-            imageReader = ImageReader.newInstance(jpegSize.width, jpegSize.height, android.graphics.ImageFormat.JPEG, 2).apply {
+            imageReader = if (enableStillCapture) ImageReader.newInstance(
+                jpegSize.width, jpegSize.height, android.graphics.ImageFormat.JPEG, 2
+            ).apply {
                 setOnImageAvailableListener({ reader ->
                     // ImageReader may be closed while a queued callback is already in flight.
                     // Never let that lifecycle race terminate the camera worker thread.
@@ -377,7 +380,7 @@ internal class Camera2Engine(
                         emitState(State.ERROR, error.message ?: "Gagal membaca hasil foto Camera2")
                     }
                 }, handler)
-            }
+            } else null
             val openGeneration = ++cameraGeneration
             cameraManager.openCamera(selected.first, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
@@ -507,9 +510,9 @@ internal class Camera2Engine(
         val sessionToken = ++sessionGeneration
         val device = cameraDevice ?: return
         val preview = previewSurface ?: return
-        val jpeg = imageReader?.surface ?: return
+        val outputs = listOfNotNull(preview, imageReader?.surface)
         try {
-            device.createCaptureSession(listOf(preview, jpeg), object : CameraCaptureSession.StateCallback() {
+            device.createCaptureSession(outputs, object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(session: CameraCaptureSession) {
                     // Session configuration is asynchronous. A lens switch or a newer
                     // session can supersede this callback before it arrives; only the
