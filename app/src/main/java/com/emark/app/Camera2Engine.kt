@@ -995,16 +995,32 @@ internal class Camera2Engine(
         }
     }
 
-    fun pauseVideoRecording() {
-        if (android.os.Build.VERSION.SDK_INT >= 24) worker?.post {
-            if (recordingStarted) runCatching { mediaRecorder?.pause() }
+    fun pauseVideoRecording(onResult: (Boolean) -> Unit = {}) {
+        val handler = worker
+        if (android.os.Build.VERSION.SDK_INT < 24 || handler == null || closed.get()) {
+            mainHandler.post { onResult(false) }
+            return
         }
+        if (!handler.post {
+            val success = recordingStarted && runCatching {
+                mediaRecorder?.pause() ?: throw IllegalStateException("MediaRecorder tidak tersedia")
+            }.isSuccess
+            mainHandler.post { onResult(success) }
+        }) mainHandler.post { onResult(false) }
     }
 
-    fun resumeVideoRecording() {
-        if (android.os.Build.VERSION.SDK_INT >= 24) worker?.post {
-            if (recordingStarted) runCatching { mediaRecorder?.resume() }
+    fun resumeVideoRecording(onResult: (Boolean) -> Unit = {}) {
+        val handler = worker
+        if (android.os.Build.VERSION.SDK_INT < 24 || handler == null || closed.get()) {
+            mainHandler.post { onResult(false) }
+            return
         }
+        if (!handler.post {
+            val success = recordingStarted && runCatching {
+                mediaRecorder?.resume() ?: throw IllegalStateException("MediaRecorder tidak tersedia")
+            }.isSuccess
+            mainHandler.post { onResult(success) }
+        }) mainHandler.post { onResult(false) }
     }
 
     fun stopVideoRecording(onFinalized: (File?, String?) -> Unit) {
