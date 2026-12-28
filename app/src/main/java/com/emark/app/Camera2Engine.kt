@@ -783,6 +783,13 @@ internal class Camera2Engine(
         } catch (error: IllegalStateException) {
             emitState(State.ERROR, error.message ?: "Sesi kamera tidak tersedia")
             false
+        } catch (error: IllegalArgumentException) {
+            // Device-specific Camera2 HALs may reject a request key/value even after
+            // capability checks (for example an out-of-range crop or vendor request
+            // validation). Do not let this RuntimeException escape the camera worker
+            // and terminate the app process.
+            emitState(State.ERROR, error.message ?: "Konfigurasi request kamera tidak didukung")
+            false
         }
     }
 
