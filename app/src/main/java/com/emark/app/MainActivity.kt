@@ -2669,11 +2669,16 @@ private fun CameraFoundationScreen() {
             if (camera2VideoStopPending) return
             val engine = camera2Engine ?: return
             if (isRecordingPaused) {
-                engine.resumeVideoRecording()
+                engine.resumeVideoRecording { success ->
+                    if (success) isRecordingPaused = false
+                    else showIslandNotice("Video gagal dilanjutkan")
+                }
                 isRecordingPaused = false
             } else {
-                engine.pauseVideoRecording()
-                isRecordingPaused = true
+                engine.pauseVideoRecording { success ->
+                    if (success) isRecordingPaused = true
+                    else showIslandNotice("Video gagal dijeda")
+                }
             }
             return
         }
