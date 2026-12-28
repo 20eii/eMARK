@@ -231,8 +231,12 @@ internal class Camera2Engine(
             )
             val visibleBufferWidth = (viewWidth / fillScale).coerceIn(0f, bufferWidth.toFloat())
             val visibleBufferHeight = (viewHeight / fillScale).coerceIn(0f, bufferHeight.toFloat())
+            // CameraX PreviewView mirrors front-camera preview by default. The Camera2
+            // TextureView does the same below, so undo that horizontal view-space mirror
+            // before mapping a tap back into the unmirrored sensor coordinate system.
+            val mappedViewX = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) 1f - viewX else viewX
             val bufferX = (
-                (bufferWidth - visibleBufferWidth) / 2f + viewX * visibleBufferWidth
+                (bufferWidth - visibleBufferWidth) / 2f + mappedViewX * visibleBufferWidth
             ) / bufferWidth
             val bufferY = (
                 (bufferHeight - visibleBufferHeight) / 2f + viewY * visibleBufferHeight
@@ -1012,6 +1016,11 @@ internal class Camera2Engine(
         )
         matrix.postScale(scale, scale, centerX, centerY)
         matrix.postRotate(relativeRotation.toFloat(), centerX, centerY)
+        // Match PreviewView's default front-camera mirroring. Apply it after sensor
+        // rotation so the selfie image is mirrored horizontally in the visible frame.
+        if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+            matrix.postScale(-1f, 1f, centerX, centerY)
+        }
         mainHandler.post {
             if (!closed.get() && textureView.isAvailable &&
                 textureView.width == viewWidth && textureView.height == viewHeight
