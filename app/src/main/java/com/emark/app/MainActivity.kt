@@ -2517,33 +2517,14 @@ private fun CameraFoundationScreen() {
                             }
                             
                     ) {
-                    // Keep the live Preview geometry and its rotation on one transition clock.
-                    // The outer frame uses this same duration/easing, so the rotated content bounds
-                    // track the frame instead of jumping to landscape size before the frame settles.
-                    val rotatePreviewContent = isDeviceLandscape && !showTemplateEditor
-                    val previewContentWidth by animateDpAsState(
-                        targetValue = if (rotatePreviewContent) targetFrameHeight else targetFrameWidth,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        label = "preview_content_width"
-                    )
-                    val previewContentHeight by animateDpAsState(
-                        targetValue = if (rotatePreviewContent) targetFrameWidth else targetFrameHeight,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        label = "preview_content_height"
-                    )
-                    // Keep control/icon rotation independent; only the camera content follows
-                    // this preview-specific 320 ms transition.
-                    val previewRotationTarget = if (rotatePreviewContent) controlRotationDegrees else 0f
-                    val animatedPreviewRotationDegrees by animateFloatAsState(
-                        targetValue = previewRotationTarget,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        label = "preview_content_rotation"
-                    )
+                    // The frame dimensions already follow the physical orientation, and
+                    // CameraX applies the Preview targetRotation to its TextureView content.
+                    // Do not rotate the AndroidView again in a Compose graphicsLayer: that adds
+                    // a second transform over TextureView's own correction matrix on landscape.
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .requiredSize(width = previewContentWidth, height = previewContentHeight)
-                            .graphicsLayer { rotationZ = animatedPreviewRotationDegrees },
+                            .requiredSize(width = targetFrameWidth, height = targetFrameHeight),
                         contentAlignment = Alignment.Center
                     ) {
                         AndroidView(
