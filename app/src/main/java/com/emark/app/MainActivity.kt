@@ -1420,6 +1420,15 @@ private fun CameraFoundationScreen() {
         if (!granted) return@LaunchedEffect
 
         val bindVersion = ++cameraBindVersion
+        recordPreviewLifecycleEvent(
+            "camera_bind_effect_start version=$bindVersion orientation=$deviceOrientationDegrees " +
+                "landscape=${CameraPreviewGeometry.isLandscapeOrientation(deviceOrientationDegrees)} " +
+                "mode=$selectedMode ratio=${if (selectedMode == "VIDEO") videoAspectRatio else photoAspectRatio} " +
+                "full_size=${fullPreviewSize.width}x${fullPreviewSize.height} " +
+                "jpeg_sizes=${availableJpegSizes.size} fps_ranges=${availableCameraFpsRanges.size} " +
+                "video_qualities=${availableVideoResolutions.size} fps_map=${availableVideoFpsByResolution.size} " +
+                "48mp=${photo48MpSize != null}"
+        )
         videoCapture = null
         imageCapture = null
         activeRecording?.stop()
@@ -1429,7 +1438,11 @@ private fun CameraFoundationScreen() {
         val mainExecutor = ContextCompat.getMainExecutor(context)
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         cameraProviderFuture.addListener(providerListener@{
-            if (bindVersion != cameraBindVersion) return@providerListener
+            if (bindVersion != cameraBindVersion) {
+                recordPreviewLifecycleEvent("camera_bind_stale_listener version=$bindVersion current=$cameraBindVersion")
+                return@providerListener
+            }
+            recordPreviewLifecycleEvent("camera_provider_ready version=$bindVersion")
 
             try {
                 val cameraProvider = cameraProviderFuture.get()
@@ -1627,6 +1640,7 @@ private fun CameraFoundationScreen() {
                             it.targetRotation = targetRotation
                         }
 
+                        recordPreviewLifecycleEvent("camera_unbind_all version=$bindVersion")
                         cameraProvider.unbindAll()
                         boundPreviewUseCase = null
                         val binding = if (selectedMode == "VIDEO") {
@@ -1667,6 +1681,10 @@ private fun CameraFoundationScreen() {
                             }
                         }
                         val boundCamera = binding.first
+                        recordPreviewLifecycleEvent(
+                            "camera_bind_success version=$bindVersion mode=$selectedMode " +
+                                "camera=${runCatching { Camera2CameraInfo.from(boundCamera.cameraInfo).cameraId }.getOrDefault("unknown")}"
+                        )
                         cameraInstance = boundCamera
                         val stabilizationSupported = runCatching {
                             val modes = Camera2CameraInfo.from(boundCamera.cameraInfo)
