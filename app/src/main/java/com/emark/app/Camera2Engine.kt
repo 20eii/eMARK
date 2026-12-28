@@ -832,6 +832,12 @@ internal class Camera2Engine(
                 )
                 if (supportedRecorderSizes.isEmpty() || recordingAspectError > 0.035) {
                     recordingPreparing = false
+                    // The recorder has already been allocated and assigned above. Release it
+                    // on this early capability-rejection path before handing the camera back
+                    // to the preview session; otherwise a failed start retains native resources.
+                    runCatching { recorder.reset() }
+                    runCatching { recorder.release() }
+                    if (mediaRecorder === recorder) mediaRecorder = null
                     outputFile.delete()
                     if (recordingFile === outputFile) recordingFile = null
                     createPreviewSession()
