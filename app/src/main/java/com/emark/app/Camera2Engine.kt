@@ -495,13 +495,12 @@ internal class Camera2Engine(
             mainHandler.post { onError("Kamera belum siap untuk mengambil foto") }
             return
         }
-        val failureReported = AtomicBoolean(false)
         fun reportFailure(message: String) {
-            stillCapturePending.set(false)
-            if (failureReported.compareAndSet(false, true)) {
-                emitState(State.ERROR, message)
-                mainHandler.post { onError(message) }
-            }
+            // JPEG delivery and capture-failure callbacks can race. Exactly one
+            // terminal callback may consume the pending still-capture request.
+            if (!stillCapturePending.compareAndSet(true, false)) return
+            emitState(State.ERROR, message)
+            mainHandler.post { onError(message) }
         }
         if (!handler.post {
             // Snapshot every camera-owned reference on the worker. Reading these fields
