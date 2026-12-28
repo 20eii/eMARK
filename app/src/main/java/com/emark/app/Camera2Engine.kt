@@ -737,8 +737,11 @@ internal class Camera2Engine(
                         )
                     } ?: CaptureRequest.CONTROL_AF_MODE_OFF
                 )
-                set(CaptureRequest.CONTROL_AE_MODE, if (flashMode == "AUTO" && lensFacing == CameraCharacteristics.LENS_FACING_BACK && hasFlash(characteristics))
-                    CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON)
+                set(CaptureRequest.CONTROL_AE_MODE, supportedAeMode(
+                    characteristics,
+                    if (flashMode == "AUTO" && lensFacing == CameraCharacteristics.LENS_FACING_BACK && hasFlash(characteristics))
+                        CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON
+                ))
                 set(CaptureRequest.FLASH_MODE, if (flashMode == "ON" && lensFacing == CameraCharacteristics.LENS_FACING_BACK && hasFlash(characteristics))
                     CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
                 zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
@@ -1066,8 +1069,11 @@ internal class Camera2Engine(
                                             set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(region))
                                         }
                                     }
-                                    set(CaptureRequest.CONTROL_AE_MODE, if (flashMode == "AUTO" && lensFacing == CameraCharacteristics.LENS_FACING_BACK && hasFlash(characteristics))
-                                        CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON)
+                                    set(CaptureRequest.CONTROL_AE_MODE, supportedAeMode(
+                    characteristics,
+                    if (flashMode == "AUTO" && lensFacing == CameraCharacteristics.LENS_FACING_BACK && hasFlash(characteristics))
+                        CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON
+                ))
                                     set(CaptureRequest.FLASH_MODE, if (flashMode == "ON" && lensFacing == CameraCharacteristics.LENS_FACING_BACK && hasFlash(characteristics))
                                         CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
                                     zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
