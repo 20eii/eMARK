@@ -277,8 +277,33 @@ internal class Camera2Engine(
                     set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(focusMeteringRegion!!))
                     set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(focusMeteringRegion!!))
                     set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
+                    set(CaptureRequest.CONTROL_AE_MODE, if (flashMode == "AUTO" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
+                        CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON)
+                    set(CaptureRequest.FLASH_MODE, if (flashMode == "ON" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
+                        CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
                     zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
                     set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, exposureCompensation)
+                    if (recording) {
+                        val fpsRanges = characteristics.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+                        val fpsRange = fpsRanges?.filter { requestedVideoFps in it.lower..it.upper }
+                            ?.minByOrNull { it.upper - it.lower }
+                            ?: fpsRanges?.minByOrNull {
+                                kotlin.math.abs(it.upper - requestedVideoFps) + kotlin.math.abs(it.lower - requestedVideoFps)
+                            }
+                        fpsRange?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
+                        val stabilizationModes = characteristics.get(
+                            CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES
+                        )
+                        val stabilizationAvailable = stabilizationModes?.contains(
+                            CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+                        ) == true
+                        set(
+                            CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                            if (videoStabilizationEnabled && stabilizationAvailable)
+                                CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+                            else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF
+                        )
+                    }
                 }.build()
                 session.capture(request, object : CameraCaptureSession.CaptureCallback() {
                     override fun onCaptureCompleted(
