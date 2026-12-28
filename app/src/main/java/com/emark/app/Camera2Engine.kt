@@ -115,59 +115,71 @@ internal class Camera2Engine(
     }
 
     fun setPhysicalOrientation(degrees: Int) {
-        deviceOrientation = when (((degrees % 360) + 360) % 360) {
+        val orientation = when (((degrees % 360) + 360) % 360) {
             in 45..134 -> 90
             in 135..224 -> 180
             in 225..314 -> 270
             else -> 0
         }
+        // Camera2 state is owned by its worker. Do not publish orientation on the
+        // Compose/UI thread while an in-flight capture or recording reads it.
         worker?.post {
+            deviceOrientation = orientation
             applyPreviewTransform(textureView.width, textureView.height)
             updateRepeatingRequest()
         }
     }
 
     fun setZoomRatio(ratio: Float) {
-        val characteristics = activeCameraId?.let { runCatching { cameraManager.getCameraCharacteristics(it) }.getOrNull() }
-            ?: return
-        val maxDigital = characteristics.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f
-        val activeArray = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return
-        val zoom = ratio.coerceIn(1f, maxDigital)
-        val halfWidth = (activeArray.width() / (2f * zoom)).toInt()
-        val halfHeight = (activeArray.height() / (2f * zoom)).toInt()
-        val centerX = activeArray.centerX()
-        val centerY = activeArray.centerY()
-        val crop = android.graphics.Rect(
-            centerX - halfWidth, centerY - halfHeight,
-            centerX + halfWidth, centerY + halfHeight
-        )
         worker?.post {
-            zoomCropRegion = crop
+            val id = activeCameraId ?: return@post
+            val characteristics = runCatching { cameraManager.getCameraCharacteristics(id) }.getOrNull()
+                ?: return@post
+            val maxDigital = characteristics.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f
+            val activeArray = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+                ?: return@post
+            val zoom = ratio.coerceIn(1f, maxDigital)
+            val halfWidth = (activeArray.width() / (2f * zoom)).toInt()
+            val halfHeight = (activeArray.height() / (2f * zoom)).toInt()
+            val centerX = activeArray.centerX()
+            val centerY = activeArray.centerY()
+            zoomCropRegion = android.graphics.Rect(
+                centerX - halfWidth, centerY - halfHeight,
+                centerX + halfWidth, centerY + halfHeight
+            )
             updateRepeatingRequest()
         }
     }
 
     /** OFF, AUTO, or ON. ON enables continuous torch in preview/video. */
     fun setFlashMode(mode: String) {
-        flashMode = mode.uppercase().takeIf { it == "OFF" || it == "AUTO" || it == "ON" } ?: "AUTO"
-        worker?.post { updateRepeatingRequest() }
+        val normalized = mode.uppercase().takeIf { it == "OFF" || it == "AUTO" || it == "ON" } ?: "AUTO"
+        worker?.post {
+            flashMode = normalized
+            updateRepeatingRequest()
+        }
     }
 
     /** Configure frame rate and optical/electronic video stabilization for the next recording. */
     fun setVideoOptions(fps: Int, stabilization: Boolean) {
-        requestedVideoFps = fps.coerceIn(15, 120)
-        videoStabilizationEnabled = stabilization
+        val normalizedFps = fps.coerceIn(15, 120)
+        worker?.post {
+            requestedVideoFps = normalizedFps
+            videoStabilizationEnabled = stabilization
+        }
     }
 
     /** Apply exposure compensation in the active camera's supported EV-step range. */
     fun setExposureCompensation(value: Int) {
-        val id = activeCameraId ?: return
-        val range = runCatching {
-            cameraManager.getCameraCharacteristics(id)
-                .get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
-        }.getOrNull() ?: return
-        exposureCompensation = value.coerceIn(range.lower, range.upper)
-        worker?.post { updateRepeatingRequest() }
+        worker?.post {
+            val id = activeCameraId ?: return@post
+            val range = runCatching {
+                cameraManager.getCameraCharacteristics(id)
+                    .get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
+            }.getOrNull() ?: return@post
+            exposureCompensation = value.coerceIn(range.lower, range.upper)
+            updateRepeatingRequest()
+        }
     }
 
     /** Focus and meter at a normalized point inside the visible preview (0..1). */
