@@ -305,26 +305,34 @@ internal class Camera2Engine(
             previewSurface = Surface(textureView.surfaceTexture)
             imageReader = ImageReader.newInstance(jpegSize.width, jpegSize.height, android.graphics.ImageFormat.JPEG, 2).apply {
                 setOnImageAvailableListener({ reader ->
-                    val image = reader.acquireNextImage() ?: return@setOnImageAvailableListener
-                    val imageTimestamp = image.timestamp
-                    val bytes = try {
-                        val buffer = image.planes[0].buffer
-                        ByteArray(buffer.remaining()).also(buffer::get)
-                    } finally {
-                        image.close()
-                    }
-                    // ImageReader can deliver an older frame after a capture transition.
-                    // Pair by SENSOR_TIMESTAMP instead of consuming whichever JPEG arrives next.
-                    if (stillCapturePending.get()) {
-                        val expectedTimestamp = expectedStillTimestamp
-                        if (expectedTimestamp == null) {
-                            waitingStillImages[imageTimestamp] = bytes
-                            while (waitingStillImages.size > 2) {
-                                waitingStillImages.keys.firstOrNull()?.let { waitingStillImages.remove(it) }
-                            }
-                        } else if (imageTimestamp == expectedTimestamp) {
-                            deliverStillJpeg(bytes)
+                    // ImageReader may be closed while a queued callback is already in flight.
+                    // Never let that lifecycle race terminate the camera worker thread.
+                    try {
+                        val image = reader.acquireNextImage() ?: return@setOnImageAvailableListener
+                        val imageTimestamp = image.timestamp
+                        val bytes = try {
+                            val buffer = image.planes[0].buffer
+                            ByteArray(buffer.remaining()).also(buffer::get)
+                        } finally {
+                            image.close()
                         }
+                        // ImageReader can deliver an older frame after a capture transition.
+                        // Pair by SENSOR_TIMESTAMP instead of consuming whichever JPEG arrives next.
+                        if (stillCapturePending.get()) {
+                            val expectedTimestamp = expectedStillTimestamp
+                            if (expectedTimestamp == null) {
+                                waitingStillImages[imageTimestamp] = bytes
+                                while (waitingStillImages.size > 2) {
+                                    waitingStillImages.keys.firstOrNull()?.let { waitingStillImages.remove(it) }
+                                }
+                            } else if (imageTimestamp == expectedTimestamp) {
+                                deliverStillJpeg(bytes)
+                            }
+                        }
+                    } catch (_: IllegalStateException) {
+                        // Expected when camera teardown closes the reader before callback delivery.
+                    } catch (error: Exception) {
+                        emitState(State.ERROR, error.message ?: "Gagal membaca hasil foto Camera2")
                     }
                 }, handler)
             }
