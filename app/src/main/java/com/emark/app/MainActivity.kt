@@ -977,7 +977,7 @@ private fun CameraFoundationScreen() {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
     }
-    // Camera2 owns standard PHOTO and VIDEO; CameraX remains active for Portrait and Night.
+    // Camera2 owns standard PHOTO and VIDEO; CameraX remains for Portrait, Night and Super Steady.
     val camera2TextureView = remember { TextureView(context).apply { isOpaque = false } }
     var camera2Engine by remember { mutableStateOf<Camera2Engine?>(null) }
     var camera2PreviewActive by remember { mutableStateOf(false) }
@@ -1644,7 +1644,7 @@ private fun CameraFoundationScreen() {
 
         val mainExecutor = ContextCompat.getMainExecutor(context)
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
-        if (((selectedMode == "PHOTO" && !nightModeEnabled) || selectedMode == "VIDEO") && !camera2ForceCameraX) {
+        if (((selectedMode == "PHOTO" && !nightModeEnabled) || (selectedMode == "VIDEO" && !superSteadyEnabled)) && !camera2ForceCameraX) {
             cameraProviderFuture.addListener(camera2ProviderListener@{
                 if (bindVersion != cameraBindVersion) return@camera2ProviderListener
                 try {
