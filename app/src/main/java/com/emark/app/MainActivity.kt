@@ -868,6 +868,7 @@ private fun CameraFoundationScreen() {
     var cameraInstance by remember { mutableStateOf<Camera?>(null) }
     var boundPreviewUseCase by remember { mutableStateOf<Preview?>(null) }
     var cameraBindVersion by remember { mutableIntStateOf(0) }
+    var previousCameraBindKeySnapshot by remember { mutableStateOf<Map<String, String>?>(null) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
@@ -1632,7 +1633,35 @@ private fun CameraFoundationScreen() {
         // before the timestamp-matched JPEG reaches the photo pipeline.
         if (isCapturingPhoto && camera2Engine != null) return@LaunchedEffect
 
+        val currentCameraBindKeySnapshot = listOf(
+            "granted" to granted.toString(),
+            "useFrontCamera" to useFrontCamera.toString(),
+            "selectedMode" to selectedMode,
+            "nightModeEnabled" to nightModeEnabled.toString(),
+            "photoAspectRatio" to photoAspectRatio,
+            "videoAspectRatio" to videoAspectRatio,
+            "photoResolution" to photoResolution,
+            "effectivePreviewSize" to (if (camera2ForceCameraX || selectedMode == "PORTRAIT" || nightModeEnabled || superSteadyEnabled) "${fullPreviewSize.width}x${fullPreviewSize.height}" else "0x0"),
+            "landscape" to CameraPreviewGeometry.isLandscapeOrientation(deviceOrientationDegrees).toString(),
+            "isRecording" to isRecording.toString(),
+            "isPreparingVideo" to isPreparingVideo.toString(),
+            "videoResolution" to videoResolution,
+            "videoFps" to videoFps.toString(),
+            "superSteadyEnabled" to superSteadyEnabled.toString(),
+            "camera2LifecycleTick" to camera2LifecycleTick.toString(),
+            "camera2ForceCameraX" to camera2ForceCameraX.toString()
+        ).toMap()
+        val previousCameraBindKeys = previousCameraBindKeySnapshot
+        val changedCameraBindKeys = if (previousCameraBindKeys == null) {
+            "initial"
+        } else {
+            currentCameraBindKeySnapshot.filter { (key, value) -> previousCameraBindKeys[key] != value }
+                .entries.joinToString(",") { (key, value) -> "$key:${previousCameraBindKeys[key]}->$value" }
+                .ifBlank { "none" }
+        }
+        previousCameraBindKeySnapshot = currentCameraBindKeySnapshot
         val bindVersion = ++cameraBindVersion
+        recordPreviewLifecycleEvent("camera_bind_key_change version=$bindVersion changed=$changedCameraBindKeys")
         recordPreviewLifecycleEvent(
             "camera_bind_effect_start version=$bindVersion orientation=$deviceOrientationDegrees " +
                 "landscape=${CameraPreviewGeometry.isLandscapeOrientation(deviceOrientationDegrees)} " +
@@ -1709,6 +1738,7 @@ private fun CameraFoundationScreen() {
                                 onJpegCaptured = { bytes -> pendingCamera2PhotoHandler?.invoke(bytes) },
                                 onCameraInfo = { jpegSizes, min, max, exposureRange, recorderSizes, recorderFrameDurations, fpsRanges, stabilizationSupported ->
                                     if (bindVersion == cameraBindVersion) {
+                                        recordPreviewLifecycleEvent("camera2_info_callback version=$bindVersion mode=$selectedMode photoResolution=$photoResolution videoResolution=$videoResolution videoRatio=$videoAspectRatio videoFps=$videoFps")
                                         camera2ExposureRange = exposureRange
                                         availableCameraFpsRanges = fpsRanges
                                         availableVideoResolutions = listOf(
