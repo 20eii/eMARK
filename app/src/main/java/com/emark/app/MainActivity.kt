@@ -1000,7 +1000,12 @@ private fun CameraFoundationScreen() {
         pendingCamera2PhotoHandler = null
     }
     var camera2LifecycleTick by remember { mutableIntStateOf(0) }
-    DisposableEffect(lifecycleOwner, camera2Engine) {
+    // Keep one lifecycle observer for the owner. Keying this effect to camera2Engine
+    // re-adds the observer on every engine replacement; Lifecycle immediately replays
+    // ON_RESUME to a newly added observer while already resumed, incrementing the tick
+    // and causing the Camera2 binding effect to replace the engine again indefinitely.
+    val latestCamera2Engine by rememberUpdatedState(camera2Engine)
+    DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
@@ -1015,9 +1020,9 @@ private fun CameraFoundationScreen() {
                         isRecordingPaused = false
                         isPreparingVideo = false
                     }
-                    val activeEngine = camera2Engine
+                    val activeEngine = latestCamera2Engine
                     activeEngine?.close {
-                        if (camera2Engine === activeEngine) {
+                        if (latestCamera2Engine === activeEngine) {
                             camera2Engine = null
                             camera2PreviewActive = false
                             camera2PreviewReady = false
