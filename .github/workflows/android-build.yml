@@ -3,7 +3,12 @@ name: Android Debug Build
 
 on:
   push:
-    branches: [main, 'fix/**', 'work/**', 'migration/**']
+    branches:
+      - main
+      - 'fix/**'
+      - 'work/**'
+      - 'migration/**'
+      - '!fix/touch-arbitration-foundation'
   workflow_dispatch:
 
 permissions:
