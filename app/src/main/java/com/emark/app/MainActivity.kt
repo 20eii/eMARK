@@ -4264,7 +4264,6 @@ private fun SafeTapFocus(
     val latestCamera2Zoom by rememberUpdatedState(camera2ZoomRatio)
     val latestCamera2MinZoom by rememberUpdatedState(camera2MinZoomRatio)
     val latestCamera2MaxZoom by rememberUpdatedState(camera2MaxZoomRatio)
-    val latestCamera2ExposureRange by rememberUpdatedState(camera2ExposureRange)
     val latestOnCamera2ZoomChange by rememberUpdatedState(onCamera2ZoomChange)
     var exposureBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var exposurePointBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
