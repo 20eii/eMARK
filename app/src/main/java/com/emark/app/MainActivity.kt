@@ -876,7 +876,8 @@ private fun CameraFoundationScreen() {
     var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
     var recordingDotVisible by remember { mutableStateOf(true) }
     var isPreparingVideo by remember { mutableStateOf(false) }
-    val isCameraReconfigurationBlocked = isRecording || isPreparingVideo
+    var isCapturingPhoto by remember { mutableStateOf(false) }
+    val isCameraReconfigurationBlocked = isRecording || isPreparingVideo || isCapturingPhoto
 
     LaunchedEffect(isCameraReconfigurationBlocked) {
         if (isCameraReconfigurationBlocked) {
@@ -1490,7 +1491,6 @@ private fun CameraFoundationScreen() {
     }
 
     var isFetchingLocation by remember { mutableStateOf(false) }
-    var isCapturingPhoto by remember { mutableStateOf(false) }
 
     fun loadAndApplyLocation() {
         if (isFetchingLocation) return
@@ -1627,6 +1627,10 @@ private fun CameraFoundationScreen() {
             return@LaunchedEffect
         }
         if (isRecording || isPreparingVideo) return@LaunchedEffect
+        // A physical rotation can change the binding keys while a Camera2 JPEG is in
+        // flight. Camera2 updates its own transform; do not tear down its ImageReader
+        // before the timestamp-matched JPEG reaches the photo pipeline.
+        if (isCapturingPhoto && camera2Engine != null) return@LaunchedEffect
 
         val bindVersion = ++cameraBindVersion
         recordPreviewLifecycleEvent(
