@@ -361,11 +361,29 @@ internal class Camera2Engine(
 
     private fun chooseCamera(): Pair<String, CameraCharacteristics>? {
         val desiredFacing = lensFacing
-        val ids = cameraManager.cameraIdList
-        val id = ids.firstOrNull { cameraManager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == desiredFacing }
-            ?: ids.firstOrNull()
-            ?: return null
-        return id to cameraManager.getCameraCharacteristics(id)
+        val candidates = cameraManager.cameraIdList.mapNotNull { id ->
+            runCatching {
+                id to cameraManager.getCameraCharacteristics(id)
+            }.getOrNull()
+        }.filter { (_, characteristics) ->
+            characteristics.get(CameraCharacteristics.LENS_FACING) == desiredFacing
+        }
+        if (candidates.isEmpty()) return null
+
+        // Prefer the logical rear camera when the device exposes one. It is the
+        // camera that owns the coordinated physical lenses/zoom behavior on many
+        // multi-camera phones; choosing the first BACK ID can silently select an
+        // ultra-wide/tele module and reduce the available zoom range.
+        return if (desiredFacing == CameraCharacteristics.LENS_FACING_BACK) {
+            candidates.firstOrNull { (_, characteristics) ->
+                characteristics.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+                    ?.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA) == true
+            } ?: candidates.first()
+        } else {
+            // For selfie, prefer the first usable front-facing camera. Keep the
+            // selection deterministic instead of falling through to a rear camera.
+            candidates.first()
+        }
     }
 
     fun switchLens(front: Boolean) {
