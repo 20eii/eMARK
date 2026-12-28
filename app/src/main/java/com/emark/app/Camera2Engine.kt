@@ -1033,8 +1033,14 @@ internal class Camera2Engine(
         imageReader = null
     }
 
-    fun close() {
-        if (!closed.compareAndSet(false, true)) return
+    fun close(onClosed: () -> Unit = {}) {
+        if (!closed.compareAndSet(false, true)) {
+            // Multiple owners may request teardown while a mode/lifecycle transition is
+            // already closing this engine. Every caller still needs a completion signal
+            // before it can safely hand the physical camera to CameraX.
+            mainHandler.post { onClosed() }
+            return
+        }
         val handler = worker
         val cleanup = Runnable {
             closeCamera()
@@ -1042,6 +1048,9 @@ internal class Camera2Engine(
             workerThread = null
             worker = null
             emitState(State.CLOSED, null)
+            // CameraX handoff must begin only after Camera2 has released its device and
+            // all output surfaces. Deliver completion on the main thread for Compose.
+            mainHandler.post { onClosed() }
         }
         // A rejected post means the worker is already shutting down. Do not leave the
         // camera device, recorder, ImageReader, or preview Surface owned indefinitely.
