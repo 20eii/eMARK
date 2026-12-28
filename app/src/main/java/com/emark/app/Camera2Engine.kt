@@ -1035,12 +1035,18 @@ internal class Camera2Engine(
 
     fun close() {
         if (!closed.compareAndSet(false, true)) return
-        worker?.post {
+        val handler = worker
+        val cleanup = Runnable {
             closeCamera()
             workerThread?.quitSafely()
             workerThread = null
             worker = null
             emitState(State.CLOSED, null)
+        }
+        // A rejected post means the worker is already shutting down. Do not leave the
+        // camera device, recorder, ImageReader, or preview Surface owned indefinitely.
+        if (handler == null || !handler.post(cleanup)) {
+            cleanup.run()
         }
     }
 }
