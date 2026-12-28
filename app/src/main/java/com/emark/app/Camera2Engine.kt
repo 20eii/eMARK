@@ -35,6 +35,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class Camera2Engine(
     private val context: Context,
     private val textureView: TextureView,
+    initialFront: Boolean = false,
+    initialPhysicalOrientation: Int = 0,
     private val onStateChanged: (State, String?) -> Unit = { _, _ -> },
     private val onJpegCaptured: (ByteArray) -> Unit = {},
 ) {
@@ -55,8 +57,19 @@ internal class Camera2Engine(
     private var recordingStarted = false
     private var activeCameraId: String? = null
     private var sensorOrientation = 90
-    private var lensFacing = CameraCharacteristics.LENS_FACING_BACK
-    private var deviceOrientation = 0
+    // Seed the requested lens/orientation before attach() opens the first device.
+    // This avoids briefly opening the rear camera when the UI is already on selfie.
+    private var lensFacing = if (initialFront) {
+        CameraCharacteristics.LENS_FACING_FRONT
+    } else {
+        CameraCharacteristics.LENS_FACING_BACK
+    }
+    private var deviceOrientation = when (((initialPhysicalOrientation % 360) + 360) % 360) {
+        in 45..134 -> 90
+        in 135..224 -> 180
+        in 225..314 -> 270
+        else -> 0
+    }
     private var previewSize = Size(1280, 720)
     private var zoomCropRegion: android.graphics.Rect? = null
     private var flashMode: String = "AUTO"
