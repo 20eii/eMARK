@@ -986,6 +986,7 @@ private fun CameraFoundationScreen() {
     var camera2ForceCameraX by remember { mutableStateOf(false) }
     var camera2VideoFinalize by remember { mutableStateOf<((File?, String?) -> Unit)?>(null) }
     var camera2VideoStopPending by remember { mutableStateOf(false) }
+    var camera2VideoPausePending by remember { mutableStateOf(false) }
     LaunchedEffect(selectedMode, useFrontCamera, photoResolution, photoAspectRatio, videoResolution, videoAspectRatio, videoFps, superSteadyEnabled) {
         camera2ForceCameraX = false
     }
@@ -1007,6 +1008,7 @@ private fun CameraFoundationScreen() {
                         // incomplete clip and reset the recording UI before engine teardown.
                         camera2VideoFinalize = null
                         camera2VideoStopPending = false
+                        camera2VideoPausePending = false
                         isRecording = false
                         isRecordingPaused = false
                         isPreparingVideo = false
@@ -2666,16 +2668,18 @@ private fun CameraFoundationScreen() {
     fun toggleVideoPause() {
         if (!isRecording) return
         if (camera2PreviewActive && selectedMode == "VIDEO") {
-            if (camera2VideoStopPending) return
+            if (camera2VideoStopPending || camera2VideoPausePending) return
             val engine = camera2Engine ?: return
+            camera2VideoPausePending = true
             if (isRecordingPaused) {
                 engine.resumeVideoRecording { success ->
+                    camera2VideoPausePending = false
                     if (success) isRecordingPaused = false
                     else showIslandNotice("Video gagal dilanjutkan")
                 }
-                isRecordingPaused = false
             } else {
                 engine.pauseVideoRecording { success ->
+                    camera2VideoPausePending = false
                     if (success) isRecordingPaused = true
                     else showIslandNotice("Video gagal dijeda")
                 }
@@ -2750,6 +2754,7 @@ private fun CameraFoundationScreen() {
                 camera2VideoStopPending = false
                 isRecording = false
                 isRecordingPaused = false
+                camera2VideoPausePending = false
                 isPreparingVideo = false
                 if (finalizedFile == null || !finalizedFile.exists() || finalizedFile.length() <= 0L) {
                     finalizedFile?.delete()
@@ -2804,6 +2809,7 @@ private fun CameraFoundationScreen() {
             }
             camera2VideoFinalize = finalizeCamera2Video
             camera2VideoStopPending = false
+            camera2VideoPausePending = false
             isPreparingVideo = true
             engine.setVideoOptions(videoFps, superSteadyEnabled)
             engine.startVideoRecording(
