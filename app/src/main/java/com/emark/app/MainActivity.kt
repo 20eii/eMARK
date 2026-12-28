@@ -1003,6 +1003,41 @@ private fun CameraFoundationScreen() {
             recordPreviewLifecycleEvent("observer_detached")
         }
     }
+    // Diagnostic-only: capture CameraX applied PreviewView transforms after orientation updates.
+    // This does not alter camera, viewport, or recording behavior.
+    LaunchedEffect(deviceOrientationDegrees, previewView, boundPreviewUseCase) {
+        fun snapshotPreviewTransform(phase: String) {
+            if (!previewDiagnosticsEnabled) return
+            val active = boundPreviewUseCase
+            val child = if (previewView.childCount > 0) previewView.getChildAt(0) else null
+            fun matrixSummary(matrix: android.graphics.Matrix?): String {
+                if (matrix == null) return "null"
+                val values = FloatArray(9)
+                matrix.getValues(values)
+                return values.joinToString(prefix = "[", postfix = "]") {
+                    "%.4f".format(java.util.Locale.US, it)
+                }
+            }
+            val textureMatrix = (child as? android.view.TextureView)?.let { texture ->
+                runCatching { android.graphics.Matrix().also { texture.getTransform(it) } }.getOrNull()
+            }
+            val sensorMatrix = runCatching { previewView.sensorToViewTransform }.getOrNull()
+            val info = runCatching { active?.resolutionInfo }.getOrNull()
+            recordPreviewLifecycleEvent(
+                "transform_snapshot phase=$phase bucket=$deviceOrientationDegrees " +
+                    "target=${active?.targetRotation} resolution=${info?.resolution} " +
+                    "rotationDegrees=${info?.rotationDegrees} crop=${info?.cropRect} " +
+                    "view=${previewView.width}x${previewView.height} child=${child?.javaClass?.simpleName} " +
+                    "textureMatrix=${matrixSummary(textureMatrix)} " +
+                    "sensorToView=${matrixSummary(sensorMatrix)}"
+            )
+        }
+        snapshotPreviewTransform("immediate")
+        androidx.compose.runtime.withFrameNanos { }
+        snapshotPreviewTransform("next_frame")
+        delay(120L)
+        snapshotPreviewTransform("settled_120ms")
+    }
     var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var showPreviewDiagnostics by remember { mutableStateOf(false) }
     var previewDiagnosticPosition by remember { mutableStateOf("0° • Tegak") }
