@@ -528,10 +528,12 @@ private fun CameraFoundationScreen() {
 
     // Activity tetap portrait; sensor hanya mengatur orientasi konten kamera dan kontrol.
     var deviceOrientationDegrees by remember { mutableIntStateOf(0) }
+    val latestSensorOrientation = remember { java.util.concurrent.atomic.AtomicInteger(OrientationEventListener.ORIENTATION_UNKNOWN) }
     DisposableEffect(context, lifecycleOwner) {
         val orientationListener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(orientation: Int) {
                 if (orientation == ORIENTATION_UNKNOWN) return
+                latestSensorOrientation.set(orientation)
                 val next = CameraPreviewGeometry.orientationBucket(orientation)
                 if (deviceOrientationDegrees != next) deviceOrientationDegrees = next
             }
@@ -970,6 +972,17 @@ private fun CameraFoundationScreen() {
         synchronized(previewLifecycleTrace) {
             if (previewLifecycleTrace.size >= 48) previewLifecycleTrace.removeAt(0)
             previewLifecycleTrace.add(entry)
+        }
+    }
+    var previousLoggedOrientationBucket by remember { mutableIntStateOf(deviceOrientationDegrees) }
+    LaunchedEffect(deviceOrientationDegrees) {
+        val previous = previousLoggedOrientationBucket
+        if (previous != deviceOrientationDegrees) {
+            recordPreviewLifecycleEvent(
+                "orientation_bucket_change from=$previous to=$deviceOrientationDegrees " +
+                    "sensor_degrees=${latestSensorOrientation.get()}"
+            )
+            previousLoggedOrientationBucket = deviceOrientationDegrees
         }
     }
     DisposableEffect(previewView, lifecycleOwner, previewDiagnosticsEnabled) {
