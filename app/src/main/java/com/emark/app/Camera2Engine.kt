@@ -743,7 +743,7 @@ internal class Camera2Engine(
                     .filter { it.width.toLong() * it.height <= requestedArea }
                     .minByOrNull {
                         kotlin.math.abs(it.width.toDouble() / it.height -
-                            requestedSize.width.toDouble() / requestedSize.height) * 1_000_000.0 +
+                            requestedSize.width.toDouble() / requestedSize.height) * 100_000_000.0 +
                             kotlin.math.abs(requestedArea - it.width.toLong() * it.height).toDouble()
                     } ?: supportedRecorderSizes.minByOrNull {
                         kotlin.math.abs(it.width.toDouble() / it.height -
