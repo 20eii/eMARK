@@ -604,6 +604,32 @@ internal class Camera2Engine(
                 }
                 mediaRecorder = recorder
                 recordingFile = outputFile
+                // MediaRecorder accepts only sizes advertised for its own output class.
+                // ImageReader/JPEG sizes are not interchangeable with encoder sizes.
+                val requestedArea = requestedSize.width.toLong() * requestedSize.height
+                val supportedRecorderSizes = activeCameraId?.let { id ->
+                    runCatching {
+                        cameraManager.getCameraCharacteristics(id)
+                            .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                            ?.getOutputSizes(MediaRecorder::class.java)
+                            ?.toList()
+                    }.getOrNull()
+                }.orEmpty()
+                val recordingSize = supportedRecorderSizes.firstOrNull {
+                    it.width == requestedSize.width && it.height == requestedSize.height
+                } ?: supportedRecorderSizes
+                    .filter { it.width.toLong() * it.height <= requestedArea }
+                    .minByOrNull {
+                        kotlin.math.abs(it.width.toDouble() / it.height -
+                            requestedSize.width.toDouble() / requestedSize.height) * 1_000_000.0 +
+                            kotlin.math.abs(requestedArea - it.width.toLong() * it.height).toDouble()
+                    } ?: supportedRecorderSizes.minByOrNull {
+                        kotlin.math.abs(it.width.toDouble() / it.height -
+                            requestedSize.width.toDouble() / requestedSize.height) * 1_000_000.0 +
+                            kotlin.math.abs(requestedArea - it.width.toLong() * it.height).toDouble()
+                    } ?: requestedSize
+                val recordingBitrate = (recordingSize.width.toLong() * recordingSize.height *
+                    requestedVideoFps * 0.08).toLong().coerceIn(4_000_000L, 40_000_000L).toInt()
                 recorder.apply {
                     if (withAudio) setAudioSource(MediaRecorder.AudioSource.MIC)
                     setVideoSource(MediaRecorder.VideoSource.SURFACE)
@@ -614,9 +640,9 @@ internal class Camera2Engine(
                         setAudioSamplingRate(44_100)
                     }
                     setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-                    setVideoEncodingBitRate(8_000_000)
+                    setVideoEncodingBitRate(recordingBitrate)
                     setVideoFrameRate(requestedVideoFps)
-                    setVideoSize(requestedSize.width, requestedSize.height)
+                    setVideoSize(recordingSize.width, recordingSize.height)
                     setOutputFile(outputFile.absolutePath)
                     setOrientationHint(videoOrientationHint())
                     prepare()
