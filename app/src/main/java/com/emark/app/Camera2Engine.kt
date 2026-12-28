@@ -1318,9 +1318,14 @@ internal class Camera2Engine(
         val centerY = viewRect.centerY()
         bufferRect.offset(centerX - bufferRect.centerX(), centerY - bufferRect.centerY())
         matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.FILL)
+        // TextureView's transform maps the view rectangle back into the camera
+        // buffer. For a quarter-turn, bufferRect is already axis-swapped above,
+        // but the fill scale must still be measured against the ORIGINAL stream
+        // dimensions. Using bufferWidth/bufferHeight here cancels the required
+        // enlargement (often producing a narrow/undersized preview after rotation).
         val scale = maxOf(
-            viewHeight.toFloat() / bufferHeight,
-            viewWidth.toFloat() / bufferWidth
+            viewHeight.toFloat() / previewSize.height,
+            viewWidth.toFloat() / previewSize.width
         )
         matrix.postScale(scale, scale, centerX, centerY)
         matrix.postRotate(relativeRotation.toFloat(), centerX, centerY)
