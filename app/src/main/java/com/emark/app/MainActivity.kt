@@ -4310,9 +4310,7 @@ private fun SafeTapFocus(
                             uiSession.beginFocus(down.position)
                             mapFocusPointToPreview(down.position)?.let { previewPoint ->
                                 uiSession.setExposurePoint(down.position)
-                                aeAfPreviewController.focusAt(currentCamera, previewPoint, lock = false) {
-                                    uiSession.setFocusResult(it)
-                                }
+                                focusAtPreviewPoint(currentCamera, previewPoint, lock = false) { uiSession.setFocusResult(it) }
                             }
                         }
                         touchDispatcher.finish(down.uptimeMillis + longPressTimeout)
@@ -4365,9 +4363,7 @@ private fun SafeTapFocus(
                                         uiSession.lockFocus()
                                         mapFocusPointToPreview(down.position)?.let { point ->
                                             uiSession.setExposurePoint(down.position)
-                                            aeAfPreviewController.focusAt(currentCamera, point, lock = true) {
-                                                uiSession.setFocusResult(it)
-                                            }
+                                            focusAtPreviewPoint(currentCamera, point, lock = true) { uiSession.setFocusResult(it) }
                                         }
                                     }
                                 }
@@ -4447,7 +4443,7 @@ private fun SafeTapFocus(
                                 }
                             } else {
                                 val result = touchDispatcher.finish(lastEventTime)
-                                if (currentCamera != null) {
+                                if (currentCamera != null || latestCamera2Engine != null) {
                                     actionRouter.dispatchFocus(
                                         result,
                                         onTap = {
@@ -4460,9 +4456,7 @@ private fun SafeTapFocus(
                                             uiSession.lockFocus()
                                             mapFocusPointToPreview(down.position)?.let { previewPoint ->
                                                 uiSession.setExposurePoint(down.position)
-                                                aeAfPreviewController.focusAt(currentCamera, previewPoint, lock = true) {
-                                                    uiSession.setFocusResult(it)
-                                                }
+                                                focusAtPreviewPoint(currentCamera, previewPoint, lock = true) { uiSession.setFocusResult(it) }
                                             }
                                         }
                                     )
