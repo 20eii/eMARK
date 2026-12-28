@@ -369,9 +369,17 @@ internal class Camera2Engine(
     }
 
     fun switchLens(front: Boolean) {
-        lensFacing = if (front) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
-        zoomCropRegion = null
+        val targetFacing = if (front) {
+            CameraCharacteristics.LENS_FACING_FRONT
+        } else {
+            CameraCharacteristics.LENS_FACING_BACK
+        }
+        // Lens identity and all camera-owned state change on the same worker as
+        // open/close callbacks, preventing a late callback from observing a mixed lens.
         worker?.post {
+            lensFacing = targetFacing
+            zoomCropRegion = null
+            focusMeteringRegion = null
             closeCamera()
             open()
         }
