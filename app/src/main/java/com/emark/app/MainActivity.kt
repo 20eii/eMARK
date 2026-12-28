@@ -1701,7 +1701,7 @@ private fun CameraFoundationScreen() {
                                     }
                                 },
                                 onJpegCaptured = { bytes -> pendingCamera2PhotoHandler?.invoke(bytes) },
-                                onCameraInfo = { jpegSizes, min, max, exposureRange, recorderSizes, fpsRanges, stabilizationSupported ->
+                                onCameraInfo = { jpegSizes, min, max, exposureRange, recorderSizes, recorderFrameDurations, fpsRanges, stabilizationSupported ->
                                     if (bindVersion == cameraBindVersion) {
                                         camera2ExposureRange = exposureRange
                                         availableCameraFpsRanges = fpsRanges
@@ -1735,15 +1735,7 @@ private fun CameraFoundationScreen() {
                                                 size.width <= target.first && size.height <= target.second &&
                                                     kotlin.math.abs(size.width.toDouble() / size.height - targetRatio) < 0.08
                                             }.maxByOrNull { it.width.toLong() * it.height }
-                                            val frameDurationNs = bestSize?.let { size ->
-                                                runCatching {
-                                                    camera2Engine?.let { engine ->
-                                                        // The stream capability is queried from the same active Camera2 characteristics.
-                                                        val activeId = camera2DiagnosticState.value
-                                                        null
-                                                    }
-                                                }.getOrNull()
-                                            }
+                                            val frameDurationNs = bestSize?.let { recorderFrameDurations[it] }?.takeIf { it > 0L }
                                             val frameLimit = frameDurationNs?.let { (1_000_000_000L / it).toInt() }
                                             if (frameLimit == null) emptyList() else fpsCandidates.filter { fps ->
                                                 fps <= frameLimit && fpsRanges.any { fps in it.lower..it.upper }
