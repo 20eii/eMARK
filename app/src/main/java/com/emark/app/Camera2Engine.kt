@@ -167,8 +167,8 @@ internal class Camera2Engine(
                     addTarget(surface)
                     set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
                     set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
-                    set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(focusMeteringRegion))
-                    set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(focusMeteringRegion))
+                    set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(focusMeteringRegion!!))
+                    set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(focusMeteringRegion!!))
                     set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
                     zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
                     set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, exposureCompensation)
@@ -349,6 +349,11 @@ internal class Camera2Engine(
                             CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON
                     })
                     zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
+                    focusMeteringRegion?.let {
+                        set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(it))
+                        set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(it))
+                    }
+                    set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, exposureCompensation)
                     set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation())
                 }.build()
                 emitState(State.CAPTURING, null)
