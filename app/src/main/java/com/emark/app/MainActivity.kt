@@ -3012,6 +3012,13 @@ private fun CameraFoundationScreen() {
                         camera = cameraInstance,
                         previewCoordinates = previewLayoutCoordinates,
                         camera2Engine = camera2Engine,
+                        camera2ZoomRatio = zoomRatio,
+                        camera2MinZoomRatio = minZoom,
+                        camera2MaxZoomRatio = maxZoom,
+                        onCamera2ZoomChange = { next ->
+                            zoomRatio = next
+                            zoomRatioStateHolder.floatValue = next
+                        },
                         modifier = Modifier.matchParentSize(),
                         previewSwipeEnabled = !showFilterPanel,
                         onPreviewSwipe = { axis, deltaX, deltaY ->
@@ -4147,6 +4154,10 @@ private fun SafeTapFocus(
     camera: Camera?,
     previewCoordinates: LayoutCoordinates?,
     camera2Engine: Camera2Engine? = null,
+    camera2ZoomRatio: Float = 1f,
+    camera2MinZoomRatio: Float = 1f,
+    camera2MaxZoomRatio: Float = 1f,
+    onCamera2ZoomChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
     previewSwipeEnabled: Boolean = true,
     onPreviewSwipe: (CameraTouchArbitrator.SwipeAxis, Float, Float) -> Unit
@@ -4160,6 +4171,10 @@ private fun SafeTapFocus(
     val latestPreviewCoordinates by rememberUpdatedState(previewCoordinates)
     val latestOverlayCoordinates by rememberUpdatedState(overlayCoordinates)
     val latestCamera2Engine by rememberUpdatedState(camera2Engine)
+    val latestCamera2Zoom by rememberUpdatedState(camera2ZoomRatio)
+    val latestCamera2MinZoom by rememberUpdatedState(camera2MinZoomRatio)
+    val latestCamera2MaxZoom by rememberUpdatedState(camera2MaxZoomRatio)
+    val latestOnCamera2ZoomChange by rememberUpdatedState(onCamera2ZoomChange)
     var exposureBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var exposurePointBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val exposureRange = camera?.cameraInfo?.exposureState?.exposureCompensationRange
@@ -4407,15 +4422,21 @@ private fun SafeTapFocus(
                                 if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PINCH) {
                                     val span = (active[0].position - active[1].position).getDistance()
                                     val state = currentCamera?.cameraInfo?.zoomState?.value
-                                    if (state != null) {
+                                    val hasCamera2 = latestCamera2Engine != null
+                                    if (state != null || hasCamera2) {
                                         actionRouter.dispatchPinch(
                                             span = span,
-                                            currentZoomRatio = state.zoomRatio,
-                                            minZoomRatio = state.minZoomRatio,
-                                            maxZoomRatio = state.maxZoomRatio
+                                            currentZoomRatio = state?.zoomRatio ?: latestCamera2Zoom,
+                                            minZoomRatio = state?.minZoomRatio ?: latestCamera2MinZoom,
+                                            maxZoomRatio = state?.maxZoomRatio ?: latestCamera2MaxZoom
                                         ) { nextZoom ->
-                                            currentCamera.cameraControl.setZoomRatio(nextZoom)
-                                            zoomRatioStateHolder.floatValue = nextZoom
+                                            if (currentCamera != null) {
+                                                currentCamera.cameraControl.setZoomRatio(nextZoom)
+                                                zoomRatioStateHolder.floatValue = nextZoom
+                                            } else {
+                                                latestCamera2Engine?.setZoomRatio(nextZoom)
+                                                latestOnCamera2ZoomChange(nextZoom)
+                                            }
                                         }
                                     }
                                     event.changes.forEach { it.consume() }
