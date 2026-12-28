@@ -318,7 +318,7 @@ internal class Camera2Engine(
                         if (expectedTimestamp == null) {
                             waitingStillImages[imageTimestamp] = bytes
                             while (waitingStillImages.size > 2) {
-                                waitingStillImages.keys.firstOrNull()?.let(waitingStillImages::remove)
+                                waitingStillImages.keys.firstOrNull()?.let { waitingStillImages.remove(it) }
                             }
                         } else if (imageTimestamp == expectedTimestamp) {
                             deliverStillJpeg(bytes)
