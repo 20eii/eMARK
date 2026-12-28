@@ -847,6 +847,22 @@ internal class Camera2Engine(
         if (!handler.post {
             val file = recordingFile
             val recorder = mediaRecorder
+            // Stop can race the asynchronous createCaptureSession phase. Invalidate that
+            // setup and report cancellation instead of returning an empty MP4 as finalized.
+            if (recordingPreparing && !recordingStarted) {
+                sessionGeneration++
+                recordingPreparing = false
+                runCatching { captureSession?.close() }
+                captureSession = null
+                runCatching { recorder?.reset() }
+                runCatching { recorder?.release() }
+                mediaRecorder = null
+                recordingFile = null
+                file?.delete()
+                createPreviewSession()
+                mainHandler.post { onFinalized(null, "Perekaman dibatalkan sebelum dimulai") }
+                return@post
+            }
             var error: String? = null
             if (recordingStarted && recorder != null) {
                 try {
