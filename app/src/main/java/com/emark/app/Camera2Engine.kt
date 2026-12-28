@@ -57,6 +57,10 @@ internal class Camera2Engine(
     private var recordingStarted = false
     private var recordingPreparing = false
     private val stillCapturePending = AtomicBoolean(false)
+    // Camera2 callbacks and ImageReader share the camera worker; pair JPEGs to the
+    // exact capture by SENSOR_TIMESTAMP so a delayed frame cannot satisfy a newer shutter.
+    private var expectedStillTimestamp: Long? = null
+    private var waitingStillImage: Pair<Long, ByteArray>? = null
     private var activeCameraId: String? = null
     // Invalidates asynchronous CameraDevice callbacks after every close/reopen.
     private var cameraGeneration: Long = 0L
@@ -300,26 +304,21 @@ internal class Camera2Engine(
             imageReader = ImageReader.newInstance(jpegSize.width, jpegSize.height, android.graphics.ImageFormat.JPEG, 2).apply {
                 setOnImageAvailableListener({ reader ->
                     val image = reader.acquireNextImage() ?: return@setOnImageAvailableListener
+                    val imageTimestamp = image.timestamp
                     val bytes = try {
                         val buffer = image.planes[0].buffer
                         ByteArray(buffer.remaining()).also(buffer::get)
                     } finally {
                         image.close()
                     }
-                    // ImageReader can deliver a delayed JPEG after a capture failure or
-                    // session transition. Only the currently pending still request may
-                    // consume an image; stale frames are closed and discarded.
-                    if (stillCapturePending.compareAndSet(true, false)) {
-                        mainHandler.post {
-                            // The Activity may dispose the engine after the JPEG leaves the
-                            // camera worker but before this main-thread callback is delivered.
-                            if (closed.get()) return@post
-                            try {
-                                onJpegCaptured(bytes)
-                                emitState(State.PREVIEW, null)
-                            } catch (error: Exception) {
-                                emitState(State.ERROR, error.message ?: "Gagal memproses hasil foto Camera2")
-                            }
+                    // ImageReader can deliver an older frame after a capture transition.
+                    // Pair by SENSOR_TIMESTAMP instead of consuming whichever JPEG arrives next.
+                    if (stillCapturePending.get()) {
+                        val expectedTimestamp = expectedStillTimestamp
+                        if (expectedTimestamp == null) {
+                            waitingStillImage = imageTimestamp to bytes
+                        } else if (imageTimestamp == expectedTimestamp) {
+                            deliverStillJpeg(bytes)
                         }
                     }
                 }, handler)
@@ -362,6 +361,22 @@ internal class Camera2Engine(
             }, handler)
         } catch (error: Exception) {
             emitState(State.ERROR, error.message ?: "Gagal membuka Camera2")
+        }
+    }
+
+    private fun deliverStillJpeg(bytes: ByteArray) {
+        if (!stillCapturePending.compareAndSet(true, false)) return
+        expectedStillTimestamp = null
+        waitingStillImage = null
+        mainHandler.post {
+            // The Activity may dispose the engine after the JPEG leaves the camera worker.
+            if (closed.get()) return@post
+            try {
+                onJpegCaptured(bytes)
+                emitState(State.PREVIEW, null)
+            } catch (error: Exception) {
+                emitState(State.ERROR, error.message ?: "Gagal memproses hasil foto Camera2")
+            }
         }
     }
 
@@ -499,6 +514,8 @@ internal class Camera2Engine(
             // JPEG delivery and capture-failure callbacks can race. Exactly one
             // terminal callback may consume the pending still-capture request.
             if (!stillCapturePending.compareAndSet(true, false)) return
+            expectedStillTimestamp = null
+            waitingStillImage = null
             emitState(State.ERROR, message)
             mainHandler.post { onError(message) }
         }
@@ -518,6 +535,8 @@ internal class Camera2Engine(
                 mainHandler.post { onError("Pengambilan foto sebelumnya masih diproses") }
                 return@post
             }
+            expectedStillTimestamp = null
+            waitingStillImage = null
             try {
                 val request = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                     addTarget(jpeg)
@@ -544,6 +563,13 @@ internal class Camera2Engine(
                         request: CaptureRequest,
                         result: android.hardware.camera2.TotalCaptureResult
                     ) {
+                        val timestamp = result.get(android.hardware.camera2.CaptureResult.SENSOR_TIMESTAMP)
+                        if (timestamp != null) {
+                            expectedStillTimestamp = timestamp
+                            val waiting = waitingStillImage
+                            waitingStillImage = null
+                            if (waiting?.first == timestamp) deliverStillJpeg(waiting.second)
+                        }
                         runCatching { updateRepeatingRequest() }
                     }
 
@@ -888,6 +914,8 @@ internal class Camera2Engine(
         cameraGeneration++
         sessionGeneration++
         stillCapturePending.set(false)
+        expectedStillTimestamp = null
+        waitingStillImage = null
         // A lens switch or surface teardown can interrupt a recording before its
         // normal finalize callback. Such a partial MP4 must never be left behind.
         val interruptedRecording = recordingFile
