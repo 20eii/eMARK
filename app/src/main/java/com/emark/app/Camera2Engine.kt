@@ -362,6 +362,10 @@ internal class Camera2Engine(
                         request: CaptureRequest,
                         result: android.hardware.camera2.TotalCaptureResult
                     ) {
+                        // A tap-focus capture can finish after a lens switch or session
+                        // replacement. Never let its late callback rewrite the newer
+                        // session's repeating request.
+                        if (closed.get() || cameraDevice !== device || captureSession !== session) return
                         updateRepeatingRequest()
                     }
                 }, worker)
