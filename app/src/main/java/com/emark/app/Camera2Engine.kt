@@ -697,6 +697,7 @@ internal class Camera2Engine(
     }
 
     private fun closeCamera() {
+        stillCapturePending.set(false)
         if (recordingStarted) runCatching { mediaRecorder?.stop() }
         recordingStarted = false
         recordingPreparing = false
