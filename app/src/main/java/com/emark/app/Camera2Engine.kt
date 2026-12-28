@@ -204,6 +204,16 @@ internal class Camera2Engine(
         }
     }
 
+    private fun supportedAfMode(
+        characteristics: CameraCharacteristics,
+        vararg preferredModes: Int
+    ): Int {
+        val available = characteristics.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
+            ?: intArrayOf(CaptureRequest.CONTROL_AF_MODE_OFF)
+        return preferredModes.firstOrNull { mode -> available.contains(mode) }
+            ?: CaptureRequest.CONTROL_AF_MODE_OFF
+    }
+
     /** Focus and meter at a normalized point inside the visible preview (0..1). */
     fun focusAt(x: Float, y: Float, viewWidth: Int, viewHeight: Int) {
         if (viewWidth <= 0 || viewHeight <= 0) return
@@ -280,6 +290,14 @@ internal class Camera2Engine(
             focusMeteringRegion = android.hardware.camera2.params.MeteringRectangle(
                 rect, android.hardware.camera2.params.MeteringRectangle.METERING_WEIGHT_MAX
             )
+            val maxAfRegions = characteristics.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0
+            val maxAeRegions = characteristics.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE) ?: 0
+            val tapAfMode = supportedAfMode(
+                characteristics,
+                CaptureRequest.CONTROL_AF_MODE_AUTO,
+                CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE,
+                CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+            )
             val device = cameraDevice ?: return@post
             val session = captureSession ?: return@post
             val surface = previewSurface ?: return@post
@@ -292,10 +310,24 @@ internal class Camera2Engine(
                     addTarget(surface)
                     recorderSurface?.let { addTarget(it) }
                     set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-                    set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
-                    set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(focusMeteringRegion!!))
-                    set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(focusMeteringRegion!!))
-                    set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
+                    set(
+                        CaptureRequest.CONTROL_AF_MODE,
+                        if (recording) supportedAfMode(
+                            characteristics,
+                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO,
+                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE,
+                            CaptureRequest.CONTROL_AF_MODE_AUTO
+                        ) else tapAfMode
+                    )
+                    if (maxAfRegions > 0) {
+                        set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(focusMeteringRegion!!))
+                        if (tapAfMode != CaptureRequest.CONTROL_AF_MODE_OFF) {
+                            set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
+                        }
+                    }
+                    if (maxAeRegions > 0) {
+                        set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(focusMeteringRegion!!))
+                    }
                     set(CaptureRequest.CONTROL_AE_MODE, if (flashMode == "AUTO" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
                         CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON)
                     set(CaptureRequest.FLASH_MODE, if (flashMode == "ON" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
@@ -667,17 +699,32 @@ internal class Camera2Engine(
                 set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
                 set(
                     CaptureRequest.CONTROL_AF_MODE,
-                    if (recording) CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
-                    else CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+                    characteristics?.let {
+                        if (recording) supportedAfMode(
+                            it,
+                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO,
+                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE,
+                            CaptureRequest.CONTROL_AF_MODE_AUTO
+                        ) else supportedAfMode(
+                            it,
+                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE,
+                            CaptureRequest.CONTROL_AF_MODE_AUTO,
+                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+                        )
+                    } ?: CaptureRequest.CONTROL_AF_MODE_OFF
                 )
                 set(CaptureRequest.CONTROL_AE_MODE, if (flashMode == "AUTO" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
                     CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON)
                 set(CaptureRequest.FLASH_MODE, if (flashMode == "ON" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
                     CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
                 zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
-                focusMeteringRegion?.let {
-                    set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(it))
-                    set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(it))
+                focusMeteringRegion?.let { region ->
+                    if ((characteristics?.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0) > 0) {
+                        set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(region))
+                    }
+                    if ((characteristics?.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE) ?: 0) > 0) {
+                        set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(region))
+                    }
                 }
                 set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, exposureCompensation)
                 if (recording) {
@@ -764,7 +811,18 @@ internal class Camera2Engine(
                 val request = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                     addTarget(jpeg)
                     set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-                    set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                    val stillCharacteristics = activeCameraId?.let { cameraManager.getCameraCharacteristics(it) }
+                    set(
+                        CaptureRequest.CONTROL_AF_MODE,
+                        stillCharacteristics?.let {
+                            supportedAfMode(
+                                it,
+                                CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE,
+                                CaptureRequest.CONTROL_AF_MODE_AUTO,
+                                CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+                            )
+                        } ?: CaptureRequest.CONTROL_AF_MODE_OFF
+                    )
                     set(CaptureRequest.CONTROL_AE_MODE, when (flashMode) {
                         "ON" -> CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH
                         "OFF" -> CaptureRequest.CONTROL_AE_MODE_ON
@@ -772,9 +830,13 @@ internal class Camera2Engine(
                             CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON
                     })
                     zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
-                    focusMeteringRegion?.let {
-                        set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(it))
-                        set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(it))
+                    focusMeteringRegion?.let { region ->
+                        if ((stillCharacteristics?.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0) > 0) {
+                            set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(region))
+                        }
+                        if ((stillCharacteristics?.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE) ?: 0) > 0) {
+                            set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(region))
+                        }
                     }
                     set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, exposureCompensation)
                     set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation())
