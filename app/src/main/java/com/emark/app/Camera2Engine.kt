@@ -457,6 +457,7 @@ internal class Camera2Engine(
             activeCameraId = selected.first
             sensorOrientation = selected.second.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
             diagnosticSensorOrientation = sensorOrientation
+            diagnosticDeviceOrientation = deviceOrientation
             lensFacing = selected.second.get(CameraCharacteristics.LENS_FACING) ?: CameraCharacteristics.LENS_FACING_BACK
             val maxDigitalZoom = selected.second.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f
             val map = selected.second.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
