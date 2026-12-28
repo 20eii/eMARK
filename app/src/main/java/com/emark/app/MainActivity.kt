@@ -1005,12 +1005,15 @@ private fun CameraFoundationScreen() {
     // ON_RESUME to a newly added observer while already resumed, incrementing the tick
     // and causing the Camera2 binding effect to replace the engine again indefinitely.
     val latestCamera2Engine by rememberUpdatedState(camera2Engine)
+    val latestSelectedMode by rememberUpdatedState(selectedMode)
+    val latestIsRecording by rememberUpdatedState(isRecording)
+    val latestIsPreparingVideo by rememberUpdatedState(isPreparingVideo)
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
                     cancelPendingCamera2Photo()
-                    if (selectedMode == "VIDEO" && (isRecording || isPreparingVideo)) {
+                    if (latestSelectedMode == "VIDEO" && (latestIsRecording || latestIsPreparingVideo)) {
                         // Backgrounding interrupts Camera2 MediaRecorder; discard the
                         // incomplete clip and reset the recording UI before engine teardown.
                         camera2VideoFinalize = null
