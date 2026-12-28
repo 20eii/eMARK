@@ -977,7 +977,7 @@ private fun CameraFoundationScreen() {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
     }
-    // Camera2 owns the standard PHOTO path; CameraX remains active for Portrait, Night, and VIDEO.
+    // Camera2 owns standard PHOTO and VIDEO; CameraX remains active for Portrait and Night.
     val camera2TextureView = remember { TextureView(context).apply { isOpaque = false } }
     var camera2Engine by remember { mutableStateOf<Camera2Engine?>(null) }
     var camera2PreviewActive by remember { mutableStateOf(false) }
@@ -1633,7 +1633,7 @@ private fun CameraFoundationScreen() {
 
         val mainExecutor = ContextCompat.getMainExecutor(context)
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
-        if (selectedMode == "PHOTO" && !nightModeEnabled && !camera2ForceCameraX) {
+        if (((selectedMode == "PHOTO" && !nightModeEnabled) || selectedMode == "VIDEO") && !camera2ForceCameraX) {
             cameraProviderFuture.addListener(camera2ProviderListener@{
                 if (bindVersion != cameraBindVersion) return@camera2ProviderListener
                 try {
@@ -1642,16 +1642,18 @@ private fun CameraFoundationScreen() {
                     boundPreviewUseCase = null
                     cameraInstance = null
                     nightExtensionAvailable = null
-                    val extensionSelector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA
-                        else CameraSelector.DEFAULT_BACK_CAMERA
-                    val nightExtensionsFuture = ExtensionsManager.getInstanceAsync(context, cameraProvider)
-                    nightExtensionsFuture.addListener({
-                        if (bindVersion == cameraBindVersion) {
-                            nightExtensionAvailable = runCatching {
-                                nightExtensionsFuture.get().isExtensionAvailable(extensionSelector, ExtensionMode.NIGHT)
-                            }.getOrDefault(false)
-                        }
-                    }, mainExecutor)
+                    if (selectedMode == "PHOTO") {
+                        val extensionSelector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA
+                            else CameraSelector.DEFAULT_BACK_CAMERA
+                        val nightExtensionsFuture = ExtensionsManager.getInstanceAsync(context, cameraProvider)
+                        nightExtensionsFuture.addListener({
+                            if (bindVersion == cameraBindVersion) {
+                                nightExtensionAvailable = runCatching {
+                                    nightExtensionsFuture.get().isExtensionAvailable(extensionSelector, ExtensionMode.NIGHT)
+                                }.getOrDefault(false)
+                            }
+                        }, mainExecutor)
+                    }
                     val attachCamera2 = {
                         if (bindVersion == cameraBindVersion) {
                             val engine = Camera2Engine(
@@ -1719,8 +1721,11 @@ private fun CameraFoundationScreen() {
                             camera2PreviewReady = false
                             engine.setFlashMode(flashMode)
                             engine.setZoomRatio(zoomRatio)
+                            if (selectedMode == "VIDEO") {
+                                engine.setVideoOptions(videoFps, superSteadyEnabled)
+                            }
                             engine.attach()
-                            recordPreviewLifecycleEvent("camera2_photo_backend_attached version=$bindVersion")
+                            recordPreviewLifecycleEvent("camera2_${selectedMode.lowercase()}_backend_attached version=$bindVersion")
                         }
                     }
                     val previousEngine = camera2Engine
