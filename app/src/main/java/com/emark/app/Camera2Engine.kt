@@ -340,11 +340,23 @@ internal class Camera2Engine(
         }
     }
 
-    fun captureStill() {
-        val device = cameraDevice ?: return
-        val session = captureSession ?: return
-        val jpeg = imageReader?.surface ?: return
-        worker?.post {
+    fun captureStill(onError: (String) -> Unit = {}) {
+        val device = cameraDevice
+        val session = captureSession
+        val jpeg = imageReader?.surface
+        val handler = worker
+        if (device == null || session == null || jpeg == null || handler == null) {
+            mainHandler.post { onError("Kamera belum siap untuk mengambil foto") }
+            return
+        }
+        val failureReported = AtomicBoolean(false)
+        fun reportFailure(message: String) {
+            if (failureReported.compareAndSet(false, true)) {
+                emitState(State.ERROR, message)
+                mainHandler.post { onError(message) }
+            }
+        }
+        handler.post {
             try {
                 val request = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                     addTarget(jpeg)
@@ -373,9 +385,21 @@ internal class Camera2Engine(
                     ) {
                         runCatching { updateRepeatingRequest() }
                     }
-                }, worker)
+
+                    override fun onCaptureFailed(
+                        session: CameraCaptureSession,
+                        request: CaptureRequest,
+                        failure: android.hardware.camera2.CaptureFailure
+                    ) {
+                        reportFailure("Pengambilan foto gagal (reason ${failure.reason})")
+                    }
+
+                    override fun onCaptureSequenceAborted(session: CameraCaptureSession, sequenceId: Int) {
+                        reportFailure("Pengambilan foto dibatalkan")
+                    }
+                }, handler)
             } catch (error: Exception) {
-                emitState(State.ERROR, error.message ?: "Gagal mengambil foto")
+                reportFailure(error.message ?: "Gagal mengambil foto")
             }
         }
     }
