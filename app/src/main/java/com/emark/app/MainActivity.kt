@@ -1640,7 +1640,16 @@ private fun CameraFoundationScreen() {
                                         if (state == Camera2Engine.State.ERROR && !message.isNullOrBlank()) showIslandNotice(message)
                                     }
                                 },
-                                onJpegCaptured = { bytes -> pendingCamera2PhotoHandler?.invoke(bytes) }
+                                onJpegCaptured = { bytes -> pendingCamera2PhotoHandler?.invoke(bytes) },
+                                onCameraInfo = { min, max ->
+                                    if (bindVersion == cameraBindVersion) {
+                                        minZoom = min
+                                        maxZoom = max
+                                        cameraMinZoomStateHolder.floatValue = min
+                                        cameraMaxZoomStateHolder.floatValue = max
+                                        zoomRatio = zoomRatio.coerceIn(min, max)
+                                    }
+                                }
                             )
                             camera2Engine = engine
                             camera2PreviewActive = true
