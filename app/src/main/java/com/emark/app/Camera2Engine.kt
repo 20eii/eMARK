@@ -39,7 +39,8 @@ internal class Camera2Engine(
     initialPhysicalOrientation: Int = 0,
     private val onStateChanged: (State, String?) -> Unit = { _, _ -> },
     private val onJpegCaptured: (ByteArray) -> Unit = {},
-    private val onCameraInfo: (minZoom: Float, maxZoom: Float) -> Unit = { _, _ -> },
+    private val requestedPhotoResolution: String = "",
+    private val onCameraInfo: (jpegSizes: List<Size>, minZoom: Float, maxZoom: Float) -> Unit = { _, _, _ -> },
 ) {
     internal enum class State { CLOSED, OPENING, PREVIEW, CAPTURING, ERROR }
 
@@ -302,16 +303,33 @@ internal class Camera2Engine(
             sensorOrientation = selected.second.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
             lensFacing = selected.second.get(CameraCharacteristics.LENS_FACING) ?: CameraCharacteristics.LENS_FACING_BACK
             val maxDigitalZoom = selected.second.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f
-            mainHandler.post {
-                if (!closed.get() && activeCameraId == selected.first) onCameraInfo(1f, maxDigitalZoom.coerceAtLeast(1f))
-            }
             val map = selected.second.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
                 ?: throw IllegalStateException("Konfigurasi stream kamera tidak tersedia")
             val sizes = map.getOutputSizes(android.graphics.SurfaceTexture::class.java)?.toList().orEmpty()
             previewSize = choosePreviewSize(sizes, textureView.width, textureView.height)
             val jpegSizes = map.getOutputSizes(android.graphics.ImageFormat.JPEG)?.toList().orEmpty()
-            val jpegSize = jpegSizes.maxByOrNull { it.width.toLong() * it.height.toLong() }
+            val requestedDimensions = requestedPhotoResolution.substringAfter("·", "")
+                .trim().replace("×", "x")
+            val requestedWidth = requestedDimensions.substringBefore("x").trim().toIntOrNull()
+            val requestedHeight = requestedDimensions.substringAfter("x", "").trim().toIntOrNull()
+            val exactRequestedSize = if (requestedWidth != null && requestedHeight != null) {
+                jpegSizes.firstOrNull { size ->
+                    (size.width == requestedWidth && size.height == requestedHeight) ||
+                        (size.width == requestedHeight && size.height == requestedWidth)
+                }
+            } else null
+            val requestedMp = requestedPhotoResolution.substringBefore("MP").toDoubleOrNull()
+            val jpegSize = exactRequestedSize ?: if (requestedMp != null && jpegSizes.isNotEmpty()) {
+                jpegSizes.minByOrNull { size ->
+                    kotlin.math.abs(size.width.toDouble() * size.height / 1_000_000.0 - requestedMp)
+                }
+            } else null ?: jpegSizes.maxByOrNull { it.width.toLong() * it.height.toLong() }
                 ?: Size(1920, 1080)
+            mainHandler.post {
+                if (!closed.get() && activeCameraId == selected.first) {
+                    onCameraInfo(jpegSizes, 1f, maxDigitalZoom.coerceAtLeast(1f))
+                }
+            }
 
             textureView.surfaceTexture?.setDefaultBufferSize(previewSize.width, previewSize.height)
             previewSurface = Surface(textureView.surfaceTexture)
