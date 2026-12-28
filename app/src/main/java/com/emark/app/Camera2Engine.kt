@@ -677,7 +677,9 @@ internal class Camera2Engine(
                                 emitState(State.CAPTURING, null)
                                 // Compose/UI state callbacks must always run on the main thread.
                                 mainHandler.post {
-                                    if (!closed.get() && cameraDevice === device) onStarted()
+                                    if (!closed.get() && sessionGeneration == recordingSessionToken &&
+                                        cameraDevice === device && mediaRecorder === recorder && recordingStarted
+                                    ) onStarted()
                                 }
                             } catch (error: Exception) {
                                 recordingPreparing = false
