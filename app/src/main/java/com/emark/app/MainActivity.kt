@@ -1424,6 +1424,7 @@ private fun CameraFoundationScreen() {
             appendLine("camera2_texture_alpha=" + camera2TextureView.alpha)
             appendLine("camera2_texture_parent=" + (camera2TextureView.parent?.javaClass?.simpleName ?: "null"))
             appendLine("camera2_texture_transform=" + matrixValues(android.graphics.Matrix().also { camera2TextureView.getTransform(it) }))
+            appendLine("camera2_engine_frame_diagnostics=" + (camera2Engine?.previewDiagnosticSnapshot() ?: "null"))
             appendLine("preview_scale_type=" + previewView.scaleType)
             appendLine("preview_implementation_mode=" + previewView.implementationMode)
             appendLine("preview_child=" + childType)
