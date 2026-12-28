@@ -57,6 +57,8 @@ internal class Camera2Engine(
     private var recordingStarted = false
     private var recordingPreparing = false
     private val stillCapturePending = AtomicBoolean(false)
+    // Reject delayed timeout/failure callbacks after a later shutter request takes ownership.
+    private var stillCaptureGeneration: Long = 0L
     // Camera2 callbacks and ImageReader share the camera worker; pair JPEGs to the
     // exact capture by SENSOR_TIMESTAMP so a delayed frame cannot satisfy a newer shutter.
     private var expectedStillTimestamp: Long? = null
@@ -369,6 +371,7 @@ internal class Camera2Engine(
 
     private fun deliverStillJpeg(bytes: ByteArray) {
         if (!stillCapturePending.compareAndSet(true, false)) return
+        stillCaptureGeneration++
         expectedStillTimestamp = null
         waitingStillImages.clear()
         mainHandler.post {
@@ -513,15 +516,7 @@ internal class Camera2Engine(
             mainHandler.post { onError("Kamera belum siap untuk mengambil foto") }
             return
         }
-        fun reportFailure(message: String) {
-            // JPEG delivery and capture-failure callbacks can race. Exactly one
-            // terminal callback may consume the pending still-capture request.
-            if (!stillCapturePending.compareAndSet(true, false)) return
-            expectedStillTimestamp = null
-            waitingStillImages.clear()
-            emitState(State.ERROR, message)
-            mainHandler.post { onError(message) }
-        }
+
         if (!handler.post {
             // Snapshot every camera-owned reference on the worker. Reading these fields
             // on the UI thread can race a lens switch or TextureView teardown.
@@ -538,6 +533,25 @@ internal class Camera2Engine(
                 mainHandler.post { onError("Pengambilan foto sebelumnya masih diproses") }
                 return@post
             }
+            val captureToken = ++stillCaptureGeneration
+            fun reportFailure(message: String) {
+                if (stillCaptureGeneration != captureToken ||
+                    !stillCapturePending.compareAndSet(true, false)
+                ) return
+                stillCaptureGeneration++
+                expectedStillTimestamp = null
+                waitingStillImages.clear()
+                emitState(State.ERROR, message)
+                mainHandler.post { onError(message) }
+            }
+            // A camera callback can occasionally disappear without a terminal error.
+            // Release the shutter lock after a bounded wait, without allowing an old
+            // timeout to cancel a newer capture.
+            handler.postDelayed({
+                if (stillCaptureGeneration == captureToken && stillCapturePending.get()) {
+                    reportFailure("Waktu pengambilan foto habis — coba lagi")
+                }
+            }, 7_000L)
             expectedStillTimestamp = null
             waitingStillImages.clear()
             try {
@@ -917,6 +931,7 @@ internal class Camera2Engine(
         cameraGeneration++
         sessionGeneration++
         stillCapturePending.set(false)
+        stillCaptureGeneration++
         expectedStillTimestamp = null
         waitingStillImages.clear()
         // A lens switch or surface teardown can interrupt a recording before its
