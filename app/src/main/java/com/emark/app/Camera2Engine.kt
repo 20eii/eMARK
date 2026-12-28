@@ -317,6 +317,9 @@ internal class Camera2Engine(
                         val expectedTimestamp = expectedStillTimestamp
                         if (expectedTimestamp == null) {
                             waitingStillImages[imageTimestamp] = bytes
+                            while (waitingStillImages.size > 2) {
+                                waitingStillImages.keys.firstOrNull()?.let(waitingStillImages::remove)
+                            }
                         } else if (imageTimestamp == expectedTimestamp) {
                             deliverStillJpeg(bytes)
                         }
