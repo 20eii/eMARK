@@ -16,6 +16,7 @@ import android.media.MediaRecorder
 import java.io.File
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.util.Size
 import android.view.Surface
 import android.view.TextureView
@@ -41,6 +42,7 @@ internal class Camera2Engine(
 
     private val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
     private val closed = AtomicBoolean(false)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var workerThread: HandlerThread? = null
     private var worker: Handler? = null
     private var cameraDevice: CameraDevice? = null
@@ -56,6 +58,8 @@ internal class Camera2Engine(
     private var lensFacing = CameraCharacteristics.LENS_FACING_BACK
     private var deviceOrientation = 0
     private var previewSize = Size(1280, 720)
+    private var zoomCropRegion: android.graphics.Rect? = null
+    private var flashMode: String = "AUTO"
 
     private val textureListener = object : TextureView.SurfaceTextureListener {
         override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
@@ -108,20 +112,22 @@ internal class Camera2Engine(
             centerX + halfWidth, centerY + halfHeight
         )
         worker?.post {
-            val device = cameraDevice ?: return@post
-            val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
-            previewSurface?.let(builder::addTarget)
-            builder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-            builder.set(CaptureRequest.SCALER_CROP_REGION, crop)
-            runCatching { captureSession?.setRepeatingRequest(builder.build(), null, worker) }
+            zoomCropRegion = crop
+            updateRepeatingRequest()
         }
+    }
+
+    /** OFF, AUTO, or ON. ON enables continuous torch in preview/video. */
+    fun setFlashMode(mode: String) {
+        flashMode = mode.uppercase().takeIf { it == "OFF" || it == "AUTO" || it == "ON" } ?: "AUTO"
+        worker?.post { updateRepeatingRequest() }
     }
 
     @SuppressLint("MissingPermission")
     private fun open() {
         if (closed.get() || !textureView.isAvailable || cameraDevice != null) return
         val handler = worker ?: return
-        onStateChanged(State.OPENING, null)
+        emitState(State.OPENING, null)
         try {
             val selected = chooseCamera() ?: throw IllegalStateException("Kamera tidak ditemukan")
             activeCameraId = selected.first
@@ -188,6 +194,7 @@ internal class Camera2Engine(
 
     fun switchLens(front: Boolean) {
         lensFacing = if (front) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
+        zoomCropRegion = null
         worker?.post {
             closeCamera()
             open()
@@ -240,8 +247,11 @@ internal class Camera2Engine(
                 addTarget(preview)
                 set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
                 set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
-                set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
-                set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation())
+                set(CaptureRequest.CONTROL_AE_MODE, if (flashMode == "AUTO" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
+                    CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON)
+                set(CaptureRequest.FLASH_MODE, if (flashMode == "ON" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
+                    CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
+                zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
             }.build()
             previewRequest = request
             session.setRepeatingRequest(request, null, worker)
@@ -260,7 +270,13 @@ internal class Camera2Engine(
                     addTarget(jpeg)
                     set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
                     set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
-                    set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                    set(CaptureRequest.CONTROL_AE_MODE, when (flashMode) {
+                        "ON" -> CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH
+                        "OFF" -> CaptureRequest.CONTROL_AE_MODE_ON
+                        else -> if (lensFacing == CameraCharacteristics.LENS_FACING_BACK)
+                            CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON
+                    })
+                    zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
                     set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation())
                 }.build()
                 onStateChanged(State.CAPTURING, null)
@@ -294,7 +310,7 @@ internal class Camera2Engine(
             val device = cameraDevice
             val preview = previewSurface
             if (device == null || preview == null || recordingStarted) {
-                onFinalized(null, "Camera2 belum siap untuk merekam")
+                mainHandler.post { onFinalized(null, "Camera2 belum siap untuk merekam") }
                 return@post
             }
             try {
@@ -355,7 +371,7 @@ internal class Camera2Engine(
                                 mediaRecorder = null
                                 recordingFile = null
                                 createPreviewSession()
-                                onFinalized(null, error.message ?: "Gagal memulai perekaman")
+                                mainHandler.post { onFinalized(null, error.message ?: "Gagal memulai perekaman") }
                             }
                         }
 
@@ -366,7 +382,7 @@ internal class Camera2Engine(
                             mediaRecorder = null
                             recordingFile = null
                             createPreviewSession()
-                            onFinalized(null, "Sesi perekaman Camera2 gagal")
+                            mainHandler.post { onFinalized(null, "Sesi perekaman Camera2 gagal") }
                         }
                     },
                     worker
@@ -376,7 +392,7 @@ internal class Camera2Engine(
                 mediaRecorder = null
                 recordingFile = null
                 createPreviewSession()
-                onFinalized(null, error.message ?: "Tidak dapat menyiapkan perekaman")
+                mainHandler.post { onFinalized(null, error.message ?: "Tidak dapat menyiapkan perekaman") }
             }
         }
     }
@@ -416,7 +432,8 @@ internal class Camera2Engine(
             captureSession = null
             createPreviewSession()
             onStateChanged(State.PREVIEW, null)
-            onFinalized(if (error == null && file?.exists() == true && file.length() > 0L) file else null, error)
+            val finalizedFile = if (error == null && file?.exists() == true && file.length() > 0L) file else null
+            mainHandler.post { onFinalized(finalizedFile, error) }
         }
     }
 
@@ -460,6 +477,11 @@ internal class Camera2Engine(
         matrix.postScale(scale, scale, centerX, centerY)
         matrix.postRotate(relativeRotation.toFloat(), centerX, centerY)
         textureView.setTransform(matrix)
+    }
+
+    private fun emitState(state: State, message: String?) {
+        if (Looper.myLooper() == Looper.getMainLooper()) onStateChanged(state, message)
+        else mainHandler.post { onStateChanged(state, message) }
     }
 
     private fun startWorker() {
