@@ -100,18 +100,18 @@ internal class Camera2Engine(
         }
 
         override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
-            // Returning true transfers SurfaceTexture release responsibility to this listener.
-            // Tear down Camera2's Surface/session first, then release the detached texture;
-            // otherwise TextureView recreation can race a camera worker still using it.
+            // Returning false keeps release responsibility with this engine. The framework
+            // must not release the SurfaceTexture while Camera2's worker still owns a Surface
+            // backed by it. Close the session/device first, then release it exactly once here.
             val handler = worker
             val cleanup = Runnable {
                 closeCamera()
                 runCatching { surface.release() }
             }
             if (handler == null || !handler.post(cleanup)) {
-                cleanup()
+                cleanup.run()
             }
-            return true
+            return false
         }
 
         override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) = Unit
