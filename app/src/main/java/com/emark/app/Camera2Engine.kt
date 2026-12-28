@@ -749,13 +749,14 @@ internal class Camera2Engine(
     }
 
     private fun applyPreviewTransform(viewWidth: Int, viewHeight: Int) {
-        // TextureView transforms are view operations. Orientation updates arrive from
-        // the Camera2 worker thread, so marshal the matrix mutation to the UI thread.
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            mainHandler.post { applyPreviewTransform(viewWidth, viewHeight) }
+        val handler = worker ?: return
+        // Calculate from Camera2-owned orientation/stream state on its worker. TextureView
+        // matrix mutation itself is posted back to the main thread after the matrix is ready.
+        if (Looper.myLooper() != handler.looper) {
+            handler.post { applyPreviewTransform(viewWidth, viewHeight) }
             return
         }
-        if (viewWidth <= 0 || viewHeight <= 0 || !textureView.isAvailable) return
+        if (viewWidth <= 0 || viewHeight <= 0) return
         val relativeRotation = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
             (sensorOrientation + deviceOrientation) % 360
         } else {
@@ -770,26 +771,24 @@ internal class Camera2Engine(
         val swapsBufferAxes = relativeRotation == 90 || relativeRotation == 270
         val bufferWidth = if (swapsBufferAxes) previewSize.height else previewSize.width
         val bufferHeight = if (swapsBufferAxes) previewSize.width else previewSize.height
-        val bufferRect = RectF(
-            0f,
-            0f,
-            bufferWidth.toFloat(),
-            bufferHeight.toFloat()
-        )
+        val bufferRect = RectF(0f, 0f, bufferWidth.toFloat(), bufferHeight.toFloat())
         val centerX = viewRect.centerX()
         val centerY = viewRect.centerY()
         bufferRect.offset(centerX - bufferRect.centerX(), centerY - bufferRect.centerY())
         matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.FILL)
-        // Scale against the same oriented buffer bounds used above. Using the
-        // unrotated stream dimensions here reintroduces a width/height inversion
-        // on 90°/270° relative rotations even when the matrix rectangle is correct.
         val scale = maxOf(
             viewHeight.toFloat() / bufferHeight,
             viewWidth.toFloat() / bufferWidth
         )
         matrix.postScale(scale, scale, centerX, centerY)
         matrix.postRotate(relativeRotation.toFloat(), centerX, centerY)
-        textureView.setTransform(matrix)
+        mainHandler.post {
+            if (!closed.get() && textureView.isAvailable &&
+                textureView.width == viewWidth && textureView.height == viewHeight
+            ) {
+                textureView.setTransform(matrix)
+            }
+        }
     }
 
     private fun emitState(state: State, message: String?) {
