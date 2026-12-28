@@ -983,6 +983,28 @@ private fun CameraFoundationScreen() {
     var camera2PreviewActive by remember { mutableStateOf(false) }
     var camera2PreviewReady by remember { mutableStateOf(false) }
     var pendingCamera2PhotoHandler by remember { mutableStateOf<((ByteArray) -> Unit)?>(null) }
+    var camera2LifecycleTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycleOwner, camera2Engine) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> {
+                    val activeEngine = camera2Engine
+                    activeEngine?.close {
+                        if (camera2Engine === activeEngine) {
+                            camera2Engine = null
+                            camera2PreviewActive = false
+                            camera2PreviewReady = false
+                        }
+                    }
+                }
+                Lifecycle.Event.ON_RESUME -> camera2LifecycleTick++
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
 
     LaunchedEffect(camera2Engine, deviceOrientationDegrees) {
         camera2Engine?.setPhysicalOrientation(deviceOrientationDegrees)
@@ -1560,15 +1582,25 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, videoAspectRatio, photoResolution, photo48MpSize, availableJpegSizes, availableVideoResolutions, availableVideoFpsByResolution, availableCameraFpsRanges, fullPreviewSize, CameraPreviewGeometry.isLandscapeOrientation(deviceOrientationDegrees), isRecording, isPreparingVideo, videoResolution, videoFps, superSteadyEnabled) {
+    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, videoAspectRatio, photoResolution, photo48MpSize, availableJpegSizes, availableVideoResolutions, availableVideoFpsByResolution, availableCameraFpsRanges, fullPreviewSize, CameraPreviewGeometry.isLandscapeOrientation(deviceOrientationDegrees), isRecording, isPreparingVideo, videoResolution, videoFps, superSteadyEnabled, camera2LifecycleTick) {
         // ViewPort menghitung crop rect saat binding. Refresh hanya saat sumbu orientasi
         // portrait/landscape berubah agar crop sensor mengikuti framing baru; rotasi 180°
         // tidak memerlukan rebind. Guard di bawah menunda refresh sampai recording selesai.
         // Jangan rebind atau menghentikan Recording saat proses start belum mengirim
         // VideoRecordEvent.Start maupun saat rekaman sedang berjalan. Perubahan state
         // isPreparingVideo akan memicu binding ulang setelah persiapan gagal/selesai.
+        if (!granted) {
+            val activeEngine = camera2Engine
+            activeEngine?.close {
+                if (camera2Engine === activeEngine) {
+                    camera2Engine = null
+                    camera2PreviewActive = false
+                    camera2PreviewReady = false
+                }
+            }
+            return@LaunchedEffect
+        }
         if (isRecording || isPreparingVideo) return@LaunchedEffect
-        if (!granted) return@LaunchedEffect
 
         val bindVersion = ++cameraBindVersion
         recordPreviewLifecycleEvent(
