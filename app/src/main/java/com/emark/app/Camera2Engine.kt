@@ -569,7 +569,10 @@ internal class Camera2Engine(
                         runCatching { previous.close() }
                     }
                     captureSession = session
-                    updateRepeatingRequest()
+                    // Do not publish PREVIEW-ready if the first repeating request failed.
+                    // updateRepeatingRequest emits ERROR on failure; publishing PREVIEW after
+                    // that would race the fallback callback and briefly mark a dead session ready.
+                    if (!updateRepeatingRequest()) return
                     applyPreviewTransform(textureView.width, textureView.height)
                     emitState(State.PREVIEW, null)
                 }
@@ -600,10 +603,10 @@ internal class Camera2Engine(
         }
     }
 
-    private fun updateRepeatingRequest() {
-        val device = cameraDevice ?: return
-        val session = captureSession ?: return
-        val preview = previewSurface ?: return
+    private fun updateRepeatingRequest(): Boolean {
+        val device = cameraDevice ?: return false
+        val session = captureSession ?: return false
+        val preview = previewSurface ?: return false
         val recording = recordingStarted
         val recorderSurface = if (recording) runCatching { mediaRecorder?.surface }.getOrNull() else null
         if (recording && recorderSurface == null) return
@@ -656,10 +659,13 @@ internal class Camera2Engine(
             }.build()
             previewRequest = request
             session.setRepeatingRequest(request, null, worker)
+            true
         } catch (error: CameraAccessException) {
             emitState(State.ERROR, error.message)
+            false
         } catch (error: IllegalStateException) {
             emitState(State.ERROR, error.message ?: "Sesi kamera tidak tersedia")
+            false
         }
     }
 
