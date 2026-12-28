@@ -56,6 +56,7 @@ internal class Camera2Engine(
     private var recordingFile: File? = null
     private var recordingStarted = false
     private var recordingPreparing = false
+    private val stillCapturePending = AtomicBoolean(false)
     private var activeCameraId: String? = null
     private var sensorOrientation = 90
     // Seed the requested lens/orientation before attach() opens the first device.
@@ -257,9 +258,14 @@ internal class Camera2Engine(
                     } finally {
                         image.close()
                     }
-                    mainHandler.post {
-                        onJpegCaptured(bytes)
-                        emitState(State.PREVIEW, null)
+                    // ImageReader can deliver a delayed JPEG after a capture failure or
+                    // session transition. Only the currently pending still request may
+                    // consume an image; stale frames are closed and discarded.
+                    if (stillCapturePending.compareAndSet(true, false)) {
+                        mainHandler.post {
+                            onJpegCaptured(bytes)
+                            emitState(State.PREVIEW, null)
+                        }
                     }
                 }, handler)
             }
@@ -390,12 +396,17 @@ internal class Camera2Engine(
         }
         val failureReported = AtomicBoolean(false)
         fun reportFailure(message: String) {
+            stillCapturePending.set(false)
             if (failureReported.compareAndSet(false, true)) {
                 emitState(State.ERROR, message)
                 mainHandler.post { onError(message) }
             }
         }
         handler.post {
+            if (!stillCapturePending.compareAndSet(false, true)) {
+                mainHandler.post { onError("Pengambilan foto sebelumnya masih diproses") }
+                return@post
+            }
             try {
                 val request = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                     addTarget(jpeg)
