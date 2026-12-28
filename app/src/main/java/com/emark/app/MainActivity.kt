@@ -1053,6 +1053,83 @@ private fun CameraFoundationScreen() {
     var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var showPreviewDiagnostics by remember { mutableStateOf(false) }
     var previewDiagnosticPosition by remember { mutableStateOf("0° • Tegak") }
+    // Diagnostic-only: save the final rendered PreviewView crop so orientation can be
+    // judged from pixels, not only from luma statistics or transform matrices.
+    suspend fun savePreviewDiagnosticScreenshot(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return false
+        val activity = context as? android.app.Activity ?: return false
+        val layout = previewLayoutCoordinates?.takeIf { it.isAttached } ?: return false
+        val origin = layout.localToWindow(Offset.Zero)
+        val rect = android.graphics.Rect(
+            origin.x.roundToInt(),
+            origin.y.roundToInt(),
+            origin.x.roundToInt() + layout.size.width,
+            origin.y.roundToInt() + layout.size.height
+        )
+        val windowBounds = android.graphics.Rect(
+            0, 0,
+            activity.window.decorView.width,
+            activity.window.decorView.height
+        )
+        if (!rect.intersect(windowBounds) || rect.width() <= 0 || rect.height() <= 0) return false
+
+        val bitmap = Bitmap.createBitmap(rect.width(), rect.height(), Bitmap.Config.ARGB_8888)
+        val handlerThread = android.os.HandlerThread("eMARK-Preview-Screenshot").apply { start() }
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var copyResult = -1
+        try {
+            android.view.PixelCopy.request(
+                activity.window,
+                rect,
+                bitmap,
+                { result ->
+                    copyResult = result
+                    latch.countDown()
+                },
+                android.os.Handler(handlerThread.looper)
+            )
+            val completed = withContext(Dispatchers.IO) {
+                latch.await(2_000L, TimeUnit.MILLISECONDS)
+            }
+            if (!completed || copyResult != android.view.PixelCopy.SUCCESS) return false
+
+            val timestamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS", java.util.Locale.US)
+                .format(java.util.Date())
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_PREVIEW_$timestamp.png")
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                put(
+                    android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                    android.os.Environment.DIRECTORY_PICTURES + "/eMARK Diagnostics"
+                )
+                put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return false
+            return try {
+                val output = resolver.openOutputStream(uri) ?: throw IllegalStateException("Output stream unavailable")
+                output.use { stream ->
+                    if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                        throw IllegalStateException("PNG compression failed")
+                    }
+                }
+                val completedValues = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                resolver.update(uri, completedValues, null, null)
+                true
+            } catch (_: Exception) {
+                resolver.delete(uri, null, null)
+                false
+            }
+        } catch (_: Exception) {
+            return false
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+            handlerThread.quitSafely()
+        }
+    }
     fun buildPreviewDiagnosticReport(): String {
         val activePreview = boundPreviewUseCase
         val resolutionInfo = runCatching { activePreview?.resolutionInfo }.getOrNull()
@@ -2576,6 +2653,17 @@ private fun CameraFoundationScreen() {
                                         )
                                     }
                                     Text("Salin satu rekaman setelah preview stabil pada posisi tersebut.", color = Color.LightGray, fontSize = 11.sp)
+                                    TextButton(onClick = {
+                                        showPreviewDiagnostics = false
+                                        coroutineScope.launch {
+                                            androidx.compose.runtime.withFrameNanos { }
+                                            val saved = savePreviewDiagnosticScreenshot()
+                                            showIslandNotice(
+                                                if (saved) "Gambar preview tersimpan di Pictures/eMARK Diagnostics"
+                                                else "Gagal menyimpan gambar preview"
+                                            )
+                                        }
+                                    }) { Text("SIMPAN GAMBAR PREVIEW") }
                                 }
                             },
                             confirmButton = {
