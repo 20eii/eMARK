@@ -332,7 +332,7 @@ internal class Camera2Engine(
                     set(CaptureRequest.CONTROL_AF_MODE, requestAfMode)
                     if (maxAfRegions > 0) {
                         set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(focusMeteringRegion!!))
-                        if (requestAfMode == CaptureRequest.CONTROL_AF_MODE_AUTO) {
+                        if (requestAfMode != CaptureRequest.CONTROL_AF_MODE_OFF) {
                             set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
                         }
                     }
