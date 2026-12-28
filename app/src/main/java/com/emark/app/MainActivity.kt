@@ -1001,6 +1001,14 @@ private fun CameraFoundationScreen() {
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
                     cancelPendingCamera2Photo()
+                    if (selectedMode == "VIDEO" && (isRecording || isPreparingVideo)) {
+                        // Backgrounding interrupts Camera2 MediaRecorder; discard the
+                        // incomplete clip and reset the recording UI before engine teardown.
+                        camera2VideoFinalize = null
+                        isRecording = false
+                        isRecordingPaused = false
+                        isPreparingVideo = false
+                    }
                     val activeEngine = camera2Engine
                     activeEngine?.close {
                         if (camera2Engine === activeEngine) {
@@ -1668,8 +1676,14 @@ private fun CameraFoundationScreen() {
                                         camera2PreviewReady = state == Camera2Engine.State.PREVIEW
                                         if (state == Camera2Engine.State.ERROR) {
                                             if (!message.isNullOrBlank()) showIslandNotice(message)
+                                            if (selectedMode == "VIDEO" && (isRecording || isPreparingVideo)) {
+                                                camera2VideoFinalize = null
+                                                isRecording = false
+                                                isRecordingPaused = false
+                                                isPreparingVideo = false
+                                            }
                                             // Camera2 open/session failures fall back to CameraX instead of
-                                            // leaving PHOTO on a permanently blank preview.
+                                            // leaving PHOTO/VIDEO on a permanently blank preview.
                                             camera2ForceCameraX = true
                                             val failedEngine = camera2Engine
                                             failedEngine?.close {
