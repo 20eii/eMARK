@@ -179,19 +179,37 @@ internal class Camera2Engine(
         val crop = zoomCropRegion ?: active
         val viewX = x.coerceIn(0f, 1f)
         val viewY = y.coerceIn(0f, 1f)
-        // applyPreviewTransform() rotates the sensor-oriented buffer by the relative
-        // camera/device rotation. Focus coordinates arrive in the visible, rotated
-        // TextureView space, so invert that rotation before mapping into SENSOR_INFO_ACTIVE_ARRAY_SIZE.
+        // Keep focus aligned with the actual visible part of the preview. The preview
+        // uses a centered FILL crop, so when the view and stream aspect ratios differ,
+        // some buffer area is outside the TextureView and must not receive tap focus.
         val relativeRotation = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
             (sensorOrientation + deviceOrientation) % 360
         } else {
             (sensorOrientation - deviceOrientation + 360) % 360
         }
+        val swapsBufferAxes = relativeRotation == 90 || relativeRotation == 270
+        val bufferWidth = if (swapsBufferAxes) previewSize.height else previewSize.width
+        val bufferHeight = if (swapsBufferAxes) previewSize.width else previewSize.height
+        val fillScale = maxOf(
+            viewHeight.toFloat() / bufferHeight,
+            viewWidth.toFloat() / bufferWidth
+        )
+        val visibleBufferWidth = (viewWidth / fillScale).coerceIn(0f, bufferWidth.toFloat())
+        val visibleBufferHeight = (viewHeight / fillScale).coerceIn(0f, bufferHeight.toFloat())
+        val bufferX = (
+            (bufferWidth - visibleBufferWidth) / 2f + viewX * visibleBufferWidth
+        ) / bufferWidth
+        val bufferY = (
+            (bufferHeight - visibleBufferHeight) / 2f + viewY * visibleBufferHeight
+        ) / bufferHeight
+        // applyPreviewTransform() rotates the sensor-oriented buffer by the relative
+        // camera/device rotation. Focus coordinates arrive in the visible, rotated
+        // TextureView space, so invert that rotation before mapping into the sensor array.
         val (sensorXRatio, sensorYRatio) = when (relativeRotation) {
-            90 -> viewY to (1f - viewX)
-            180 -> (1f - viewX) to (1f - viewY)
-            270 -> (1f - viewY) to viewX
-            else -> viewX to viewY
+            90 -> bufferY to (1f - bufferX)
+            180 -> (1f - bufferX) to (1f - bufferY)
+            270 -> (1f - bufferY) to bufferX
+            else -> bufferX to bufferY
         }
         val sensorX = crop.left + (crop.width() * sensorXRatio).toInt()
         val sensorY = crop.top + (crop.height() * sensorYRatio).toInt()
