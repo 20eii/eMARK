@@ -567,11 +567,24 @@ internal class Camera2Engine(
         val device = cameraDevice ?: return
         val session = captureSession ?: return
         val preview = previewSurface ?: return
+        val recording = recordingStarted
+        val recorderSurface = if (recording) runCatching { mediaRecorder?.surface }.getOrNull() else null
+        if (recording && recorderSurface == null) return
+        val characteristics = activeCameraId?.let { id ->
+            runCatching { cameraManager.getCameraCharacteristics(id) }.getOrNull()
+        }
         try {
-            val request = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+            val request = device.createCaptureRequest(
+                if (recording) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW
+            ).apply {
                 addTarget(preview)
+                recorderSurface?.let { addTarget(it) }
                 set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-                set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                set(
+                    CaptureRequest.CONTROL_AF_MODE,
+                    if (recording) CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+                    else CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+                )
                 set(CaptureRequest.CONTROL_AE_MODE, if (flashMode == "AUTO" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
                     CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH else CaptureRequest.CONTROL_AE_MODE_ON)
                 set(CaptureRequest.FLASH_MODE, if (flashMode == "ON" && lensFacing == CameraCharacteristics.LENS_FACING_BACK)
@@ -582,11 +595,34 @@ internal class Camera2Engine(
                     set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(it))
                 }
                 set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, exposureCompensation)
+                if (recording) {
+                    val fpsRanges = characteristics?.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+                    val fpsRange = fpsRanges?.filter { requestedVideoFps in it.lower..it.upper }
+                        ?.minByOrNull { it.upper - it.lower }
+                        ?: fpsRanges?.minByOrNull {
+                            kotlin.math.abs(it.upper - requestedVideoFps) + kotlin.math.abs(it.lower - requestedVideoFps)
+                        }
+                    fpsRange?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
+                    val stabilizationModes = characteristics?.get(
+                        CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES
+                    )
+                    val stabilizationAvailable = stabilizationModes?.contains(
+                        CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+                    ) == true
+                    set(
+                        CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                        if (videoStabilizationEnabled && stabilizationAvailable)
+                            CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+                        else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF
+                    )
+                }
             }.build()
             previewRequest = request
             session.setRepeatingRequest(request, null, worker)
         } catch (error: CameraAccessException) {
             emitState(State.ERROR, error.message)
+        } catch (error: IllegalStateException) {
+            emitState(State.ERROR, error.message ?: "Sesi kamera tidak tersedia")
         }
     }
 
