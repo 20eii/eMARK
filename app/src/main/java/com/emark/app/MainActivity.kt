@@ -1728,7 +1728,12 @@ private fun CameraFoundationScreen() {
                         }, mainExecutor)
                     }
                     val attachCamera2 = {
-                        if (bindVersion == cameraBindVersion) {
+                        // CameraX provider callbacks may complete after ON_PAUSE. Do not
+                        // create or attach a Camera2 engine while this screen is backgrounded;
+                        // the ON_RESUME lifecycle tick will restart the binding when active.
+                        if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                            recordPreviewLifecycleEvent("camera2_attach_deferred version=$bindVersion lifecycle=${lifecycleOwner.lifecycle.currentState}")
+                        } else if (bindVersion == cameraBindVersion) {
                             val engine = Camera2Engine(
                                 context = context,
                                 textureView = camera2TextureView,
