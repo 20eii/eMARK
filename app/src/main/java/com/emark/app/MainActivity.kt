@@ -2449,6 +2449,13 @@ private fun CameraFoundationScreen() {
                     return@launch
                 }
 
+                val cameraXCapture = capture ?: run {
+                    isCapturingPhoto = false
+                    showIslandNotice("Kamera foto belum siap — coba lagi")
+                    return@launch
+                }
+                cameraXCapture.targetRotation = targetRotationForDevice()
+
                 if (!configSnapshot.enabled && cameraFilter.isOriginal && !mirrorSnapshot) {
                     val contentValues = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_$name.jpg")
@@ -2462,7 +2469,7 @@ private fun CameraFoundationScreen() {
                         MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                         contentValues
                     ).build()
-                    capture.takePicture(
+                    cameraXCapture.takePicture(
                         outputOptions,
                         ContextCompat.getMainExecutor(context),
                         object : ImageCapture.OnImageSavedCallback {
@@ -2490,7 +2497,7 @@ private fun CameraFoundationScreen() {
                 val codeSnapshot = generatePhotoCode()
                 previewPhotoCode = codeSnapshot
 
-                capture.takePicture(
+                cameraXCapture.takePicture(
                     tempOutputOptions,
                     ContextCompat.getMainExecutor(context),
                     object : ImageCapture.OnImageSavedCallback {
