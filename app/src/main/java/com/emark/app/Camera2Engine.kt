@@ -1212,6 +1212,10 @@ internal class Camera2Engine(
                 return@post
             }
             var error: String? = null
+            // Stop submitting new camera frames before asking MediaRecorder to finalize.
+            // stopRepeating() leaves already in-flight captures to complete, allowing the
+            // encoder to drain its final buffers instead of racing a still-active stream.
+            runCatching { captureSession?.stopRepeating() }
             if (recordingStarted && recorder != null) {
                 try {
                     recorder.stop()
@@ -1221,9 +1225,8 @@ internal class Camera2Engine(
                 }
             }
             recordingStarted = false
-            // Stop camera requests and close the session before releasing the
-            // MediaRecorder surface; the HAL may still hold that surface otherwise.
-            runCatching { captureSession?.stopRepeating() }
+            // After the recorder has finalized, abort any remaining session work and close
+            // the session before releasing its Surface.
             runCatching { captureSession?.abortCaptures() }
             runCatching { captureSession?.close() }
             captureSession = null
