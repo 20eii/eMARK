@@ -712,7 +712,7 @@ internal class Camera2Engine(
         val characteristics = activeCameraId?.let { id ->
             runCatching { cameraManager.getCameraCharacteristics(id) }.getOrNull()
         }
-        try {
+        return try {
             val request = device.createCaptureRequest(
                 if (recording) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW
             ).apply {
