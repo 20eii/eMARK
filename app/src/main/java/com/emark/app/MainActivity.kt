@@ -982,6 +982,10 @@ private fun CameraFoundationScreen() {
     var camera2Engine by remember { mutableStateOf<Camera2Engine?>(null) }
     var camera2PreviewActive by remember { mutableStateOf(false) }
     var camera2PreviewReady by remember { mutableStateOf(false) }
+    var camera2ForceCameraX by remember { mutableStateOf(false) }
+    LaunchedEffect(selectedMode, useFrontCamera, photoResolution, photoAspectRatio) {
+        camera2ForceCameraX = false
+    }
     var pendingCamera2PhotoHandler by remember { mutableStateOf<((ByteArray) -> Unit)?>(null) }
     var pendingCamera2PhotoCancel by remember { mutableStateOf<(() -> Unit)?>(null) }
     fun cancelPendingCamera2Photo() {
@@ -1628,7 +1632,7 @@ private fun CameraFoundationScreen() {
 
         val mainExecutor = ContextCompat.getMainExecutor(context)
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
-        if (selectedMode == "PHOTO" && !nightModeEnabled) {
+        if (selectedMode == "PHOTO" && !nightModeEnabled && !camera2ForceCameraX) {
             cameraProviderFuture.addListener(camera2ProviderListener@{
                 if (bindVersion != cameraBindVersion) return@camera2ProviderListener
                 try {
@@ -1658,7 +1662,20 @@ private fun CameraFoundationScreen() {
                                 onStateChanged = { state, message ->
                                     if (bindVersion == cameraBindVersion) {
                                         camera2PreviewReady = state == Camera2Engine.State.PREVIEW
-                                        if (state == Camera2Engine.State.ERROR && !message.isNullOrBlank()) showIslandNotice(message)
+                                        if (state == Camera2Engine.State.ERROR) {
+                                            if (!message.isNullOrBlank()) showIslandNotice(message)
+                                            // Camera2 open/session failures fall back to CameraX instead of
+                                            // leaving PHOTO on a permanently blank preview.
+                                            camera2ForceCameraX = true
+                                            val failedEngine = camera2Engine
+                                            failedEngine?.close {
+                                                if (camera2Engine === failedEngine) {
+                                                    camera2Engine = null
+                                                    camera2PreviewActive = false
+                                                    camera2PreviewReady = false
+                                                }
+                                            }
+                                        }
                                     }
                                 },
                                 onJpegCaptured = { bytes -> pendingCamera2PhotoHandler?.invoke(bytes) },
