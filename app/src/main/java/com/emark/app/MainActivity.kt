@@ -986,7 +986,7 @@ private fun CameraFoundationScreen() {
     var camera2ForceCameraX by remember { mutableStateOf(false) }
     var camera2VideoFinalize by remember { mutableStateOf<((File?, String?) -> Unit)?>(null) }
     var camera2VideoStopPending by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedMode, useFrontCamera, photoResolution, photoAspectRatio) {
+    LaunchedEffect(selectedMode, useFrontCamera, photoResolution, photoAspectRatio, videoResolution, videoAspectRatio, videoFps, superSteadyEnabled) {
         camera2ForceCameraX = false
     }
     var pendingCamera2PhotoHandler by remember { mutableStateOf<((ByteArray) -> Unit)?>(null) }
