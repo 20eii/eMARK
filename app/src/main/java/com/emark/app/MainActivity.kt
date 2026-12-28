@@ -529,11 +529,23 @@ private fun CameraFoundationScreen() {
     // Activity tetap portrait; sensor hanya mengatur orientasi konten kamera dan kontrol.
     var deviceOrientationDegrees by remember { mutableIntStateOf(0) }
     val latestSensorOrientation = remember { java.util.concurrent.atomic.AtomicInteger(OrientationEventListener.ORIENTATION_UNKNOWN) }
+    val previousTracedSensorOrientation = remember { java.util.concurrent.atomic.AtomicInteger(OrientationEventListener.ORIENTATION_UNKNOWN) }
+    val sensorOrientationSamples = remember { java.util.Collections.synchronizedList(mutableListOf<Int>()) }
     DisposableEffect(context, lifecycleOwner) {
         val orientationListener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(orientation: Int) {
                 if (orientation == ORIENTATION_UNKNOWN) return
                 latestSensorOrientation.set(orientation)
+                val previousSample = previousTracedSensorOrientation.getAndSet(orientation)
+                val angularDelta = if (previousSample == OrientationEventListener.ORIENTATION_UNKNOWN) {
+                    360
+                } else {
+                    minOf(kotlin.math.abs(orientation - previousSample), 360 - kotlin.math.abs(orientation - previousSample))
+                }
+                if (angularDelta >= 12) synchronized(sensorOrientationSamples) {
+                    if (sensorOrientationSamples.size >= 48) sensorOrientationSamples.removeAt(0)
+                    sensorOrientationSamples.add(orientation)
+                }
                 val next = CameraPreviewGeometry.orientationBucket(orientation)
                 if (deviceOrientationDegrees != next) deviceOrientationDegrees = next
             }
@@ -1233,6 +1245,8 @@ private fun CameraFoundationScreen() {
             appendLine("timestamp=" + java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", java.util.Locale.US).format(java.util.Date()))
             appendLine("physical_label=" + previewDiagnosticPosition + " (manual)")
             appendLine("device_orientation_bucket=" + deviceOrientationDegrees)
+            appendLine("sensor_orientation_latest=" + latestSensorOrientation.get())
+            appendLine("sensor_orientation_samples=" + synchronized(sensorOrientationSamples) { sensorOrientationSamples.joinToString(",") })
             appendLine("target_rotation=" + (activePreview?.targetRotation?.toString() ?: "null"))
             val previewDisplayRotation = previewView.display?.rotation ?: Surface.ROTATION_0
             val activeCameraInfo = cameraInstance?.cameraInfo
