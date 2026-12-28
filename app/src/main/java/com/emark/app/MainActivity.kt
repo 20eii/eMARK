@@ -1740,8 +1740,13 @@ private fun CameraFoundationScreen() {
                                                     kotlin.math.abs(size.width.toDouble() / size.height - targetRatio) < 0.08
                                             }.maxByOrNull { it.width.toLong() * it.height }
                                             val frameDurationNs = bestSize?.let { recorderFrameDurations[it] }?.takeIf { it > 0L }
-                                            val frameLimit = frameDurationNs?.let { (1_000_000_000L / it).toInt() }
-                                            if (frameLimit == null) emptyList() else fpsCandidates.filter { fps ->
+                                            // Some Camera2 HALs report an unknown (zero) minimum
+                                            // duration for MediaRecorder streams. In that case allow
+                                            // only the conservative 30 FPS baseline when the AE range
+                                            // confirms it; never advertise a guessed high-frame-rate mode.
+                                            val frameLimit = frameDurationNs?.takeIf { it > 0L }
+                                                ?.let { (1_000_000_000L / it).toInt() } ?: 30
+                                            fpsCandidates.filter { fps ->
                                                 fps <= frameLimit && fpsRanges.any { fps in it.lower..it.upper }
                                             }
                                         }
