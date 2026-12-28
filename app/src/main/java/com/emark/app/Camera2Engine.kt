@@ -106,7 +106,10 @@ internal class Camera2Engine(
     fun attach() {
         closed.set(false)
         startWorker()
-        if (textureView.isAvailable) open() else textureView.surfaceTextureListener = textureListener
+        // Install the listener in both cases: an already-available TextureView still
+        // needs size-change and destruction callbacks after the first camera open.
+        textureView.surfaceTextureListener = textureListener
+        if (textureView.isAvailable) open()
     }
 
     fun setPhysicalOrientation(degrees: Int) {
