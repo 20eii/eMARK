@@ -538,9 +538,16 @@ internal class Camera2Engine(
         val targetRatio = if (viewWidth > 0 && viewHeight > 0) {
             maxOf(viewWidth, viewHeight).toDouble() / minOf(viewWidth, viewHeight)
         } else 16.0 / 9.0
-        return sizes.filter { it.width <= 1920 && it.height <= 1080 }
-            .minByOrNull { kotlin.math.abs(it.width.toDouble() / it.height - targetRatio) * 1000.0 + kotlin.math.abs(it.width - 1280) }
-            ?: sizes.first()
+        val candidates = sizes.filter { it.width <= 1920 && it.height <= 1080 }
+            .ifEmpty { sizes }
+        // Aspect-ratio mismatch changes the visible crop. Rank ratio first, then
+        // choose a moderate resolution among equally-shaped outputs; combining
+        // both into a weak weighted score could prefer a 4:3 stream over an
+        // available 16:9 stream simply because its width is closer to 1280.
+        return candidates.minWithOrNull(
+            compareBy<Size> { kotlin.math.abs(it.width.toDouble() / it.height - targetRatio) }
+                .thenBy { kotlin.math.abs(it.width - 1280) }
+        ) ?: Size(1280, 720)
     }
 
     private fun createPreviewSession() {
