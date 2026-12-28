@@ -641,7 +641,8 @@ internal class Camera2Engine(
                                 if (mediaRecorder === recorder) mediaRecorder = null
                                 outputFile.delete()
                                 if (recordingFile === outputFile) recordingFile = null
-                                mainHandler.post { onFinalized(null, "Preview kamera sudah tidak tersedia") }
+                                // The attempt was superseded by a newer session or teardown.
+                                // Do not let its late completion mutate the caller's newer UI state.
                                 return
                             }
                             try {
@@ -712,8 +713,10 @@ internal class Camera2Engine(
                             if (recordingFile === outputFile) recordingFile = null
                             // A delayed failure from an obsolete recording session must not
                             // replace a newer preview/recording session.
-                            if (isCurrentAttempt) createPreviewSession()
-                            mainHandler.post { onFinalized(null, "Sesi perekaman Camera2 gagal") }
+                            if (isCurrentAttempt) {
+                                createPreviewSession()
+                                mainHandler.post { onFinalized(null, "Sesi perekaman Camera2 gagal") }
+                            }
                         }
                     },
                     worker
