@@ -983,11 +983,18 @@ private fun CameraFoundationScreen() {
     var camera2PreviewActive by remember { mutableStateOf(false) }
     var camera2PreviewReady by remember { mutableStateOf(false) }
     var pendingCamera2PhotoHandler by remember { mutableStateOf<((ByteArray) -> Unit)?>(null) }
+    var pendingCamera2PhotoCancel by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun cancelPendingCamera2Photo() {
+        pendingCamera2PhotoCancel?.invoke()
+        pendingCamera2PhotoCancel = null
+        pendingCamera2PhotoHandler = null
+    }
     var camera2LifecycleTick by remember { mutableIntStateOf(0) }
     DisposableEffect(lifecycleOwner, camera2Engine) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
+                    cancelPendingCamera2Photo()
                     val activeEngine = camera2Engine
                     activeEngine?.close {
                         if (camera2Engine === activeEngine) {
@@ -1590,6 +1597,7 @@ private fun CameraFoundationScreen() {
         // VideoRecordEvent.Start maupun saat rekaman sedang berjalan. Perubahan state
         // isPreparingVideo akan memicu binding ulang setelah persiapan gagal/selesai.
         if (!granted) {
+            cancelPendingCamera2Photo()
             val activeEngine = camera2Engine
             activeEngine?.close {
                 if (camera2Engine === activeEngine) {
@@ -1697,6 +1705,7 @@ private fun CameraFoundationScreen() {
                     }
                     val previousEngine = camera2Engine
                     if (previousEngine != null) {
+                        cancelPendingCamera2Photo()
                         previousEngine.close {
                             if (camera2Engine === previousEngine) camera2Engine = null
                             attachCamera2()
@@ -2238,6 +2247,7 @@ private fun CameraFoundationScreen() {
         }
         val previousEngine = camera2Engine
         if (previousEngine != null) {
+            cancelPendingCamera2Photo()
             previousEngine.close {
                 if (bindVersion == cameraBindVersion) {
                     if (camera2Engine === previousEngine) camera2Engine = null
@@ -2341,8 +2351,14 @@ private fun CameraFoundationScreen() {
                     val filterSnapshot = cameraFilter
                     val codeSnapshot = generatePhotoCode()
                     previewPhotoCode = codeSnapshot
+                    pendingCamera2PhotoCancel = {
+                        pendingCamera2PhotoHandler = null
+                        tempFile.delete()
+                        isCapturingPhoto = false
+                    }
                     pendingCamera2PhotoHandler = { jpegBytes ->
                         pendingCamera2PhotoHandler = null
+                        pendingCamera2PhotoCancel = null
                         coroutineScope.launch {
                             try {
                                 val savedUri = withContext(Dispatchers.IO) {
@@ -2370,6 +2386,7 @@ private fun CameraFoundationScreen() {
                     }
                     camera2CaptureEngine.captureStill { message ->
                         pendingCamera2PhotoHandler = null
+                        pendingCamera2PhotoCancel = null
                         tempFile.delete()
                         isCapturingPhoto = false
                         showIslandNotice(message)
