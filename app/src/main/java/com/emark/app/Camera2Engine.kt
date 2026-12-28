@@ -609,7 +609,7 @@ internal class Camera2Engine(
         val preview = previewSurface ?: return false
         val recording = recordingStarted
         val recorderSurface = if (recording) runCatching { mediaRecorder?.surface }.getOrNull() else null
-        if (recording && recorderSurface == null) return
+        if (recording && recorderSurface == null) return false
         val characteristics = activeCameraId?.let { id ->
             runCatching { cameraManager.getCameraCharacteristics(id) }.getOrNull()
         }
