@@ -2455,7 +2455,7 @@ private fun CameraFoundationScreen() {
         coroutineScope.launch {
             repeat(40) {
                 delay(150L)
-                if (imageCapture != null) {
+                if (imageCapture != null || camera2PreviewReady) {
                     requestPhotoCapture()
                     return@launch
                 }
