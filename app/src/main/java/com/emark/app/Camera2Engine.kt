@@ -790,6 +790,10 @@ internal class Camera2Engine(
             // and terminate the app process.
             emitState(State.ERROR, error.message ?: "Konfigurasi request kamera tidak didukung")
             false
+        } catch (error: Exception) {
+            // Keep unexpected framework/Camera2 exceptions from escaping the camera worker.
+            emitState(State.ERROR, error.message ?: "Gagal memperbarui request kamera")
+            false
         }
     }
 
