@@ -982,6 +982,7 @@ private fun CameraFoundationScreen() {
     var camera2Engine by remember { mutableStateOf<Camera2Engine?>(null) }
     var camera2PreviewActive by remember { mutableStateOf(false) }
     var camera2PreviewReady by remember { mutableStateOf(false) }
+    var camera2ExposureRange by remember { mutableStateOf<android.util.Range<Int>?>(null) }
     var camera2ForceCameraX by remember { mutableStateOf(false) }
     LaunchedEffect(selectedMode, useFrontCamera, photoResolution, photoAspectRatio) {
         camera2ForceCameraX = false
@@ -1679,7 +1680,9 @@ private fun CameraFoundationScreen() {
                                     }
                                 },
                                 onJpegCaptured = { bytes -> pendingCamera2PhotoHandler?.invoke(bytes) },
-                                onCameraInfo = { jpegSizes, min, max ->
+                                onCameraInfo = { jpegSizes, min, max, exposureRange ->
+                                    if (bindVersion == cameraBindVersion) {
+                                        camera2ExposureRange = exposureRange
                                     if (bindVersion == cameraBindVersion) {
                                         availableJpegSizes = jpegSizes.distinct().sortedBy { it.width.toLong() * it.height }
                                         val photoOptions = jpegSizes.distinct().map { size ->
@@ -3100,6 +3103,7 @@ private fun CameraFoundationScreen() {
                         camera2ZoomRatio = zoomRatio,
                         camera2MinZoomRatio = minZoom,
                         camera2MaxZoomRatio = maxZoom,
+                        camera2ExposureRange = camera2ExposureRange,
                         onCamera2ZoomChange = { next ->
                             zoomRatio = next
                             zoomRatioStateHolder.floatValue = next
@@ -4242,6 +4246,7 @@ private fun SafeTapFocus(
     camera2ZoomRatio: Float = 1f,
     camera2MinZoomRatio: Float = 1f,
     camera2MaxZoomRatio: Float = 1f,
+    camera2ExposureRange: android.util.Range<Int>? = null,
     onCamera2ZoomChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
     previewSwipeEnabled: Boolean = true,
@@ -4259,10 +4264,11 @@ private fun SafeTapFocus(
     val latestCamera2Zoom by rememberUpdatedState(camera2ZoomRatio)
     val latestCamera2MinZoom by rememberUpdatedState(camera2MinZoomRatio)
     val latestCamera2MaxZoom by rememberUpdatedState(camera2MaxZoomRatio)
+    val latestCamera2ExposureRange by rememberUpdatedState(camera2ExposureRange)
     val latestOnCamera2ZoomChange by rememberUpdatedState(onCamera2ZoomChange)
     var exposureBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var exposurePointBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val exposureRange = camera?.cameraInfo?.exposureState?.exposureCompensationRange
+    val exposureRange = camera?.cameraInfo?.exposureState?.exposureCompensationRange ?: camera2ExposureRange
     val latestExposureBounds by rememberUpdatedState(exposureBounds)
     val latestExposurePointBounds by rememberUpdatedState(exposurePointBounds)
     val latestRootPosition by rememberUpdatedState(rootPosition)
@@ -4348,11 +4354,11 @@ private fun SafeTapFocus(
                     touchDispatcher.down(
                         down.id.value,
                         down.position.x, down.position.y, down.uptimeMillis,
-                        startedOnExposureSlider = sliderHit && currentCamera != null && exposureRange != null,
+                        startedOnExposureSlider = sliderHit && (currentCamera != null || latestCamera2Engine != null) && exposureRange != null,
                         startedOnExposurePoint = !sliderHit && exposurePointHit && currentCamera != null
                     )
                     try {
-                    if (sliderHit && currentCamera != null && exposureRange != null) {
+                    if (sliderHit && (currentCamera != null || latestCamera2Engine != null) && exposureRange != null) {
                         val stepPx = with(density) { 18.dp.toPx() }
                         touchDispatcher.beginExposure(
                             initialIndex = latestExposureIndex,
@@ -4367,7 +4373,11 @@ private fun SafeTapFocus(
                             if (change?.pressed == true) {
                                 actionRouter.dispatchExposure(change.positionChange().y) { next ->
                                     exposureIndex = next
-                                    aeAfPreviewController.setExposureCompensation(currentCamera, next)
+                                    if (currentCamera != null) {
+                                        aeAfPreviewController.setExposureCompensation(currentCamera, next)
+                                    } else {
+                                        latestCamera2Engine?.setExposureCompensation(next)
+                                    }
                                 }
                             }
                             // EV owns the complete pointer sequence, including a second finger.
