@@ -54,6 +54,8 @@ internal class Camera2Engine(
     private var workerThread: HandlerThread? = null
     private var worker: Handler? = null
     private var cameraDevice: CameraDevice? = null
+    // Prevent duplicate openCamera() calls while the asynchronous onOpened callback is pending.
+    private var cameraOpening: Boolean = false
     private var captureSession: CameraCaptureSession? = null
     private var imageReader: ImageReader? = null
     private var previewSurface: Surface? = null
@@ -330,7 +332,8 @@ internal class Camera2Engine(
             handler.post { open() }
             return
         }
-        if (closed.get() || !textureView.isAvailable || cameraDevice != null) return
+        if (closed.get() || !textureView.isAvailable || cameraDevice != null || cameraOpening) return
+        cameraOpening = true
         emitState(State.OPENING, null)
         try {
             val selected = chooseCamera() ?: throw IllegalStateException("Kamera tidak ditemukan")
@@ -432,6 +435,7 @@ internal class Camera2Engine(
                         if (cameraGeneration == openGeneration && cameraDevice == null && activeCameraId == selected.first) closeCamera()
                         return
                     }
+                    cameraOpening = false
                     cameraDevice = camera
                     createPreviewSession()
                 }
@@ -1198,6 +1202,7 @@ internal class Camera2Engine(
         // Invalidate openCamera callbacks that may still arrive after close/reopen.
         cameraGeneration++
         sessionGeneration++
+        cameraOpening = false
         stillCapturePending.set(false)
         stillCaptureGeneration++
         expectedStillTimestamp = null
