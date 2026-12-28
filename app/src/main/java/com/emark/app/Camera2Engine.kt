@@ -1337,13 +1337,14 @@ internal class Camera2Engine(
         // normal finalize callback. Such a partial MP4 must never be left behind.
         val interruptedRecording = recordingFile
         val hadInterruptedRecording = recordingStarted || recordingPreparing
+        // Stop submitting frames before interrupting MediaRecorder. Even on teardown,
+        // let the active repeating request stop before finalization is attempted.
+        runCatching { captureSession?.stopRepeating() }
         if (recordingStarted) runCatching { mediaRecorder?.stop() }
         if (hadInterruptedRecording) interruptedRecording?.delete()
         recordingStarted = false
         recordingPreparing = false
-        // The camera session must relinquish the recorder surface before the
-        // MediaRecorder is reset/released during teardown or Activity pause.
-        runCatching { captureSession?.stopRepeating() }
+        // The session must relinquish the recorder surface before MediaRecorder release.
         runCatching { captureSession?.abortCaptures() }
         runCatching { captureSession?.close() }
         captureSession = null
