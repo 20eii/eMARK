@@ -40,7 +40,7 @@ internal class Camera2Engine(
     private val onStateChanged: (State, String?) -> Unit = { _, _ -> },
     private val onJpegCaptured: (ByteArray) -> Unit = {},
     private val requestedPhotoResolution: String = "",
-    private val onCameraInfo: (jpegSizes: List<Size>, minZoom: Float, maxZoom: Float) -> Unit = { _, _, _ -> },
+    private val onCameraInfo: (jpegSizes: List<Size>, minZoom: Float, maxZoom: Float, exposureRange: android.util.Range<Int>) -> Unit = { _, _, _, _ -> },
 ) {
     internal enum class State { CLOSED, OPENING, PREVIEW, CAPTURING, ERROR }
 
@@ -333,7 +333,13 @@ internal class Camera2Engine(
                 ?: Size(1920, 1080)
             mainHandler.post {
                 if (!closed.get() && activeCameraId == selected.first) {
-                    onCameraInfo(jpegSizes, 1f, maxDigitalZoom.coerceAtLeast(1f))
+                    onCameraInfo(
+                        jpegSizes,
+                        1f,
+                        maxDigitalZoom.coerceAtLeast(1f),
+                        selected.second.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
+                            ?: android.util.Range(0, 0)
+                    )
                 }
             }
 
