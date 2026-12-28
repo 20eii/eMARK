@@ -1745,8 +1745,10 @@ private fun CameraFoundationScreen() {
                                                 fps <= frameLimit && fpsRanges.any { fps in it.lower..it.upper }
                                             }
                                         }
-                                        val highestSupportedFps = availableVideoFpsByResolution.values.flatten().maxOrNull() ?: 60
-                                        availableVideoFpsChoices = listOf(30, 60, highestSupportedFps).distinct().sorted()
+                                        val camera2FpsOptions = availableVideoFpsByResolution.values.flatten().distinct().sorted()
+                                        availableVideoFpsChoices = camera2FpsOptions.ifEmpty {
+                                            if (fpsRanges.any { 30 in it.lower..it.upper }) listOf(30) else emptyList()
+                                        }
                                         if (availableVideoResolutions.isNotEmpty() && videoResolution !in availableVideoResolutions) {
                                             videoResolution = availableVideoResolutions.firstOrNull { it == "FHD" } ?: availableVideoResolutions.first()
                                             cameraPreferences.edit().putString("video_resolution", videoResolution).apply()
@@ -2217,9 +2219,11 @@ private fun CameraFoundationScreen() {
                                     availableCameraFpsRanges.any { fps in it.lower..it.upper }
                             }
                         }
-                        val highestSupportedFps = fpsMap.values.flatten().maxOrNull() ?: 60
-                        availableVideoFpsChoices = listOf(30, 60, highestSupportedFps).distinct().sorted()
                         availableVideoFpsByResolution = fpsMap
+                        val cameraXFpsOptions = fpsMap.values.flatten().distinct().sorted()
+                        availableVideoFpsChoices = cameraXFpsOptions.ifEmpty {
+                            if (availableCameraFpsRanges.any { 30 in it.lower..it.upper }) listOf(30) else emptyList()
+                        }
                         val validFps = fpsMap[videoResolution].orEmpty()
                         if (validFps.isNotEmpty() && videoFps !in validFps) {
                             videoFps = if (30 in validFps) 30 else validFps.maxOrNull() ?: 30
