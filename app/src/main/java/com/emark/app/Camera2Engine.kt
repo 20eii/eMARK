@@ -421,7 +421,7 @@ internal class Camera2Engine(
                     }
                     setVideoEncoder(MediaRecorder.VideoEncoder.H264)
                     setVideoEncodingBitRate(8_000_000)
-                    setVideoFrameRate(30)
+                    setVideoFrameRate(requestedVideoFps)
                     setVideoSize(requestedSize.width, requestedSize.height)
                     setOutputFile(outputFile.absolutePath)
                     setOrientationHint(videoOrientationHint())
@@ -454,13 +454,18 @@ internal class Camera2Engine(
                                         ?.minByOrNull { it.upper - it.lower }
                                         ?: fpsRanges?.minByOrNull { kotlin.math.abs(it.upper - requestedVideoFps) + kotlin.math.abs(it.lower - requestedVideoFps) }
                                     fpsRange?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
-                                    if (videoStabilizationEnabled) {
-                                        set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
-                                            CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON)
-                                    } else {
-                                        set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
-                                            CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
-                                    }
+                                    val stabilizationModes = characteristics?.get(
+                                        CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES
+                                    )
+                                    val stabilizationAvailable = stabilizationModes?.contains(
+                                        CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+                                    ) == true
+                                    set(
+                                        CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                                        if (videoStabilizationEnabled && stabilizationAvailable)
+                                            CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+                                        else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF
+                                    )
                                 }.build()
                                 session.setRepeatingRequest(request, null, worker)
                                 recorder.start()
