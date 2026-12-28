@@ -185,55 +185,55 @@ internal class Camera2Engine(
     /** Focus and meter at a normalized point inside the visible preview (0..1). */
     fun focusAt(x: Float, y: Float, viewWidth: Int, viewHeight: Int) {
         if (viewWidth <= 0 || viewHeight <= 0) return
-        val id = activeCameraId ?: return
-        val characteristics = runCatching { cameraManager.getCameraCharacteristics(id) }.getOrNull() ?: return
-        val active = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return
-        val crop = zoomCropRegion ?: active
         val viewX = x.coerceIn(0f, 1f)
         val viewY = y.coerceIn(0f, 1f)
-        // Keep focus aligned with the actual visible part of the preview. The preview
-        // uses a centered FILL crop, so when the view and stream aspect ratios differ,
-        // some buffer area is outside the TextureView and must not receive tap focus.
-        val relativeRotation = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
-            (sensorOrientation + deviceOrientation) % 360
-        } else {
-            (sensorOrientation - deviceOrientation + 360) % 360
-        }
-        val swapsBufferAxes = relativeRotation == 90 || relativeRotation == 270
-        val bufferWidth = if (swapsBufferAxes) previewSize.height else previewSize.width
-        val bufferHeight = if (swapsBufferAxes) previewSize.width else previewSize.height
-        val fillScale = maxOf(
-            viewHeight.toFloat() / bufferHeight,
-            viewWidth.toFloat() / bufferWidth
-        )
-        val visibleBufferWidth = (viewWidth / fillScale).coerceIn(0f, bufferWidth.toFloat())
-        val visibleBufferHeight = (viewHeight / fillScale).coerceIn(0f, bufferHeight.toFloat())
-        val bufferX = (
-            (bufferWidth - visibleBufferWidth) / 2f + viewX * visibleBufferWidth
-        ) / bufferWidth
-        val bufferY = (
-            (bufferHeight - visibleBufferHeight) / 2f + viewY * visibleBufferHeight
-        ) / bufferHeight
-        // applyPreviewTransform() rotates the sensor-oriented buffer by the relative
-        // camera/device rotation. Focus coordinates arrive in the visible, rotated
-        // TextureView space, so invert that rotation before mapping into the sensor array.
-        val (sensorXRatio, sensorYRatio) = when (relativeRotation) {
-            90 -> bufferY to (1f - bufferX)
-            180 -> (1f - bufferX) to (1f - bufferY)
-            270 -> (1f - bufferY) to bufferX
-            else -> bufferX to bufferY
-        }
-        val sensorX = crop.left + (crop.width() * sensorXRatio).toInt()
-        val sensorY = crop.top + (crop.height() * sensorYRatio).toInt()
-        val halfW = (crop.width() * 0.06f).toInt().coerceAtLeast(1)
-        val halfH = (crop.height() * 0.06f).toInt().coerceAtLeast(1)
-        val rect = android.graphics.Rect(
-            (sensorX - halfW).coerceAtLeast(crop.left),
-            (sensorY - halfH).coerceAtLeast(crop.top),
-            (sensorX + halfW).coerceAtMost(crop.right),
-            (sensorY + halfH).coerceAtMost(crop.bottom)
-        )
+        // Read camera/session/orientation state only on the Camera2 worker. This keeps
+        // focus mapping coherent with lens switches, physical rotation and zoom updates.
         worker?.post {
+            val id = activeCameraId ?: return@post
+            val characteristics = runCatching { cameraManager.getCameraCharacteristics(id) }.getOrNull()
+                ?: return@post
+            val active = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+                ?: return@post
+            val crop = zoomCropRegion ?: active
+            // The preview uses a centered FILL crop; remove the portions outside the view
+            // before inverse-mapping the rotated coordinates into the sensor array.
+            val relativeRotation = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+                (sensorOrientation + deviceOrientation) % 360
+            } else {
+                (sensorOrientation - deviceOrientation + 360) % 360
+            }
+            val swapsBufferAxes = relativeRotation == 90 || relativeRotation == 270
+            val bufferWidth = if (swapsBufferAxes) previewSize.height else previewSize.width
+            val bufferHeight = if (swapsBufferAxes) previewSize.width else previewSize.height
+            val fillScale = maxOf(
+                viewHeight.toFloat() / bufferHeight,
+                viewWidth.toFloat() / bufferWidth
+            )
+            val visibleBufferWidth = (viewWidth / fillScale).coerceIn(0f, bufferWidth.toFloat())
+            val visibleBufferHeight = (viewHeight / fillScale).coerceIn(0f, bufferHeight.toFloat())
+            val bufferX = (
+                (bufferWidth - visibleBufferWidth) / 2f + viewX * visibleBufferWidth
+            ) / bufferWidth
+            val bufferY = (
+                (bufferHeight - visibleBufferHeight) / 2f + viewY * visibleBufferHeight
+            ) / bufferHeight
+            val (sensorXRatio, sensorYRatio) = when (relativeRotation) {
+                90 -> bufferY to (1f - bufferX)
+                180 -> (1f - bufferX) to (1f - bufferY)
+                270 -> (1f - bufferY) to bufferX
+                else -> bufferX to bufferY
+            }
+            val sensorX = crop.left + (crop.width() * sensorXRatio).toInt()
+            val sensorY = crop.top + (crop.height() * sensorYRatio).toInt()
+            val halfW = (crop.width() * 0.06f).toInt().coerceAtLeast(1)
+            val halfH = (crop.height() * 0.06f).toInt().coerceAtLeast(1)
+            val rect = android.graphics.Rect(
+                (sensorX - halfW).coerceAtLeast(crop.left),
+                (sensorY - halfH).coerceAtLeast(crop.top),
+                (sensorX + halfW).coerceAtMost(crop.right),
+                (sensorY + halfH).coerceAtMost(crop.bottom)
+            )
             focusMeteringRegion = android.hardware.camera2.params.MeteringRectangle(
                 rect, android.hardware.camera2.params.MeteringRectangle.METERING_WEIGHT_MAX
             )
