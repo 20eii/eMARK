@@ -750,6 +750,20 @@ internal class Camera2Engine(
                             requestedSize.width.toDouble() / requestedSize.height) * 1_000_000.0 +
                             kotlin.math.abs(requestedArea - it.width.toLong() * it.height).toDouble()
                     } ?: requestedSize
+                val recordingAspectError = kotlin.math.abs(
+                    recordingSize.width.toDouble() / recordingSize.height -
+                        requestedSize.width.toDouble() / requestedSize.height
+                )
+                if (supportedRecorderSizes.isEmpty() || recordingAspectError > 0.035) {
+                    recordingPreparing = false
+                    outputFile.delete()
+                    if (recordingFile === outputFile) recordingFile = null
+                    createPreviewSession()
+                    mainHandler.post {
+                        onFinalized(null, "Rasio video tidak didukung oleh Camera2; gunakan CameraX")
+                    }
+                    return@post
+                }
                 val recordingBitrate = (recordingSize.width.toLong() * recordingSize.height *
                     requestedVideoFps * 0.08).toLong().coerceIn(4_000_000L, 40_000_000L).toInt()
                 recorder.apply {
