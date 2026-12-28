@@ -583,8 +583,8 @@ internal class Camera2Engine(
                                 runCatching { recorder.reset() }
                                 recorder.release()
                                 if (mediaRecorder === recorder) mediaRecorder = null
-                                recordingFile?.delete()
-                                recordingFile = null
+                                outputFile.delete()
+                                if (recordingFile === outputFile) recordingFile = null
                                 mainHandler.post { onFinalized(null, "Preview kamera sudah tidak tersedia") }
                                 return
                             }
@@ -632,8 +632,9 @@ internal class Camera2Engine(
                                 recordingPreparing = false
                                 runCatching { recorder.reset() }
                                 recorder.release()
-                                mediaRecorder = null
-                                recordingFile = null
+                                if (mediaRecorder === recorder) mediaRecorder = null
+                                outputFile.delete()
+                                if (recordingFile === outputFile) recordingFile = null
                                 createPreviewSession()
                                 mainHandler.post { onFinalized(null, error.message ?: "Gagal memulai perekaman") }
                             }
@@ -644,8 +645,9 @@ internal class Camera2Engine(
                             recordingPreparing = false
                             runCatching { recorder.reset() }
                             recorder.release()
-                            mediaRecorder = null
-                            recordingFile = null
+                            if (mediaRecorder === recorder) mediaRecorder = null
+                            outputFile.delete()
+                            if (recordingFile === outputFile) recordingFile = null
                             createPreviewSession()
                             mainHandler.post { onFinalized(null, "Sesi perekaman Camera2 gagal") }
                         }
@@ -656,7 +658,8 @@ internal class Camera2Engine(
                 recordingPreparing = false
                 runCatching { mediaRecorder?.release() }
                 mediaRecorder = null
-                recordingFile = null
+                outputFile.delete()
+                if (recordingFile === outputFile) recordingFile = null
                 createPreviewSession()
                 mainHandler.post { onFinalized(null, error.message ?: "Tidak dapat menyiapkan perekaman") }
             }
@@ -780,7 +783,12 @@ internal class Camera2Engine(
 
     private fun closeCamera() {
         stillCapturePending.set(false)
+        // A lens switch or surface teardown can interrupt a recording before its
+        // normal finalize callback. Such a partial MP4 must never be left behind.
+        val interruptedRecording = recordingFile
+        val hadInterruptedRecording = recordingStarted || recordingPreparing
         if (recordingStarted) runCatching { mediaRecorder?.stop() }
+        if (hadInterruptedRecording) interruptedRecording?.delete()
         recordingStarted = false
         recordingPreparing = false
         runCatching { mediaRecorder?.reset() }
