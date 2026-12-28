@@ -1068,6 +1068,83 @@ private fun CameraFoundationScreen() {
                 }
             }
         }.getOrElse { "error:${it.javaClass.simpleName}" }
+        // PixelCopy captures the final Activity window, including Compose/AndroidView layers.
+        // PreviewView.getBitmap() alone cannot reveal an opaque ancestor or a Compose compositing issue.
+        val windowPreviewPixelSummary = runCatching {
+            val activity = context as? android.app.Activity
+                ?: return@runCatching "activity_unavailable"
+            val layout = coordinates?.takeIf { it.isAttached }
+                ?: return@runCatching "coordinates_unavailable"
+            val origin = layout.localToWindow(Offset.Zero)
+            val rect = android.graphics.Rect(
+                origin.x.roundToInt(),
+                origin.y.roundToInt(),
+                origin.x.roundToInt() + layout.size.width,
+                origin.y.roundToInt() + layout.size.height
+            )
+            val windowBounds = android.graphics.Rect(
+                0, 0,
+                activity.window.decorView.width,
+                activity.window.decorView.height
+            )
+            if (!rect.intersect(windowBounds) || rect.width() <= 0 || rect.height() <= 0) {
+                return@runCatching "preview_outside_window"
+            }
+            val bitmap = Bitmap.createBitmap(rect.width(), rect.height(), Bitmap.Config.ARGB_8888)
+            val handlerThread = android.os.HandlerThread("eMARK-PixelCopy-Diagnostic").apply { start() }
+            val latch = java.util.concurrent.CountDownLatch(1)
+            var copyResult = -1
+            try {
+                android.view.PixelCopy.request(
+                    activity.window,
+                    rect,
+                    bitmap,
+                    { result ->
+                        copyResult = result
+                        latch.countDown()
+                    },
+                    android.os.Handler(handlerThread.looper)
+                )
+                val completed = latch.await(1500L, TimeUnit.MILLISECONDS)
+                if (!completed) {
+                    "timeout"
+                } else if (copyResult != android.view.PixelCopy.SUCCESS) {
+                    "copy_error=$copyResult"
+                } else {
+                    val stepX = maxOf(1, bitmap.width / 64)
+                    val stepY = maxOf(1, bitmap.height / 64)
+                    var samples = 0
+                    var lumaSum = 0.0
+                    var lumaSquaredSum = 0.0
+                    var nonDark = 0
+                    var y = 0
+                    while (y < bitmap.height) {
+                        var x = 0
+                        while (x < bitmap.width) {
+                            val color = bitmap.getPixel(x, y)
+                            val luma = 0.2126 * android.graphics.Color.red(color) +
+                                0.7152 * android.graphics.Color.green(color) +
+                                0.0722 * android.graphics.Color.blue(color)
+                            lumaSum += luma
+                            lumaSquaredSum += luma * luma
+                            if (luma > 24.0) nonDark++
+                            samples++
+                            x += stepX
+                        }
+                        y += stepY
+                    }
+                    val mean = lumaSum / samples
+                    val variance = maxOf(0.0, lumaSquaredSum / samples - mean * mean)
+                    "ok ${bitmap.width}x${bitmap.height} samples=$samples" +
+                        " luma_mean=${"%.1f".format(java.util.Locale.US, mean)}" +
+                        " luma_std=${"%.1f".format(java.util.Locale.US, kotlin.math.sqrt(variance))}" +
+                        " non_dark_pct=${"%.1f".format(java.util.Locale.US, 100.0 * nonDark / samples)}"
+                }
+            } finally {
+                handlerThread.quitSafely()
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
+        }.getOrElse { "error:${it.javaClass.simpleName}" }
         val sensorTransform = runCatching { previewView.sensorToViewTransform }.getOrNull()
         val viewMatrix = runCatching { previewView.matrix }.getOrNull()
         val previewChild = if (previewView.childCount > 0) previewView.getChildAt(0) else null
@@ -1122,6 +1199,7 @@ private fun CameraFoundationScreen() {
             appendLine("surface_texture_transform_matrix=" + (surfaceTextureTransform?.joinToString(prefix = "[", postfix = "]") { "%.6f".format(java.util.Locale.US, it) } ?: "unavailable"))
             appendLine("output_transform_matrix=unavailable_public_api_restricted")
             appendLine("preview_bitmap_content=" + previewBitmapSummary)
+            appendLine("window_preview_pixel_copy=" + windowPreviewPixelSummary)
             appendLine("sensor_to_view_matrix=" + matrixValues(sensorTransform))
             appendLine("compose_preview_size=" + (coordinates?.size?.toString() ?: "null"))
             appendLine("compose_preview_corners_root=" + corners)
@@ -2409,11 +2487,14 @@ private fun CameraFoundationScreen() {
                             },
                             confirmButton = {
                                 TextButton(onClick = {
-                                    val report = buildPreviewDiagnosticReport()
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("eMARK Preview Diagnostic", report))
                                     showPreviewDiagnostics = false
-                                    showIslandNotice("Data diagnostik berhasil disalin")
+                                    coroutineScope.launch {
+                                        androidx.compose.runtime.withFrameNanos { }
+                                        val report = buildPreviewDiagnosticReport()
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("eMARK Preview Diagnostic", report))
+                                        showIslandNotice("Data diagnostik berhasil disalin")
+                                    }
                                 }) { Text("SALIN DATA") }
                             },
                             dismissButton = { TextButton(onClick = { showPreviewDiagnostics = false }) { Text("TUTUP") } },
