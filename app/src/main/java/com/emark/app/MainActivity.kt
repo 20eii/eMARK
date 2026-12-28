@@ -2674,12 +2674,14 @@ private fun CameraFoundationScreen() {
             if (isRecordingPaused) {
                 engine.resumeVideoRecording { success ->
                     camera2VideoPausePending = false
+                    if (camera2VideoStopPending || !isRecording) return@resumeVideoRecording
                     if (success) isRecordingPaused = false
                     else showIslandNotice("Video gagal dilanjutkan")
                 }
             } else {
                 engine.pauseVideoRecording { success ->
                     camera2VideoPausePending = false
+                    if (camera2VideoStopPending || !isRecording) return@pauseVideoRecording
                     if (success) isRecordingPaused = true
                     else showIslandNotice("Video gagal dijeda")
                 }
@@ -2706,6 +2708,7 @@ private fun CameraFoundationScreen() {
                     return
                 }
                 val finalize = camera2VideoFinalize
+                camera2VideoPausePending = false
                 camera2VideoStopPending = true
                 engine.stopVideoRecording { file, error ->
                     if (finalize != null) finalize(file, error)
