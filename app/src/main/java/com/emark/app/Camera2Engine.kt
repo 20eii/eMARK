@@ -747,7 +747,12 @@ internal class Camera2Engine(
     }
 
     fun stopVideoRecording(onFinalized: (File?, String?) -> Unit) {
-        worker?.post {
+        val handler = worker
+        if (handler == null || closed.get()) {
+            mainHandler.post { onFinalized(null, "Layanan kamera sedang ditutup") }
+            return
+        }
+        if (!handler.post {
             val file = recordingFile
             val recorder = mediaRecorder
             var error: String? = null
@@ -771,6 +776,8 @@ internal class Camera2Engine(
             emitState(State.PREVIEW, null)
             val finalizedFile = if (error == null && file?.exists() == true && file.length() > 0L) file else null
             mainHandler.post { onFinalized(finalizedFile, error) }
+        }) {
+            mainHandler.post { onFinalized(null, "Layanan kamera sedang ditutup") }
         }
     }
 
