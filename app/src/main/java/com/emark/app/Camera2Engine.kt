@@ -55,6 +55,7 @@ internal class Camera2Engine(
     private var mediaRecorder: MediaRecorder? = null
     private var recordingFile: File? = null
     private var recordingStarted = false
+    private var recordingPreparing = false
     private var activeCameraId: String? = null
     private var sensorOrientation = 90
     // Seed the requested lens/orientation before attach() opens the first device.
@@ -456,10 +457,11 @@ internal class Camera2Engine(
         worker?.post {
             val device = cameraDevice
             val preview = previewSurface
-            if (device == null || preview == null || recordingStarted) {
+            if (device == null || preview == null || recordingStarted || recordingPreparing) {
                 mainHandler.post { onFinalized(null, "Camera2 belum siap untuk merekam") }
                 return@post
             }
+            recordingPreparing = true
             try {
                 runCatching { captureSession?.stopRepeating() }
                 runCatching { captureSession?.close() }
@@ -493,9 +495,15 @@ internal class Camera2Engine(
                     listOf(preview, recorder.surface),
                     object : CameraCaptureSession.StateCallback() {
                         override fun onConfigured(session: CameraCaptureSession) {
-                            if (closed.get()) {
+                            if (closed.get() || !textureView.isAvailable || textureView.surfaceTexture == null) {
                                 session.close()
+                                recordingPreparing = false
+                                runCatching { recorder.reset() }
                                 recorder.release()
+                                if (mediaRecorder === recorder) mediaRecorder = null
+                                recordingFile?.delete()
+                                recordingFile = null
+                                mainHandler.post { onFinalized(null, "Preview kamera sudah tidak tersedia") }
                                 return
                             }
                             try {
@@ -532,9 +540,11 @@ internal class Camera2Engine(
                                 session.setRepeatingRequest(request, null, worker)
                                 recorder.start()
                                 recordingStarted = true
+                                recordingPreparing = false
                                 emitState(State.CAPTURING, null)
                                 onStarted()
                             } catch (error: Exception) {
+                                recordingPreparing = false
                                 runCatching { recorder.reset() }
                                 recorder.release()
                                 mediaRecorder = null
@@ -546,6 +556,7 @@ internal class Camera2Engine(
 
                         override fun onConfigureFailed(session: CameraCaptureSession) {
                             session.close()
+                            recordingPreparing = false
                             runCatching { recorder.reset() }
                             recorder.release()
                             mediaRecorder = null
@@ -557,6 +568,7 @@ internal class Camera2Engine(
                     worker
                 )
             } catch (error: Exception) {
+                recordingPreparing = false
                 runCatching { mediaRecorder?.release() }
                 mediaRecorder = null
                 recordingFile = null
@@ -676,6 +688,7 @@ internal class Camera2Engine(
     private fun closeCamera() {
         if (recordingStarted) runCatching { mediaRecorder?.stop() }
         recordingStarted = false
+        recordingPreparing = false
         runCatching { mediaRecorder?.reset() }
         runCatching { mediaRecorder?.release() }
         mediaRecorder = null
