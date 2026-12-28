@@ -421,12 +421,9 @@ internal class Camera2Engine(
     }
 
     private fun videoOrientationHint(): Int {
-        val deviceDegrees = deviceOrientation
-        return if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
-            (sensorOrientation - deviceDegrees + 360) % 360
-        } else {
-            (sensorOrientation + deviceDegrees) % 360
-        }
+        // Match Camera2 JPEG orientation convention and eMARK's confirmed
+        // physical mapping: rear = sensor - device, front = sensor + device.
+        return jpegOrientation()
     }
 
     private fun jpegOrientation(): Int {
