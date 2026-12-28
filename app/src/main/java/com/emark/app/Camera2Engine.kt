@@ -319,11 +319,13 @@ internal class Camera2Engine(
                 }
             } else null
             val requestedMp = requestedPhotoResolution.substringBefore("MP").toDoubleOrNull()
-            val jpegSize = exactRequestedSize ?: if (requestedMp != null && jpegSizes.isNotEmpty()) {
+            val closestRequestedSize = requestedMp?.let { megapixels ->
                 jpegSizes.minByOrNull { size ->
-                    kotlin.math.abs(size.width.toDouble() * size.height / 1_000_000.0 - requestedMp)
+                    kotlin.math.abs(size.width.toDouble() * size.height / 1_000_000.0 - megapixels)
                 }
-            } else null ?: jpegSizes.maxByOrNull { it.width.toLong() * it.height.toLong() }
+            }
+            val jpegSize = exactRequestedSize ?: closestRequestedSize
+                ?: jpegSizes.maxByOrNull { it.width.toLong() * it.height.toLong() }
                 ?: Size(1920, 1080)
             mainHandler.post {
                 if (!closed.get() && activeCameraId == selected.first) {
