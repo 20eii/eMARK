@@ -518,7 +518,7 @@ internal class Camera2Engine(
             // terminal callback may consume the pending still-capture request.
             if (!stillCapturePending.compareAndSet(true, false)) return
             expectedStillTimestamp = null
-            waitingStillImage = null
+            waitingStillImages.clear()
             emitState(State.ERROR, message)
             mainHandler.post { onError(message) }
         }
@@ -539,7 +539,7 @@ internal class Camera2Engine(
                 return@post
             }
             expectedStillTimestamp = null
-            waitingStillImage = null
+            waitingStillImages.clear()
             try {
                 val request = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                     addTarget(jpeg)
@@ -918,7 +918,7 @@ internal class Camera2Engine(
         sessionGeneration++
         stillCapturePending.set(false)
         expectedStillTimestamp = null
-        waitingStillImage = null
+        waitingStillImages.clear()
         // A lens switch or surface teardown can interrupt a recording before its
         // normal finalize callback. Such a partial MP4 must never be left behind.
         val interruptedRecording = recordingFile
