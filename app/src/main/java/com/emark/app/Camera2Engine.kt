@@ -608,7 +608,9 @@ internal class Camera2Engine(
                 stillCaptureGeneration++
                 expectedStillTimestamp = null
                 waitingStillImages.clear()
-                emitState(State.ERROR, message)
+                // A still-capture failure does not necessarily invalidate the active preview
+                // session. Keep the shutter available for retry; onError carries the message.
+                emitState(State.PREVIEW, null)
                 mainHandler.post { onError(message) }
             }
             // A camera callback can occasionally disappear without a terminal error.
