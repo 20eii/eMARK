@@ -265,8 +265,13 @@ internal class Camera2Engine(
             val session = captureSession ?: return@post
             val surface = previewSurface ?: return@post
             try {
-                val request = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                val recording = recordingStarted
+                val recorderSurface = if (recording) runCatching { mediaRecorder?.surface }.getOrNull() else null
+                val request = device.createCaptureRequest(
+                    if (recording) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW
+                ).apply {
                     addTarget(surface)
+                    recorderSurface?.let { addTarget(it) }
                     set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
                     set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
                     set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(focusMeteringRegion!!))
