@@ -1634,6 +1634,7 @@ private fun CameraFoundationScreen() {
                                 textureView = camera2TextureView,
                                 initialFront = useFrontCamera,
                                 initialPhysicalOrientation = deviceOrientationDegrees,
+                                requestedPhotoResolution = photoResolution,
                                 onStateChanged = { state, message ->
                                     if (bindVersion == cameraBindVersion) {
                                         camera2PreviewReady = state == Camera2Engine.State.PREVIEW
@@ -1641,8 +1642,30 @@ private fun CameraFoundationScreen() {
                                     }
                                 },
                                 onJpegCaptured = { bytes -> pendingCamera2PhotoHandler?.invoke(bytes) },
-                                onCameraInfo = { min, max ->
+                                onCameraInfo = { jpegSizes, min, max ->
                                     if (bindVersion == cameraBindVersion) {
+                                        availableJpegSizes = jpegSizes.distinct().sortedBy { it.width.toLong() * it.height }
+                                        val photoOptions = jpegSizes.distinct().map { size ->
+                                            val mp = (size.width.toLong() * size.height.toLong() / 1_000_000.0).roundToInt()
+                                            val longSide = maxOf(size.width, size.height).toDouble()
+                                            val shortSide = minOf(size.width, size.height).toDouble()
+                                            val ratio = when {
+                                                kotlin.math.abs(longSide / shortSide - 4.0 / 3.0) < 0.035 -> "4:3"
+                                                kotlin.math.abs(longSide / shortSide - 16.0 / 9.0) < 0.035 -> "16:9"
+                                                kotlin.math.abs(longSide / shortSide - 2.0) < 0.035 -> "2:1"
+                                                kotlin.math.abs(longSide / shortSide - 1.0) < 0.035 -> "1:1"
+                                                else -> String.format(Locale.US, "%.2f:1", longSide / shortSide)
+                                            }
+                                            "$mp" + "MP ($ratio) · ${size.width}×${size.height}"
+                                        }.sortedByDescending { it.substringBefore("MP").toIntOrNull() ?: 0 }.take(4)
+                                        availablePhotoResolutions = photoOptions
+                                        if (photoOptions.isNotEmpty() && photoResolution !in photoOptions) {
+                                            photoResolution = photoOptions.firstOrNull { it.startsWith("8MP (4:3)") } ?: photoOptions.first()
+                                            cameraPreferences.edit().putString("photo_resolution", photoResolution).apply()
+                                        }
+                                        photo48MpSize = jpegSizes.filter {
+                                            it.width.toLong() * it.height.toLong() >= 40_000_000L
+                                        }.maxByOrNull { it.width.toLong() * it.height.toLong() }
                                         minZoom = min
                                         maxZoom = max
                                         cameraMinZoomStateHolder.floatValue = min
