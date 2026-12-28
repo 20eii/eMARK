@@ -985,6 +985,7 @@ private fun CameraFoundationScreen() {
     var camera2ExposureRange by remember { mutableStateOf<android.util.Range<Int>?>(null) }
     var camera2ForceCameraX by remember { mutableStateOf(false) }
     var camera2VideoFinalize by remember { mutableStateOf<((File?, String?) -> Unit)?>(null) }
+    var camera2VideoStopPending by remember { mutableStateOf(false) }
     LaunchedEffect(selectedMode, useFrontCamera, photoResolution, photoAspectRatio) {
         camera2ForceCameraX = false
     }
@@ -1005,6 +1006,7 @@ private fun CameraFoundationScreen() {
                         // Backgrounding interrupts Camera2 MediaRecorder; discard the
                         // incomplete clip and reset the recording UI before engine teardown.
                         camera2VideoFinalize = null
+                        camera2VideoStopPending = false
                         isRecording = false
                         isRecordingPaused = false
                         isPreparingVideo = false
@@ -1678,6 +1680,7 @@ private fun CameraFoundationScreen() {
                                             if (!message.isNullOrBlank()) showIslandNotice(message)
                                             if (selectedMode == "VIDEO" && (isRecording || isPreparingVideo)) {
                                                 camera2VideoFinalize = null
+                                                camera2VideoStopPending = false
                                                 isRecording = false
                                                 isRecordingPaused = false
                                                 isPreparingVideo = false
@@ -2583,6 +2586,7 @@ private fun CameraFoundationScreen() {
     fun toggleVideoPause() {
         if (!isRecording) return
         if (camera2PreviewActive && selectedMode == "VIDEO") {
+            if (camera2VideoStopPending) return
             val engine = camera2Engine ?: return
             if (isRecordingPaused) {
                 engine.resumeVideoRecording()
@@ -2607,11 +2611,13 @@ private fun CameraFoundationScreen() {
         if (selectedMode == "VIDEO" && camera2PreviewActive) {
             val engine = camera2Engine
             if (isRecording) {
+                if (camera2VideoStopPending) return
                 if (engine == null) {
                     showIslandNotice("Kamera video terputus")
                     return
                 }
                 val finalize = camera2VideoFinalize
+                camera2VideoStopPending = true
                 engine.stopVideoRecording { file, error ->
                     if (finalize != null) finalize(file, error)
                     else {
@@ -2654,6 +2660,7 @@ private fun CameraFoundationScreen() {
 
             val finalizeCamera2Video: (File?, String?) -> Unit = { finalizedFile, error ->
                 camera2VideoFinalize = null
+                camera2VideoStopPending = false
                 isRecording = false
                 isRecordingPaused = false
                 isPreparingVideo = false
