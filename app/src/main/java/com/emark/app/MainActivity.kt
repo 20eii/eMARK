@@ -1712,9 +1712,13 @@ private fun CameraFoundationScreen() {
                                             "SD" to (640 to 480)
                                         ).mapNotNull { (quality, target) ->
                                             val targetRatio = target.first.toDouble() / target.second
-                                            recorderSizes.firstOrNull { size ->
+                                            val targetArea = target.first.toLong() * target.second
+                                            val bestSize = recorderSizes.filter { size ->
                                                 size.width <= target.first && size.height <= target.second &&
                                                     kotlin.math.abs(size.width.toDouble() / size.height - targetRatio) < 0.08
+                                            }.maxByOrNull { it.width.toLong() * it.height }
+                                            bestSize?.takeIf {
+                                                it.width.toLong() * it.height >= (targetArea * 0.85).toLong()
                                             }?.let { quality }
                                         }
                                         availableVideoAspectRatios = buildList {
