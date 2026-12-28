@@ -1732,6 +1732,7 @@ private fun CameraFoundationScreen() {
                     camera2PreviewActive = false
                     camera2PreviewReady = false
                     camera2Engine = null
+                    camera2ForceCameraX = true
                     showIslandNotice("Camera2 gagal diaktifkan: ${exception.localizedMessage}")
                 }
             }, mainExecutor)
