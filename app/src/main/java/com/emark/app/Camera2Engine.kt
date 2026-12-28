@@ -573,13 +573,21 @@ internal class Camera2Engine(
         }
         val matrix = Matrix()
         val viewRect = RectF(0f, 0f, viewWidth.toFloat(), viewHeight.toFloat())
-        val bufferRect = RectF(0f, 0f, previewSize.height.toFloat(), previewSize.width.toFloat())
+        // Camera2 reports the stream in sensor coordinates. Swap the buffer axes
+        // before fitting it into the view, then center the buffer in view space.
+        val bufferRect = RectF(
+            0f,
+            0f,
+            previewSize.height.toFloat(),
+            previewSize.width.toFloat()
+        )
         val centerX = viewRect.centerX()
         val centerY = viewRect.centerY()
+        bufferRect.offset(centerX - bufferRect.centerX(), centerY - bufferRect.centerY())
         matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.FILL)
         val scale = maxOf(
-            viewWidth.toFloat() / previewSize.height,
-            viewHeight.toFloat() / previewSize.width
+            viewHeight.toFloat() / previewSize.height,
+            viewWidth.toFloat() / previewSize.width
         )
         matrix.postScale(scale, scale, centerX, centerY)
         matrix.postRotate(relativeRotation.toFloat(), centerX, centerY)
