@@ -565,6 +565,12 @@ internal class Camera2Engine(
     }
 
     private fun applyPreviewTransform(viewWidth: Int, viewHeight: Int) {
+        // TextureView transforms are view operations. Orientation updates arrive from
+        // the Camera2 worker thread, so marshal the matrix mutation to the UI thread.
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { applyPreviewTransform(viewWidth, viewHeight) }
+            return
+        }
         if (viewWidth <= 0 || viewHeight <= 0 || !textureView.isAvailable) return
         val relativeRotation = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
             (sensorOrientation + deviceOrientation) % 360
