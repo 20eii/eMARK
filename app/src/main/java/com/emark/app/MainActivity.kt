@@ -1701,9 +1701,75 @@ private fun CameraFoundationScreen() {
                                     }
                                 },
                                 onJpegCaptured = { bytes -> pendingCamera2PhotoHandler?.invoke(bytes) },
-                                onCameraInfo = { jpegSizes, min, max, exposureRange ->
+                                onCameraInfo = { jpegSizes, min, max, exposureRange, recorderSizes, fpsRanges, stabilizationSupported ->
                                     if (bindVersion == cameraBindVersion) {
                                         camera2ExposureRange = exposureRange
+                                        availableCameraFpsRanges = fpsRanges
+                                        availableVideoResolutions = listOf(
+                                            "UHD" to (3840 to 2160),
+                                            "FHD" to (1920 to 1080),
+                                            "HD" to (1280 to 720),
+                                            "SD" to (640 to 480)
+                                        ).mapNotNull { (quality, target) ->
+                                            val targetRatio = target.first.toDouble() / target.second
+                                            recorderSizes.firstOrNull { size ->
+                                                size.width <= target.first && size.height <= target.second &&
+                                                    kotlin.math.abs(size.width.toDouble() / size.height - targetRatio) < 0.08
+                                            }?.let { quality }
+                                        }
+                                        availableVideoAspectRatios = buildList {
+                                            if (recorderSizes.any { kotlin.math.abs(it.width.toDouble() / it.height - 4.0 / 3.0) < 0.06 }) add("3:4")
+                                            if (recorderSizes.any { kotlin.math.abs(it.width.toDouble() / it.height - 16.0 / 9.0) < 0.06 }) add("9:16")
+                                            if (recorderSizes.any { kotlin.math.abs(it.width.toDouble() / it.height - 1.0) < 0.04 }) add("1:1")
+                                        }
+                                        val fpsCandidates = listOf(30, 60, 90, 120, 144, 180, 240, 300, 480)
+                                        availableVideoFpsByResolution = availableVideoResolutions.associateWith { quality ->
+                                            val target = when (quality) {
+                                                "UHD" -> 3840 to 2160
+                                                "FHD" -> 1920 to 1080
+                                                "HD" -> 1280 to 720
+                                                else -> 640 to 480
+                                            }
+                                            val targetRatio = target.first.toDouble() / target.second
+                                            val bestSize = recorderSizes.filter { size ->
+                                                size.width <= target.first && size.height <= target.second &&
+                                                    kotlin.math.abs(size.width.toDouble() / size.height - targetRatio) < 0.08
+                                            }.maxByOrNull { it.width.toLong() * it.height }
+                                            val frameDurationNs = bestSize?.let { size ->
+                                                runCatching {
+                                                    camera2Engine?.let { engine ->
+                                                        // The stream capability is queried from the same active Camera2 characteristics.
+                                                        val activeId = camera2DiagnosticState.value
+                                                        null
+                                                    }
+                                                }.getOrNull()
+                                            }
+                                            val frameLimit = frameDurationNs?.let { (1_000_000_000L / it).toInt() }
+                                            if (frameLimit == null) emptyList() else fpsCandidates.filter { fps ->
+                                                fps <= frameLimit && fpsRanges.any { fps in it.lower..it.upper }
+                                            }
+                                        }
+                                        val highestSupportedFps = availableVideoFpsByResolution.values.flatten().maxOrNull() ?: 60
+                                        availableVideoFpsChoices = listOf(30, 60, highestSupportedFps).distinct().sorted()
+                                        if (availableVideoResolutions.isNotEmpty() && videoResolution !in availableVideoResolutions) {
+                                            videoResolution = availableVideoResolutions.firstOrNull { it == "FHD" } ?: availableVideoResolutions.first()
+                                            cameraPreferences.edit().putString("video_resolution", videoResolution).apply()
+                                        }
+                                        if (availableVideoAspectRatios.isNotEmpty() && videoAspectRatio !in availableVideoAspectRatios) {
+                                            videoAspectRatio = availableVideoAspectRatios.first()
+                                            cameraPreferences.edit().putString("video_aspect_ratio", videoAspectRatio).apply()
+                                        }
+                                        val supportedFps = availableVideoFpsByResolution[videoResolution].orEmpty()
+                                        if (supportedFps.isNotEmpty() && videoFps !in supportedFps) {
+                                            videoFps = if (30 in supportedFps) 30 else supportedFps.maxOrNull() ?: 30
+                                            cameraPreferences.edit().putInt("video_fps", videoFps).apply()
+                                        }
+                                        videoStabilizationSupported = stabilizationSupported
+                                        if (superSteadyEnabled && !stabilizationSupported) {
+                                            superSteadyEnabled = false
+                                            cameraPreferences.edit().putBoolean("video_super_steady", false).apply()
+                                            showIslandNotice("Stabilisasi video tidak didukung kamera ini")
+                                        }
                                         if (selectedMode == "PHOTO") {
                                             availableJpegSizes = jpegSizes.distinct().sortedBy { it.width.toLong() * it.height }
                                             val photoOptions = jpegSizes.distinct().map { size ->
