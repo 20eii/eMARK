@@ -1,0 +1,341 @@
+package com.emark.app
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Matrix
+import android.graphics.RectF
+import android.hardware.camera2.CameraAccessException
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.params.StreamConfigurationMap
+import android.media.ImageReader
+import android.os.Handler
+import android.os.HandlerThread
+import android.util.Size
+import android.view.Surface
+import android.view.TextureView
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Native Camera2 owner for eMARK.
+ *
+ * The controller deliberately owns one CameraDevice/session. CameraX must not be
+ * bound at the same time: Android does not permit two independent clients to
+ * open the same physical camera concurrently.
+ *
+ * Preview orientation is driven by the physical device-orientation bucket, not
+ * Activity/display rotation (eMARK keeps its Activity portrait-locked).
+ */
+internal class Camera2Engine(
+    private val context: Context,
+    private val textureView: TextureView,
+    private val onStateChanged: (State, String?) -> Unit = { _, _ -> },
+    private val onJpegCaptured: (ByteArray) -> Unit = {},
+) {
+    internal enum class State { CLOSED, OPENING, PREVIEW, CAPTURING, ERROR }
+
+    private val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+    private val closed = AtomicBoolean(false)
+    private var workerThread: HandlerThread? = null
+    private var worker: Handler? = null
+    private var cameraDevice: CameraDevice? = null
+    private var captureSession: CameraCaptureSession? = null
+    private var imageReader: ImageReader? = null
+    private var previewSurface: Surface? = null
+    private var previewRequest: CaptureRequest? = null
+    private var activeCameraId: String? = null
+    private var sensorOrientation = 90
+    private var lensFacing = CameraCharacteristics.LENS_FACING_BACK
+    private var deviceOrientation = 0
+    private var previewSize = Size(1280, 720)
+
+    private val textureListener = object : TextureView.SurfaceTextureListener {
+        override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
+            open()
+        }
+
+        override fun onSurfaceTextureSizeChanged(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
+            applyPreviewTransform(width, height)
+        }
+
+        override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
+            closeCamera()
+            return true
+        }
+
+        override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) = Unit
+    }
+
+    fun attach() {
+        closed.set(false)
+        startWorker()
+        if (textureView.isAvailable) open() else textureView.surfaceTextureListener = textureListener
+    }
+
+    fun setPhysicalOrientation(degrees: Int) {
+        deviceOrientation = when (((degrees % 360) + 360) % 360) {
+            in 45..134 -> 90
+            in 135..224 -> 180
+            in 225..314 -> 270
+            else -> 0
+        }
+        worker?.post {
+            applyPreviewTransform(textureView.width, textureView.height)
+            updateRepeatingRequest()
+        }
+    }
+
+    fun setZoomRatio(ratio: Float) {
+        val characteristics = activeCameraId?.let { runCatching { cameraManager.getCameraCharacteristics(it) }.getOrNull() }
+            ?: return
+        val maxDigital = characteristics.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f
+        val activeArray = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return
+        val zoom = ratio.coerceIn(1f, maxDigital)
+        val halfWidth = (activeArray.width() / (2f * zoom)).toInt()
+        val halfHeight = (activeArray.height() / (2f * zoom)).toInt()
+        val centerX = activeArray.centerX()
+        val centerY = activeArray.centerY()
+        val crop = android.graphics.Rect(
+            centerX - halfWidth, centerY - halfHeight,
+            centerX + halfWidth, centerY + halfHeight
+        )
+        worker?.post {
+            val device = cameraDevice ?: return@post
+            val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
+            previewSurface?.let(builder::addTarget)
+            builder.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
+            builder.set(CaptureRequest.SCALER_CROP_REGION, crop)
+            runCatching { captureSession?.setRepeatingRequest(builder.build(), null, worker) }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun open() {
+        if (closed.get() || !textureView.isAvailable || cameraDevice != null) return
+        val handler = worker ?: return
+        onStateChanged(State.OPENING, null)
+        try {
+            val selected = chooseCamera() ?: throw IllegalStateException("Kamera tidak ditemukan")
+            activeCameraId = selected.first
+            sensorOrientation = selected.second.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+            lensFacing = selected.second.get(CameraCharacteristics.LENS_FACING) ?: CameraCharacteristics.LENS_FACING_BACK
+            val map = selected.second.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                ?: throw IllegalStateException("Konfigurasi stream kamera tidak tersedia")
+            val sizes = map.getOutputSizes(android.graphics.SurfaceTexture::class.java)?.toList().orEmpty()
+            previewSize = choosePreviewSize(sizes, textureView.width, textureView.height)
+            val jpegSizes = map.getOutputSizes(android.graphics.ImageFormat.JPEG)?.toList().orEmpty()
+            val jpegSize = jpegSizes.maxByOrNull { it.width.toLong() * it.height.toLong() }
+                ?: Size(1920, 1080)
+
+            textureView.surfaceTexture?.setDefaultBufferSize(previewSize.width, previewSize.height)
+            previewSurface = Surface(textureView.surfaceTexture)
+            imageReader = ImageReader.newInstance(jpegSize.width, jpegSize.height, android.graphics.ImageFormat.JPEG, 2).apply {
+                setOnImageAvailableListener({ reader ->
+                    val image = reader.acquireNextImage() ?: return@setOnImageAvailableListener
+                    val bytes = try {
+                        val buffer = image.planes[0].buffer
+                        ByteArray(buffer.remaining()).also(buffer::get)
+                    } finally {
+                        image.close()
+                    }
+                    onJpegCaptured(bytes)
+                    onStateChanged(State.PREVIEW, null)
+                }, handler)
+            }
+            cameraManager.openCamera(selected.first, object : CameraDevice.StateCallback() {
+                override fun onOpened(camera: CameraDevice) {
+                    if (closed.get()) {
+                        camera.close()
+                        return
+                    }
+                    cameraDevice = camera
+                    createPreviewSession()
+                }
+
+                override fun onDisconnected(camera: CameraDevice) {
+                    camera.close()
+                    cameraDevice = null
+                    onStateChanged(State.ERROR, "Kamera terputus")
+                }
+
+                override fun onError(camera: CameraDevice, error: Int) {
+                    camera.close()
+                    cameraDevice = null
+                    onStateChanged(State.ERROR, "Camera2 error: $error")
+                }
+            }, handler)
+        } catch (error: Exception) {
+            onStateChanged(State.ERROR, error.message ?: "Gagal membuka Camera2")
+        }
+    }
+
+    private fun chooseCamera(): Pair<String, CameraCharacteristics>? {
+        val desiredFacing = lensFacing
+        val ids = cameraManager.cameraIdList
+        val id = ids.firstOrNull { cameraManager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == desiredFacing }
+            ?: ids.firstOrNull()
+            ?: return null
+        return id to cameraManager.getCameraCharacteristics(id)
+    }
+
+    fun switchLens(front: Boolean) {
+        lensFacing = if (front) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
+        worker?.post {
+            closeCamera()
+            open()
+        }
+    }
+
+    private fun choosePreviewSize(sizes: List<Size>, viewWidth: Int, viewHeight: Int): Size {
+        if (sizes.isEmpty()) return Size(1280, 720)
+        val targetRatio = if (viewWidth > 0 && viewHeight > 0) {
+            maxOf(viewWidth, viewHeight).toDouble() / minOf(viewWidth, viewHeight)
+        } else 16.0 / 9.0
+        return sizes.filter { it.width <= 1920 && it.height <= 1080 }
+            .minByOrNull { kotlin.math.abs(it.width.toDouble() / it.height - targetRatio) * 1000.0 + kotlin.math.abs(it.width - 1280) }
+            ?: sizes.first()
+    }
+
+    private fun createPreviewSession() {
+        val device = cameraDevice ?: return
+        val preview = previewSurface ?: return
+        val jpeg = imageReader?.surface ?: return
+        try {
+            device.createCaptureSession(listOf(preview, jpeg), object : CameraCaptureSession.StateCallback() {
+                override fun onConfigured(session: CameraCaptureSession) {
+                    if (closed.get()) {
+                        session.close()
+                        return
+                    }
+                    captureSession = session
+                    updateRepeatingRequest()
+                    applyPreviewTransform(textureView.width, textureView.height)
+                    onStateChanged(State.PREVIEW, null)
+                }
+
+                override fun onConfigureFailed(session: CameraCaptureSession) {
+                    session.close()
+                    onStateChanged(State.ERROR, "Gagal mengonfigurasi sesi Camera2")
+                }
+            }, worker)
+        } catch (error: CameraAccessException) {
+            onStateChanged(State.ERROR, error.message)
+        }
+    }
+
+    private fun updateRepeatingRequest() {
+        val device = cameraDevice ?: return
+        val session = captureSession ?: return
+        val preview = previewSurface ?: return
+        try {
+            val request = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                addTarget(preview)
+                set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
+                set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation())
+            }.build()
+            previewRequest = request
+            session.setRepeatingRequest(request, null, worker)
+        } catch (error: CameraAccessException) {
+            onStateChanged(State.ERROR, error.message)
+        }
+    }
+
+    fun captureStill() {
+        val device = cameraDevice ?: return
+        val session = captureSession ?: return
+        val jpeg = imageReader?.surface ?: return
+        worker?.post {
+            try {
+                val request = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
+                    addTarget(jpeg)
+                    set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
+                    set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                    set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                    set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation())
+                }.build()
+                onStateChanged(State.CAPTURING, null)
+                session.capture(request, object : CameraCaptureSession.CaptureCallback() {
+                    override fun onCaptureCompleted(
+                        session: CameraCaptureSession,
+                        request: CaptureRequest,
+                        result: android.hardware.camera2.TotalCaptureResult
+                    ) {
+                        runCatching { updateRepeatingRequest() }
+                    }
+                }, worker)
+            } catch (error: Exception) {
+                onStateChanged(State.ERROR, error.message ?: "Gagal mengambil foto")
+            }
+        }
+    }
+
+    private fun jpegOrientation(): Int {
+        val deviceDegrees = when (deviceOrientation) {
+            90 -> 90
+            180 -> 180
+            270 -> 270
+            else -> 0
+        }
+        return if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+            (sensorOrientation + deviceDegrees) % 360
+        } else {
+            (sensorOrientation - deviceDegrees + 360) % 360
+        }
+    }
+
+    private fun applyPreviewTransform(viewWidth: Int, viewHeight: Int) {
+        if (viewWidth <= 0 || viewHeight <= 0 || !textureView.isAvailable) return
+        val relativeRotation = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+            (sensorOrientation + deviceOrientation) % 360
+        } else {
+            (sensorOrientation - deviceOrientation + 360) % 360
+        }
+        val matrix = Matrix()
+        val viewRect = RectF(0f, 0f, viewWidth.toFloat(), viewHeight.toFloat())
+        val bufferRect = RectF(0f, 0f, previewSize.height.toFloat(), previewSize.width.toFloat())
+        val centerX = viewRect.centerX()
+        val centerY = viewRect.centerY()
+        matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.FILL)
+        val scale = maxOf(
+            viewWidth.toFloat() / previewSize.height,
+            viewHeight.toFloat() / previewSize.width
+        )
+        matrix.postScale(scale, scale, centerX, centerY)
+        matrix.postRotate(relativeRotation.toFloat(), centerX, centerY)
+        textureView.setTransform(matrix)
+    }
+
+    private fun startWorker() {
+        if (workerThread != null) return
+        workerThread = HandlerThread("eMARK-Camera2").also { it.start() }
+        worker = Handler(workerThread!!.looper)
+    }
+
+    private fun closeCamera() {
+        runCatching { captureSession?.stopRepeating() }
+        runCatching { captureSession?.close() }
+        captureSession = null
+        runCatching { cameraDevice?.close() }
+        cameraDevice = null
+        runCatching { previewSurface?.release() }
+        previewSurface = null
+        runCatching { imageReader?.close() }
+        imageReader = null
+    }
+
+    fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        worker?.post {
+            closeCamera()
+            workerThread?.quitSafely()
+            workerThread = null
+            worker = null
+            onStateChanged(State.CLOSED, null)
+        }
+    }
+}
