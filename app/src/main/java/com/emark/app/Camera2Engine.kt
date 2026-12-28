@@ -317,24 +317,22 @@ internal class Camera2Engine(
             try {
                 val recording = recordingStarted
                 val recorderSurface = if (recording) runCatching { mediaRecorder?.surface }.getOrNull() else null
+                val requestAfMode = if (recording) supportedAfMode(
+                    characteristics,
+                    CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO,
+                    CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE,
+                    CaptureRequest.CONTROL_AF_MODE_AUTO
+                ) else tapAfMode
                 val request = device.createCaptureRequest(
                     if (recording) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW
                 ).apply {
                     addTarget(surface)
                     recorderSurface?.let { addTarget(it) }
                     set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-                    set(
-                        CaptureRequest.CONTROL_AF_MODE,
-                        if (recording) supportedAfMode(
-                            characteristics,
-                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO,
-                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE,
-                            CaptureRequest.CONTROL_AF_MODE_AUTO
-                        ) else tapAfMode
-                    )
+                    set(CaptureRequest.CONTROL_AF_MODE, requestAfMode)
                     if (maxAfRegions > 0) {
                         set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(focusMeteringRegion!!))
-                        if (tapAfMode != CaptureRequest.CONTROL_AF_MODE_OFF) {
+                        if (requestAfMode == CaptureRequest.CONTROL_AF_MODE_AUTO) {
                             set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
                         }
                     }
