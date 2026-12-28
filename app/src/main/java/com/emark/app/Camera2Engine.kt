@@ -443,6 +443,10 @@ internal class Camera2Engine(
                 jpegSize.width, jpegSize.height, android.graphics.ImageFormat.JPEG, 2
             ).apply {
                 setOnImageAvailableListener({ reader ->
+                    // A callback can already be queued when a lens switch closes this reader
+                    // and installs another one. Ignore the obsolete reader before it can add
+                    // JPEG bytes to the new camera's pending timestamp queue.
+                    if (reader !== imageReader) return@setOnImageAvailableListener
                     // ImageReader may be closed while a queued callback is already in flight.
                     // Never let that lifecycle race terminate the camera worker thread.
                     try {
@@ -456,7 +460,7 @@ internal class Camera2Engine(
                         }
                         // ImageReader can deliver an older frame after a capture transition.
                         // Pair by SENSOR_TIMESTAMP instead of consuming whichever JPEG arrives next.
-                        if (stillCapturePending.get()) {
+                        if (reader === imageReader && stillCapturePending.get()) {
                             val expectedTimestamp = expectedStillTimestamp
                             if (expectedTimestamp == null) {
                                 waitingStillImages[imageTimestamp] = bytes
