@@ -1035,13 +1035,16 @@ internal class Camera2Engine(
                 }
             }
             recordingStarted = false
+            // Stop camera requests and close the session before releasing the
+            // MediaRecorder surface; the HAL may still hold that surface otherwise.
+            runCatching { captureSession?.stopRepeating() }
+            runCatching { captureSession?.abortCaptures() }
+            runCatching { captureSession?.close() }
+            captureSession = null
             runCatching { recorder?.reset() }
             runCatching { recorder?.release() }
             mediaRecorder = null
             recordingFile = null
-            runCatching { captureSession?.stopRepeating() }
-            runCatching { captureSession?.close() }
-            captureSession = null
             createPreviewSession()
             emitState(State.PREVIEW, null)
             val finalizedFile = if (error == null && file?.exists() == true && file.length() > 0L) file else null
@@ -1146,13 +1149,16 @@ internal class Camera2Engine(
         if (hadInterruptedRecording) interruptedRecording?.delete()
         recordingStarted = false
         recordingPreparing = false
+        // The camera session must relinquish the recorder surface before the
+        // MediaRecorder is reset/released during teardown or Activity pause.
+        runCatching { captureSession?.stopRepeating() }
+        runCatching { captureSession?.abortCaptures() }
+        runCatching { captureSession?.close() }
+        captureSession = null
         runCatching { mediaRecorder?.reset() }
         runCatching { mediaRecorder?.release() }
         mediaRecorder = null
         recordingFile = null
-        runCatching { captureSession?.stopRepeating() }
-        runCatching { captureSession?.close() }
-        captureSession = null
         runCatching { cameraDevice?.close() }
         cameraDevice = null
         runCatching { previewSurface?.release() }
