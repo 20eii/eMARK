@@ -75,7 +75,15 @@ internal class Camera2Engine(
         }
 
         override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
-            closeCamera()
+            // CameraDevice/session teardown belongs to the Camera2 worker. The TextureView
+            // callback is delivered on the UI thread; doing the full teardown here can block
+            // composition and race an in-flight capture callback.
+            val handler = worker
+            if (handler != null) {
+                handler.post { closeCamera() }
+            } else {
+                closeCamera()
+            }
             return true
         }
 
