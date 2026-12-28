@@ -38,6 +38,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Rational
 import android.view.Surface
+import android.view.TextureView
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.OrientationEventListener
 import androidx.annotation.IntDef
@@ -895,6 +896,7 @@ private fun CameraFoundationScreen() {
         boundPreviewUseCase?.targetRotation = targetRotation
         imageCapture?.targetRotation = targetRotation
         videoCapture?.targetRotation = targetRotation
+        camera2Engine?.setPhysicalOrientation(deviceOrientationDegrees)
     }
 
     var latestMediaUri by remember { mutableStateOf<Uri?>(null) }
@@ -976,6 +978,13 @@ private fun CameraFoundationScreen() {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
     }
+    // Camera2 owns the standard PHOTO path; CameraX remains active for Portrait, Night, and VIDEO.
+    val camera2TextureView = remember { TextureView(context).apply { isOpaque = false } }
+    var camera2Engine by remember { mutableStateOf<Camera2Engine?>(null) }
+    var camera2PreviewActive by remember { mutableStateOf(false) }
+    var camera2PreviewReady by remember { mutableStateOf(false) }
+    var pendingCamera2PhotoHandler by remember { mutableStateOf<((ByteArray) -> Unit)?>(null) }
+
     // Debug-only trace to distinguish Preview layout changes from CameraX stream interruptions.
     val previewLifecycleTrace = remember { java.util.concurrent.CopyOnWriteArrayList<String>() }
     fun recordPreviewLifecycleEvent(message: String) {
@@ -1576,7 +1585,56 @@ private fun CameraFoundationScreen() {
 
         val mainExecutor = ContextCompat.getMainExecutor(context)
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
-        cameraProviderFuture.addListener(providerListener@{
+        if (selectedMode == "PHOTO" && !nightModeEnabled) {
+            cameraProviderFuture.addListener(camera2ProviderListener@{
+                if (bindVersion != cameraBindVersion) return@camera2ProviderListener
+                try {
+                    cameraProviderFuture.get().unbindAll()
+                    boundPreviewUseCase = null
+                    cameraInstance = null
+                    val attachCamera2 = {
+                        if (bindVersion == cameraBindVersion) {
+                            val engine = Camera2Engine(
+                                context = context,
+                                textureView = camera2TextureView,
+                                initialFront = useFrontCamera,
+                                initialPhysicalOrientation = deviceOrientationDegrees,
+                                onStateChanged = { state, message ->
+                                    if (bindVersion == cameraBindVersion) {
+                                        camera2PreviewReady = state == Camera2Engine.State.PREVIEW
+                                        if (state == Camera2Engine.State.ERROR && !message.isNullOrBlank()) showIslandNotice(message)
+                                    }
+                                },
+                                onJpegCaptured = { bytes -> pendingCamera2PhotoHandler?.invoke(bytes) }
+                            )
+                            camera2Engine = engine
+                            camera2PreviewActive = true
+                            camera2PreviewReady = false
+                            engine.setFlashMode(flashMode)
+                            engine.setZoomRatio(zoomRatio)
+                            engine.attach()
+                            recordPreviewLifecycleEvent("camera2_photo_backend_attached version=$bindVersion")
+                        }
+                    }
+                    val previousEngine = camera2Engine
+                    if (previousEngine != null) {
+                        previousEngine.close {
+                            if (camera2Engine === previousEngine) camera2Engine = null
+                            attachCamera2()
+                        }
+                    } else attachCamera2()
+                } catch (exception: Exception) {
+                    camera2PreviewActive = false
+                    camera2PreviewReady = false
+                    camera2Engine = null
+                    showIslandNotice("Camera2 gagal diaktifkan: ${exception.localizedMessage}")
+                }
+            }, mainExecutor)
+            return@LaunchedEffect
+        }
+
+        val bindCameraXProvider = {
+            cameraProviderFuture.addListener(providerListener@{
             if (bindVersion != cameraBindVersion) {
                 recordPreviewLifecycleEvent("camera_bind_stale_listener version=$bindVersion current=$cameraBindVersion")
                 return@providerListener
@@ -2098,6 +2156,18 @@ private fun CameraFoundationScreen() {
                 showIslandNotice("Kamera gagal diinisialisasi: ${exception.localizedMessage}")
             }
         }, mainExecutor)
+        }
+        val previousEngine = camera2Engine
+        if (previousEngine != null) {
+            previousEngine.close {
+                if (bindVersion == cameraBindVersion) {
+                    if (camera2Engine === previousEngine) camera2Engine = null
+                    camera2PreviewActive = false
+                    camera2PreviewReady = false
+                    bindCameraXProvider()
+                }
+            }
+        } else bindCameraXProvider()
     }
 
     // FIX V3: pinch di preview sekarang update zoomRatio state (dulu badge/dial ketinggalan).
@@ -2105,16 +2175,18 @@ private fun CameraFoundationScreen() {
         val v = zoomRatioStateHolder.floatValue
         if (v != zoomRatio && v in minZoom..maxZoom) zoomRatio = v
     }
-    LaunchedEffect(zoomRatio, cameraInstance) {
+    LaunchedEffect(zoomRatio, cameraInstance, camera2Engine) {
         cameraInstance?.let { cam ->
             try {
                 cam.cameraControl.setZoomRatio(zoomRatio)
             } catch (_: Exception) {
             }
         }
+        camera2Engine?.setZoomRatio(zoomRatio)
     }
 
-    LaunchedEffect(flashMode, imageCapture, cameraInstance, useFrontCamera, nightModeEnabled, selectedMode) {
+    LaunchedEffect(flashMode, imageCapture, cameraInstance, camera2Engine, useFrontCamera, nightModeEnabled, selectedMode) {
+        camera2Engine?.setFlashMode(flashMode)
         val captureFlashMode = when (flashMode) {
             "ON" -> ImageCapture.FLASH_MODE_ON
             "OFF" -> ImageCapture.FLASH_MODE_OFF
@@ -2154,12 +2226,17 @@ private fun CameraFoundationScreen() {
 
     fun takePhoto() {
         if (isCapturingPhoto) return
+        val camera2CaptureEngine = camera2Engine
         val capture = imageCapture
-        if (capture == null) {
+        if (camera2CaptureEngine == null && capture == null) {
             showIslandNotice("Kamera belum siap — coba lagi")
             return
         }
-        capture.targetRotation = targetRotationForDevice()
+        capture?.targetRotation = targetRotationForDevice()
+        if (camera2CaptureEngine != null && !camera2PreviewReady) {
+            showIslandNotice("Preview kamera masih disiapkan — coba lagi")
+            return
+        }
         isCapturingPhoto = true
 
         coroutineScope.launch {
@@ -2178,6 +2255,48 @@ private fun CameraFoundationScreen() {
                     }
                 }
                 shutterFlashAlpha = 0.55f
+
+                if (camera2CaptureEngine != null) {
+                    val tempFile = File.createTempFile("emark_camera2_$name", ".jpg", context.cacheDir)
+                    val logoSnapshot = processedLogoBitmap
+                    val filterSnapshot = cameraFilter
+                    val codeSnapshot = generatePhotoCode()
+                    previewPhotoCode = codeSnapshot
+                    pendingCamera2PhotoHandler = { jpegBytes ->
+                        pendingCamera2PhotoHandler = null
+                        coroutineScope.launch {
+                            try {
+                                val savedUri = withContext(Dispatchers.IO) {
+                                    tempFile.writeBytes(jpegBytes)
+                                    try {
+                                        if (configSnapshot.enabled) savePhotoWithWatermarkTemplate(
+                                            context, tempFile, "eMARK_$name.jpg", configSnapshot,
+                                            logoSnapshot, now, codeSnapshot, filterSnapshot, mirrorSnapshot
+                                        ) else savePhotoWithFilter(
+                                            context, tempFile, "eMARK_$name.jpg", filterSnapshot,
+                                            mirrorHorizontally = mirrorSnapshot
+                                        )
+                                    } finally { tempFile.delete() }
+                                }
+                                if (savedUri != null) {
+                                    latestMediaUri = savedUri
+                                    latestThumbBitmap = withContext(Dispatchers.IO) { loadLatestMedia(context)?.second }
+                                    showIslandNotice(if (configSnapshot.enabled) "Foto dengan watermark tersimpan" else "Foto tersimpan")
+                                } else showIslandNotice("Gagal menyimpan foto")
+                            } catch (exception: Exception) {
+                                tempFile.delete()
+                                showIslandNotice("Gagal memproses foto: ${exception.localizedMessage ?: "unknown error"}")
+                            } finally { isCapturingPhoto = false }
+                        }
+                    }
+                    camera2CaptureEngine.captureStill { message ->
+                        pendingCamera2PhotoHandler = null
+                        tempFile.delete()
+                        isCapturingPhoto = false
+                        showIslandNotice(message)
+                    }
+                    return@launch
+                }
 
                 if (!configSnapshot.enabled && cameraFilter.isOriginal && !mirrorSnapshot) {
                     val contentValues = ContentValues().apply {
@@ -2795,13 +2914,19 @@ private fun CameraFoundationScreen() {
                             .requiredSize(width = targetFrameWidth, height = targetFrameHeight),
                         contentAlignment = Alignment.Center
                     ) {
-                        AndroidView(
-                            factory = { previewView },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(28.dp))
-                                .onGloballyPositioned { previewLayoutCoordinates = it }
-                        )
+                        if (camera2PreviewActive) {
+                            AndroidView(
+                                factory = { camera2TextureView },
+                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp))
+                                    .onGloballyPositioned { previewLayoutCoordinates = it }
+                            )
+                        } else {
+                            AndroidView(
+                                factory = { previewView },
+                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp))
+                                    .onGloballyPositioned { previewLayoutCoordinates = it }
+                            )
+                        }
                         // Bingkai dan grid berada pada lapisan rotasi yang sama dengan preview.
                         Box(
                             modifier = Modifier
