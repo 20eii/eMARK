@@ -1608,7 +1608,7 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, videoAspectRatio, photoResolution, if (camera2ForceCameraX || selectedMode == "PORTRAIT" || nightModeEnabled || superSteadyEnabled) fullPreviewSize else Size.Zero, CameraPreviewGeometry.isLandscapeOrientation(deviceOrientationDegrees), isRecording, isPreparingVideo, videoResolution, videoFps, superSteadyEnabled, camera2LifecycleTick, camera2ForceCameraX) {
+    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, videoAspectRatio, photoResolution, if (camera2ForceCameraX || selectedMode == "PORTRAIT" || nightModeEnabled || superSteadyEnabled) fullPreviewSize else Size(0, 0), CameraPreviewGeometry.isLandscapeOrientation(deviceOrientationDegrees), isRecording, isPreparingVideo, videoResolution, videoFps, superSteadyEnabled, camera2LifecycleTick, camera2ForceCameraX) {
         // ViewPort menghitung crop rect saat binding. Refresh hanya saat sumbu orientasi
         // portrait/landscape berubah agar crop sensor mengikuti framing baru; rotasi 180°
         // tidak memerlukan rebind. Guard di bawah menunda refresh sampai recording selesai.
