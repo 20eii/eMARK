@@ -39,6 +39,7 @@ internal class Camera2Engine(
     initialPhysicalOrientation: Int = 0,
     private val onStateChanged: (State, String?) -> Unit = { _, _ -> },
     private val onJpegCaptured: (ByteArray) -> Unit = {},
+    private val onCameraInfo: (minZoom: Float, maxZoom: Float) -> Unit = { _, _ -> },
 ) {
     internal enum class State { CLOSED, OPENING, PREVIEW, CAPTURING, ERROR }
 
@@ -300,6 +301,10 @@ internal class Camera2Engine(
             activeCameraId = selected.first
             sensorOrientation = selected.second.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
             lensFacing = selected.second.get(CameraCharacteristics.LENS_FACING) ?: CameraCharacteristics.LENS_FACING_BACK
+            val maxDigitalZoom = selected.second.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f
+            mainHandler.post {
+                if (!closed.get() && activeCameraId == selected.first) onCameraInfo(1f, maxDigitalZoom.coerceAtLeast(1f))
+            }
             val map = selected.second.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
                 ?: throw IllegalStateException("Konfigurasi stream kamera tidak tersedia")
             val sizes = map.getOutputSizes(android.graphics.SurfaceTexture::class.java)?.toList().orEmpty()
