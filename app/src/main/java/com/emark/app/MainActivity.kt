@@ -2658,6 +2658,7 @@ private fun CameraFoundationScreen() {
             val hasAudioPermission = audioGranted &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
+            var camera2VideoStarted = false
             val finalizeCamera2Video: (File?, String?) -> Unit = { finalizedFile, error ->
                 camera2VideoFinalize = null
                 camera2VideoStopPending = false
@@ -2667,7 +2668,14 @@ private fun CameraFoundationScreen() {
                 if (finalizedFile == null || !finalizedFile.exists() || finalizedFile.length() <= 0L) {
                     finalizedFile?.delete()
                     file.delete()
-                    showIslandNotice("Perekaman gagal: ${error ?: "file video tidak terbentuk"}")
+                    if (!camera2VideoStarted) {
+                        // Some devices expose a CameraX quality/FPS combination that their
+                        // MediaRecorder path cannot configure. Fall back rather than strand VIDEO.
+                        camera2ForceCameraX = true
+                        showIslandNotice("Camera2 tidak dapat memulai video. Beralih ke CameraX.")
+                    } else {
+                        showIslandNotice("Perekaman gagal: ${error ?: "file video tidak terbentuk"}")
+                    }
                 } else {
                     coroutineScope.launch {
                         try {
@@ -2716,6 +2724,7 @@ private fun CameraFoundationScreen() {
                 withAudio = hasAudioPermission,
                 requestedSize = requestedVideoSize,
                 onStarted = {
+                    camera2VideoStarted = true
                     isPreparingVideo = false
                     recordingElapsedSeconds = 0
                     isRecording = true
