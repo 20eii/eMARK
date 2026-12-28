@@ -437,7 +437,15 @@ internal class Camera2Engine(
                 }
 
                 override fun onDisconnected(camera: CameraDevice) {
-                    if (cameraGeneration == openGeneration && cameraDevice === camera) {
+                    if (cameraGeneration == openGeneration && activeCameraId == selected.first) {
+                        // onDisconnected may arrive before onOpened assigns cameraDevice.
+                        // Treat it as an active-open failure instead of silently ignoring it
+                        // and leaving the engine in OPENING until the watchdog expires.
+                        if (cameraDevice == null) cameraDevice = camera
+                        else if (cameraDevice !== camera) {
+                            camera.close()
+                            return
+                        }
                         closeCamera()
                         emitState(State.ERROR, "Kamera terputus")
                     } else {
@@ -446,7 +454,16 @@ internal class Camera2Engine(
                 }
 
                 override fun onError(camera: CameraDevice, error: Int) {
-                    if (cameraGeneration == openGeneration && cameraDevice === camera) {
+                    if (cameraGeneration == openGeneration && activeCameraId == selected.first) {
+                        // CameraAccess errors (including a transient CameraX -> Camera2
+                        // ownership overlap) can be delivered before onOpened. The previous
+                        // identity-only guard discarded that failure, delaying CameraX
+                        // fallback until the 10-second OPENING watchdog fired.
+                        if (cameraDevice == null) cameraDevice = camera
+                        else if (cameraDevice !== camera) {
+                            camera.close()
+                            return
+                        }
                         closeCamera()
                         emitState(State.ERROR, "Camera2 error: $error")
                     } else {
