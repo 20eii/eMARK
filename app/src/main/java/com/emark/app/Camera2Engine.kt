@@ -350,12 +350,22 @@ internal class Camera2Engine(
         try {
             device.createCaptureSession(listOf(preview, jpeg), object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(session: CameraCaptureSession) {
-                    // A session may finish configuring after TextureView teardown.
-                    // Do not publish PREVIEW or start repeating on a released surface.
-                    if (closed.get() || !textureView.isAvailable || textureView.surfaceTexture == null) {
+                    // Session configuration is asynchronous. A lens switch or a newer
+                    // session can supersede this callback before it arrives; only the
+                    // session for the currently active device may become the preview owner.
+                    if (closed.get() || cameraDevice !== device ||
+                        activeCameraId == null || !textureView.isAvailable ||
+                        textureView.surfaceTexture == null
+                    ) {
                         session.close()
-                        closeCamera()
+                        if (cameraDevice === device && (closed.get() || !textureView.isAvailable)) {
+                            closeCamera()
+                        }
                         return
+                    }
+                    captureSession?.takeIf { it !== session }?.let { previous ->
+                        runCatching { previous.stopRepeating() }
+                        runCatching { previous.close() }
                     }
                     captureSession = session
                     updateRepeatingRequest()
@@ -365,7 +375,9 @@ internal class Camera2Engine(
 
                 override fun onConfigureFailed(session: CameraCaptureSession) {
                     session.close()
-                    emitState(State.ERROR, "Gagal mengonfigurasi sesi Camera2")
+                    if (cameraDevice === device && !closed.get()) {
+                        emitState(State.ERROR, "Gagal mengonfigurasi sesi Camera2")
+                    }
                 }
             }, worker)
         } catch (error: CameraAccessException) {
