@@ -12,6 +12,8 @@ import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.params.StreamConfigurationMap
 import android.media.ImageReader
+import android.media.MediaRecorder
+import java.io.File
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Size
@@ -46,6 +48,9 @@ internal class Camera2Engine(
     private var imageReader: ImageReader? = null
     private var previewSurface: Surface? = null
     private var previewRequest: CaptureRequest? = null
+    private var mediaRecorder: MediaRecorder? = null
+    private var recordingFile: File? = null
+    private var recordingStarted = false
     private var activeCameraId: String? = null
     private var sensorOrientation = 90
     private var lensFacing = CameraCharacteristics.LENS_FACING_BACK
@@ -274,6 +279,156 @@ internal class Camera2Engine(
         }
     }
 
+    /**
+     * Starts a native Camera2 recording session. The caller owns post-processing
+     * (eMARK watermark/filter pipeline) after onFinalized returns the source file.
+     */
+    fun startVideoRecording(
+        outputFile: File,
+        withAudio: Boolean,
+        requestedSize: Size = previewSize,
+        onStarted: () -> Unit,
+        onFinalized: (File?, String?) -> Unit
+    ) {
+        worker?.post {
+            val device = cameraDevice
+            val preview = previewSurface
+            if (device == null || preview == null || recordingStarted) {
+                onFinalized(null, "Camera2 belum siap untuk merekam")
+                return@post
+            }
+            try {
+                runCatching { captureSession?.stopRepeating() }
+                runCatching { captureSession?.close() }
+                captureSession = null
+                val recorder = if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    MediaRecorder(context)
+                } else {
+                    @Suppress("DEPRECATION")
+                    MediaRecorder()
+                }
+                mediaRecorder = recorder
+                recordingFile = outputFile
+                recorder.apply {
+                    if (withAudio) setAudioSource(MediaRecorder.AudioSource.MIC)
+                    setVideoSource(MediaRecorder.VideoSource.SURFACE)
+                    setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                    if (withAudio) {
+                        setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                        setAudioEncodingBitRate(128_000)
+                        setAudioSamplingRate(44_100)
+                    }
+                    setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+                    setVideoEncodingBitRate(8_000_000)
+                    setVideoFrameRate(30)
+                    setVideoSize(requestedSize.width, requestedSize.height)
+                    setOutputFile(outputFile.absolutePath)
+                    setOrientationHint(videoOrientationHint())
+                    prepare()
+                }
+                device.createCaptureSession(
+                    listOf(preview, recorder.surface),
+                    object : CameraCaptureSession.StateCallback() {
+                        override fun onConfigured(session: CameraCaptureSession) {
+                            if (closed.get()) {
+                                session.close()
+                                recorder.release()
+                                return
+                            }
+                            try {
+                                captureSession = session
+                                val request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
+                                    addTarget(preview)
+                                    addTarget(recorder.surface)
+                                    set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
+                                    set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+                                    set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                                }.build()
+                                session.setRepeatingRequest(request, null, worker)
+                                recorder.start()
+                                recordingStarted = true
+                                onStateChanged(State.CAPTURING, null)
+                                onStarted()
+                            } catch (error: Exception) {
+                                runCatching { recorder.reset() }
+                                recorder.release()
+                                mediaRecorder = null
+                                recordingFile = null
+                                createPreviewSession()
+                                onFinalized(null, error.message ?: "Gagal memulai perekaman")
+                            }
+                        }
+
+                        override fun onConfigureFailed(session: CameraCaptureSession) {
+                            session.close()
+                            runCatching { recorder.reset() }
+                            recorder.release()
+                            mediaRecorder = null
+                            recordingFile = null
+                            createPreviewSession()
+                            onFinalized(null, "Sesi perekaman Camera2 gagal")
+                        }
+                    },
+                    worker
+                )
+            } catch (error: Exception) {
+                runCatching { mediaRecorder?.release() }
+                mediaRecorder = null
+                recordingFile = null
+                createPreviewSession()
+                onFinalized(null, error.message ?: "Tidak dapat menyiapkan perekaman")
+            }
+        }
+    }
+
+    fun pauseVideoRecording() {
+        if (android.os.Build.VERSION.SDK_INT >= 24) worker?.post {
+            if (recordingStarted) runCatching { mediaRecorder?.pause() }
+        }
+    }
+
+    fun resumeVideoRecording() {
+        if (android.os.Build.VERSION.SDK_INT >= 24) worker?.post {
+            if (recordingStarted) runCatching { mediaRecorder?.resume() }
+        }
+    }
+
+    fun stopVideoRecording(onFinalized: (File?, String?) -> Unit) {
+        worker?.post {
+            val file = recordingFile
+            val recorder = mediaRecorder
+            var error: String? = null
+            if (recordingStarted && recorder != null) {
+                try {
+                    recorder.stop()
+                } catch (exception: RuntimeException) {
+                    error = exception.message ?: "Rekaman terlalu singkat"
+                    file?.delete()
+                }
+            }
+            recordingStarted = false
+            runCatching { recorder?.reset() }
+            runCatching { recorder?.release() }
+            mediaRecorder = null
+            recordingFile = null
+            runCatching { captureSession?.stopRepeating() }
+            runCatching { captureSession?.close() }
+            captureSession = null
+            createPreviewSession()
+            onStateChanged(State.PREVIEW, null)
+            onFinalized(if (error == null && file?.exists() == true && file.length() > 0L) file else null, error)
+        }
+    }
+
+    private fun videoOrientationHint(): Int {
+        val deviceDegrees = deviceOrientation
+        return if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+            (sensorOrientation - deviceDegrees + 360) % 360
+        } else {
+            (sensorOrientation + deviceDegrees) % 360
+        }
+    }
+
     private fun jpegOrientation(): Int {
         val deviceDegrees = when (deviceOrientation) {
             90 -> 90
@@ -317,6 +472,12 @@ internal class Camera2Engine(
     }
 
     private fun closeCamera() {
+        if (recordingStarted) runCatching { mediaRecorder?.stop() }
+        recordingStarted = false
+        runCatching { mediaRecorder?.reset() }
+        runCatching { mediaRecorder?.release() }
+        mediaRecorder = null
+        recordingFile = null
         runCatching { captureSession?.stopRepeating() }
         runCatching { captureSession?.close() }
         captureSession = null
