@@ -104,7 +104,7 @@ internal class Camera2Engine(
             // Tear down Camera2's Surface/session first, then release the detached texture;
             // otherwise TextureView recreation can race a camera worker still using it.
             val handler = worker
-            val cleanup = {
+            val cleanup = Runnable {
                 closeCamera()
                 runCatching { surface.release() }
             }
