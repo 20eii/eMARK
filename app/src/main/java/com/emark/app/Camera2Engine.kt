@@ -708,9 +708,12 @@ internal class Camera2Engine(
         val centerY = viewRect.centerY()
         bufferRect.offset(centerX - bufferRect.centerX(), centerY - bufferRect.centerY())
         matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.FILL)
+        // Scale against the same oriented buffer bounds used above. Using the
+        // unrotated stream dimensions here reintroduces a width/height inversion
+        // on 90°/270° relative rotations even when the matrix rectangle is correct.
         val scale = maxOf(
-            viewHeight.toFloat() / previewSize.height,
-            viewWidth.toFloat() / previewSize.width
+            viewHeight.toFloat() / bufferHeight,
+            viewWidth.toFloat() / bufferWidth
         )
         matrix.postScale(scale, scale, centerX, centerY)
         matrix.postRotate(relativeRotation.toFloat(), centerX, centerY)
