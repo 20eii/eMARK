@@ -1005,7 +1005,7 @@ private fun CameraFoundationScreen() {
     }
     // Diagnostic-only: capture CameraX applied PreviewView transforms after orientation updates.
     // This does not alter camera, viewport, or recording behavior.
-    LaunchedEffect(deviceOrientationDegrees, previewView, boundPreviewUseCase) {
+    LaunchedEffect(deviceOrientationDegrees, previewView, boundPreviewUseCase, previewDiagnosticsEnabled) {
         fun snapshotPreviewTransform(phase: String) {
             if (!previewDiagnosticsEnabled) return
             val active = boundPreviewUseCase
