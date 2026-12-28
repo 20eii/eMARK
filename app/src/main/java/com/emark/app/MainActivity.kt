@@ -1734,12 +1734,15 @@ private fun CameraFoundationScreen() {
                             camera2Engine = engine
                             camera2PreviewActive = true
                             camera2PreviewReady = false
+                            // attach() creates the Camera2 worker. Queue all controls only
+                            // after it so the initial flash, zoom and video options are not lost.
+                            engine.attach()
+                            engine.setPhysicalOrientation(deviceOrientationDegrees)
                             engine.setFlashMode(flashMode)
                             engine.setZoomRatio(zoomRatio)
                             if (selectedMode == "VIDEO") {
                                 engine.setVideoOptions(videoFps, superSteadyEnabled)
                             }
-                            engine.attach()
                             recordPreviewLifecycleEvent("camera2_${selectedMode.lowercase()}_backend_attached version=$bindVersion")
                         }
                     }
