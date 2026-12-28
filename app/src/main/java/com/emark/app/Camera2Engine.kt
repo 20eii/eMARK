@@ -579,7 +579,13 @@ internal class Camera2Engine(
         onStarted: () -> Unit,
         onFinalized: (File?, String?) -> Unit
     ) {
-        worker?.post {
+        val handler = worker
+        if (handler == null || closed.get()) {
+            outputFile.delete()
+            mainHandler.post { onFinalized(null, "Layanan kamera sedang ditutup") }
+            return
+        }
+        if (!handler.post {
             val device = cameraDevice
             val preview = previewSurface
             if (device == null || preview == null || recordingStarted || recordingPreparing) {
@@ -722,6 +728,9 @@ internal class Camera2Engine(
                 createPreviewSession()
                 mainHandler.post { onFinalized(null, error.message ?: "Tidak dapat menyiapkan perekaman") }
             }
+        }) {
+            outputFile.delete()
+            mainHandler.post { onFinalized(null, "Layanan kamera sedang ditutup") }
         }
     }
 
