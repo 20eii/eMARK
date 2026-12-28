@@ -706,7 +706,7 @@ internal class Camera2Engine(
                                 val stillOwnsRecorder = mediaRecorder === recorder || recordingFile === outputFile
                                 if (stillOwnsRecorder) recordingPreparing = false
                                 runCatching { recorder.reset() }
-                                recorder.release()
+                                runCatching { recorder.release() }
                                 if (mediaRecorder === recorder) mediaRecorder = null
                                 outputFile.delete()
                                 if (recordingFile === outputFile) recordingFile = null
@@ -776,7 +776,7 @@ internal class Camera2Engine(
                                 recordingPreparing = false
                             }
                             runCatching { recorder.reset() }
-                            recorder.release()
+                            runCatching { recorder.release() }
                             if (mediaRecorder === recorder) mediaRecorder = null
                             outputFile.delete()
                             if (recordingFile === outputFile) recordingFile = null
@@ -790,6 +790,27 @@ internal class Camera2Engine(
                     },
                     worker
                 )
+                // Some camera HALs can leave session configuration pending indefinitely.
+                // Time out only this attempt; a delayed callback must not reclaim the camera.
+                handler.postDelayed({
+                    if (sessionGeneration == recordingSessionToken && recordingPreparing &&
+                        cameraDevice === device && mediaRecorder === recorder
+                    ) {
+                        sessionGeneration++
+                        recordingPreparing = false
+                        runCatching { captureSession?.close() }
+                        captureSession = null
+                        runCatching { recorder.reset() }
+                        runCatching { recorder.release() }
+                        if (mediaRecorder === recorder) mediaRecorder = null
+                        outputFile.delete()
+                        if (recordingFile === outputFile) recordingFile = null
+                        createPreviewSession()
+                        mainHandler.post {
+                            onFinalized(null, "Waktu menyiapkan kamera video habis — coba lagi")
+                        }
+                    }
+                }, 10_000L)
             } catch (error: Exception) {
                 recordingPreparing = false
                 runCatching { mediaRecorder?.release() }
