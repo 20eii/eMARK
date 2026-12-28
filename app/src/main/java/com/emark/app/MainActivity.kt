@@ -1113,7 +1113,10 @@ private fun CameraFoundationScreen() {
                 val completed = latch.await(1500L, TimeUnit.MILLISECONDS)
                 if (!completed) {
                     timedOut.set(true)
-                    if (latch.count == 0L && !bitmap.isRecycled) bitmap.recycle()
+                    if (latch.count == 0L) {
+                        if (!bitmap.isRecycled) bitmap.recycle()
+                        handlerThread.quitSafely()
+                    }
                     "timeout"
                 } else if (copyResult != android.view.PixelCopy.SUCCESS) {
                     "copy_error=$copyResult"
