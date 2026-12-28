@@ -2,6 +2,9 @@ name: Android Debug APK Only
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/touch-arbitration-foundation
 
 permissions:
   contents: read
