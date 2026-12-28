@@ -1096,6 +1096,12 @@ private fun CameraFoundationScreen() {
             appendLine("physical_label=" + previewDiagnosticPosition + " (manual)")
             appendLine("device_orientation_bucket=" + deviceOrientationDegrees)
             appendLine("target_rotation=" + (activePreview?.targetRotation?.toString() ?: "null"))
+            val previewDisplayRotation = previewView.display?.rotation ?: Surface.ROTATION_0
+            val activeCameraInfo = cameraInstance?.cameraInfo
+            appendLine("preview_display_rotation=" + previewDisplayRotation)
+            appendLine("camera_sensor_rotation_degrees=" + (runCatching { activeCameraInfo?.sensorRotationDegrees }.getOrNull()?.toString() ?: "null"))
+            appendLine("camera_sensor_rotation_relative_to_display=" + (runCatching { activeCameraInfo?.getSensorRotationDegrees(previewDisplayRotation) }.getOrNull()?.toString() ?: "null"))
+            appendLine("camera_sensor_rotation_relative_to_target=" + (runCatching { activeCameraInfo?.getSensorRotationDegrees(activePreview?.targetRotation ?: Surface.ROTATION_0) }.getOrNull()?.toString() ?: "null"))
             appendLine("camera=" + if (useFrontCamera) "FRONT" else "REAR")
             appendLine("mode=" + selectedMode + " ratio=" + if (selectedMode == "VIDEO") videoAspectRatio else photoAspectRatio)
             appendLine("preview_resolution=" + (resolutionInfo?.resolution?.let { it.width.toString() + "x" + it.height } ?: "null"))
