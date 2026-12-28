@@ -692,12 +692,17 @@ internal class Camera2Engine(
         val matrix = Matrix()
         val viewRect = RectF(0f, 0f, viewWidth.toFloat(), viewHeight.toFloat())
         // Camera2 reports the stream in sensor coordinates. Swap the buffer axes
-        // before fitting it into the view, then center the buffer in view space.
+        // only when the preview itself needs a quarter-turn. For physical 90°/270°
+        // positions the relative rotation can be 0°/180°; swapping unconditionally
+        // makes the landscape preview use portrait buffer geometry and distorts framing.
+        val swapsBufferAxes = relativeRotation == 90 || relativeRotation == 270
+        val bufferWidth = if (swapsBufferAxes) previewSize.height else previewSize.width
+        val bufferHeight = if (swapsBufferAxes) previewSize.width else previewSize.height
         val bufferRect = RectF(
             0f,
             0f,
-            previewSize.height.toFloat(),
-            previewSize.width.toFloat()
+            bufferWidth.toFloat(),
+            bufferHeight.toFloat()
         )
         val centerX = viewRect.centerX()
         val centerY = viewRect.centerY()
