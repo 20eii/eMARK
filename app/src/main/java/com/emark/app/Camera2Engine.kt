@@ -192,6 +192,11 @@ internal class Camera2Engine(
         worker?.post {
             deviceOrientation = orientation
             diagnosticDeviceOrientation = orientation
+            diagnosticRelativeRotation = if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) {
+                (sensorOrientation + orientation) % 360
+            } else {
+                (sensorOrientation - orientation + 360) % 360
+            }
             applyPreviewTransform(textureView.width, textureView.height)
             updateRepeatingRequest()
         }
