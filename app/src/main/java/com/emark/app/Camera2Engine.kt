@@ -100,14 +100,16 @@ internal class Camera2Engine(
         }
 
         override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
-            // CameraDevice/session teardown belongs to the Camera2 worker. The TextureView
-            // callback is delivered on the UI thread; doing the full teardown here can block
-            // composition and race an in-flight capture callback.
+            // Returning true transfers SurfaceTexture release responsibility to this listener.
+            // Tear down Camera2's Surface/session first, then release the detached texture;
+            // otherwise TextureView recreation can race a camera worker still using it.
             val handler = worker
-            if (handler != null) {
-                handler.post { closeCamera() }
-            } else {
+            val cleanup = {
                 closeCamera()
+                runCatching { surface.release() }
+            }
+            if (handler == null || !handler.post(cleanup)) {
+                cleanup()
             }
             return true
         }
