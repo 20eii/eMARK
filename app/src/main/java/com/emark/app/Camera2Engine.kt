@@ -152,8 +152,10 @@ internal class Camera2Engine(
                     } finally {
                         image.close()
                     }
-                    onJpegCaptured(bytes)
-                    onStateChanged(State.PREVIEW, null)
+                    mainHandler.post {
+                        onJpegCaptured(bytes)
+                        emitState(State.PREVIEW, null)
+                    }
                 }, handler)
             }
             cameraManager.openCamera(selected.first, object : CameraDevice.StateCallback() {
@@ -169,17 +171,17 @@ internal class Camera2Engine(
                 override fun onDisconnected(camera: CameraDevice) {
                     camera.close()
                     cameraDevice = null
-                    onStateChanged(State.ERROR, "Kamera terputus")
+                    emitState(State.ERROR, "Kamera terputus")
                 }
 
                 override fun onError(camera: CameraDevice, error: Int) {
                     camera.close()
                     cameraDevice = null
-                    onStateChanged(State.ERROR, "Camera2 error: $error")
+                    emitState(State.ERROR, "Camera2 error: $error")
                 }
             }, handler)
         } catch (error: Exception) {
-            onStateChanged(State.ERROR, error.message ?: "Gagal membuka Camera2")
+            emitState(State.ERROR, error.message ?: "Gagal membuka Camera2")
         }
     }
 
@@ -225,16 +227,16 @@ internal class Camera2Engine(
                     captureSession = session
                     updateRepeatingRequest()
                     applyPreviewTransform(textureView.width, textureView.height)
-                    onStateChanged(State.PREVIEW, null)
+                    emitState(State.PREVIEW, null)
                 }
 
                 override fun onConfigureFailed(session: CameraCaptureSession) {
                     session.close()
-                    onStateChanged(State.ERROR, "Gagal mengonfigurasi sesi Camera2")
+                    emitState(State.ERROR, "Gagal mengonfigurasi sesi Camera2")
                 }
             }, worker)
         } catch (error: CameraAccessException) {
-            onStateChanged(State.ERROR, error.message)
+            emitState(State.ERROR, error.message)
         }
     }
 
@@ -256,7 +258,7 @@ internal class Camera2Engine(
             previewRequest = request
             session.setRepeatingRequest(request, null, worker)
         } catch (error: CameraAccessException) {
-            onStateChanged(State.ERROR, error.message)
+            emitState(State.ERROR, error.message)
         }
     }
 
@@ -279,7 +281,7 @@ internal class Camera2Engine(
                     zoomCropRegion?.let { set(CaptureRequest.SCALER_CROP_REGION, it) }
                     set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation())
                 }.build()
-                onStateChanged(State.CAPTURING, null)
+                emitState(State.CAPTURING, null)
                 session.capture(request, object : CameraCaptureSession.CaptureCallback() {
                     override fun onCaptureCompleted(
                         session: CameraCaptureSession,
@@ -290,7 +292,7 @@ internal class Camera2Engine(
                     }
                 }, worker)
             } catch (error: Exception) {
-                onStateChanged(State.ERROR, error.message ?: "Gagal mengambil foto")
+                emitState(State.ERROR, error.message ?: "Gagal mengambil foto")
             }
         }
     }
@@ -363,7 +365,7 @@ internal class Camera2Engine(
                                 session.setRepeatingRequest(request, null, worker)
                                 recorder.start()
                                 recordingStarted = true
-                                onStateChanged(State.CAPTURING, null)
+                                emitState(State.CAPTURING, null)
                                 onStarted()
                             } catch (error: Exception) {
                                 runCatching { recorder.reset() }
@@ -431,7 +433,7 @@ internal class Camera2Engine(
             runCatching { captureSession?.close() }
             captureSession = null
             createPreviewSession()
-            onStateChanged(State.PREVIEW, null)
+            emitState(State.PREVIEW, null)
             val finalizedFile = if (error == null && file?.exists() == true && file.length() > 0L) file else null
             mainHandler.post { onFinalized(finalizedFile, error) }
         }
@@ -515,7 +517,7 @@ internal class Camera2Engine(
             workerThread?.quitSafely()
             workerThread = null
             worker = null
-            onStateChanged(State.CLOSED, null)
+            emitState(State.CLOSED, null)
         }
     }
 }
