@@ -4368,7 +4368,6 @@ private fun CameraFoundationScreen() {
         }
     }
 }
-}
 
 @Composable
 private fun RecordingStatusPill(
