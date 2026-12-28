@@ -116,7 +116,9 @@ internal class Camera2Engine(
     }
 
     fun attach() {
-        closed.set(false)
+        // close() is terminal for this engine instance. Reusing a closed instance can
+        // race its queued worker teardown and let an old close callback kill a new camera.
+        if (closed.get()) return
         startWorker()
         // Install the listener in both cases: an already-available TextureView still
         // needs size-change and destruction callbacks after the first camera open.
