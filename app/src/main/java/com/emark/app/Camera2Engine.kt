@@ -365,6 +365,9 @@ internal class Camera2Engine(
                 }
             }, handler)
         } catch (error: Exception) {
+            // Surface/ImageReader creation and openCamera() can fail independently.
+            // Release any partially-created resources so a later attach/retry starts clean.
+            closeCamera()
             emitState(State.ERROR, error.message ?: "Gagal membuka Camera2")
         }
     }
@@ -474,12 +477,26 @@ internal class Camera2Engine(
                 override fun onConfigureFailed(session: CameraCaptureSession) {
                     session.close()
                     if (sessionGeneration == sessionToken && cameraDevice === device && !closed.get()) {
+                        closeCamera()
                         emitState(State.ERROR, "Gagal mengonfigurasi sesi Camera2")
                     }
                 }
             }, worker)
-        } catch (error: CameraAccessException) {
-            emitState(State.ERROR, error.message)
+            // Guard against HALs that never deliver either session callback.
+            // A successfully configured session keeps captureSession non-null.
+            worker?.postDelayed({
+                if (!closed.get() && sessionGeneration == sessionToken &&
+                    cameraDevice === device && captureSession == null
+                ) {
+                    closeCamera()
+                    emitState(State.ERROR, "Waktu menyiapkan preview Camera2 habis")
+                }
+            }, 10_000L)
+        } catch (error: Exception) {
+            if (sessionGeneration == sessionToken && cameraDevice === device) {
+                closeCamera()
+                emitState(State.ERROR, error.message ?: "Gagal membuat sesi preview Camera2")
+            }
         }
     }
 
