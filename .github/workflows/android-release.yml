@@ -61,6 +61,7 @@ jobs:
           key_path="$RUNNER_TEMP/emark-release.jks"
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$key_path"
           test -s "$key_path"
+          keytool -list -keystore "$key_path" -storepass "$RELEASE_KEYSTORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" >/dev/null
           echo "RELEASE_STORE_FILE=$key_path" >> "$GITHUB_ENV"
           echo "RELEASE_STORE_PASSWORD=$RELEASE_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
@@ -106,7 +107,9 @@ jobs:
           version_name="$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-name "$apk")"
           min_sdk="$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest min-sdk "$apk")"
           target_sdk="$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest target-sdk "$apk")"
+          debuggable="$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest debuggable "$apk")"
 
+          [[ "$debuggable" == "false" ]] || { echo "::error::Release APK masih debuggable."; exit 1; }
           [[ "$app_id" == "com.emark.app" ]] || { echo "::error::Application ID tidak sesuai: $app_id"; exit 1; }
           [[ "$version_code" == "$EMARK_VERSION_CODE" ]] || { echo "::error::versionCode APK tidak sesuai."; exit 1; }
           [[ "$version_name" == "$EMARK_VERSION_NAME" ]] || { echo "::error::versionName APK tidak sesuai."; exit 1; }
@@ -121,6 +124,7 @@ jobs:
             echo "Version code: $version_code"
             echo "Min SDK: $min_sdk"
             echo "Target SDK: $target_sdk"
+            echo "Debuggable: $debuggable"
             echo "R8: enabled"
             echo "Resource shrinking: enabled"
             echo "APK signature: verified by apksigner"
