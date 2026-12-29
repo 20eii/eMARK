@@ -1,0 +1,11 @@
+# Local Android/Gradle outputs
+.gradle/
+**/build/
+local.properties
+
+# Release signing material - never commit private keys
+*.jks
+*.keystore
+*.p12
+*.pfx
+release-signing.properties
