@@ -1,9 +1,9 @@
-# Build workflow for main, fix, and work branches.
+# Build workflow for main, fix, work, and migration branches. CI migration validation.
 name: Android Debug Build
 
 on:
   push:
-    branches: [main, 'fix/**', 'work/**']
+    branches: [main, 'fix/**', 'work/**', 'migration/**']
   workflow_dispatch:
 
 permissions:

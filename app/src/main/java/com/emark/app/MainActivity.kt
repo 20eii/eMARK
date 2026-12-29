@@ -1,6 +1,5 @@
 package com.emark.app
 
-import com.emark.app.ui.dashboard.LmcStudioDashboardScreen
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -39,6 +38,9 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Rational
 import android.view.Surface
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.OrientationEventListener
+import androidx.annotation.IntDef
 import android.widget.Toast
 import android.util.Size
 import androidx.activity.ComponentActivity
@@ -62,6 +64,9 @@ import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.ViewPort
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.extensions.ExtensionMode
 import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -95,6 +100,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.expandHorizontally
@@ -172,12 +178,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -329,75 +335,6 @@ internal data class CameraFilterConfig(
             colorGr==0f && colorGg==1f && colorGb==0f &&
             colorBr==0f && colorBg==0f && colorBb==1f)
 }
-internal data class LmcImportResult(
-    val config: CameraFilterConfig,
-    val totalParameters: Int,
-    val recognized: Int,
-    val skipped: Int,
-    val categorySummary: String,
-    val encodingDiagnostics: String,
-    val profileDiagnostics: String,
-    val originalFile: String,
-    val archiveFile: String
-)
-private val LMC_STUDIO_PRESET_SLOTS = listOf(
-    "XML IMPORT", "VIVID NIGHT", "CINEMATIC", "NEON POP", "WARM FILM", "MONO X", "ORIGINAL"
-)
-
-private fun encodeStudioPreset(config: CameraFilterConfig): String =
-    org.json.JSONObject()
-        .put("preset", config.preset).put("intensity", config.intensity)
-        .put("warmth", config.warmth).put("tint", config.tint)
-        .put("contrast", config.contrast).put("saturation", config.saturation)
-        .put("redGain", config.redGain).put("greenGain", config.greenGain).put("blueGain", config.blueGain)
-        .put("colorRr", config.colorRr).put("colorRg", config.colorRg).put("colorRb", config.colorRb)
-        .put("colorGr", config.colorGr).put("colorGg", config.colorGg).put("colorGb", config.colorGb)
-        .put("colorBr", config.colorBr).put("colorBg", config.colorBg).put("colorBb", config.colorBb)
-        .toString()
-
-private fun decodeStudioPreset(raw: String?): CameraFilterConfig? {
-    if (raw.isNullOrBlank()) return null
-    return try {
-        val json = org.json.JSONObject(raw)
-        CameraFilterConfig(
-            preset = json.optString("preset", "ORIGINAL"),
-            intensity = json.optDouble("intensity", 1.0).toFloat().coerceIn(0f, 1f),
-            warmth = json.optDouble("warmth", 0.0).toFloat().coerceIn(-0.3f, 0.3f),
-            tint = json.optDouble("tint", 0.0).toFloat().coerceIn(-0.3f, 0.3f),
-            contrast = json.optDouble("contrast", 1.0).toFloat().coerceIn(0.7f, 1.4f),
-            saturation = json.optDouble("saturation", 1.0).toFloat().coerceIn(0f, 1.8f),
-            redGain = json.optDouble("redGain", 1.0).toFloat().coerceIn(0.5f, 1.5f),
-            greenGain = json.optDouble("greenGain", 1.0).toFloat().coerceIn(0.5f, 1.5f),
-            blueGain = json.optDouble("blueGain", 1.0).toFloat().coerceIn(0.5f, 1.5f),
-            colorRr = json.optDouble("colorRr", 1.0).toFloat().coerceIn(-4f, 4f),
-            colorRg = json.optDouble("colorRg", 0.0).toFloat().coerceIn(-4f, 4f),
-            colorRb = json.optDouble("colorRb", 0.0).toFloat().coerceIn(-4f, 4f),
-            colorGr = json.optDouble("colorGr", 0.0).toFloat().coerceIn(-4f, 4f),
-            colorGg = json.optDouble("colorGg", 1.0).toFloat().coerceIn(-4f, 4f),
-            colorGb = json.optDouble("colorGb", 0.0).toFloat().coerceIn(-4f, 4f),
-            colorBr = json.optDouble("colorBr", 0.0).toFloat().coerceIn(-4f, 4f),
-            colorBg = json.optDouble("colorBg", 0.0).toFloat().coerceIn(-4f, 4f),
-            colorBb = json.optDouble("colorBb", 1.0).toFloat().coerceIn(-4f, 4f)
-        )
-    } catch (_: Exception) { null }
-}
-
-
-private fun importLmcXml(context: Context, uri: Uri): LmcImportResult {
-    val archive = LmcXmlArchive.import(context, uri)
-    val mapping = LmcFilterImportMapper.map(archive.parameters)
-    return LmcImportResult(
-        config = mapping.config,
-        totalParameters = archive.parameters.size,
-        recognized = mapping.recognized,
-        skipped = mapping.skipped,
-        categorySummary = LmcParameterMapper.summarize(archive.parameters),
-        encodingDiagnostics = LmcParameterMapper.encodingDiagnostics(archive.parameters),
-        profileDiagnostics = LmcParameterMapper.cameraProfileDiagnostics(archive.parameters),
-        originalFile = archive.originalFile,
-        archiveFile = archive.archiveFile
-    )
-}
 private fun cameraFilterMatrix(c:CameraFilterConfig):android.graphics.ColorMatrix {
     val p=when(c.preset){"VIVID"->floatArrayOf(0.02f,1.12f,1.28f);"WARM"->floatArrayOf(0.16f,1.02f,1.08f);"COOL"->floatArrayOf(-0.12f,1.02f,1.06f);"MONO"->floatArrayOf(0f,1f,0f);"FILM"->floatArrayOf(0.04f,0.94f,0.88f);else->floatArrayOf(0f,1f,1f)}
     val strength=c.intensity.coerceIn(0f,1f)
@@ -445,37 +382,25 @@ private fun applyCameraFilterBitmap(src:Bitmap,c:CameraFilterConfig):Bitmap {
     return out
 }
 
-internal val studioPreviewPresetConfigs = listOf(
-    "VIVID NIGHT" to CameraFilterConfig(preset = "VIVID", intensity = 0.82f, warmth = 0.02f, contrast = 1.18f, saturation = 1.45f),
-    "CINEMATIC" to CameraFilterConfig(preset = "FILM", intensity = 0.72f, warmth = 0.04f, contrast = 1.22f, saturation = 0.82f),
-    "NEON POP" to CameraFilterConfig(preset = "VIVID", intensity = 1f, warmth = -0.02f, contrast = 1.32f, saturation = 1.8f),
-    "WARM FILM" to CameraFilterConfig(preset = "WARM", intensity = 0.78f, warmth = 0.18f, contrast = 1.08f, saturation = 1.2f),
-    "MONO X" to CameraFilterConfig(preset = "MONO", intensity = 0.9f, warmth = 0f, contrast = 1.25f, saturation = 0f)
-)
 
-private fun createStudioPreviewBitmap(source: Bitmap, config: CameraFilterConfig, targetWidth: Int, targetHeight: Int): Bitmap {
-    val scaled = Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true)
-    return try {
-        // The hardware renderer applies the exact same ColorMatrix used by the
-        // camera preview and photo pipeline; software rendering is its fallback.
-        GpuFilterRenderer.render(
-            source = scaled,
-            width = targetWidth,
-            height = targetHeight,
-            colorMatrix = cameraFilterMatrix(config)
-        )
-    } finally {
-        if (scaled !== source && !scaled.isRecycled) scaled.recycle()
-    }
-}
 
 private fun savePhotoWithFilter(
     context: Context,
     file: File,
     name: String,
-    filter: CameraFilterConfig
+    filter: CameraFilterConfig,
+    mirrorHorizontally: Boolean = false
 ): Uri? {
-    val decoded = decodeRotatedBitmap(file) ?: return null
+    val decodedSource = decodeRotatedBitmap(file) ?: return null
+    val decoded = if (mirrorHorizontally) {
+        android.graphics.Bitmap.createBitmap(
+            decodedSource, 0, 0, decodedSource.width, decodedSource.height,
+            android.graphics.Matrix().apply {
+                setScale(-1f, 1f)
+                postTranslate(decodedSource.width.toFloat(), 0f)
+            }, true
+        ).also { decodedSource.recycle() }
+    } else decodedSource
     var filtered: Bitmap? = null
     var uri: Uri? = null
     try {
@@ -567,15 +492,14 @@ private data class WatermarkConfig(
     val globalOffsetY: Float = 0f,
 )
 
+@IntDef(Surface.ROTATION_0, Surface.ROTATION_90, Surface.ROTATION_180, Surface.ROTATION_270)
+@Retention(AnnotationRetention.SOURCE)
+private annotation class CameraSurfaceRotation
+
 @ExperimentalCamera2Interop
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lifecycleScope.launch(Dispatchers.IO) {
-            runCatching {
-                LmcXmlArchive.cleanupIncompleteArchives(File(filesDir, "emark_lmc_imports"))
-            }
-        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
@@ -601,6 +525,55 @@ private fun CameraFoundationScreen() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
+
+    // Activity tetap portrait; sensor hanya mengatur orientasi konten kamera dan kontrol.
+    var deviceOrientationDegrees by remember { mutableIntStateOf(0) }
+    DisposableEffect(context, lifecycleOwner) {
+        val orientationListener = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(orientation: Int) {
+                if (orientation == ORIENTATION_UNKNOWN) return
+                val next = CameraPreviewGeometry.orientationBucket(orientation)
+                if (deviceOrientationDegrees != next) deviceOrientationDegrees = next
+            }
+        }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    if (orientationListener.canDetectOrientation()) orientationListener.enable()
+                }
+                Lifecycle.Event.ON_PAUSE,
+                Lifecycle.Event.ON_STOP,
+                Lifecycle.Event.ON_DESTROY -> orientationListener.disable()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+            orientationListener.canDetectOrientation()
+        ) {
+            orientationListener.enable()
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+            orientationListener.disable()
+        }
+    }
+    @CameraSurfaceRotation
+    fun targetRotationForDevice(): Int =
+        CameraPreviewGeometry.surfaceRotation(deviceOrientationDegrees)
+    // Simulasikan rotasi isi kontrol seperti UI kamera yang mengikuti rotasi display.
+    val controlRotationDegrees = CameraPreviewGeometry.controlRotation(deviceOrientationDegrees)
+    // Samsung's simple ObjectAnimator overload uses 250 ms and does not set
+    // a custom interpolator; match Android's default AccelerateDecelerate curve.
+    val cameraRotationEasing = remember {
+        val interpolator = AccelerateDecelerateInterpolator()
+        Easing { fraction -> interpolator.getInterpolation(fraction) }
+    }
+    val animatedControlRotationDegrees by animateFloatAsState(
+        targetValue = controlRotationDegrees,
+        animationSpec = tween(durationMillis = 250, easing = cameraRotationEasing),
+        label = "camera_control_orientation"
+    )
     var islandNotice by remember { mutableStateOf<String?>(null) }
     var islandNoticeKind by remember { mutableStateOf("INFO") }
     fun showIslandNotice(message: String) {
@@ -748,6 +721,9 @@ private fun CameraFoundationScreen() {
     var shutterSoundEnabled by remember {
         mutableStateOf(cameraPreferences.getBoolean("shutter_sound_enabled", false))
     }
+    var mirrorSelfieEnabled by remember {
+        mutableStateOf(cameraPreferences.getBoolean("mirror_selfie_enabled", false))
+    }
     var textTickerConfig by remember {
         mutableStateOf(
             TextTickerConfig(
@@ -875,6 +851,7 @@ private fun CameraFoundationScreen() {
     }
 
     var cameraInstance by remember { mutableStateOf<Camera?>(null) }
+    var boundPreviewUseCase by remember { mutableStateOf<Preview?>(null) }
     var cameraBindVersion by remember { mutableIntStateOf(0) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
@@ -884,9 +861,27 @@ private fun CameraFoundationScreen() {
     var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
     var recordingDotVisible by remember { mutableStateOf(true) }
     var isPreparingVideo by remember { mutableStateOf(false) }
+    val isCameraReconfigurationBlocked = isRecording || isPreparingVideo
+
+    LaunchedEffect(isCameraReconfigurationBlocked) {
+        if (isCameraReconfigurationBlocked) {
+            cameraControlsExpanded = false
+            showRatioPopup = false
+            showFlashPopup = false
+            showTimerPopup = false
+            showFilterPanel = false
+        }
+    }
     var shutterFlashAlpha by remember { mutableFloatStateOf(0f) }
     var countdownRemaining by remember { mutableIntStateOf(0) }
     var countdownIsActive by remember { mutableStateOf(false) }
+
+    LaunchedEffect(deviceOrientationDegrees) {
+        val targetRotation = targetRotationForDevice()
+        boundPreviewUseCase?.targetRotation = targetRotation
+        imageCapture?.targetRotation = targetRotation
+        videoCapture?.targetRotation = targetRotation
+    }
 
     var latestMediaUri by remember { mutableStateOf<Uri?>(null) }
     var latestThumbBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -898,7 +893,7 @@ private fun CameraFoundationScreen() {
     var zoomPresetsExpanded by remember { mutableStateOf(false) }
 
     fun flipCameraTo(targetFront: Boolean) {
-        if (isCameraFlipAnimating || targetFront == useFrontCamera) return
+        if (isCameraReconfigurationBlocked || isCameraFlipAnimating || targetFront == useFrontCamera) return
         coroutineScope.launch {
             isCameraFlipAnimating = true
             try {
@@ -966,6 +961,7 @@ private fun CameraFoundationScreen() {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
     }
+    var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(showFilterPanel, previewView) {
         if (showFilterPanel) {
@@ -1155,10 +1151,14 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, videoAspectRatio, photoResolution, photo48MpSize, availableJpegSizes, availableVideoResolutions, availableVideoFpsByResolution, availableCameraFpsRanges, fullPreviewSize, isRecording, videoResolution, videoFps, superSteadyEnabled) {
-        // FIX P1-10/11: jangan rebind (dan jangan stop recording) di tengah rekaman.
-        // Mode/kamera sudah diblokir di UI saat recording, jadi ini jaring pengaman terakhir.
-        if (isRecording) return@LaunchedEffect
+    LaunchedEffect(granted, useFrontCamera, selectedMode, nightModeEnabled, photoAspectRatio, videoAspectRatio, photoResolution, photo48MpSize, availableJpegSizes, availableVideoResolutions, availableVideoFpsByResolution, availableCameraFpsRanges, fullPreviewSize, CameraPreviewGeometry.isLandscapeOrientation(deviceOrientationDegrees), isRecording, isPreparingVideo, videoResolution, videoFps, superSteadyEnabled) {
+        // ViewPort menghitung crop rect saat binding. Refresh hanya saat sumbu orientasi
+        // portrait/landscape berubah agar crop sensor mengikuti framing baru; rotasi 180°
+        // tidak memerlukan rebind. Guard di bawah menunda refresh sampai recording selesai.
+        // Jangan rebind atau menghentikan Recording saat proses start belum mengirim
+        // VideoRecordEvent.Start maupun saat rekaman sedang berjalan. Perubahan state
+        // isPreparingVideo akan memicu binding ulang setelah persiapan gagal/selesai.
+        if (isRecording || isPreparingVideo) return@LaunchedEffect
         if (!granted) return@LaunchedEffect
 
         val bindVersion = ++cameraBindVersion
@@ -1198,14 +1198,39 @@ private fun CameraFoundationScreen() {
                     try {
                         // Video selalu 16:9; foto mengikuti rasio yang dipilih pengguna.
                         val ratioKey = if (selectedMode == "VIDEO") videoAspectRatio else photoAspectRatio
-                        // FIX V3: 3:4 & 9:16 punya targetAspect sendiri. FULL = tanpa crop (lihat viewPort=null).
-                        val targetAspect = when (ratioKey) {
+                        // Rasio stream kamera dipilih terpisah dari rasio bingkai UI.
+                        // 1:1 dan FULL memakai stream native 4:3 lalu ViewPort menyamakan framing.
+                        val cameraStreamAspectRatio = when (ratioKey) {
                             "9:16" -> AspectRatio.RATIO_16_9
-                            "1:1" -> AspectRatio.RATIO_4_3 // 1:1 dicapai via ViewPort crop, bukan targetAspect
-                            "FULL" -> AspectRatio.RATIO_4_3 // FULL = sensor native, jangan paksa 16:9
-                            else -> AspectRatio.RATIO_4_3 // 3:4
+                            else -> AspectRatio.RATIO_4_3
                         }
-                        val targetRotation = previewView.display?.rotation ?: Surface.ROTATION_0
+                        val streamAspectRatioValue =
+                            if (cameraStreamAspectRatio == AspectRatio.RATIO_16_9) 16f / 9f else 4f / 3f
+                        val previewTargetResolution = CameraPreviewGeometry.fitSurfaceSize(
+                            fullPreviewSize.width,
+                            fullPreviewSize.height,
+                            streamAspectRatioValue
+                        )
+                        val previewAspectRatioStrategy =
+                            if (cameraStreamAspectRatio == AspectRatio.RATIO_16_9) {
+                                AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+                            } else {
+                                AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+                            }
+                        val previewResolutionSelector = ResolutionSelector.Builder()
+                            .setAspectRatioStrategy(previewAspectRatioStrategy)
+                            .apply {
+                                previewTargetResolution?.let { targetSize ->
+                                    setResolutionStrategy(
+                                        ResolutionStrategy(
+                                            Size(targetSize.widthPx, targetSize.heightPx),
+                                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                                        )
+                                    )
+                                }
+                            }
+                            .build()
+                        val targetRotation = targetRotationForDevice()
                         // ViewPort memakai rasio sesuai orientasi tampilan. Pada portrait,
                         // 16:9 menjadi 9:16 agar crop tidak memaksa preview terlihat zoom.
                         // FIX P0: 4:3 was always landscape Rational(4,3) even in portrait, so
@@ -1217,21 +1242,22 @@ private fun CameraFoundationScreen() {
                             "9:16" -> if (isPortrait) Rational(9, 16) else Rational(16, 9)
                             "1:1" -> Rational(1, 1)
                             "FULL" -> if (fullPreviewSize.width > 0 && fullPreviewSize.height > 0) {
-                                Rational(fullPreviewSize.width, fullPreviewSize.height)
+                                if (isPortrait) Rational(fullPreviewSize.width, fullPreviewSize.height)
+                                else Rational(fullPreviewSize.height, fullPreviewSize.width)
                             } else null
                             else -> if (isPortrait) Rational(3, 4) else Rational(4, 3) // 3:4
                         }
 
                         // Preview dan hasil capture memakai viewport crop yang sama.
-                        // FIX V3: ViewPort HANYA jika ada crop. FULL = null -> preview & capture pakai sensor penuh,
-                        // jadi yang lu lihat di preview = yang kesimpan (tidak ada crop tersembunyi).
+                        // FULL mengikuti rasio area preview yang terukur; stream native tetap dipilih
+                        // terpisah, lalu ViewPort menerapkan framing yang sama pada preview dan foto.
                         val viewPort = cropRatio?.let {
                             ViewPort.Builder(it, targetRotation).setScaleType(ViewPort.FILL_CENTER).build()
                         }
 
                         fun createPreviewUseCase(): Preview {
                             val builder = Preview.Builder()
-                                .setTargetAspectRatio(targetAspect)
+                                .setResolutionSelector(previewResolutionSelector)
                                 .setTargetRotation(targetRotation)
                             if (selectedMode == "VIDEO") runCatching {
                                 fpsRangeForTarget(availableCameraFpsRanges, videoFps)?.let { range ->
@@ -1240,7 +1266,10 @@ private fun CameraFoundationScreen() {
                                 Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
                                     if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
                             }
-                            return builder.build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                            return builder.build().also {
+                                it.setSurfaceProvider(previewView.surfaceProvider)
+                                boundPreviewUseCase = it
+                            }
                         }
 
                         fun createUseCaseGroup(previewUseCase: Preview, captureUseCase: UseCase): UseCaseGroup {
@@ -1300,6 +1329,7 @@ private fun CameraFoundationScreen() {
                         }
                         val preferredImageCapture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                            .setTargetRotation(targetRotation)
                             .apply {
                                 // Jangan memaksa ukuran statis jika HAL tidak melaporkan daftar JPEG.
                                 if (selectedJpegSize != null || (photoResolution.startsWith("48") && native48MpSize != null)) {
@@ -1335,9 +1365,12 @@ private fun CameraFoundationScreen() {
                             Camera2Interop.Extender(videoBuilder).setCaptureRequestOption(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
                                 if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
                         }
-                        val builtVideoCapture = videoBuilder.build()
+                        val builtVideoCapture = videoBuilder.build().also {
+                            it.targetRotation = targetRotation
+                        }
 
                         cameraProvider.unbindAll()
+                        boundPreviewUseCase = null
                         val binding = if (selectedMode == "VIDEO") {
                             val videoGroup = createUseCaseGroup(createPreviewUseCase(), builtVideoCapture)
                             Pair(
@@ -1356,7 +1389,7 @@ private fun CameraFoundationScreen() {
                                 val fallbackImageCapture = ImageCapture.Builder()
                                     .setTargetRotation(targetRotation)
                                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                                    .setTargetAspectRatio(targetAspect)
+                                    .setTargetAspectRatio(cameraStreamAspectRatio)
                                     .setFlashMode(
                                         when (flashMode) {
                                             "ON" -> ImageCapture.FLASH_MODE_ON
@@ -1711,6 +1744,7 @@ private fun CameraFoundationScreen() {
             showIslandNotice("Kamera belum siap — coba lagi")
             return
         }
+        capture.targetRotation = targetRotationForDevice()
         isCapturingPhoto = true
 
         coroutineScope.launch {
@@ -1718,6 +1752,7 @@ private fun CameraFoundationScreen() {
                 // Lokasi memakai data terakhir yang tersimpan; shutter tidak menunggu GPS/geocoder/weather.
                 // Jika belum tersedia, foto tetap diproses dan baris lokasi kosong otomatis dilewati.
                 val configSnapshot = wmConfig
+                val mirrorSnapshot = useFrontCamera && mirrorSelfieEnabled
 
                 val now = Date()
                 val name = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(now)
@@ -1729,7 +1764,7 @@ private fun CameraFoundationScreen() {
                 }
                 shutterFlashAlpha = 0.55f
 
-                if (!configSnapshot.enabled && cameraFilter.isOriginal) {
+                if (!configSnapshot.enabled && cameraFilter.isOriginal && !mirrorSnapshot) {
                     val contentValues = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, "eMARK_$name.jpg")
                         put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
@@ -1779,8 +1814,8 @@ private fun CameraFoundationScreen() {
                                 try {
                                     val savedUri = withContext(Dispatchers.IO) {
                                         try {
-                                            if(configSnapshot.enabled) savePhotoWithWatermarkTemplate(context=context,sourceFile=tempFile,displayName="eMARK_$name.jpg",config=configSnapshot,logoBitmap=logoSnapshot,captureDate=now,photoCode=codeSnapshot,filter=filterSnapshot)
-                                            else savePhotoWithFilter(context,tempFile,"eMARK_$name.jpg",filterSnapshot)
+                                            if(configSnapshot.enabled) savePhotoWithWatermarkTemplate(context=context,sourceFile=tempFile,displayName="eMARK_$name.jpg",config=configSnapshot,logoBitmap=logoSnapshot,captureDate=now,photoCode=codeSnapshot,filter=filterSnapshot,mirrorHorizontally=mirrorSnapshot)
+                                            else savePhotoWithFilter(context,tempFile,"eMARK_$name.jpg",filterSnapshot,mirrorHorizontally=mirrorSnapshot)
                                         } finally { tempFile.delete() }
                                     }
                                     if (savedUri != null) {
@@ -1836,8 +1871,8 @@ private fun CameraFoundationScreen() {
     // Dashboard Capture selalu mengambil foto. Jika kamera sedang di mode VIDEO,
     // pindah ke PHOTO lalu tunggu ImageCapture terikat sebelum memicu shutter.
     fun requestStudioPhotoCapture() {
-        if (isRecording) {
-            showIslandNotice("Hentikan rekaman sebelum mengambil foto")
+        if (isCameraReconfigurationBlocked) {
+            showIslandNotice(if (isPreparingVideo) "Tunggu persiapan video selesai sebelum mengambil foto" else "Hentikan rekaman sebelum mengambil foto")
             return
         }
         if (selectedMode == "PHOTO") {
@@ -1889,6 +1924,7 @@ private fun CameraFoundationScreen() {
             showIslandNotice("Kamera video sedang disiapkan. Coba lagi.")
             return
         }
+        vidCap.targetRotation = targetRotationForDevice()
         isPreparingVideo = true
         val videoWatermarkConfig = wmConfig
         val videoWatermarkLogo = processedLogoBitmap
@@ -2108,15 +2144,19 @@ private fun CameraFoundationScreen() {
                                 val startRoot = startLocal + cameraRootPosition
                                 var endLocal = startLocal
                                 var moved = false
+                                var multiPointer = false
                                 do {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull() ?: continue
-                                    endLocal = change.position
-                                    if ((endLocal - startLocal).getDistance() > 12f) moved = true
+                                    if (event.changes.count { it.pressed } > 1) multiPointer = true
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                    if (change != null) {
+                                        endLocal = change.position
+                                        if ((endLocal - startLocal).getDistance() > 12f) moved = true
+                                    }
                                 } while (event.changes.any { it.pressed })
 
                                 val deltaX = endLocal.x - startLocal.x
-                                if (showFilterPanel && selectedMode == "PHOTO" && filterPanelBoundsInRoot?.contains(startRoot) != true && kotlin.math.abs(deltaX) > 42.dp.toPx() &&
+                                if (!multiPointer && showFilterPanel && selectedMode == "PHOTO" && filterPanelBoundsInRoot?.contains(startRoot) != true && kotlin.math.abs(deltaX) > 42.dp.toPx() &&
                                     kotlin.math.abs(deltaX) > kotlin.math.abs(endLocal.y - startLocal.y) * 1.15f
                                 ) {
                                     val presets = listOf("ORIGINAL", "VIVID", "WARM", "COOL", "MONO", "FILM")
@@ -2125,7 +2165,7 @@ private fun CameraFoundationScreen() {
                                     if (nextIndex != currentIndex) {
                                         updateCameraFilter(cameraFilter.copy(preset = presets[nextIndex]))
                                     }
-                                } else if (!moved && headerBoundsInRoot?.contains(startRoot) != true &&
+                                } else if (!multiPointer && !moved && headerBoundsInRoot?.contains(startRoot) != true &&
                                     (!showFilterPanel || filterPanelBoundsInRoot?.contains(startRoot) != true)
                                 ) {
                                     if (showFilterPanel) {
@@ -2152,11 +2192,13 @@ private fun CameraFoundationScreen() {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                 val start = down.position + cameraRootPosition
                                 var moved = false
+                                var multiPointer = false
                                 do {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    if (event.changes.any { (it.position - down.position).getDistance() > 12f }) moved = true
+                                    if (event.changes.count { it.pressed } > 1) multiPointer = true
+                                    if (event.changes.any { it.id == down.id && (it.position - down.position).getDistance() > 12f }) moved = true
                                 } while (event.changes.any { it.pressed })
-                                if (!moved && zoomPresetBoundsInRoot?.contains(start) != true) {
+                                if (!multiPointer && !moved && zoomPresetBoundsInRoot?.contains(start) != true) {
                                     zoomPresetsExpanded = false
                                 }
                             }
@@ -2164,14 +2206,19 @@ private fun CameraFoundationScreen() {
                     }
             ) {
                 Box(Modifier.fillMaxSize()) {
-                // Layout kamera mengikuti orientasi layar, bukan mempertahankan frame portrait
-                // ketika perangkat diputar landscape. Rasio pilihan tetap sama secara semantik:
-                // 9:16 menjadi 16:9 di landscape, 3:4 menjadi 4:3, sedangkan 1:1 tetap.
-                val isLandscapeLayout = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                // Koordinat UI kamera selalu portrait; hanya bidang preview yang
+                // mengikuti orientasi fisik perangkat. Kontrol dan toolbar tidak diputar.
+                val isLandscapeLayout = false
+                val isDeviceLandscape = deviceOrientationDegrees == 90 || deviceOrientationDegrees == 270
                 val portraitPreviewAspectRatio = if (showTemplateEditor) {
                     1.58f
                 } else if (selectedMode == "VIDEO") {
-                    9f / 16f
+                    when (videoAspectRatio) {
+                        "9:16" -> 9f / 16f
+                        "3:4" -> 3f / 4f
+                        "1:1" -> 1f
+                        else -> 9f / 16f
+                    }
                 } else when (photoAspectRatio) {
                     "9:16" -> 9f / 16f
                     "1:1" -> 1f
@@ -2179,11 +2226,14 @@ private fun CameraFoundationScreen() {
                     "3:4" -> 3f / 4f
                     else -> 3f / 4f
                 }
-                val previewAspectRatio = if (isLandscapeLayout && !showTemplateEditor) {
-                    1f / portraitPreviewAspectRatio.coerceAtLeast(0.01f)
-                } else {
-                    portraitPreviewAspectRatio
-                }
+                // Geometri bingkai dihitung terpisah dari surface preview, mengikuti pola
+                // Samsung: orientasi fisik + rasio pilihan menentukan Rect bingkai terlebih dahulu.
+                // Activity dan kontrol tetap portrait-locked; hanya Rect preview yang menjadi
+                // landscape. Contoh 9:16 -> 16:9, 3:4 -> 4:3, sedangkan 1:1 tetap.
+                val previewAspectRatio = CameraPreviewGeometry.orientedAspectRatio(
+                    portraitPreviewAspectRatio,
+                    isDeviceLandscape && !showTemplateEditor
+                )
 
                 // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
                 // sehingga framing yang terlihat sama dengan crop hasil capture.
@@ -2200,8 +2250,13 @@ private fun CameraFoundationScreen() {
                         },
                     contentAlignment = if (showTemplateEditor) Alignment.TopCenter else Alignment.Center
                 ) {
-                    val targetFrameWidth = minOf(maxWidth, maxHeight * previewAspectRatio)
-                    val targetFrameHeight = targetFrameWidth / previewAspectRatio
+                    val fittedFrame = CameraPreviewGeometry.fitFrame(
+                        maxWidth.value,
+                        maxHeight.value,
+                        previewAspectRatio
+                    )
+                    val targetFrameWidth = fittedFrame.widthDp.dp
+                    val targetFrameHeight = fittedFrame.heightDp.dp
                     // Ukuran dan anchor memakai spesifikasi animasi identik agar kedua tepi bergerak serempak.
                     val frameWidth by animateDpAsState(
                         targetValue = targetFrameWidth,
@@ -2215,8 +2270,12 @@ private fun CameraFoundationScreen() {
                     )
                     // 9:16 dan 3:4 berbagi anchor atas; 1:1 dan FULL bergerak simetris dari tengah.
                     val portraitAnchorAspect = 9f / 16f
-                    val portraitAnchorHeight = minOf(maxWidth, maxHeight * portraitAnchorAspect) / portraitAnchorAspect
-                    val targetFrameTopOffset = if (!isLandscapeLayout && !showTemplateEditor &&
+                    val portraitAnchorHeight = CameraPreviewGeometry.fitFrame(
+                        maxWidth.value,
+                        maxHeight.value,
+                        portraitAnchorAspect
+                    ).heightDp.dp
+                    val targetFrameTopOffset = if (!isLandscapeLayout && !isDeviceLandscape && !showTemplateEditor &&
                         (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") && selectedMode != "VIDEO"
                     ) {
                         (targetFrameHeight - portraitAnchorHeight) / 2f
@@ -2244,69 +2303,38 @@ private fun CameraFoundationScreen() {
                                 scaleX = cameraFlipScale.value
                                 scaleY = cameraFlipScale.value
                             }
-                            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(28.dp))
-                            .pointerInput(isRecording, useFrontCamera, isCameraFlipAnimating, selectedMode, showFilterPanel) {
-                                if (!showFilterPanel) {
-                                    var horizontalDistance = 0f
-                                    var verticalDistance = 0f
-                                    detectDragGestures(
-                                        onDrag = { change, dragAmount ->
-                                            change.consume()
-                                            horizontalDistance += dragAmount.x
-                                            verticalDistance += dragAmount.y
-                                        },
-                                        onDragEnd = {
-                                            val horizontal = kotlin.math.abs(horizontalDistance)
-                                            val vertical = kotlin.math.abs(verticalDistance)
-                                            if (maxOf(horizontal, vertical) >= 55f) {
-                                                if (horizontal > vertical) {
-                                                    if (!isRecording) {
-                                                        val modes = listOf("VIDEO", "PHOTO", "PORTRAIT")
-                                                        val currentIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
-                                                        val nextIndex = (currentIndex + if (horizontalDistance > 0f) 1 else -1)
-                                                            .coerceIn(0, modes.lastIndex)
-                                                        val nextMode = modes[nextIndex]
-                                                        if (nextMode != selectedMode) {
-                                                            if (countdownIsActive) cancelPhotoCountdown()
-                                                            if (nextMode != "PHOTO") {
-                                                                showRatioPopup = false
-                                                                if (nightModeEnabled) {
-                                                                    nightModeEnabled = false
-                                                                    showIslandNotice("Mode malam dimatikan")
-                                                                }
-                                                            }
-                                                            selectedMode = nextMode
-                                                            zoomRatio = 1.0f
-                                                            zoomRatioStateHolder.floatValue = 1.0f
-                                                            showZoomDial = false
-                                                            zoomPresetsExpanded = false
-                                                        }
-                                                    }
-                                                } else if (!isRecording && !isCameraFlipAnimating) {
-                                                    flipCameraTo(verticalDistance < 0f)
-                                                }
-                                            }
-                                            horizontalDistance = 0f
-                                            verticalDistance = 0f
-                                        },
-                                        onDragCancel = {
-                                            horizontalDistance = 0f
-                                            verticalDistance = 0f
-                                        }
-                                    )
-                                }
-                            }
+                            
                     ) {
-                    AndroidView(
-                        factory = { previewView },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(28.dp))
-                    )
+                    val rotatedPreviewModifier = if (isDeviceLandscape && !showTemplateEditor) {
+                        Modifier
+                            .requiredSize(width = frameHeight, height = frameWidth)
+                            .graphicsLayer { rotationZ = animatedControlRotationDegrees }
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AndroidView(
+                            factory = { previewView },
+                            modifier = rotatedPreviewModifier
+                                .clip(RoundedCornerShape(28.dp))
+                                .onGloballyPositioned { previewLayoutCoordinates = it }
+                        )
+                        // Bingkai mengikuti rasio foto/video yang dipilih dan ikut
+                        // berputar bersama preview, tanpa memutar overlay watermark.
+                        Box(
+                            modifier = rotatedPreviewModifier
+                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
+                        )
+                    }
 
 
                     if (gridEnabled) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
+                        Canvas(
+                            modifier = rotatedPreviewModifier.clip(RoundedCornerShape(28.dp))
+                        ) {
                             val thirdWidth = size.width / 3f
                             val thirdHeight = size.height / 3f
                             for (line in 1..2) {
@@ -2341,7 +2369,36 @@ private fun CameraFoundationScreen() {
                     SafeTapFocus(
                         previewView = previewView,
                         camera = cameraInstance,
-                        modifier = Modifier.matchParentSize()
+                        previewCoordinates = previewLayoutCoordinates,
+                        modifier = Modifier.matchParentSize(),
+                        previewSwipeEnabled = !showFilterPanel,
+                        onPreviewSwipe = { axis, deltaX, deltaY ->
+                            if (axis == CameraTouchArbitrator.SwipeAxis.HORIZONTAL) {
+                                if (!isCameraReconfigurationBlocked) {
+                                    val modes = listOf("VIDEO", "PHOTO", "PORTRAIT")
+                                    val currentIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
+                                    val nextIndex = (currentIndex + if (deltaX > 0f) 1 else -1).coerceIn(0, modes.lastIndex)
+                                    val nextMode = modes[nextIndex]
+                                    if (nextMode != selectedMode) {
+                                        if (countdownIsActive) cancelPhotoCountdown()
+                                        if (nextMode != "PHOTO") {
+                                            showRatioPopup = false
+                                            if (nightModeEnabled) {
+                                                nightModeEnabled = false
+                                                showIslandNotice("Mode malam dimatikan")
+                                            }
+                                        }
+                                        selectedMode = nextMode
+                                        zoomRatio = 1.0f
+                                        zoomRatioStateHolder.floatValue = 1.0f
+                                        showZoomDial = false
+                                        zoomPresetsExpanded = false
+                                    }
+                                }
+                            } else if (!isCameraReconfigurationBlocked && !isCameraFlipAnimating) {
+                                flipCameraTo(deltaY < 0f)
+                            }
+                        }
                     )                    }
                     }
                 }
@@ -2395,14 +2452,19 @@ private fun CameraFoundationScreen() {
                             // Parent kontrol harus berada di atas scrim luar agar opsi rasio menerima tap.
                             .zIndex(if (showRatioPopup || showFlashPopup || showTimerPopup) 10f else 0f)
                     ) {
-                    val frameWidthForHeader = minOf(maxWidth, maxHeight * previewAspectRatio)
-                    val frameHeightForHeader = frameWidthForHeader / previewAspectRatio
+                    val headerFrame = CameraPreviewGeometry.fitFrame(
+                        maxWidth.value,
+                        maxHeight.value,
+                        previewAspectRatio
+                    )
+                    val frameWidthForHeader = headerFrame.widthDp.dp
+                    val frameHeightForHeader = headerFrame.heightDp.dp
                     val frameLeftForHeader = (maxWidth - frameWidthForHeader) / 2f
                     val frameTopForHeader = (maxHeight - frameHeightForHeader) / 2f
 
                     // Pintasan kanan atas: flash membuka opsi pada kapsul utama,
                     // resolusi langsung berpindah ke ukuran capture yang tersedia.
-                    if (!isRecording) Row(
+                    if (!isCameraReconfigurationBlocked) Row(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(top = 36.dp, end = 14.dp)
@@ -2411,13 +2473,13 @@ private fun CameraFoundationScreen() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (selectedMode == "VIDEO") {
-                            TopCameraIcon("flash", flashMode == "ON", enabled = !superSteadyEnabled) {
+                            TopCameraIcon("flash", flashMode == "ON", enabled = !superSteadyEnabled, rotationDegrees = animatedControlRotationDegrees) {
                                 if (!superSteadyEnabled) {
                                     flashMode = if (flashMode == "ON") "OFF" else "ON"
                                     cameraInstance?.cameraControl?.enableTorch(flashMode == "ON" && !useFrontCamera)
                                 }
                             }
-                            TopCameraIcon("steady", superSteadyEnabled, "SS", enabled = videoStabilizationSupported) {
+                            TopCameraIcon("steady", superSteadyEnabled, "SS", enabled = videoStabilizationSupported, rotationDegrees = animatedControlRotationDegrees) {
                                 if (!videoStabilizationSupported) {
                                     showIslandNotice("Stabilisasi video tidak didukung kamera ini")
                                 } else {
@@ -2430,7 +2492,7 @@ private fun CameraFoundationScreen() {
                                 cameraPreferences.edit().putBoolean("video_super_steady", superSteadyEnabled).apply()
                                 }
                             }
-                            TopCameraIcon("resolution", false, videoResolution, enabled = !superSteadyEnabled) {
+                            TopCameraIcon("resolution", false, videoResolution, enabled = !superSteadyEnabled, rotationDegrees = animatedControlRotationDegrees) {
                                 if (!superSteadyEnabled) {
                                     draftVideoResolution = videoResolution
                                     draftVideoFps = videoFps.takeIf { it in availableVideoFpsByResolution[videoResolution].orEmpty() }
@@ -2441,7 +2503,7 @@ private fun CameraFoundationScreen() {
                                 }
                             }
                         } else {
-                            TopCameraIcon("flash", flashMode != "OFF") {
+                            TopCameraIcon("flash", flashMode != "OFF", rotationDegrees = animatedControlRotationDegrees) {
                                 showSettings = false
                                 showRatioPopup = false
                                 showTimerPopup = false
@@ -2463,11 +2525,12 @@ private fun CameraFoundationScreen() {
                                 Text(
                                     availablePhotoResolutions.firstOrNull { it == photoResolution }
                                         ?.substringBefore("MP")?.plus("MP") ?: "AUTO",
+                                    modifier = Modifier.graphicsLayer { rotationZ = animatedControlRotationDegrees },
                                     color = if (availablePhotoResolutions.isNotEmpty()) Color.White else Color.Gray,
                                     fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
                                 )
                             }
-                            if (selectedMode == "PHOTO") TopCameraIcon("filter", cameraFilter.preset != "ORIGINAL" || showFilterPanel) {
+                            if (selectedMode == "PHOTO") TopCameraIcon("filter", cameraFilter.preset != "ORIGINAL" || showFilterPanel, rotationDegrees = animatedControlRotationDegrees) {
                                 if (!showFilterPanel) filterAdjustmentExpanded = false
                                 showFilterPanel = !showFilterPanel
                                 showZoomDial = false
@@ -2524,7 +2587,7 @@ private fun CameraFoundationScreen() {
                     } ?: (maxHeight - 198.dp - capsuleHeight - 5.dp)
                     Box(
                         modifier = Modifier.offset(x = capsuleX, y = capsuleY)
-                            .width(capsuleWidth).height(if (isRecording || showFilterPanel) 0.dp else capsuleHeight).zIndex(10f)
+                            .width(capsuleWidth).height(if (isCameraReconfigurationBlocked || showFilterPanel) 0.dp else capsuleHeight).zIndex(10f)
                             .onGloballyPositioned { headerBoundsInRoot = it.boundsInRoot() }
                             .clickable(
                                 enabled = !cameraControlsExpanded,
@@ -2597,16 +2660,16 @@ private fun CameraFoundationScreen() {
                                             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(gap),verticalAlignment=Alignment.CenterVertically){
                                                 opts.forEach{v->Box(Modifier.size(iw,36.dp).clip(CircleShape).clickable(interactionSource=remember{MutableInteractionSource()},indication=ripple(bounded=true)){
                                                     if(selectedMode=="VIDEO"){videoAspectRatio=v;cameraPreferences.edit().putString("video_aspect_ratio",v).apply()}else{photoAspectRatio=v;cameraPreferences.edit().putString("photo_aspect_ratio",v).apply()}
-                                                },contentAlignment=Alignment.Center){Text(v,color=if(activeRatio==v)ScreenBlack else Color.White.copy(alpha=.88f),fontSize=12.sp,fontWeight=FontWeight.Bold)}}
+                                                },contentAlignment=Alignment.Center){Text(v,modifier=Modifier.graphicsLayer{rotationZ=animatedControlRotationDegrees},color=if(activeRatio==v)ScreenBlack else Color.White.copy(alpha=.88f),fontSize=12.sp,fontWeight=FontWeight.Bold)}}
                                             }
                                         }
                                     }
                                     else -> Row(Modifier.fillMaxSize().padding(horizontal=4.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
-                                        TopCameraIcon("settings",showSettings){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=!showSettings}
-                                        TopCameraIcon("edit",showTemplateEditor){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=false;showTemplateEditor=true}
-                                        TopCameraIcon("timer",timerSeconds>0,timerSeconds.takeIf{it>0}?.let{"${it}s"}){showSettings=false;showRatioPopup=false;showFlashPopup=false;showTimerPopup=true}
-                                        TopCameraIcon("flash",flashMode!="OFF",if(flashMode=="AUTO")"AUTO" else if(flashMode=="ON")"ON" else null){showSettings=false;showRatioPopup=false;showTimerPopup=false;showFlashPopup=true}
-                                        TopCameraIcon("night",nightModeEnabled){
+                                        TopCameraIcon("settings",showSettings, rotationDegrees = animatedControlRotationDegrees){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=!showSettings}
+                                        TopCameraIcon("edit",showTemplateEditor, rotationDegrees = animatedControlRotationDegrees){cancelPhotoCountdown();showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;showSettings=false;showTemplateEditor=true}
+                                        TopCameraIcon("timer",timerSeconds>0,timerSeconds.takeIf{it>0}?.let{"${it}s"}, rotationDegrees = animatedControlRotationDegrees){showSettings=false;showRatioPopup=false;showFlashPopup=false;showTimerPopup=true}
+                                        TopCameraIcon("flash",flashMode!="OFF",if(flashMode=="AUTO")"AUTO" else if(flashMode=="ON")"ON" else null, rotationDegrees = animatedControlRotationDegrees){showSettings=false;showRatioPopup=false;showTimerPopup=false;showFlashPopup=true}
+                                        TopCameraIcon("night",nightModeEnabled, rotationDegrees = animatedControlRotationDegrees){
                                             when { selectedMode!="PHOTO"->showIslandNotice("Mode malam hanya tersedia untuk foto")
                                                 useFrontCamera->showIslandNotice("Mode malam hanya tersedia di kamera belakang")
                                                 nightExtensionAvailable==true->{if(!nightModeEnabled)flashMode="OFF";nightModeEnabled=!nightModeEnabled}
@@ -2622,12 +2685,13 @@ private fun CameraFoundationScreen() {
                                         },contentAlignment=Alignment.Center){
                                             Text(
                                                 photoAspectRatio,
+                                                modifier = Modifier.graphicsLayer { rotationZ = animatedControlRotationDegrees },
                                                 color = if (selectedMode == "VIDEO") Color.Gray else AccentYellow,
                                                 fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,softWrap=false
                                             )
                                         }
-                                        TopCameraIcon("grid",gridEnabled){gridEnabled=!gridEnabled;cameraPreferences.edit().putBoolean("grid_enabled",gridEnabled).apply()}
-                                        TopCameraIcon("close",false){showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;cameraControlsExpanded=false}
+                                        TopCameraIcon("grid",gridEnabled, rotationDegrees = animatedControlRotationDegrees){gridEnabled=!gridEnabled;cameraPreferences.edit().putBoolean("grid_enabled",gridEnabled).apply()}
+                                        TopCameraIcon("close",false, rotationDegrees = animatedControlRotationDegrees){showRatioPopup=false;showFlashPopup=false;showTimerPopup=false;cameraControlsExpanded=false}
                                     }
                                 }
                             }
@@ -2892,7 +2956,7 @@ private fun CameraFoundationScreen() {
                         Spacer(modifier = Modifier.height(12.dp))
 
                         AnimatedVisibility(
-                            visible = showFilterPanel && selectedMode == "PHOTO" && !isRecording,
+                            visible = showFilterPanel && selectedMode == "PHOTO" && !isCameraReconfigurationBlocked,
                             enter = fadeIn(tween(240, easing = FastOutSlowInEasing)) +
                                 expandVertically(tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.Bottom) +
                                 scaleIn(initialScale = 0.97f, animationSpec = tween(240, easing = FastOutSlowInEasing)),
@@ -3166,12 +3230,15 @@ private fun CameraFoundationScreen() {
                             }
                         }
 
-                        if (!isRecording && !showFilterPanel) {
+                        if (!isCameraReconfigurationBlocked && !showFilterPanel) {
                             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                 ModeSelectorLiquidGlass(
                                     selectedMode = selectedMode,
                                     onModeSelected = {
-                                        if (isRecording) { showIslandNotice("Hentikan rekaman dulu sebelum ganti mode"); return@ModeSelectorLiquidGlass }
+                                        if (isCameraReconfigurationBlocked) {
+                                            showIslandNotice(if (isPreparingVideo) "Tunggu persiapan video selesai sebelum ganti mode" else "Hentikan rekaman dulu sebelum ganti mode")
+                                            return@ModeSelectorLiquidGlass
+                                        }
                                         if (countdownIsActive) cancelPhotoCountdown()
                                         if (it != "PHOTO") {
                                             showRatioPopup = false
@@ -3186,7 +3253,8 @@ private fun CameraFoundationScreen() {
                                         zoomRatioStateHolder.floatValue = neutralZoom
                                         showZoomDial = false
                                         zoomPresetsExpanded = false
-                                    }
+                                    },
+                                    rotationDegrees = animatedControlRotationDegrees
                                 )
                             }
                         }
@@ -3203,9 +3271,10 @@ private fun CameraFoundationScreen() {
                                 symbol = if (isRecordingPaused) "resume" else "pause",
                                 active = false,
                                 size = 46,
-                                onClick = { if (isRecording) toggleVideoPause() else openGallery() },
-                                onLongClick = { if (!isRecording) editLatestMedia() },
-                                gallery = !isRecording,
+                                rotationDegrees = animatedControlRotationDegrees,
+                                onClick = { if (isRecording) toggleVideoPause() else if (!isPreparingVideo) openGallery() },
+                                onLongClick = { if (!isCameraReconfigurationBlocked) editLatestMedia() },
+                                gallery = !isCameraReconfigurationBlocked,
                                 thumbnail = latestThumbBitmap
                             )
                             Box(
@@ -3221,10 +3290,11 @@ private fun CameraFoundationScreen() {
                                         else requestPhotoCapture()
                                     }
                             )
-                            if (!isRecording) RoundControl(
+                            if (!isCameraReconfigurationBlocked) RoundControl(
                                 symbol = "switch",
                                 active = false,
                                 size = 46,
+                                rotationDegrees = animatedControlRotationDegrees,
                                 onClick = {
                                     if (countdownIsActive) cancelPhotoCountdown()
                                     if (!useFrontCamera && nightModeEnabled) {
@@ -3291,6 +3361,11 @@ private fun CameraFoundationScreen() {
                         onShutterSoundToggle = { enabled ->
                             shutterSoundEnabled = enabled
                             cameraPreferences.edit().putBoolean("shutter_sound_enabled", enabled).apply()
+                        },
+                        isMirrorSelfieEnabled = mirrorSelfieEnabled,
+                        onMirrorSelfieToggle = { enabled ->
+                            mirrorSelfieEnabled = enabled
+                            cameraPreferences.edit().putBoolean("mirror_selfie_enabled", enabled).apply()
                         },
                         tickerConfig = textTickerConfig,
                         onTickerConfigChange = { updated -> updateTextTicker { updated } },
@@ -3428,319 +3503,346 @@ private fun RecordingStatusPill(
 private fun SafeTapFocus(
     previewView: PreviewView,
     camera: Camera?,
-    modifier: Modifier = Modifier
+    previewCoordinates: LayoutCoordinates?,
+    modifier: Modifier = Modifier,
+    previewSwipeEnabled: Boolean = true,
+    onPreviewSwipe: (CameraTouchArbitrator.SwipeAxis, Float, Float) -> Unit
 ) {
-    var showUi by remember { mutableStateOf(false) }
-    var tapPos by remember { mutableStateOf(Offset.Zero) }
-    var focusSuccess by remember { mutableStateOf<Boolean?>(null) }
-    var focusLocked by remember { mutableStateOf(false) }
-    var focusUiRequest by remember { mutableIntStateOf(0) }
+    val uiSession = remember { AeAfUiSession() }
     var exposureIndex by remember(camera) {
         mutableIntStateOf(camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0)
     }
     var rootPosition by remember { mutableStateOf(Offset.Zero) }
+    var overlayCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val latestPreviewCoordinates by rememberUpdatedState(previewCoordinates)
+    val latestOverlayCoordinates by rememberUpdatedState(overlayCoordinates)
     var exposureBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var exposurePointBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val exposureRange = camera?.cameraInfo?.exposureState?.exposureCompensationRange
     val latestExposureBounds by rememberUpdatedState(exposureBounds)
+    val latestExposurePointBounds by rememberUpdatedState(exposurePointBounds)
     val latestRootPosition by rememberUpdatedState(rootPosition)
     val latestExposureIndex by rememberUpdatedState(exposureIndex)
+    val latestOnPreviewSwipe by rememberUpdatedState(onPreviewSwipe)
+    val latestPreviewSwipeEnabled by rememberUpdatedState(previewSwipeEnabled)
+    val aeAfPreviewController = remember(previewView) { AeAfPreviewController(previewView) }
     val density = LocalDensity.current
 
-    val animatedScale by animateFloatAsState(
-        targetValue = if (showUi) 1f else 1.45f,
-        animationSpec = spring(
-            dampingRatio = 0.92f,
-            stiffness = 260f
-        ),
-        label = "tap_focus_scale"
-    )
-
     LaunchedEffect(camera) {
-        showUi = false
-        focusLocked = false
-        focusSuccess = null
+        aeAfPreviewController.onCameraChanged()
+        uiSession.onCameraChanged()
+        exposurePointBounds = null
         exposureIndex = camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0
     }
 
     // Long-press lock tidak memakai timer; tap biasa tetap menyembunyikan overlay setelah 3 detik.
-    LaunchedEffect(showUi, focusUiRequest, focusLocked) {
-        if (showUi && !focusLocked) {
+    LaunchedEffect(uiSession.showUi, uiSession.focusUiRequest, uiSession.focusLocked) {
+        if (uiSession.showUi && !uiSession.focusLocked) {
             delay(3_000L)
-            showUi = false
-            focusSuccess = null
-        } else if (!showUi) {
+            uiSession.hide()
+        } else if (!uiSession.showUi) {
+            aeAfPreviewController.clearInteraction()
             exposureBounds = null
+            exposurePointBounds = null
+            uiSession.setExposurePoint(null)
         }
     }
 
-    fun applyExposure(value: Int, activeCamera: Camera) {
-        try {
-            val future = activeCamera.cameraControl.setExposureCompensationIndex(value)
-            future.addListener({
-                try {
-                    future.get()
-                } catch (e: Exception) {
-                    android.util.Log.e("SafeTapFocus", "Gagal menerapkan exposure", e)
-                }
-            }, ContextCompat.getMainExecutor(previewView.context))
-        } catch (e: Exception) {
-            android.util.Log.e("SafeTapFocus", "Gagal mengirim exposure", e)
-        }
-    }
-
-    fun startFocus(activeCamera: Camera, point: Offset, lock: Boolean) {
-        try {
-            val meteringPoint = previewView.meteringPointFactory.createPoint(point.x, point.y)
-            val builder = FocusMeteringAction.Builder(
-                meteringPoint,
-                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
-            )
-            if (lock) {
-                builder.disableAutoCancel()
-            } else {
-                builder.setAutoCancelDuration(3, TimeUnit.SECONDS)
-            }
-            val future = activeCamera.cameraControl.startFocusAndMetering(builder.build())
-            future.addListener({
-                try {
-                    focusSuccess = future.get().isFocusSuccessful
-                } catch (e: Exception) {
-                    focusSuccess = false
-                    android.util.Log.e("SafeTapFocus", "Autofocus gagal", e)
-                }
-            }, ContextCompat.getMainExecutor(previewView.context))
-        } catch (e: Exception) {
-            focusSuccess = false
-            android.util.Log.e("SafeTapFocus", "Gagal memulai autofocus", e)
-        }
-    }
-
-    BoxWithConstraints(
+    Box(
         modifier = modifier
-            .onGloballyPositioned { rootPosition = it.positionInRoot() }
+            .onGloballyPositioned {
+                rootPosition = it.positionInRoot()
+                overlayCoordinates = it
+            }
             .pointerInput(camera, previewView, exposureRange) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(
-                        requireUnconsumed = false,
-                        pass = PointerEventPass.Initial
-                    )
+                val pointerEventCollector = CameraPointerEventCollector(this)
+                val slop = viewConfiguration.touchSlop
+                val swipeThreshold = with(density) { 55.dp.toPx() }
+                // Camera focus gesture contract: tap < 500 ms, AF/AE lock >= 500 ms.
+                val longPressTimeout = 500L
+                fun mapFocusPointToPreview(point: Offset): Offset? {
+                    val overlay = latestOverlayCoordinates ?: return null
+                    val preview = latestPreviewCoordinates ?: return null
+                    if (!overlay.isAttached || !preview.isAttached) return null
+                    return PreviewMeteringPointMapper.mapPoint(
+                        point = point,
+                        previewWidth = preview.size.width,
+                        previewHeight = preview.size.height
+                    ) { overlayPoint ->
+                        preview.localPositionOf(overlay, overlayPoint)
+                    }
+                }
+                pointerEventCollector.collectGestures {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val currentCamera = camera
                     val startRoot = down.position + latestRootPosition
                     val sliderHit = latestExposureBounds?.contains(startRoot) == true
-                    val currentCamera = camera
-
+                    val exposurePointHit = latestExposurePointBounds?.contains(startRoot) == true
+                    val touchDispatcher = CameraTouchEventDispatcher(
+                        touchSlopPx = slop,
+                        swipeThresholdPx = swipeThreshold,
+                        longPressTimeoutMs = longPressTimeout
+                    )
+                    val actionRouter = CameraPreviewGestureActionRouter(touchDispatcher)
+                    touchDispatcher.down(
+                        down.id.value,
+                        down.position.x, down.position.y, down.uptimeMillis,
+                        startedOnExposureSlider = sliderHit && currentCamera != null && exposureRange != null,
+                        startedOnExposurePoint = !sliderHit && exposurePointHit && currentCamera != null
+                    )
+                    try {
                     if (sliderHit && currentCamera != null && exposureRange != null) {
-                        var accumulated = 0f
-                        var currentValue = latestExposureIndex
                         val stepPx = with(density) { 18.dp.toPx() }
+                        touchDispatcher.beginExposure(
+                            initialIndex = latestExposureIndex,
+                            lowerBound = exposureRange.lower,
+                            upperBound = exposureRange.upper,
+                            stepSizePx = stepPx
+                        )
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
+                            touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
                             val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change == null || !change.pressed) break
-                            accumulated += change.positionChange().y
-                            val steps = (accumulated / stepPx).toInt()
-                            if (steps != 0) {
-                                val next = (currentValue - steps)
-                                    .coerceIn(exposureRange.lower, exposureRange.upper)
-                                if (next != currentValue) {
-                                    currentValue = next
+                            if (change?.pressed == true) {
+                                actionRouter.dispatchExposure(change.positionChange().y) { next ->
                                     exposureIndex = next
-                                    applyExposure(next, currentCamera)
+                                    aeAfPreviewController.setExposureCompensation(currentCamera, next)
                                 }
-                                accumulated -= steps * stepPx
                             }
-                            change.consume()
+                            // EV owns the complete pointer sequence, including a second finger.
+                            event.changes.forEach { it.consume() }
+                            if (event.changes.none { it.pressed }) break
                         }
+                        touchDispatcher.finishExposure()
+                        touchDispatcher.finish(down.uptimeMillis + longPressTimeout)
+                    } else if (exposurePointHit && currentCamera != null) {
+                        var movedExposurePoint = false
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change?.pressed == true) {
+                                val decision = touchDispatcher.move(
+                                    change.id.value,
+                                    change.position.x,
+                                    change.position.y
+                                )
+                                actionRouter.dispatchExposurePoint(decision) {
+                                    mapFocusPointToPreview(change.position)?.let { previewPoint ->
+                                        uiSession.setExposurePoint(change.position)
+                                        aeAfPreviewController.moveExposurePoint(previewPoint)
+                                        movedExposurePoint = true
+                                    }
+                                }
+                            }
+                            // AE handle owns the complete sequence; it cannot become pinch or preview swipe.
+                            event.changes.forEach { it.consume() }
+                            if (event.changes.none { it.pressed }) break
+                        }
+                        if (movedExposurePoint) {
+                            aeAfPreviewController.startSeparatedFocus(currentCamera, lock = uiSession.focusLocked) {
+                                uiSession.setFocusResult(it)
+                            }
+                        } else {
+                            // A tap on the AE handle remains a normal refocus gesture;
+                            // only a real drag separates the AE metering point.
+                            uiSession.beginFocus(down.position)
+                            mapFocusPointToPreview(down.position)?.let { previewPoint ->
+                                uiSession.setExposurePoint(down.position)
+                                aeAfPreviewController.focusAt(currentCamera, previewPoint, lock = false) {
+                                    uiSession.setFocusResult(it)
+                                }
+                            }
+                        }
+                        touchDispatcher.finish(down.uptimeMillis + longPressTimeout)
                     } else {
-                        var isPinch = false
-                        var lastSpan = 0f
-                        var moved = false
-                        var longPressed = false
-                        tapPos = down.position
-                        focusSuccess = null
-                        focusLocked = false
-                        focusUiRequest++
-                        showUi = true
+                        uiSession.beginFocus(down.position)
+                        var finished = false
+                        var longPressClaimed = false
+                        var lastEventTime = down.uptimeMillis
+                        val systemInsets = androidx.core.view.ViewCompat
+                            .getRootWindowInsets(previewView)
+                            ?.getInsets(WindowInsetsCompat.Type.systemGestures())
+                        val windowWidth = previewView.rootView.width.toFloat()
+                        val windowHeight = previewView.rootView.height.toFloat()
+                        val overlayWindowOrigin = latestOverlayCoordinates
+                            ?.takeIf { it.isAttached }
+                            ?.localToWindow(Offset.Zero) ?: Offset.Zero
+                        val gestureInsets = if (systemInsets != null) {
+                            PreviewGestureInsetsMapper.map(
+                                overlayWindowOrigin = overlayWindowOrigin,
+                                overlayWidth = size.width.toFloat(),
+                                overlayHeight = size.height.toFloat(),
+                                windowWidth = windowWidth,
+                                windowHeight = windowHeight,
+                                systemLeft = systemInsets.left.toFloat(),
+                                systemRight = systemInsets.right.toFloat(),
+                                systemBottom = systemInsets.bottom.toFloat()
+                            )
+                        } else PreviewGestureInsetsMapper.Insets(0f, 0f, 0f)
+                        touchDispatcher.beginPreviewSwipe(
+                            startX = down.position.x,
+                            startY = down.position.y,
+                            width = size.width.toFloat(),
+                            height = size.height.toFloat(),
+                            leftInset = gestureInsets.left,
+                            rightInset = gestureInsets.right,
+                            bottomInset = gestureInsets.bottom,
+                            enabled = latestPreviewSwipeEnabled
+                        )
 
-                        // Beri kesempatan pointer kedua masuk agar pinch tetap berfungsi.
-                        var releasedDuringDetection = false
-                        var releaseEvent: PointerEvent? = null
-                        val second = withTimeoutOrNull(120L) {
-                            var found: PointerEvent? = null
-                            while (found == null && !releasedDuringDetection) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                if (event.changes.count { it.pressed } > 1) found = event
-                                if (event.changes.all { !it.pressed }) {
-                                    releasedDuringDetection = true
-                                    releaseEvent = event
-                                }
-                            }
-                            found
-                        }
-
-                        if (second != null) {
-                            isPinch = true
-                            showUi = false
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                if (event.changes.all { !it.pressed }) break
-                                if (event.changes.count { it.pressed } >= 2) {
-                                    val active = event.changes.filter { it.pressed }
-                                    val span = (active[0].position - active[1].position).getDistance()
-                                    if (lastSpan > 0f && span > 0f) {
-                                        val state = currentCamera?.cameraInfo?.zoomState?.value
-                                        if (currentCamera != null && state != null) {
-                                            val factor = span / lastSpan
-                                            val nextZoom = (state.zoomRatio * factor)
-                                                .coerceIn(state.minZoomRatio, state.maxZoomRatio)
-                                            currentCamera.cameraControl.setZoomRatio(nextZoom)
-                                            zoomRatioStateHolder.value = nextZoom
+                        val longPressDeadline = down.uptimeMillis + longPressTimeout
+                        fun claimLongPress(): Boolean {
+                            val decision = touchDispatcher.longPress(longPressDeadline)
+                            return actionRouter.dispatchFocus(
+                                decision,
+                                onTap = {},
+                                onLock = {
+                                    // Claim the sequence even if the camera was rebound or detached.
+                                    longPressClaimed = true
+                                    if (currentCamera != null) {
+                                        uiSession.lockFocus()
+                                        mapFocusPointToPreview(down.position)?.let { point ->
+                                            uiSession.setExposurePoint(down.position)
+                                            aeAfPreviewController.focusAt(currentCamera, point, lock = true) {
+                                                uiSession.setFocusResult(it)
+                                            }
                                         }
                                     }
-                                    lastSpan = span
                                 }
-                                event.changes.forEach { it.consume() }
-                            }
+                            )
                         }
-
-                        if (!isPinch) {
-                            if (releasedDuringDetection) {
-                                moved = releaseEvent?.changes?.firstOrNull { it.id == down.id }
-                                    ?.let { (it.position - down.position).getDistance() > 12.dp.toPx() } ?: false
+                        while (!finished && !longPressClaimed) {
+                            val event = if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PENDING) {
+                                val remainingLongPress = (longPressDeadline - lastEventTime).coerceAtLeast(1L)
+                                withTimeoutOrNull(remainingLongPress) {
+                                    awaitPointerEvent(PointerEventPass.Initial)
+                                }
                             } else {
-                                // Tahan 500ms untuk mengunci fokus; gerakan jari membatalkan long-press.
-                                val completed = withTimeoutOrNull(500L) {
-                                    while (true) {
-                                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                                        val change = event.changes.firstOrNull { it.id == down.id }
-                                        if (change == null || !change.pressed) {
-                                            return@withTimeoutOrNull true
-                                        }
-                                        if ((change.position - down.position).getDistance() > 12.dp.toPx()) {
-                                            moved = true
-                                            return@withTimeoutOrNull true
-                                        }
-                                    }
-                                    @Suppress("UNREACHABLE_CODE")
-                                    false
-                                }
-                                longPressed = completed == null
+                                awaitPointerEvent(PointerEventPass.Initial)
+                            }
+                            if (event == null) {
+                                claimLongPress()
+                                continue
                             }
 
-                            if (longPressed && currentCamera != null) {
-                                focusLocked = true
-                                showUi = true
-                                startFocus(currentCamera, down.position, lock = true)
-                                // Pertahankan gesture sampai jari dilepas agar tidak menjadi tap kedua.
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull { it.id == down.id }
-                                    if (change == null || !change.pressed) break
+                            val active = event.changes.filter { it.pressed }
+                            lastEventTime = event.changes.maxOfOrNull { it.uptimeMillis } ?: lastEventTime
+                            // Resolve the deadline from event uptime before a late move or
+                            // second pointer can claim swipe/pinch ownership.
+                            if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PENDING &&
+                                lastEventTime >= longPressDeadline && claimLongPress()
+                            ) {
+                                event.changes.forEach { it.consume() }
+                                if (active.isEmpty()) {
+                                    touchDispatcher.finish(lastEventTime)
+                                    finished = true
+                                }
+                                continue
+                            }
+                            val pointerTransition = touchDispatcher.updatePointers(active.map { it.id.value })
+                            if (active.size >= 2) {
+                                val claim = pointerTransition
+                                if (claim.action == CameraTouchArbitrator.Action.PINCH_START) {
+                                    uiSession.hide()
+                                    touchDispatcher.beginPinch((active[0].position - active[1].position).getDistance())
+                                }
+                                if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PINCH) {
+                                    val span = (active[0].position - active[1].position).getDistance()
+                                    val state = currentCamera?.cameraInfo?.zoomState?.value
+                                    if (state != null) {
+                                        actionRouter.dispatchPinch(
+                                            span = span,
+                                            currentZoomRatio = state.zoomRatio,
+                                            minZoomRatio = state.minZoomRatio,
+                                            maxZoomRatio = state.maxZoomRatio
+                                        ) { nextZoom ->
+                                            currentCamera.cameraControl.setZoomRatio(nextZoom)
+                                            zoomRatioStateHolder.floatValue = nextZoom
+                                        }
+                                    }
+                                    event.changes.forEach { it.consume() }
+                                } else if (touchDispatcher.owner == CameraTouchArbitrator.Owner.FOCUS_LOCK ||
+                                    touchDispatcher.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE
+                                ) {
+                                    event.changes.forEach { it.consume() }
+                                }
+                            } else if (active.size == 1) {
+                                if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED) {
+                                    touchDispatcher.endPinch()
+                                }
+                                val change = active.first()
+                                val decision = touchDispatcher.move(change.id.value, change.position.x, change.position.y)
+                                if (actionRouter.dispatchPreviewSwipe(decision) { axis, deltaX, deltaY ->
+                                        latestOnPreviewSwipe(axis, deltaX, deltaY)
+                                    }) {
+                                    change.consume()
+                                } else if (touchDispatcher.owner == CameraTouchArbitrator.Owner.PINCH_FINISHED ||
+                                    (touchDispatcher.owner == CameraTouchArbitrator.Owner.PREVIEW_SWIPE &&
+                                        touchDispatcher.previewSwipeEligible)
+                                ) {
+                                    // Keep the claimed gesture from leaking to another pointer recognizer.
                                     change.consume()
                                 }
-                            } else if (!moved && currentCamera != null) {
-                                startFocus(currentCamera, down.position, lock = false)
-                            } else if (moved) {
-                                showUi = false
+                            } else {
+                                val result = touchDispatcher.finish(lastEventTime)
+                                if (currentCamera != null) {
+                                    actionRouter.dispatchFocus(
+                                        result,
+                                        onTap = {
+                                            mapFocusPointToPreview(down.position)?.let { previewPoint ->
+                                                uiSession.setExposurePoint(down.position)
+                                                aeAfPreviewController.focusAt(currentCamera, previewPoint, lock = false) { uiSession.setFocusResult(it) }
+                                            }
+                                        },
+                                        onLock = {
+                                            uiSession.lockFocus()
+                                            mapFocusPointToPreview(down.position)?.let { previewPoint ->
+                                                uiSession.setExposurePoint(down.position)
+                                                aeAfPreviewController.focusAt(currentCamera, previewPoint, lock = true) {
+                                                    uiSession.setFocusResult(it)
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                                finished = true
                             }
                         }
+
+                        if (longPressClaimed && !finished) {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                // A focus lock owns all pointers until the complete sequence ends.
+                                touchDispatcher.updatePointers(event.changes.filter { it.pressed }.map { it.id.value })
+                                event.changes.forEach { it.consume() }
+                                if (event.changes.none { it.pressed }) break
+                            }
+                            touchDispatcher.finish(lastEventTime)
+                        } else if (!finished) {
+                            // A cancelled/incomplete stream must not retain gesture ownership.
+                            touchDispatcher.cancel()
+                        }
+                    }
+                    } finally {
+                        // Also runs when pointerInput is cancelled by camera changes or composable disposal.
+                        touchDispatcher.cancel()
                     }
                 }
             }
     ) {
-        val boxSizePx = with(density) { 80.dp.toPx() }
-        val sliderGapPx = with(density) { 8.dp.toPx() }
-        val sliderWidthPx = with(density) { 28.dp.toPx() }
-        val maxLeft = (constraints.maxWidth.toFloat() - boxSizePx).coerceAtLeast(0f)
-        val maxTop = (constraints.maxHeight.toFloat() - boxSizePx).coerceAtLeast(0f)
-        val focusLeft = (tapPos.x - boxSizePx / 2f).coerceIn(0f, maxLeft)
-        val focusTop = (tapPos.y - boxSizePx / 2f).coerceIn(0f, maxTop)
-
-        // EV selalu di sisi luar kotak fokus: kiri jika tersedia, selain itu otomatis ke kanan.
-        val canPlaceSliderLeft = focusLeft >= sliderWidthPx + sliderGapPx
-        val sliderLeft = if (canPlaceSliderLeft) {
-            focusLeft - sliderWidthPx - sliderGapPx
-        } else {
-            (focusLeft + boxSizePx + sliderGapPx)
-                .coerceAtMost((constraints.maxWidth.toFloat() - sliderWidthPx).coerceAtLeast(0f))
-        }
-
-        if (showUi) {
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(focusLeft.toInt(), focusTop.toInt()) }
-                    .size(80.dp)
-            ) {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = animatedScale
-                            scaleY = animatedScale
-                        }
-                ) {
-                    val arm = 17.dp.toPx()
-                    val stroke = 2.dp.toPx()
-                    val c = when (focusSuccess) {
-                        true -> Color.Yellow
-                        false -> Color.Red
-                        null -> Color.White
-                    }
-                    // Empat bracket sudut berbentuk L, tanpa garis penghubung.
-                    drawLine(c, Offset(0f, 0f), Offset(arm, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(0f, 0f), Offset(0f, arm), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(size.width, 0f), Offset(size.width - arm, 0f), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(size.width, 0f), Offset(size.width, arm), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(0f, size.height), Offset(arm, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(0f, size.height), Offset(0f, size.height - arm), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(size.width, size.height), Offset(size.width - arm, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(c, Offset(size.width, size.height), Offset(size.width, size.height - arm), strokeWidth = stroke, cap = StrokeCap.Round)
-                }
-            }
-
-            if (camera != null && exposureRange != null &&
-                exposureRange.upper > exposureRange.lower
-            ) {
-                val progress = (
-                    (exposureIndex - exposureRange.lower).toFloat() /
-                        (exposureRange.upper - exposureRange.lower).toFloat()
-                    ).coerceIn(0f, 1f)
-
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(sliderLeft.toInt(), focusTop.toInt()) }
-                        .size(width = 28.dp, height = 80.dp)
-                        .onGloballyPositioned { exposureBounds = it.boundsInRoot() }
-                        .background(Color.Black.copy(alpha = 0.48f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxHeight().padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        CanvasGlyph(kind = "sun", color = Color.White, size = 12)
-                        Box(
-                            modifier = Modifier
-                                .width(2.dp)
-                                .weight(1f)
-                                .background(Color.White.copy(alpha = 0.35f), CircleShape)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .offset {
-                                        val trackHeight = with(density) { 44.dp.toPx() }
-                                        IntOffset(0, ((1f - progress) * trackHeight).toInt())
-                                    }
-                                    .size(14.dp)
-                                    .background(Color.White, CircleShape)
-                            )
-                        }
-                        CanvasGlyph(kind = "moon", color = Color.White, size = 12)
-                    }
-                }
-            }
-        }
+        AeAfOverlay(
+            showUi = uiSession.showUi,
+            tapPosition = uiSession.tapPos,
+            focusSuccess = uiSession.focusSuccess,
+            exposurePoint = uiSession.exposurePointOverlay,
+            exposureIndex = exposureIndex,
+            exposureLower = exposureRange?.lower,
+            exposureUpper = exposureRange?.upper,
+            onExposureBoundsChanged = { exposureBounds = it },
+            onExposurePointBoundsChanged = { exposurePointBounds = it },
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 
@@ -3889,108 +3991,7 @@ private fun TemplateTickerBrandPill(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ExperimentalStudioFilterContent(
-    config: CameraFilterConfig,
-    onChange: (CameraFilterConfig) -> Unit,
-    showPresetSelector: Boolean = true,
-    showPrimaryControls: Boolean = true,
-    showLiveStatus: Boolean = true,
-    showReset: Boolean = true
-) {
-    val presets = listOf("ORIGINAL" to "Asli", "VIVID" to "Vivid", "WARM" to "Hangat", "COOL" to "Dingin", "MONO" to "Mono", "FILM" to "Film")
-    val studioGradientColors = when (config.preset) {
-        "WARM" -> listOf(Color(0xFF57402E), Color(0xFFFFB45E), Color(0xFFFFE5B8))
-        "COOL" -> listOf(Color(0xFF243F68), Color(0xFF5DA6D8), Color(0xFFD5F1FF))
-        "VIVID" -> listOf(Color(0xFF493A8F), Color(0xFF28A879), Color(0xFFFFC247))
-        "MONO" -> listOf(Color(0xFF303030), Color(0xFF929292), Color(0xFFECECEC))
-        "FILM" -> listOf(Color(0xFF493B32), Color(0xFFB18B63), Color(0xFFE6CBA4))
-        else -> listOf(Color(0xFF555B64), Color(0xFFB9C0C8), Color(0xFFFFFFFF))
-    }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (showLiveStatus) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF35C879)))
-                Text("LIVE PREVIEW AKTIF", color = Color(0xFF8FE0AE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        if (showPresetSelector) {
-            Text("Preset", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                presets.forEach { (key, label) ->
-                    val selected = config.preset == key
-                    Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) AccentYellow.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f))
-                            .border(if (selected) 1.dp else 0.7.dp, if (selected) AccentYellow else Color.White.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
-                            .clickable { onChange(config.copy(preset = key)) }.padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(label, color = if (selected) AccentYellow else Color.White.copy(alpha = 0.82f), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                }
-            }
-        }
-        if (showPrimaryControls) {
-            ExperimentalFilterSlider("Intensitas", config.intensity, 0f..1f, studioGradientColors) { onChange(config.copy(intensity = it)) }
-            ExperimentalFilterSlider("Suhu", config.warmth, -0.3f..0.3f, studioGradientColors) { onChange(config.copy(warmth = it)) }
-            ExperimentalFilterSlider("Warna", config.tint, -0.3f..0.3f, studioGradientColors) { onChange(config.copy(tint = it)) }
-            ExperimentalFilterSlider("Kontras", config.contrast, 0.7f..1.4f, studioGradientColors) { onChange(config.copy(contrast = it)) }
-            ExperimentalFilterSlider("Saturasi", config.saturation, 0f..1.8f, studioGradientColors) { onChange(config.copy(saturation = it)) }
-        }
-        ExperimentalFilterSlider("Merah (RGB)", config.redGain, 0.5f..1.5f, studioGradientColors) { onChange(config.copy(redGain = it)) }
-        ExperimentalFilterSlider("Hijau (RGB)", config.greenGain, 0.5f..1.5f, studioGradientColors) { onChange(config.copy(greenGain = it)) }
-        ExperimentalFilterSlider("Biru (RGB)", config.blueGain, 0.5f..1.5f, studioGradientColors) { onChange(config.copy(blueGain = it)) }
-        Text("Color Transform 3×3 • Profil kamera _0", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        ExperimentalFilterSlider("RR", config.colorRr, -2f..2f, studioGradientColors) { onChange(config.copy(colorRr = it)) }
-        ExperimentalFilterSlider("RG", config.colorRg, -2f..2f, studioGradientColors) { onChange(config.copy(colorRg = it)) }
-        ExperimentalFilterSlider("RB", config.colorRb, -2f..2f, studioGradientColors) { onChange(config.copy(colorRb = it)) }
-        ExperimentalFilterSlider("GR", config.colorGr, -2f..2f, studioGradientColors) { onChange(config.copy(colorGr = it)) }
-        ExperimentalFilterSlider("GG", config.colorGg, -2f..2f, studioGradientColors) { onChange(config.copy(colorGg = it)) }
-        ExperimentalFilterSlider("GB", config.colorGb, -2f..2f, studioGradientColors) { onChange(config.copy(colorGb = it)) }
-        ExperimentalFilterSlider("BR", config.colorBr, -2f..2f, studioGradientColors) { onChange(config.copy(colorBr = it)) }
-        ExperimentalFilterSlider("BG", config.colorBg, -2f..2f, studioGradientColors) { onChange(config.copy(colorBg = it)) }
-        ExperimentalFilterSlider("BB", config.colorBb, -2f..2f, studioGradientColors) { onChange(config.copy(colorBb = it)) }
-        if (showLiveStatus) {
-            Text("Perubahan langsung diterapkan ke preview kamera eMARK yang sama dan tersimpan otomatis.", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
-        }
-        if (showReset) {
-            TextButton(onClick = { onChange(CameraFilterConfig()) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Reset ke Asli", color = AccentYellow, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExperimentalFilterSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, gradientColors: List<Color>, onValueChange: (Float) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(String.format(Locale.US, "%.2f", value), color = AccentYellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    if (expanded) "Tutup" else "Expand",
-                    color = AccentYellow,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { expanded = !expanded }.padding(horizontal = 7.dp, vertical = 4.dp)
-                )
-            }
-        }
-        ExperimentalFilterTickSlider(
-            value = value,
-            range = range,
-            gradientColors = gradientColors,
-            expanded = expanded,
-            onExpand = { expanded = true },
-            onValueChange = onValueChange
-        )
-    }
-}
-
-@Composable
-private fun ExperimentalFilterTickSlider(
+private fun LogoStudioTickSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     gradientColors: List<Color>,
@@ -4090,214 +4091,23 @@ private fun CameraQuickSettingsCard(
     onGpsWeatherToggle: (Boolean) -> Unit,
     isShutterSoundEnabled: Boolean,
     onShutterSoundToggle: (Boolean) -> Unit,
+    isMirrorSelfieEnabled: Boolean,
+    onMirrorSelfieToggle: (Boolean) -> Unit,
     tickerConfig: TextTickerConfig,
     onTickerConfigChange: (TextTickerConfig) -> Unit,
     cameraFilter: CameraFilterConfig,
     onCameraFilterChange: (CameraFilterConfig) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var showExperimental by remember { mutableStateOf(false) }
-    var showLmcConfig by remember { mutableStateOf(false) }
-    var showETag by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
 
-    val studioPresetPreferences = remember(context) {
-        context.getSharedPreferences("lmc_studio_presets", Context.MODE_PRIVATE)
-    }
-    var savedStudioPresets by remember {
-        mutableStateOf(LMC_STUDIO_PRESET_SLOTS.mapNotNull { slot ->
-            decodeStudioPreset(studioPresetPreferences.getString("slot_$slot", null))?.let { slot to it }
-        }.toMap())
-    }
-
-    var studioLivePreview by remember { mutableStateOf<Bitmap?>(null) }
-    var studioPresetPreviews by remember {
-        mutableStateOf<Map<String, Bitmap>>(emptyMap())
-    }
-    var studioBaseBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    val latestStudioFilter by rememberUpdatedState(cameraFilter)
-
-    var isLifecycleStarted by remember(lifecycleOwner) {
-        mutableStateOf(
-            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-        )
-    }
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> isLifecycleStarted = true
-                Lifecycle.Event.ON_STOP -> isLifecycleStarted = false
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    // Capture the camera exactly once when Studio opens. All Studio previews
-    // and preset thumbnails are derived from this small, stable source bitmap.
-    LaunchedEffect(
-        showLmcConfig,
-        isLifecycleStarted,
-        granted,
-        previewView,
-        cameraBindVersion,
-        cameraInstance,
-        isCameraFlipAnimating
-    ) {
-        val shouldCapture = showLmcConfig &&
-            isLifecycleStarted &&
-            granted &&
-            !isCameraFlipAnimating &&
-            cameraInstance != null
-
-        if (!shouldCapture) {
-            val oldBase = studioBaseBitmap
-            val oldLive = studioLivePreview
-            val oldThumbs = studioPresetPreviews.values.toSet()
-            studioBaseBitmap = null
-            studioLivePreview = null
-            studioPresetPreviews = emptyMap()
-            androidx.compose.runtime.withFrameNanos { }
-            oldLive?.let { if (!it.isRecycled) it.recycle() }
-            oldThumbs.forEach { if (!it.isRecycled) it.recycle() }
-            oldBase?.let { if (!it.isRecycled) it.recycle() }
-            return@LaunchedEffect
-        }
-
-        delay(300L)
-        if (!previewView.isAttachedToWindow ||
-            previewView.width <= 0 ||
-            previewView.height <= 0 ||
-            cameraInstance == null ||
-            isCameraFlipAnimating
-        ) return@LaunchedEffect
-
-        val raw = runCatching { previewView.bitmap }.getOrNull()
-            ?: return@LaunchedEffect
-        var small: Bitmap? = null
-        try {
-            small = withContext(Dispatchers.Default) {
-                Bitmap.createScaledBitmap(raw, 240, 135, true)
-            }
-            val previous = studioBaseBitmap
-            studioBaseBitmap = small
-            small = null
-            androidx.compose.runtime.withFrameNanos { }
-            previous?.let { if (!it.isRecycled) it.recycle() }
-        } finally {
-            if (!raw.isRecycled) raw.recycle()
-            small?.let { if (!it.isRecycled) it.recycle() }
-        }
-    }
-
-    // The live Studio preview is refreshed only when its source or active
-    // filter changes. It never requests another camera snapshot.
-    LaunchedEffect(studioBaseBitmap, cameraFilter, showLmcConfig) {
-        val base = studioBaseBitmap
-        if (!showLmcConfig || base == null || base.isRecycled) return@LaunchedEffect
-
-        var rendered: Bitmap? = null
-        try {
-            rendered = withContext(Dispatchers.Default) {
-                createStudioPreviewBitmap(
-                    source = base,
-                    config = cameraFilter,
-                    targetWidth = 480,
-                    targetHeight = 270
-                )
-            }
-            val previous = studioLivePreview
-            studioLivePreview = rendered
-            rendered = null
-            androidx.compose.runtime.withFrameNanos { }
-            previous?.let { if (!it.isRecycled) it.recycle() }
-        } finally {
-            rendered?.let { if (!it.isRecycled) it.recycle() }
-        }
-    }
-
-    // Build the complete preset cache once per captured source / preset set.
-    // Every thumbnail shares the same 240x135 camera snapshot.
-    LaunchedEffect(studioBaseBitmap, savedStudioPresets, showLmcConfig) {
-        val base = studioBaseBitmap
-        if (!showLmcConfig || base == null || base.isRecycled) return@LaunchedEffect
-
-        val previewConfigs = linkedMapOf<String, CameraFilterConfig>().apply {
-            studioPreviewPresetConfigs.forEach { (title, presetConfig) ->
-                put(title, presetConfig)
-            }
-            savedStudioPresets.forEach { (title, presetConfig) ->
-                put(title, presetConfig)
-            }
-        }
-        val generated = linkedMapOf<String, Bitmap>()
-        try {
-            withContext(Dispatchers.Default) {
-                previewConfigs.forEach { (title, config) ->
-                    generated[title] = createStudioPreviewBitmap(
-                        source = base,
-                        config = config,
-                        targetWidth = 144,
-                        targetHeight = 81
-                    )
-                }
-            }
-            val previous = studioPresetPreviews.values.toSet()
-            studioPresetPreviews = generated.toMap()
-            androidx.compose.runtime.withFrameNanos { }
-            previous.forEach { if (!it.isRecycled) it.recycle() }
-            generated.clear()
-        } finally {
-            generated.values.forEach { if (!it.isRecycled) it.recycle() }
-        }
-    }
-    var lmcImportStatus by remember { mutableStateOf("") }
-    var lmcImportMetrics by remember { mutableStateOf<LmcImportResult?>(null) }
-    fun storeStudioPreset(slot: String, config: CameraFilterConfig) {
-        if (slot !in LMC_STUDIO_PRESET_SLOTS) return
-        studioPresetPreferences.edit().putString("slot_$slot", encodeStudioPreset(config)).apply()
-        savedStudioPresets = savedStudioPresets + (slot to config)
-    }
-    fun removeStudioPreset(slot: String) {
-        if (slot !in LMC_STUDIO_PRESET_SLOTS) return
-        studioPresetPreferences.edit().remove("slot_$slot").apply()
-        savedStudioPresets = savedStudioPresets - slot
-    }
-    val lmcXmlLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try {
-                val imported = importLmcXml(context, uri)
-                lmcImportMetrics = imported
-                if (imported.recognized > 0) {
-                    onCameraFilterChange(imported.config)
-                    storeStudioPreset("XML IMPORT", imported.config)
-                } else {
-                    removeStudioPreset("XML IMPORT")
-                }
-                lmcImportStatus = listOf(
-                    "Disimpan: ${imported.totalParameters} • Diterapkan: ${imported.recognized} • Belum dipetakan: ${imported.skipped}",
-                    imported.categorySummary,
-                    imported.encodingDiagnostics,
-                    imported.profileDiagnostics,
-                    "XML & arsip aman"
-                ).filter { it.isNotBlank() }.joinToString(" • ")
-            } catch (error: Exception) {
-                lmcImportStatus = "Import gagal: ${error.message ?: "XML tidak valid"}"
-            }
-        }
-    }
     val resolutionDescriptions = mapOf(
         "8MP" to "Hemat memori",
         "12MP" to "Seimbang",
         "48MP" to "Paling detail"
     )
 
-    if (!showLmcConfig) {
+    
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -4329,22 +4139,14 @@ private fun CameraQuickSettingsCard(
                         .size(32.dp)
                         .clip(CircleShape)
                         .clickable {
-                            when {
-                                showLmcConfig -> showLmcConfig = false
-                                showETag -> showETag = false
-                                else -> onDismiss()
-                            }
+                            onDismiss()
                         },
                     contentAlignment = Alignment.Center
                 ) {
                     SettingsIcon(kind = "back", size = 18)
                 }
                 Text(
-                    text = when {
-                        showLmcConfig -> "LMC config"
-                        showETag -> "e-Tag"
-                        else -> "Pengaturan"
-                    },
+                    text = "Pengaturan",
                     color = Color.White,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
@@ -4361,54 +4163,7 @@ private fun CameraQuickSettingsCard(
             }
         }
 
-        if (showLmcConfig) {
-            LmcStudioDashboardScreen(
-                cameraFilter = cameraFilter,
-                livePreview = studioLivePreview,
-                presetPreviews = studioPresetPreviews,
-                onCapture = onCapturePhoto,
-                importMetrics = lmcImportMetrics,
-                importStatus = lmcImportStatus,
-                cameraDiagnostic = camera2DiagnosticState.value,
-                zoom = zoomRatio,
-                minZoom = minZoom,
-                maxZoom = maxZoom,
-                onZoomChange = onZoomChange,
-                onCameraFilterChange = onCameraFilterChange,
-                onImportXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) },
-                    savedPresets = savedStudioPresets,
-                onApplyPreset = onCameraFilterChange,
-                onExtractPreset = {
-                    val imported = lmcImportMetrics
-                    val emptySlot = LMC_STUDIO_PRESET_SLOTS.firstOrNull { it !in savedStudioPresets }
-                    if (imported != null && imported.recognized > 0 && emptySlot != null) {
-                        storeStudioPreset(emptySlot, imported.config)
-                        emptySlot
-                    } else null
-                },
-                onSavePreset = { slot -> storeStudioPreset(slot, cameraFilter) },
-                onDeletePreset = { slot -> removeStudioPreset(slot) },
-                onDeleteImportedXml = {
-                    val directory = File(context.filesDir, "emark_lmc_imports")
-                    directory.listFiles()?.forEach { file ->
-                        if (file.isFile && Regex("lmc_[0-9]+_[a-fA-F0-9]+\\.(xml|json)(\\.tmp)?").matches(file.name)) file.delete()
-                    }
-                    lmcImportMetrics = null
-                    removeStudioPreset("XML IMPORT")
-                    lmcImportStatus = "Data import XML eMARK telah dihapus"
-                },
-                hasImportedXml = (lmcImportMetrics?.recognized ?: 0) > 0
-            )
-        } else if (showETag) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("e-Tag", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("Coming soon...", color = Color.White.copy(alpha = 0.58f), fontSize = 12.sp)
-            }
-        } else {
+
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = "Resolusi Foto",
@@ -4493,6 +4248,19 @@ private fun CameraQuickSettingsCard(
             onCheckedChange = onShutterSoundToggle
         )
         SettingsRowDivider()
+        SettingsSwitchRow(
+            iconKind = "switch",
+            label = "Mirror Selfie",
+            checked = isMirrorSelfieEnabled,
+            onCheckedChange = onMirrorSelfieToggle
+        )
+        Text(
+            text = "Balik hasil foto kamera depan secara horizontal. Tidak memengaruhi kamera belakang atau preview.",
+            color = Color.White.copy(alpha = 0.52f),
+            fontSize = 10.sp,
+            modifier = Modifier.padding(start = 30.dp, top = 2.dp, bottom = 6.dp)
+        )
+        SettingsRowDivider()
         TextTickerSettingsSection(
             config = tickerConfig,
             onConfigChange = onTickerConfigChange
@@ -4527,25 +4295,6 @@ private fun CameraQuickSettingsCard(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.07f))
-                .clickable { showExperimental = true }
-                .padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            EMarkVectorIcon("experimental", Color.White, 20) { SettingsIcon(kind = "edit", size = 20) }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Eksperimental", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Uji filter live, import XML, dan diagnostik kamera", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
-            }
-            SettingsIcon(kind = "chevron-right", size = 20)
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
         Button(
             onClick = onDismiss,
             modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -4559,378 +4308,187 @@ private fun CameraQuickSettingsCard(
                 fontWeight = FontWeight.Bold
             )
         }
-        }
+        
     }
-    }
+    
 
 
-    BackHandler(enabled = showExperimental) {
-        showExperimental = false
-        showETag = false
-    }
+}
 
-    if (showExperimental) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = {
-                showExperimental = false
-                showETag = false
-            },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+
+
+@Composable
+private fun CustomTimeDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = {
+            onDismiss()
+    
+        },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        val labRed = Color(0xFFFF3655)
+        val labMuted = Color(0xFF98A4B8)
+        val labCard = Color(0xFF111722)
+        Column(
+            modifier = Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .background(Color(0xFF07090E))
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            val labRed = Color(0xFFFF3655)
-            val labMuted = Color(0xFF98A4B8)
-            val labCard = Color(0xFF111722)
-            Column(
-                modifier = Modifier.fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .background(Color(0xFF07090E))
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("EXPERIMENTAL LAB", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
-                        Text("RUANG FITUR UJI COBA eMARK", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.35.sp)
-                    }
-                    TextButton(onClick = {
-                        showExperimental = false
-                        showETag = false
-                    }) {
-                        Text("TUTUP", color = labRed, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("CUSTOM TIME", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.1.sp)
+                    Text("PENGATURAN WAKTU WATERMARK", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.35.sp)
                 }
-
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF111722), Color(0xFF090D15))
-                            )
-                        )
-                        .border(1.6.dp, labRed, RoundedCornerShape(26.dp))
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(11.dp)
-                    ) {
-                        Box(
-                            Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
-                                .background(labRed.copy(alpha = 0.13f))
-                                .border(1.dp, labRed.copy(alpha = 0.75f), RoundedCornerShape(13.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            EMarkVectorIcon("experimental", labRed, 24) { SettingsIcon(kind = "edit", size = 24) }
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(if (showETag) "e-TAG MODULE" else "EXPERIMENTAL MODULES", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.45.sp)
-                            Text(
-                                if (showETag) "Informasi modul" else "Pilih ruang kerja yang ingin dibuka",
-                                color = labMuted, fontSize = 10.sp
-                            )
-                        }
-                        Text(
-                            "BETA",
-                            Modifier.clip(RoundedCornerShape(50)).background(labRed.copy(alpha = 0.13f))
-                                .border(1.dp, labRed.copy(alpha = 0.55f), RoundedCornerShape(50))
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                            color = labRed, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp
-                        )
-                    }
-                    HorizontalDivider(color = Color(0xFF34303A), thickness = 1.dp)
-
-                    if (!showETag) {
-                        val cameraPrefs = remember(context) {
-                            context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
-                        }
-                        val timeFormats = listOf("HH:mm", "hh:mm a", "HH:mm:ss")
-                        val dateFormats = listOf("dd MMMM yyyy", "dd/MM/yyyy", "EEEE, dd MMM yyyy")
-                        var selectedTimeFormat by remember { mutableStateOf(cameraPrefs.getString("wm_time_format", "HH:mm") ?: "HH:mm") }
-                        var selectedDateFormat by remember { mutableStateOf(cameraPrefs.getString("wm_date_format", "dd MMMM yyyy") ?: "dd MMMM yyyy") }
-                        var timeMode by remember { mutableStateOf(cameraPrefs.getString("wm_time_mode", "AUTO") ?: "AUTO") }
-                        var manualDate by remember { mutableStateOf(cameraPrefs.getString("wm_manual_date", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) ?: "") }
-                        var manualTime by remember { mutableStateOf(cameraPrefs.getString("wm_manual_time", SimpleDateFormat("HH:mm", Locale.US).format(Date())) ?: "") }
-                        var offsetMinutes by remember { mutableStateOf(cameraPrefs.getInt("wm_offset_minutes", 0).toString()) }
-                        var timeZoneId by remember { mutableStateOf(cameraPrefs.getString("wm_time_zone", "DEVICE") ?: "DEVICE") }
-                        Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                                .background(labCard).border(1.dp, labRed.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text("CUSTOM WAKTU WATERMARK", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Atur format jam dan tanggal yang tercetak pada foto maupun video.", color = labMuted, fontSize = 10.sp)
-                            Text("SUMBER WAKTU", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                listOf("AUTO" to "Otomatis", "MANUAL" to "Manual", "OFFSET" to "Koreksi").forEach { (mode, label) ->
-                                    val active = timeMode == mode
-                                    Text(label, Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
-                                        .background(if (active) labRed else Color(0xFF202938))
-                                        .clickable { timeMode = mode; cameraPrefs.edit().putString("wm_time_mode", mode).apply() }
-                                        .padding(vertical = 9.dp), color = if (active) Color.White else labMuted,
-                                        fontSize = 10.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            if (timeMode == "MANUAL") {
-                                OutlinedTextField(value = manualDate, onValueChange = { value ->
-                                    manualDate = value
-                                    runCatching { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }.parse("$manualDate $manualTime") }
-                                        .getOrNull()?.let { cameraPrefs.edit().putLong("wm_manual_epoch", it.time).putString("wm_manual_date", manualDate).putString("wm_manual_time", manualTime).apply() }
-                                }, label = { Text("Tanggal (YYYY-MM-DD)") }, singleLine = true)
-                                OutlinedTextField(value = manualTime, onValueChange = { value ->
-                                    manualTime = value
-                                    runCatching { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }.parse("$manualDate $manualTime") }
-                                        .getOrNull()?.let { cameraPrefs.edit().putLong("wm_manual_epoch", it.time).putString("wm_manual_date", manualDate).putString("wm_manual_time", manualTime).apply() }
-                                }, label = { Text("Jam (HH:mm)") }, singleLine = true)
-                            } else if (timeMode == "OFFSET") {
-                                OutlinedTextField(value = offsetMinutes, onValueChange = { value ->
-                                    offsetMinutes = value.filter { it.isDigit() || it == '-' }.take(5)
-                                    offsetMinutes.toIntOrNull()?.let { cameraPrefs.edit().putInt("wm_offset_minutes", it.coerceIn(-10080, 10080)).apply() }
-                                }, label = { Text("Koreksi menit (+/-), contoh 120 atau -30") }, singleLine = true)
-                            }
-                            Text("ZONA WAKTU", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                listOf("DEVICE" to "Perangkat", "Asia/Jakarta" to "WIB", "Asia/Makassar" to "WITA", "Asia/Jayapura" to "WIT").forEach { (zone, label) ->
-                                    val active = timeZoneId == zone
-                                    Text(label, Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
-                                        .background(if (active) labRed else Color(0xFF202938))
-                                        .clickable { timeZoneId = zone; cameraPrefs.edit().putString("wm_time_zone", zone).apply() }
-                                        .padding(vertical = 8.dp), color = if (active) Color.White else labMuted,
-                                        fontSize = 9.sp, textAlign = TextAlign.Center)
-                                }
-                            }
-                            Text("FORMAT JAM", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                timeFormats.forEach { format ->
-                                    val active = selectedTimeFormat == format
-                                    Text(
-                                        format,
-                                        Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                            .background(if (active) labRed else Color(0xFF202938))
-                                            .clickable {
-                                                selectedTimeFormat = format
-                                                cameraPrefs.edit().putString("wm_time_format", format).apply()
-                                            }.padding(vertical = 10.dp),
-                                        color = if (active) Color.White else labMuted,
-                                        fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                            Text("FORMAT TANGGAL", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                dateFormats.forEach { format ->
-                                    val active = selectedDateFormat == format
-                                    Text(
-                                        format,
-                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                                            .background(if (active) labRed.copy(alpha = 0.22f) else Color(0xFF202938))
-                                            .border(if (active) 1.dp else 0.dp, if (active) labRed else Color.Transparent, RoundedCornerShape(9.dp))
-                                            .clickable {
-                                                selectedDateFormat = format
-                                                cameraPrefs.edit().putString("wm_date_format", format).apply()
-                                            }.padding(horizontal = 11.dp, vertical = 9.dp),
-                                        color = if (active) Color.White else labMuted,
-                                        fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                }
-                            }
-                            Text("Contoh: ${SimpleDateFormat(selectedTimeFormat, Locale("id", "ID")).format(Date())}  •  ${SimpleDateFormat(selectedDateFormat, Locale("id", "ID")).format(Date())}",
-                                color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp)
-                        }
-                    }
-
-                    if (showETag) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(labCard)
-                                .border(1.dp, labRed.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
-                                .padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Box(
-                                Modifier.size(66.dp).clip(RoundedCornerShape(20.dp))
-                                    .background(labRed.copy(alpha = 0.12f))
-                                    .border(1.dp, labRed.copy(alpha = 0.65f), RoundedCornerShape(20.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("e", color = labRed, fontSize = 34.sp, fontWeight = FontWeight.Black)
-                            }
-                            Spacer(Modifier.height(18.dp))
-                            Text("e-Tag", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                            Text("COMING SOON", color = labRed, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                "Modul e-Tag sedang disiapkan dan belum tersedia untuk digunakan.",
-                                color = labMuted, fontSize = 11.sp, lineHeight = 17.sp, textAlign = TextAlign.Center
-                            )
-                            Spacer(Modifier.height(24.dp))
-                            TextButton(onClick = { showETag = false }) {
-                                Text("KEMBALI KE MODUL", color = labRed, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                            }
-                        }
-                    } else {
-                        Text("PILIH MODUL", color = labMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(11.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f).heightIn(min = 176.dp)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(labCard)
-                                    .border(1.dp, Color(0xFF71313D), RoundedCornerShape(20.dp))
-                                    .clickable { showETag = true }
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Box(
-                                        Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
-                                            .background(labRed.copy(alpha = 0.10f))
-                                            .border(1.dp, labRed.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("e", color = labRed, fontSize = 25.sp, fontWeight = FontWeight.Black)
-                                    }
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("e-Tag", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                                        Text("Tag & identitas media", color = labMuted, fontSize = 9.sp, lineHeight = 13.sp)
-                                    }
-                                }
-                                Text(
-                                    "COMING SOON  ›",
-                                    color = labRed, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.55.sp
-                                )
-                            }
-
-                            Column(
-                                modifier = Modifier.weight(1f).heightIn(min = 176.dp)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(
-                                        Brush.verticalGradient(listOf(Color(0xFF182130), labCard))
-                                    )
-                                    .border(1.2.dp, labRed.copy(alpha = 0.9f), RoundedCornerShape(20.dp))
-                                    .clickable {
-                                        showExperimental = false
-                                        showLmcConfig = true
-                                    }
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Box(
-                                        Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
-                                            .background(labRed.copy(alpha = 0.15f))
-                                            .border(1.dp, labRed.copy(alpha = 0.75f), RoundedCornerShape(13.dp)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        EMarkVectorIcon("experimental", Color(0xFFFF7185), 25) { SettingsIcon(kind = "edit", size = 25) }
-                                    }
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("LMC", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                                        Text("LMC config & filter studio", color = labMuted, fontSize = 9.sp, lineHeight = 13.sp)
-                                    }
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("BUKA STUDIO", color = Color(0xFFFF7185), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.55.sp)
-                                    Spacer(Modifier.weight(1f))
-                                    Text("↗", color = labRed, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF0D121B))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(Modifier.size(6.dp).clip(CircleShape).background(labRed))
-                            Text(
-                                "Fitur eksperimental dapat berubah selama pengembangan.",
-                                color = labMuted, fontSize = 9.sp, lineHeight = 13.sp
-                            )
-                        }
-                    }
+                TextButton(onClick = {
+                    onDismiss()
+    
+                }) {
+                    Text("TUTUP", color = labRed, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
             }
-        }
-    }
-
-    if (showLmcConfig) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showLmcConfig = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
+    
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF070B19))
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF111722), Color(0xFF090D15))
+                        )
+                    )
+                    .border(1.6.dp, labRed, RoundedCornerShape(26.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
-                    Text("LMC STUDIO", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
-                    TextButton(onClick = { showLmcConfig = false }) {
-                        Text("TUTUP", color = Color(0xFF42E8F5), fontWeight = FontWeight.Bold)
+                    Box(
+                        Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
+                            .background(labRed.copy(alpha = 0.13f))
+                            .border(1.dp, labRed.copy(alpha = 0.75f), RoundedCornerShape(13.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        EMarkVectorIcon("time", labRed, 24) { SettingsIcon(kind = "edit", size = 24) }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("CUSTOM WAKTU WATERMARK", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.45.sp)
+                        Text("Atur format waktu watermark.", color = labMuted, fontSize = 10.sp)
                     }
                 }
-                LmcStudioDashboardScreen(
-                    modifier = Modifier.weight(1f),
-                    cameraFilter = cameraFilter,
-                    livePreview = studioLivePreview,
-                    presetPreviews = studioPresetPreviews,
-                    onCapture = onCapturePhoto,
-                    importMetrics = lmcImportMetrics,
-                    importStatus = lmcImportStatus,
-                    cameraDiagnostic = camera2DiagnosticState.value,
-                    zoom = zoomRatio,
-                    minZoom = minZoom,
-                    maxZoom = maxZoom,
-                    onZoomChange = onZoomChange,
-                    onCameraFilterChange = onCameraFilterChange,
-                    onImportXml = { lmcXmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/plain")) },
-                    savedPresets = savedStudioPresets,
-                onApplyPreset = onCameraFilterChange,
-                onExtractPreset = {
-                    val imported = lmcImportMetrics
-                    val emptySlot = LMC_STUDIO_PRESET_SLOTS.firstOrNull { it !in savedStudioPresets }
-                    if (imported != null && imported.recognized > 0 && emptySlot != null) {
-                        storeStudioPreset(emptySlot, imported.config)
-                        emptySlot
-                    } else null
-                },
-                onSavePreset = { slot -> storeStudioPreset(slot, cameraFilter) },
-                onDeletePreset = { slot -> removeStudioPreset(slot) },
-                    onDeleteImportedXml = {
-                        val directory = File(context.filesDir, "emark_lmc_imports")
-                        directory.listFiles()?.forEach { file ->
-                            if (file.isFile && Regex("lmc_[0-9]+_[a-fA-F0-9]+\\.(xml|json)(\\.tmp)?").matches(file.name)) file.delete()
+                HorizontalDivider(color = Color(0xFF34303A), thickness = 1.dp)
+    
+    
+                    val cameraPrefs = remember(context) {
+                        context.getSharedPreferences("camera_preferences", Context.MODE_PRIVATE)
+                    }
+                    val timeFormats = listOf("HH:mm", "hh:mm a", "HH:mm:ss")
+                    val dateFormats = listOf("dd MMMM yyyy", "dd/MM/yyyy", "EEEE, dd MMM yyyy")
+                    var selectedTimeFormat by remember { mutableStateOf(cameraPrefs.getString("wm_time_format", "HH:mm") ?: "HH:mm") }
+                    var selectedDateFormat by remember { mutableStateOf(cameraPrefs.getString("wm_date_format", "dd MMMM yyyy") ?: "dd MMMM yyyy") }
+                    var timeMode by remember { mutableStateOf(cameraPrefs.getString("wm_time_mode", "AUTO") ?: "AUTO") }
+                    var manualDate by remember { mutableStateOf(cameraPrefs.getString("wm_manual_date", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())) ?: "") }
+                    var manualTime by remember { mutableStateOf(cameraPrefs.getString("wm_manual_time", SimpleDateFormat("HH:mm", Locale.US).format(Date())) ?: "") }
+                    var offsetMinutes by remember { mutableStateOf(cameraPrefs.getInt("wm_offset_minutes", 0).toString()) }
+                    var timeZoneId by remember { mutableStateOf(cameraPrefs.getString("wm_time_zone", "DEVICE") ?: "DEVICE") }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                            .background(labCard).border(1.dp, labRed.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("CUSTOM WAKTU WATERMARK", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Atur format jam dan tanggal yang tercetak pada foto maupun video.", color = labMuted, fontSize = 10.sp)
+                        Text("SUMBER WAKTU", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("AUTO" to "Otomatis", "MANUAL" to "Manual", "OFFSET" to "Koreksi").forEach { (mode, label) ->
+                                val active = timeMode == mode
+                                Text(label, Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                                    .background(if (active) labRed else Color(0xFF202938))
+                                    .clickable { timeMode = mode; cameraPrefs.edit().putString("wm_time_mode", mode).apply() }
+                                    .padding(vertical = 9.dp), color = if (active) Color.White else labMuted,
+                                    fontSize = 10.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                            }
                         }
-                        lmcImportMetrics = null
-                        removeStudioPreset("XML IMPORT")
-                        lmcImportStatus = "Data import XML eMARK telah dihapus"
-                    },
-                    hasImportedXml = (lmcImportMetrics?.recognized ?: 0) > 0
-                )
+                        if (timeMode == "MANUAL") {
+                            OutlinedTextField(value = manualDate, onValueChange = { value ->
+                                manualDate = value
+                                runCatching { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }.parse("$manualDate $manualTime") }
+                                    .getOrNull()?.let { cameraPrefs.edit().putLong("wm_manual_epoch", it.time).putString("wm_manual_date", manualDate).putString("wm_manual_time", manualTime).apply() }
+                            }, label = { Text("Tanggal (YYYY-MM-DD)") }, singleLine = true)
+                            OutlinedTextField(value = manualTime, onValueChange = { value ->
+                                manualTime = value
+                                runCatching { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { isLenient = false }.parse("$manualDate $manualTime") }
+                                    .getOrNull()?.let { cameraPrefs.edit().putLong("wm_manual_epoch", it.time).putString("wm_manual_date", manualDate).putString("wm_manual_time", manualTime).apply() }
+                            }, label = { Text("Jam (HH:mm)") }, singleLine = true)
+                        } else if (timeMode == "OFFSET") {
+                            OutlinedTextField(value = offsetMinutes, onValueChange = { value ->
+                                offsetMinutes = value.filter { it.isDigit() || it == '-' }.take(5)
+                                offsetMinutes.toIntOrNull()?.let { cameraPrefs.edit().putInt("wm_offset_minutes", it.coerceIn(-10080, 10080)).apply() }
+                            }, label = { Text("Koreksi menit (+/-), contoh 120 atau -30") }, singleLine = true)
+                        }
+                        Text("ZONA WAKTU", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf("DEVICE" to "Perangkat", "Asia/Jakarta" to "WIB", "Asia/Makassar" to "WITA", "Asia/Jayapura" to "WIT").forEach { (zone, label) ->
+                                val active = timeZoneId == zone
+                                Text(label, Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) labRed else Color(0xFF202938))
+                                    .clickable { timeZoneId = zone; cameraPrefs.edit().putString("wm_time_zone", zone).apply() }
+                                    .padding(vertical = 8.dp), color = if (active) Color.White else labMuted,
+                                    fontSize = 9.sp, textAlign = TextAlign.Center)
+                            }
+                        }
+                        Text("FORMAT JAM", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            timeFormats.forEach { format ->
+                                val active = selectedTimeFormat == format
+                                Text(
+                                    format,
+                                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                        .background(if (active) labRed else Color(0xFF202938))
+                                        .clickable {
+                                            selectedTimeFormat = format
+                                            cameraPrefs.edit().putString("wm_time_format", format).apply()
+                                        }.padding(vertical = 10.dp),
+                                    color = if (active) Color.White else labMuted,
+                                    fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        Text("FORMAT TANGGAL", color = labRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            dateFormats.forEach { format ->
+                                val active = selectedDateFormat == format
+                                Text(
+                                    format,
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                        .background(if (active) labRed.copy(alpha = 0.22f) else Color(0xFF202938))
+                                        .border(if (active) 1.dp else 0.dp, if (active) labRed else Color.Transparent, RoundedCornerShape(9.dp))
+                                        .clickable {
+                                            selectedDateFormat = format
+                                            cameraPrefs.edit().putString("wm_date_format", format).apply()
+                                        }.padding(horizontal = 11.dp, vertical = 9.dp),
+                                    color = if (active) Color.White else labMuted,
+                                    fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        }
+                        Text("Contoh: ${SimpleDateFormat(selectedTimeFormat, Locale("id", "ID")).format(Date())}  •  ${SimpleDateFormat(selectedDateFormat, Locale("id", "ID")).format(Date())}",
+                            color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp)
+                    }
+                
+    
+    
             }
         }
     }
@@ -5437,6 +4995,7 @@ private fun WatermarkTemplateEditorOverlay(
     var editingFieldValue by remember { mutableStateOf("") }
     var showPhotoCodeTokenDialog by remember { mutableStateOf(false) }
     var showMiniMapSettings by remember { mutableStateOf(false) }
+    var showCustomTime by remember { mutableStateOf(false) }
     var photoCodeTokenInput by remember { mutableStateOf("") }
     var photoCodeTokenError by remember { mutableStateOf("") }
     val copyText: (String) -> Unit = { value ->
@@ -5585,6 +5144,28 @@ private fun WatermarkTemplateEditorOverlay(
                     }
                 }
             }
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Spacer(Modifier.weight(1f))
+                Row(
+                    Modifier.weight(1f)
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Color(0xFFEDE3FA))
+                        .border(1.dp, Color(0xFFDCCCED), RoundedCornerShape(13.dp))
+                        .clickable { showCustomTime = true }
+                        .padding(horizontal = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    EMarkVectorIcon("time", Color(0xFF7651A1), 17) {}
+                    Text("Custom Time", Modifier.weight(1f), color = Color(0xFF49365F), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    EMarkVectorIcon("chevron-right", Color(0xFF7651A1), 15) {}
+                }
+            }
         }
 
         Box(
@@ -5600,6 +5181,8 @@ private fun WatermarkTemplateEditorOverlay(
             }
         }
     }
+
+    if (showCustomTime) CustomTimeDialog(onDismiss = { showCustomTime = false })
 
     if(showMiniMapSettings) androidx.compose.ui.window.Dialog(onDismissRequest={showMiniMapSettings=false}) {
         Column(Modifier.fillMaxWidth().widthIn(max=380.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFFFFFEFB)).border(1.dp,Color(0xFFEADFCB),RoundedCornerShape(22.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -6321,7 +5904,7 @@ private fun LogoStudioScreen(
                         }
                     }
                     var textSizeTickExpanded by remember { mutableStateOf(true) }
-                    ExperimentalFilterTickSlider(
+                    LogoStudioTickSlider(
                         value = config.textSizeScale,
                         range = 0.7f..1.6f,
                         gradientColors = listOf(BrandBlue.copy(alpha = 0.45f), BrandBlue, BrandBlue.copy(alpha = 0.75f)),
@@ -7161,9 +6744,19 @@ private fun savePhotoWithWatermarkTemplate(
     logoBitmap: Bitmap?,
     captureDate: Date,
     photoCode: String,
-    filter: CameraFilterConfig = CameraFilterConfig()
+    filter: CameraFilterConfig = CameraFilterConfig(),
+    mirrorHorizontally: Boolean = false
 ): Uri? {
-    val baseBitmap = decodeRotatedBitmap(sourceFile) ?: return null
+    val decodedBase = decodeRotatedBitmap(sourceFile) ?: return null
+    val baseBitmap = if (mirrorHorizontally) {
+        android.graphics.Bitmap.createBitmap(
+            decodedBase, 0, 0, decodedBase.width, decodedBase.height,
+            android.graphics.Matrix().apply {
+                setScale(-1f, 1f)
+                postTranslate(decodedBase.width.toFloat(), 0f)
+            }, true
+        ).also { decodedBase.recycle() }
+    } else decodedBase
     var workingBitmap: Bitmap? = null
     var overlay: Bitmap? = null
     var uri: Uri? = null
@@ -7468,19 +7061,46 @@ private suspend fun createPhotoWatermarkOverlayForVideo(
             val sourceHeight = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
                 ?: throw IOException("Tinggi video tidak terbaca")
             val rotation = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-            if (rotation == 90 || rotation == 270) sourceHeight to sourceWidth else sourceWidth to sourceHeight
+            VideoWatermarkFrameTransform.fromEncodedFrame(sourceWidth, sourceHeight, rotation)
         } finally {
             retriever.release()
         }
-        createPhotoWatermarkOverlay(
+        val displayOverlay = createPhotoWatermarkOverlay(
             context = context,
-            width = dimensions.first,
-            height = dimensions.second,
+            width = dimensions.displayWidth,
+            height = dimensions.displayHeight,
             config = config,
             logoBitmap = logoBitmap,
             captureDate = captureDate,
             photoCode = photoCode
         )
+        if (dimensions.overlayCounterRotationDegrees == 0) {
+            displayOverlay
+        } else {
+            val rotationMatrix = android.graphics.Matrix().apply {
+                setRotate(dimensions.overlayCounterRotationDegrees.toFloat())
+            }
+            try {
+                val frameOverlay = Bitmap.createBitmap(
+                    displayOverlay,
+                    0,
+                    0,
+                    displayOverlay.width,
+                    displayOverlay.height,
+                    rotationMatrix,
+                    true
+                )
+                if (frameOverlay.width != dimensions.encodedWidth ||
+                    frameOverlay.height != dimensions.encodedHeight
+                ) {
+                    frameOverlay.recycle()
+                    throw IOException("Dimensi watermark tidak cocok dengan frame video")
+                }
+                frameOverlay
+            } finally {
+                displayOverlay.recycle()
+            }
+        }
     } else null
 
     try {
@@ -8161,7 +7781,8 @@ fun IphoneArcZoomDial(
 fun ModeSelectorLiquidGlass(
     selectedMode: String,
     onModeSelected: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    rotationDegrees: Float = 0f
 ) {
     val modes = listOf("VIDEO", "PHOTO", "PORTRAIT")
     val selectedIndex = modes.indexOf(selectedMode).coerceAtLeast(0)
@@ -8283,6 +7904,7 @@ fun ModeSelectorLiquidGlass(
                 ) {
                     Text(
                         text = mode,
+                        modifier = Modifier.graphicsLayer { rotationZ = rotationDegrees },
                         color = textColor,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -8301,6 +7923,7 @@ private fun TopCameraIcon(
     active: Boolean,
     valueLabel: String? = null,
     enabled: Boolean = true,
+    rotationDegrees: Float = 0f,
     onClick: () -> Unit
 ) {
     val tint = if (!enabled) Color.Gray else if (active) AccentYellow else Color.White
@@ -8323,6 +7946,7 @@ private fun TopCameraIcon(
         contentAlignment = Alignment.Center
     ) {
         Row(
+            modifier = Modifier.graphicsLayer { rotationZ = rotationDegrees },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -8369,6 +7993,7 @@ private fun RoundControl(
     symbol: String,
     active: Boolean = false,
     size: Int = 46,
+    rotationDegrees: Float = 0f,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     gallery: Boolean = false,
@@ -8409,11 +8034,13 @@ private fun RoundControl(
             contentAlignment = Alignment.Center
         ) {
             if (symbol == "pause" || symbol == "resume" || symbol == "switch") {
-                CanvasGlyph(
-                    kind = symbol,
-                    color = Color.White,
-                    size = if (symbol == "switch") 24 else 22
-                )
+                Box(Modifier.graphicsLayer { rotationZ = rotationDegrees }) {
+                    CanvasGlyph(
+                        kind = symbol,
+                        color = Color.White,
+                        size = if (symbol == "switch") 24 else 22
+                    )
+                }
             }
         }
     }
