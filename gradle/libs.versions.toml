@@ -1,5 +1,5 @@
 [versions]
-androidGradlePlugin = "8.7.3"
+androidGradlePlugin = "8.9.1"
 kotlin = "2.0.21"
 cameraX = "1.7.0"
 media3 = "1.5.1"
@@ -19,8 +19,6 @@ androidx-media3-transformer = { module = "androidx.media3:media3-transformer", v
 
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 
-# FIX: bagian ini WAJIB ada — build.gradle.kts_FIXED pakai alias(libs.plugins....).
-# Tanpa [plugins], build langsung gagal "unresolved reference: libs.plugins".
 [plugins]
 android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
