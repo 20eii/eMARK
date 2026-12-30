@@ -1255,8 +1255,29 @@ private fun CameraFoundationScreen() {
                         // Preview dan hasil capture memakai viewport crop yang sama.
                         // FULL mengikuti rasio area preview yang terukur; stream native tetap dipilih
                         // terpisah, lalu ViewPort menerapkan framing yang sama pada preview dan foto.
-                        val viewPort = cropRatio?.let {
-                            ViewPort.Builder(it, targetRotation).setScaleType(ViewPort.FILL_CENTER).build()
+                        // Use PreviewView's public custom-rotation ViewPort when its measured
+                        // bounds have reached the target frame. During the portrait/landscape
+                        // size animation, keep the explicit target ratio rather than binding a
+                        // ViewPort from the previous orientation's temporary dimensions.
+                        val viewPort = cropRatio?.let { expectedAspectRatio ->
+                            val measuredWidth = previewView.width
+                            val measuredHeight = previewView.height
+                            val measuredAspectRatio = if (measuredWidth > 0 && measuredHeight > 0) {
+                                measuredWidth.toDouble() / measuredHeight.toDouble()
+                            } else {
+                                Double.NaN
+                            }
+                            val matchesTargetFrame = measuredAspectRatio.isFinite() &&
+                                kotlin.math.abs(measuredAspectRatio - expectedAspectRatio.toDouble()) <= 0.02
+                            val measuredViewPort = if (matchesTargetFrame) {
+                                previewView.getViewPort(targetRotation)
+                            } else {
+                                null
+                            }
+                            measuredViewPort ?: ViewPort.Builder(expectedAspectRatio, targetRotation)
+                                .setScaleType(ViewPort.FILL_CENTER)
+                                .setLayoutDirection(previewView.layoutDirection)
+                                .build()
                         }
 
                         fun createPreviewUseCase(): Preview {

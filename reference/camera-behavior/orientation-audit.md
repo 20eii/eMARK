@@ -35,3 +35,27 @@ Baseline: release/release-configuration, commit 3393a48a53d3a217eac507b3525f7a6f
 - The Preview surface provider remains delegated to PreviewView's own `surfaceProvider`; the diagnostic listener observes metadata only and does not modify the buffer or its transform.
 - The readout is guarded by `BuildConfig.DEBUG`, so it is absent from release builds.
 - Next device check: compare the readout at physical 0°, 90° right, 180°, and 270° left. If target/display/rotation metadata are correct but the preview remains portrait, inspect the TextureView transform path and actual PreviewView frame dimensions before changing sensor mapping.
+
+
+## Follow-up: full-screen device evidence and viewport alignment (2026-12-30)
+
+The user supplied one full-screen capture showing the live camera UI at three physical orientations:
+
+| Physical orientation | Raw sensor | CameraX target | PreviewView | Stream | rotationDegrees |
+|---|---:|---:|---:|---:|---:|
+| Upright | 0° | ROTATION_0 | 706×941 | 960×720 | 90° |
+| Turned right | 89° | ROTATION_270 | 706×529 | 960×720 | 180° |
+| Turned left | 270° | ROTATION_90 | 706×529 | 960×720 | 0° |
+
+- The 90° right and 270° left screenshots show the preview frame switching to landscape dimensions while controls remain anchored in the portrait UI; their labels/icons rotate independently.
+- All three Surface rotations match CameraX's documented OrientationEventListener mapping for an Activity locked to portrait.
+- `hasCameraTransform=true` and `mirrored=false` in all three samples. `rotationDegrees` is CameraX transformation metadata, not an instruction to apply a second Compose rotation to PreviewView.
+- Do not rotate PreviewView manually based only on `rotationDegrees`. PreviewView in `COMPATIBLE` mode is responsible for the remaining texture transformation.
+- ViewPort alignment now prefers `PreviewView.getViewPort(targetRotation)` when the measured PreviewView bounds match the intended target ratio. During the Compose frame-size animation, it falls back to the explicit target-ratio ViewPort so a temporary old-orientation measurement cannot be bound.
+- CameraX is moved from 1.4.1 to 1.5.3. The 1.5.1 release notes include a fix for target-rotation information being lost when ImageCapture/VideoCapture use cases are recreated, which is directly relevant to this app's orientation-driven rebinding. This does not by itself certify on-device preview orientation; physical-device validation is still required.
+
+## Next verification
+
+- Confirm the visual preview against a scene with clear horizontal and vertical reference lines at 0°, 90° right, and 270° left.
+- Confirm the preview remains correctly framed during rotation transitions, not only after the frame animation settles.
+- Recheck photo EXIF and video playback orientation after the CameraX update.
