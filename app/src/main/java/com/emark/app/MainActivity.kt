@@ -79,7 +79,10 @@ import androidx.camera.video.Recorder
 import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
-import androidx.camera.view.PreviewView
+import androidx.camera.compose.CameraXViewfinder
+import androidx.camera.core.SurfaceRequest
+import androidx.camera.viewfinder.compose.MutableCoordinateTransformer
+import androidx.camera.viewfinder.core.ImplementationMode
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
@@ -159,6 +162,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -173,6 +177,12 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.layer.rememberGraphicsLayer
+import androidx.compose.ui.graphics.layer.toImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawLayer
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -185,6 +195,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -954,22 +965,20 @@ private fun CameraFoundationScreen() {
         }
     }
 
-    val previewView = remember {
-        PreviewView(context).apply {
-            scaleType = PreviewView.ScaleType.FILL_CENTER
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        }
-    }
     var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
+    val previewCoordinateTransformer = remember { MutableCoordinateTransformer() }
+    val previewGraphicsLayer = rememberGraphicsLayer()
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(showFilterPanel, previewView) {
+    LaunchedEffect(showFilterPanel, previewGraphicsLayer) {
         if (showFilterPanel) {
-            // Capture one representative frame for the filter-card thumbnails.
-            // Repeated PreviewView.bitmap calls force GPU readback and can stall
-            // the live CameraX texture even though the camera color matrix is GPU-side.
+            // Capture only the viewfinder layer, not the surrounding camera controls.
             delay(120L)
-            val source = runCatching { previewView.bitmap }.getOrNull()
+            val source = runCatching {
+                previewGraphicsLayer.toImageBitmap()
+                    .asAndroidBitmap()
+                    .copy(Bitmap.Config.ARGB_8888, false)
+            }.getOrNull()
             if (source != null && !source.isRecycled) {
                 val thumbnail = try {
                     withContext(Dispatchers.Default) {
@@ -996,9 +1005,13 @@ private fun CameraFoundationScreen() {
             previous?.let { if (!it.isRecycled) it.recycle() }
         }
     }
-    LaunchedEffect(cameraFilter, isComparingOriginal) {
-        if(isComparingOriginal || cameraFilter.isOriginal) previewView.setLayerType(android.view.View.LAYER_TYPE_NONE,null)
-        else previewView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE,Paint(Paint.ANTI_ALIAS_FLAG).apply{colorFilter=android.graphics.ColorMatrixColorFilter(cameraFilterMatrix(cameraFilter))})
+    LaunchedEffect(cameraFilter, isComparingOriginal, previewGraphicsLayer) {
+        previewGraphicsLayer.colorFilter =
+            if (isComparingOriginal || cameraFilter.isOriginal) {
+                null
+            } else {
+                ColorFilter.colorMatrix(ColorMatrix(cameraFilterMatrix(cameraFilter).array))
+            }
     }
     // FULL mengikuti rasio aktual area preview, bukan rasio 3:4 yang dipakai sebagai fallback.
     var fullPreviewSize by remember { mutableStateOf(Size(0, 0)) }
@@ -1267,7 +1280,7 @@ private fun CameraFoundationScreen() {
                                     if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
                             }
                             return builder.build().also {
-                                it.setSurfaceProvider(previewView.surfaceProvider)
+                                it.setSurfaceProvider { request -> surfaceRequest = request }
                                 boundPreviewUseCase = it
                             }
                         }
@@ -1369,6 +1382,7 @@ private fun CameraFoundationScreen() {
                             it.targetRotation = targetRotation
                         }
 
+                        surfaceRequest = null
                         cameraProvider.unbindAll()
                         boundPreviewUseCase = null
                         val binding = if (selectedMode == "VIDEO") {
@@ -1385,6 +1399,7 @@ private fun CameraFoundationScreen() {
                                     preferredImageCapture
                                 )
                             } catch (_: Exception) {
+                                surfaceRequest = null
                                 cameraProvider.unbindAll()
                                 val fallbackImageCapture = ImageCapture.Builder()
                                     .setTargetRotation(targetRotation)
@@ -2316,12 +2331,28 @@ private fun CameraFoundationScreen() {
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        AndroidView(
-                            factory = { previewView },
+                        Box(
                             modifier = rotatedPreviewModifier
                                 .clip(RoundedCornerShape(28.dp))
+                                .background(Color.Black)
                                 .onGloballyPositioned { previewLayoutCoordinates = it }
-                        )
+                                .drawWithContent {
+                                    previewGraphicsLayer.record {
+                                        this@drawWithContent.drawContent()
+                                    }
+                                    drawLayer(previewGraphicsLayer)
+                                }
+                        ) {
+                            surfaceRequest?.let { request ->
+                                CameraXViewfinder(
+                                    surfaceRequest = request,
+                                    modifier = Modifier.fillMaxSize(),
+                                    implementationMode = ImplementationMode.EMBEDDED,
+                                    coordinateTransformer = previewCoordinateTransformer,
+                                    contentScale = ContentScale.Crop
+                                )
+                            }
+                        }
                         // Bingkai mengikuti rasio foto/video yang dipilih dan ikut
                         // berputar bersama preview, tanpa memutar overlay watermark.
                         Box(
@@ -2367,7 +2398,8 @@ private fun CameraFoundationScreen() {
 
                     if (!showTemplateEditor) {
                     SafeTapFocus(
-                        previewView = previewView,
+                        surfaceRequest = surfaceRequest,
+                        coordinateTransformer = previewCoordinateTransformer,
                         camera = cameraInstance,
                         previewCoordinates = previewLayoutCoordinates,
                         modifier = Modifier.matchParentSize(),
@@ -3320,7 +3352,6 @@ private fun CameraFoundationScreen() {
                     exit = fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 0.94f, animationSpec = tween(180, easing = FastOutSlowInEasing))
                 ) {
                     CameraQuickSettingsCard(
-                        previewView = previewView,
                         granted = granted,
                         cameraInstance = cameraInstance,
                         cameraBindVersion = cameraBindVersion,
@@ -3430,7 +3461,6 @@ private fun CameraFoundationScreen() {
                     exit = fadeOut(tween(200, easing = FastOutSlowInEasing)) + slideOutVertically(animationSpec = tween(200, easing = FastOutSlowInEasing)) { it / 3 }
                 ) {
                     WatermarkTemplateEditorOverlay(
-                        previewView = previewView,
                         config = wmConfig,
                         processedLogo = processedLogoBitmap,
                         currentTimeMillis = currentTimeMillis,
@@ -3501,13 +3531,16 @@ private fun RecordingStatusPill(
 
 @Composable
 private fun SafeTapFocus(
-    previewView: PreviewView,
+    surfaceRequest: SurfaceRequest?,
+    coordinateTransformer: MutableCoordinateTransformer,
     camera: Camera?,
     previewCoordinates: LayoutCoordinates?,
     modifier: Modifier = Modifier,
     previewSwipeEnabled: Boolean = true,
     onPreviewSwipe: (CameraTouchArbitrator.SwipeAxis, Float, Float) -> Unit
 ) {
+    val context = LocalContext.current
+    val rootView = LocalView.current
     val uiSession = remember { AeAfUiSession() }
     var exposureIndex by remember(camera) {
         mutableIntStateOf(camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0)
@@ -3525,7 +3558,9 @@ private fun SafeTapFocus(
     val latestExposureIndex by rememberUpdatedState(exposureIndex)
     val latestOnPreviewSwipe by rememberUpdatedState(onPreviewSwipe)
     val latestPreviewSwipeEnabled by rememberUpdatedState(previewSwipeEnabled)
-    val aeAfPreviewController = remember(previewView) { AeAfPreviewController(previewView) }
+    val aeAfPreviewController = remember(context, surfaceRequest?.resolution) {
+        AeAfPreviewController(context, surfaceRequest?.resolution ?: Size(0, 0))
+    }
     val density = LocalDensity.current
 
     LaunchedEffect(camera) {
@@ -3554,7 +3589,7 @@ private fun SafeTapFocus(
                 rootPosition = it.positionInRoot()
                 overlayCoordinates = it
             }
-            .pointerInput(camera, previewView, exposureRange) {
+            .pointerInput(camera, surfaceRequest, coordinateTransformer, exposureRange) {
                 val pointerEventCollector = CameraPointerEventCollector(this)
                 val slop = viewConfiguration.touchSlop
                 val swipeThreshold = with(density) { 55.dp.toPx() }
@@ -3564,12 +3599,14 @@ private fun SafeTapFocus(
                     val overlay = latestOverlayCoordinates ?: return null
                     val preview = latestPreviewCoordinates ?: return null
                     if (!overlay.isAttached || !preview.isAttached) return null
+                    val request = surfaceRequest ?: return null
                     return PreviewMeteringPointMapper.mapPoint(
                         point = point,
-                        previewWidth = preview.size.width,
-                        previewHeight = preview.size.height
+                        previewWidth = request.resolution.width,
+                        previewHeight = request.resolution.height
                     ) { overlayPoint ->
-                        preview.localPositionOf(overlay, overlayPoint)
+                        val viewfinderPoint = preview.localPositionOf(overlay, overlayPoint)
+                        with(coordinateTransformer) { viewfinderPoint.transform() }
                     }
                 }
                 pointerEventCollector.collectGestures {
@@ -3661,10 +3698,10 @@ private fun SafeTapFocus(
                         var longPressClaimed = false
                         var lastEventTime = down.uptimeMillis
                         val systemInsets = androidx.core.view.ViewCompat
-                            .getRootWindowInsets(previewView)
+                            .getRootWindowInsets(rootView)
                             ?.getInsets(WindowInsetsCompat.Type.systemGestures())
-                        val windowWidth = previewView.rootView.width.toFloat()
-                        val windowHeight = previewView.rootView.height.toFloat()
+                        val windowWidth = rootView.rootView.width.toFloat()
+                        val windowHeight = rootView.rootView.height.toFloat()
                         val overlayWindowOrigin = latestOverlayCoordinates
                             ?.takeIf { it.isAttached }
                             ?.localToWindow(Offset.Zero) ?: Offset.Zero
@@ -4071,7 +4108,6 @@ private fun LogoStudioTickSlider(
 
 @Composable
 private fun CameraQuickSettingsCard(
-    previewView: PreviewView,
     granted: Boolean,
     cameraInstance: Camera?,
     cameraBindVersion: Int,
@@ -4975,7 +5011,6 @@ private fun TemplateReferenceValue(
 
 @Composable
 private fun WatermarkTemplateEditorOverlay(
-    previewView: PreviewView,
     config: WatermarkConfig,
     processedLogo: Bitmap?,
     currentTimeMillis: Long,
