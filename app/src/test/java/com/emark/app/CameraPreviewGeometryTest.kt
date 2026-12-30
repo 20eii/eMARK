@@ -21,7 +21,7 @@ class CameraPreviewGeometryTest {
     }
 
     @Test
-    fun mapsPhysicalOrientationToCameraXSurfaceRotation() {
+    fun preservesCaptureSurfaceRotationMapping() {
         assertEquals(Surface.ROTATION_0, CameraPreviewGeometry.surfaceRotation(0))
         assertEquals(Surface.ROTATION_270, CameraPreviewGeometry.surfaceRotation(90))
         assertEquals(Surface.ROTATION_180, CameraPreviewGeometry.surfaceRotation(180))
@@ -29,17 +29,19 @@ class CameraPreviewGeometryTest {
     }
 
     @Test
-    fun controlsCounterRotateWhileCameraXOwnsPreviewOrientation() {
-        assertEquals(270f, CameraPreviewGeometry.controlRotation(90), 0f)
-        assertEquals(90f, CameraPreviewGeometry.controlRotation(270), 0f)
+    fun mapsLivePreviewSurfaceRotationToPhysicalDeviceDirection() {
+        assertEquals(Surface.ROTATION_0, CameraPreviewGeometry.previewSurfaceRotation(0))
+        assertEquals(Surface.ROTATION_90, CameraPreviewGeometry.previewSurfaceRotation(90))
+        assertEquals(Surface.ROTATION_180, CameraPreviewGeometry.previewSurfaceRotation(180))
+        assertEquals(Surface.ROTATION_270, CameraPreviewGeometry.previewSurfaceRotation(270))
     }
 
     @Test
-    fun rotatesControlsWithoutChangingTheirLayoutBounds() {
+    fun rotatesControlsInPhysicalDeviceDirection() {
         assertEquals(0f, CameraPreviewGeometry.controlRotation(0), 0f)
-        assertEquals(270f, CameraPreviewGeometry.controlRotation(90), 0f)
+        assertEquals(90f, CameraPreviewGeometry.controlRotation(90), 0f)
         assertEquals(180f, CameraPreviewGeometry.controlRotation(180), 0f)
-        assertEquals(90f, CameraPreviewGeometry.controlRotation(270), 0f)
+        assertEquals(270f, CameraPreviewGeometry.controlRotation(270), 0f)
     }
 
     @Test
