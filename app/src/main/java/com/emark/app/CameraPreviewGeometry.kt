@@ -38,6 +38,19 @@ internal object CameraPreviewGeometry {
         else -> Surface.ROTATION_0
     }
 
+    /**
+     * Rotates the camera image in the same direction as the physical device.
+     * This is intentionally opposite to controlRotation(), which counter-rotates
+     * labels/icons so they remain upright to the person holding the device.
+     */
+    fun previewRotation(orientationDegrees: Int): Float = when (orientationDegrees) {
+        90 -> 90f
+        180 -> 180f
+        270 -> 270f
+        else -> 0f
+    }
+
+    /** Counter-rotates controls so labels and icons remain readable. */
     fun controlRotation(orientationDegrees: Int): Float = when (orientationDegrees) {
         90 -> 270f
         180 -> 180f
