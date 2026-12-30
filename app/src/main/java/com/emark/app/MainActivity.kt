@@ -970,50 +970,80 @@ private fun CameraFoundationScreen() {
     var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
     var previewStreamState by remember { mutableIntStateOf(Preview.STREAM_STATE_IDLE) }
     val previewCoordinateTransformer = remember { MutableCoordinateTransformer() }
-    val previewGraphicsLayer = rememberGraphicsLayer()
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(showFilterPanel, previewGraphicsLayer) {
-        if (showFilterPanel) {
-            // Capture only the viewfinder layer, not the surrounding camera controls.
-            delay(120L)
-            val source = runCatching {
-                previewGraphicsLayer.toImageBitmap()
-                    .asAndroidBitmap()
-                    .copy(Bitmap.Config.ARGB_8888, false)
-            }.getOrNull()
-            if (source != null && !source.isRecycled) {
-                val thumbnail = try {
-                    withContext(Dispatchers.Default) {
-                        Bitmap.createScaledBitmap(source, 108, 144, true)
-                    }
-                } catch (_: Exception) {
-                    null
-                } finally {
-                    if (!source.isRecycled) source.recycle()
-                }
-                if (thumbnail != null) {
-                    val previous = filterPreviewBitmap
-                    filterPreviewBitmap = thumbnail
-                    androidx.compose.runtime.withFrameNanos { }
-                    if (previous != null && previous !== thumbnail && !previous.isRecycled) {
-                        previous.recycle()
-                    }
-                }
-            }
-        } else {
+    val livePreviewColorFilter = if (isComparingOriginal || cameraFilter.isOriginal) {
+        null
+    } else {
+        ColorFilter.colorMatrix(ColorMatrix(cameraFilterMatrix(cameraFilter).array))
+    }
+
+    // Take a single in-memory camera frame for the filter preset thumbnails.
+    // The live viewfinder itself is rendered directly so TextureView transforms are not
+    // hidden behind a recorded Compose GraphicsLayer.
+    LaunchedEffect(showFilterPanel, imageCapture, cameraBindVersion, isRecording, isPreparingVideo) {
+        if (!showFilterPanel) {
             val previous = filterPreviewBitmap
             filterPreviewBitmap = null
-            androidx.compose.runtime.withFrameNanos { }
             previous?.let { if (!it.isRecycled) it.recycle() }
+            return@LaunchedEffect
         }
-    }
-    LaunchedEffect(cameraFilter, isComparingOriginal, previewGraphicsLayer) {
-        previewGraphicsLayer.colorFilter =
-            if (isComparingOriginal || cameraFilter.isOriginal) {
-                null
-            } else {
-                ColorFilter.colorMatrix(ColorMatrix(cameraFilterMatrix(cameraFilter).array))
+        val capture = imageCapture ?: return@LaunchedEffect
+        if (isRecording || isPreparingVideo || isCapturingPhoto) return@LaunchedEffect
+
+        var effectActive = true
+        capture.takePicture(
+            ContextCompat.getMainExecutor(context),
+            object : ImageCapture.OnImageCapturedCallback() {
+                override fun onCaptureSuccess(image: androidx.camera.core.ImageProxy) {
+                    val rotationDegrees = image.imageInfo.rotationDegrees
+                    val jpegBytes = try {
+                        val buffer = image.planes.firstOrNull()?.buffer
+                        if (image.format == ImageFormat.JPEG && buffer != null) {
+                            ByteArray(buffer.remaining()).also(buffer::get)
+                        } else null
+                    } finally {
+                        image.close()
+                    } ?: return
+
+                    coroutineScope.launch {
+                        val thumbnail = withContext(Dispatchers.Default) {
+                            val decoded = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size)
+                                ?: return@withContext null
+                            val rotated = if (rotationDegrees != 0) {
+                                Bitmap.createBitmap(
+                                    decoded, 0, 0, decoded.width, decoded.height,
+                                    Matrix().apply { postRotate(rotationDegrees.toFloat()) },
+                                    true
+                                ).also { if (it !== decoded) decoded.recycle() }
+                            } else decoded
+                            try {
+                                Bitmap.createScaledBitmap(rotated, 108, 144, true)
+                            } finally {
+                                if (!rotated.isRecycled) rotated.recycle()
+                            }
+                        }
+                        if (effectActive && thumbnail != null) {
+                            val previous = filterPreviewBitmap
+                            filterPreviewBitmap = thumbnail
+                            if (previous != null && previous !== thumbnail && !previous.isRecycled) {
+                                previous.recycle()
+                            }
+                        } else {
+                            thumbnail?.let { if (!it.isRecycled) it.recycle() }
+                        }
+                    }
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    // Filter controls remain usable; the preset cards show their fallback.
+                }
             }
+        )
+        try {
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            effectActive = false
+        }
     }
     // FULL mengikuti rasio aktual area preview, bukan rasio 3:4 yang dipakai sebagai fallback.
     var fullPreviewSize by remember { mutableStateOf(Size(0, 0)) }
@@ -2336,13 +2366,7 @@ private fun CameraFoundationScreen() {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color.Black)
-                                .drawWithContent {
-                                    previewGraphicsLayer.record {
-                                        this@drawWithContent.drawContent()
-                                    }
-                                    drawLayer(previewGraphicsLayer)
-                                },
+                                .background(Color.Black),
                             contentAlignment = Alignment.Center
                         ) {
                             surfaceRequest?.let { request ->
@@ -2352,6 +2376,7 @@ private fun CameraFoundationScreen() {
                                         .graphicsLayer {
                                             shape = RoundedCornerShape(28.dp)
                                             clip = true
+                                            colorFilter = livePreviewColorFilter
                                         }
                                         .onGloballyPositioned {
                                             previewLayoutCoordinates = it
