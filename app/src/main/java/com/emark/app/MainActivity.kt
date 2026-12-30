@@ -2347,10 +2347,32 @@ private fun CameraFoundationScreen() {
                         AndroidView(
                             factory = { previewView },
                             modifier = previewSurfaceModifier
-                                // Diagnostic A/B: bypass only the PreviewView corner clip in debug.
-                                // The rounded border remains; this isolates clipping from CameraX
-                                // rotation without changing the release UI.
-                                .clip(RoundedCornerShape(28.dp))                        )
+                                .clip(RoundedCornerShape(28.dp))
+                        )
+                        if (BuildConfig.DEBUG) {
+                            Text(
+                                text = buildString {
+                                    append("sensor=").append(rawOrientationSensorDegrees)
+                                    append("° bucket=").append(deviceOrientationDegrees)
+                                    append("° target=").append(targetRotationForDevice())
+                                    append(" display=").append(previewView.display?.rotation ?: -1)
+                                    append("\npreview=").append(previewView.width).append("×").append(previewView.height)
+                                    append(" child=").append(previewView.getChildAt(0)?.javaClass?.simpleName ?: "none")
+                                    append(" rotation=").append(previewView.getChildAt(0)?.rotation ?: 0f)
+                                    append("\nmode=").append(previewView.implementationMode)
+                                    append(" scale=").append(previewView.scaleType)
+                                },
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp,
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(8.dp)
+                                    .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 7.dp, vertical = 5.dp)
+                                    .zIndex(20f)
+                            )
+                        }
                         // Bingkai mengikuti rasio foto/video yang dipilih. PreviewView dan
                         // border memakai ukuran landscape yang sama; watermark tetap di layer UI.
                         Box(
