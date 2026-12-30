@@ -3,9 +3,9 @@ package com.emark.app
 import androidx.compose.ui.geometry.Offset
 
 /**
- * Converts a point from the overlay's local coordinate space into PreviewView
- * local pixels. The caller supplies Compose's coordinate transform so layout,
- * graphicsLayer rotation, translation, and center pivot are all respected.
+ * Converts an overlay point into CameraX viewfinder surface pixels. The caller
+ * supplies Compose's layout transform and CameraX MutableCoordinateTransformer
+ * so rotation, scaling, crop, and translation are respected.
  */
 internal object PreviewMeteringPointMapper {
     fun mapPoint(
