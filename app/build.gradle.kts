@@ -5,7 +5,7 @@ plugins {
 }
 android {
     namespace = "com.emark.app"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.emark.app"
         minSdk = 29 // NOTE: READ_MEDIA_* hanya API 33+. Di bawah itu pakai READ_EXTERNAL_STORAGE (lihat Manifest).
