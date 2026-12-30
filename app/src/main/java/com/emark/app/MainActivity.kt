@@ -1305,6 +1305,7 @@ private fun CameraFoundationScreen() {
                                             previewTransformDiagnostic = buildString {
                                                 append("sensor=").append(rawOrientationSensorDegrees)
                                                 append("° bucket=").append(deviceOrientationDegrees)
+                                                append(" control=").append(controlRotationDegrees.toInt()).append("°")
                                                 append(" target=").append(targetRotation)
                                                 append(" display=").append(previewView.display?.rotation)
                                                 append("\nview=").append(previewView.width).append("×").append(previewView.height)
