@@ -1,7 +1,7 @@
 [versions]
 androidGradlePlugin = "8.7.3"
 kotlin = "2.0.21"
-cameraX = "1.4.1"
+cameraX = "1.7.0"
 media3 = "1.5.1"
 coroutines = "1.9.0" # NOTE: lu pakai 1.9.0 (bukan 1.8.1 di kontrak awal) — OK, kompatibel dengan Kotlin 2.0.21, jangan diturunin lagi.
 
