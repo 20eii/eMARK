@@ -580,9 +580,9 @@ private fun CameraFoundationScreen() {
         animationSpec = tween(durationMillis = 250, easing = cameraRotationEasing),
         label = "camera_control_orientation"
     )
-    // The preview follows the physical device rotation; controls counter-rotate
-    // independently so their labels/icons remain readable while the Activity stays portrait.
-    val previewRotationDegrees = CameraPreviewGeometry.previewRotation(deviceOrientationDegrees)
+    // CameraX updates its SurfaceRequest transformation when targetRotation changes.
+    // Keep preview content unrotated at the Compose layer to avoid applying the same
+    // orientation twice. Only camera controls are counter-rotated independently.
     var islandNotice by remember { mutableStateOf<String?>(null) }
     var islandNoticeKind by remember { mutableStateOf("INFO") }
     fun showIslandNotice(message: String) {
@@ -2349,13 +2349,10 @@ private fun CameraFoundationScreen() {
                             }
                             
                     ) {
-                    val rotatedPreviewModifier = if (isDeviceLandscape && !showTemplateEditor) {
-                        Modifier
-                            .requiredSize(width = frameHeight, height = frameWidth)
-                            .graphicsLayer { rotationZ = previewRotationDegrees }
-                    } else {
-                        Modifier.fillMaxSize()
-                    }
+                    // The frame itself already has the selected portrait/landscape ratio.
+                    // CameraXViewfinder applies SurfaceRequest source rotation and crop inside it;
+                    // an extra Compose rotation here would rotate the already-oriented camera feed again.
+                    val previewContentModifier = Modifier.fillMaxSize()
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
@@ -2369,7 +2366,7 @@ private fun CameraFoundationScreen() {
                             surfaceRequest?.let { request ->
                                 CameraXViewfinder(
                                     surfaceRequest = request,
-                                    modifier = rotatedPreviewModifier
+                                    modifier = previewContentModifier
                                         .graphicsLayer {
                                             shape = RoundedCornerShape(28.dp)
                                             clip = true
@@ -2385,30 +2382,10 @@ private fun CameraFoundationScreen() {
                                 )
                             }
                         }
-                        // Temporary live diagnostic: confirms orientation state, requested
-                        // preview transform, surface buffer size and CameraX stream state.
-                        Text(
-                            text = buildString {
-                                append("PHYS ").append(deviceOrientationDegrees)
-                                append("°  PREVIEW ").append(previewRotationDegrees.toInt()).append("°")
-                                append("\\nBUF ").append(surfaceRequest?.resolution?.let { "${it.width}x${it.height}" } ?: "pending")
-                                append("  STREAM ").append(if (previewStreamState == Preview.STREAM_STATE_STREAMING) "ON" else "WAIT")
-                            },
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            lineHeight = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(6.dp)
-                                .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(5.dp))
-                                .padding(horizontal = 6.dp, vertical = 4.dp)
-                                .zIndex(20f)
-                        )
                         // Bingkai mengikuti rasio foto/video yang dipilih dan ikut
                         // berputar bersama preview, tanpa memutar overlay watermark.
                         Box(
-                            modifier = rotatedPreviewModifier
+                            modifier = previewContentModifier
                                 .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
                         )
                     }
@@ -2416,7 +2393,7 @@ private fun CameraFoundationScreen() {
 
                     if (gridEnabled) {
                         Canvas(
-                            modifier = rotatedPreviewModifier.clip(RoundedCornerShape(28.dp))
+                            modifier = previewContentModifier.clip(RoundedCornerShape(28.dp))
                         ) {
                             val thirdWidth = size.width / 3f
                             val thirdHeight = size.height / 3f
