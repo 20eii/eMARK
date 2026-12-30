@@ -528,7 +528,7 @@ private fun CameraFoundationScreen() {
 
     // Activity tetap portrait; sensor hanya mengatur orientasi konten kamera dan kontrol.
     var deviceOrientationDegrees by remember { mutableIntStateOf(0) }
-    var rawOrientationSensorDegrees by remember { mutableIntStateOf(ORIENTATION_UNKNOWN) }
+    var rawOrientationSensorDegrees by remember { mutableIntStateOf(OrientationEventListener.ORIENTATION_UNKNOWN) }
     DisposableEffect(context, lifecycleOwner) {
         val orientationListener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(orientation: Int) {
