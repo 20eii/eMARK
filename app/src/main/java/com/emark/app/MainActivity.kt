@@ -583,6 +583,14 @@ private fun CameraFoundationScreen() {
         animationSpec = tween(durationMillis = 250, easing = cameraRotationEasing),
         label = "camera_control_orientation"
     )
+    // Keep preview rotation independent from control animation so its requested transform
+    // can be diagnosed without changing the portrait-anchored controls.
+    val previewRotationDegrees = when (deviceOrientationDegrees) {
+        90 -> 270f
+        180 -> 180f
+        270 -> 90f
+        else -> 0f
+    }
     var islandNotice by remember { mutableStateOf<String?>(null) }
     var islandNoticeKind by remember { mutableStateOf("INFO") }
     fun showIslandNotice(message: String) {
@@ -965,6 +973,7 @@ private fun CameraFoundationScreen() {
 
     var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
+    var previewStreamState by remember { mutableIntStateOf(Preview.STREAM_STATE_IDLE) }
     val previewCoordinateTransformer = remember { MutableCoordinateTransformer() }
     val previewGraphicsLayer = rememberGraphicsLayer()
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -2321,7 +2330,7 @@ private fun CameraFoundationScreen() {
                     val rotatedPreviewModifier = if (isDeviceLandscape && !showTemplateEditor) {
                         Modifier
                             .requiredSize(width = frameHeight, height = frameWidth)
-                            .graphicsLayer { rotationZ = animatedControlRotationDegrees }
+                            .graphicsLayer { rotationZ = previewRotationDegrees }
                     } else {
                         Modifier.fillMaxSize()
                     }
@@ -2354,10 +2363,31 @@ private fun CameraFoundationScreen() {
                                         },
                                     implementationMode = ImplementationMode.EMBEDDED,
                                     coordinateTransformer = previewCoordinateTransformer,
-                                    contentScale = ContentScale.Crop
+                                    contentScale = ContentScale.Crop,
+                                    onStreamStateChanged = { previewStreamState = it }
                                 )
                             }
                         }
+                        // Temporary live diagnostic: confirms orientation state, requested
+                        // preview transform, surface buffer size and CameraX stream state.
+                        Text(
+                            text = buildString {
+                                append("PHYS ").append(deviceOrientationDegrees)
+                                append("°  PREVIEW ").append(previewRotationDegrees.toInt()).append("°")
+                                append("\\nBUF ").append(surfaceRequest?.resolution?.let { "${it.width}x${it.height}" } ?: "pending")
+                                append("  STREAM ").append(if (previewStreamState == Preview.STREAM_STATE_STREAMING) "ON" else "WAIT")
+                            },
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(6.dp)
+                                .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(5.dp))
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                .zIndex(20f)
+                        )
                         // Bingkai mengikuti rasio foto/video yang dipilih dan ikut
                         // berputar bersama preview, tanpa memutar overlay watermark.
                         Box(
