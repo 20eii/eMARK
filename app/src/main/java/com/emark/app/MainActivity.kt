@@ -528,10 +528,12 @@ private fun CameraFoundationScreen() {
 
     // Activity tetap portrait; sensor hanya mengatur orientasi konten kamera dan kontrol.
     var deviceOrientationDegrees by remember { mutableIntStateOf(0) }
+    var rawOrientationSensorDegrees by remember { mutableIntStateOf(ORIENTATION_UNKNOWN) }
     DisposableEffect(context, lifecycleOwner) {
         val orientationListener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(orientation: Int) {
                 if (orientation == ORIENTATION_UNKNOWN) return
+                rawOrientationSensorDegrees = orientation
                 val next = CameraPreviewGeometry.orientationBucket(orientation)
                 if (deviceOrientationDegrees != next) deviceOrientationDegrees = next
             }
@@ -961,6 +963,8 @@ private fun CameraFoundationScreen() {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
     }
+    // Temporary debug-only readout: records CameraX's actual transform delivered to PreviewView.
+    var previewTransformDiagnostic by remember { mutableStateOf("Waiting for CameraX transform…") }
     var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(showFilterPanel, previewView) {
@@ -1266,9 +1270,29 @@ private fun CameraFoundationScreen() {
                                 Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
                                     if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
                             }
-                            return builder.build().also {
-                                it.setSurfaceProvider(previewView.surfaceProvider)
-                                boundPreviewUseCase = it
+                            return builder.build().also { preview ->
+                                preview.setSurfaceProvider { request ->
+                                    request.setTransformationInfoListener(context.mainExecutor) { info ->
+                                        if (BuildConfig.DEBUG) {
+                                            val crop = info.cropRect
+                                            previewTransformDiagnostic = buildString {
+                                                append("sensor=").append(rawOrientationSensorDegrees)
+                                                append("° bucket=").append(deviceOrientationDegrees)
+                                                append(" target=").append(targetRotation)
+                                                append(" display=").append(previewView.display?.rotation)
+                                                append("\nview=").append(previewView.width).append("×").append(previewView.height)
+                                                append(" stream=").append(request.resolution.width).append("×").append(request.resolution.height)
+                                                append("\nrotationDegrees=").append(info.rotationDegrees)
+                                                append(" crop=").append(crop.left).append(',').append(crop.top)
+                                                    .append(' ').append(crop.right).append('×').append(crop.bottom)
+                                                append("\ncameraTransform=").append(info.hasCameraTransform())
+                                                append(" mirrored=").append(info.isMirroring())
+                                            }
+                                        }
+                                    }
+                                    previewView.surfaceProvider.onSurfaceRequested(request)
+                                }
+                                boundPreviewUseCase = preview
                             }
                         }
 
@@ -2325,6 +2349,19 @@ private fun CameraFoundationScreen() {
                             modifier = previewSurfaceModifier
                                 .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
                         )
+                        if (BuildConfig.DEBUG) {
+                            Text(
+                                text = previewTransformDiagnostic,
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp,
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(8.dp)
+                                    .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 7.dp, vertical = 5.dp)
+                            )
+                        }
                     }
 
 
