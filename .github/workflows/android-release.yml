@@ -98,7 +98,7 @@ jobs:
           [[ -n "$apk" && -s "$apk" ]] || { echo "::error::Release APK tidak ditemukan."; exit 1; }
           [[ -n "$aab" && -s "$aab" ]] || { echo "::error::Release AAB tidak ditemukan."; exit 1; }
 
-          build_tools="$ANDROID_HOME/build-tools/35.0.0"
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
           "$build_tools/apksigner" verify --verbose --print-certs "$apk"
           jarsigner -verify -verbose -certs "$aab" > dist/aab-signature-verification.txt
           grep -qi "jar verified" dist/aab-signature-verification.txt || { echo "::error::AAB signature verification did not report a verified archive."; exit 1; }
