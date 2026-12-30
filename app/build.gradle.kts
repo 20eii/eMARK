@@ -29,7 +29,7 @@ val emarkVersionName = providers.gradleProperty("emarkVersionName")
 
 android {
     namespace = "com.emark.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.emark.app"
