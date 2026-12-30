@@ -38,12 +38,13 @@ internal object CameraPreviewGeometry {
         else -> Surface.ROTATION_0
     }
 
-    fun controlRotation(orientationDegrees: Int): Float = when (orientationDegrees) {
-        90 -> 270f
-        180 -> 180f
-        270 -> 90f
-        else -> 0f
-    }
+    /**
+     * OrientationEventListener reports clockwise device orientation. Rotate only the
+     * control content counter-clockwise so labels/icons remain readable; never rotate
+     * the portrait-anchored control layout or the CameraX preview with this value.
+     */
+    fun controlRotation(orientationDegrees: Int): Float =
+        ((360 - orientationDegrees) % 360).toFloat()
 
     /**
      * ViewPort crop rects are calculated at bind time. Only a portrait/landscape axis
