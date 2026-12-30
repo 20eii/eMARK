@@ -21,12 +21,20 @@ internal object CameraPreviewGeometry {
         val heightPx: Int
     )
 
-    fun orientationBucket(sensorDegrees: Int): Int {
-        require(sensorDegrees in 0..359) { "Sensor orientation must be in 0..359" }
-        return when (sensorDegrees) {
+    /**
+     * Maps raw OrientationEventListener angles to the app's physical labels:
+     * holding the phone to the right is 90°, and to the left is 270°.
+     * Android's listener reports those two landscape positions in the opposite
+     * numeric direction, so the landscape buckets must be inverted here.
+     */
+    fun orientationBucket(orientationEventDegrees: Int): Int {
+        require(orientationEventDegrees in 0..359) {
+            "Orientation event must be in 0..359"
+        }
+        return when (orientationEventDegrees) {
             in 315..359, in 0..44 -> 0
-            in 45..134 -> 90
             in 135..224 -> 180
+            in 225..314 -> 90
             else -> 270
         }
     }
@@ -36,18 +44,6 @@ internal object CameraPreviewGeometry {
         180 -> Surface.ROTATION_180
         270 -> Surface.ROTATION_90
         else -> Surface.ROTATION_0
-    }
-
-    /**
-     * Rotates the camera image in the same direction as the physical device.
-     * This is intentionally opposite to controlRotation(), which counter-rotates
-     * labels/icons so they remain upright to the person holding the device.
-     */
-    fun previewRotation(orientationDegrees: Int): Float = when (orientationDegrees) {
-        90 -> 90f
-        180 -> 180f
-        270 -> 270f
-        else -> 0f
     }
 
     /** Counter-rotates controls so labels and icons remain readable. */
