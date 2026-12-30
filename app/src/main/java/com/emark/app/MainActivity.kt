@@ -956,6 +956,7 @@ private fun CameraFoundationScreen() {
         }
     }
 
+    var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
