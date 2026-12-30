@@ -583,14 +583,9 @@ private fun CameraFoundationScreen() {
         animationSpec = tween(durationMillis = 250, easing = cameraRotationEasing),
         label = "camera_control_orientation"
     )
-    // Keep preview rotation independent from control animation so its requested transform
-    // can be diagnosed without changing the portrait-anchored controls.
-    val previewRotationDegrees = when (deviceOrientationDegrees) {
-        90 -> 270f
-        180 -> 180f
-        270 -> 90f
-        else -> 0f
-    }
+    // The preview follows the physical device rotation; controls counter-rotate
+    // independently so their labels/icons remain readable while the Activity stays portrait.
+    val previewRotationDegrees = CameraPreviewGeometry.previewRotation(deviceOrientationDegrees)
     var islandNotice by remember { mutableStateOf<String?>(null) }
     var islandNoticeKind by remember { mutableStateOf("INFO") }
     fun showIslandNotice(message: String) {
