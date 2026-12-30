@@ -532,7 +532,7 @@ private fun CameraFoundationScreen() {
     DisposableEffect(context, lifecycleOwner) {
         val orientationListener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(orientation: Int) {
-                if (orientation == ORIENTATION_UNKNOWN) return
+                if (orientation == OrientationEventListener.ORIENTATION_UNKNOWN) return
                 rawOrientationSensorDegrees = orientation
                 val next = CameraPreviewGeometry.orientationBucket(orientation)
                 if (deviceOrientationDegrees != next) deviceOrientationDegrees = next
