@@ -98,7 +98,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    // CameraX 1.5.3 preserves targetRotation when capture use cases are recreated.
+    // CameraX artifacts are aligned through the cameraX version catalog entry (1.7.0).
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.extensions)
     implementation(libs.androidx.camera.lifecycle)
