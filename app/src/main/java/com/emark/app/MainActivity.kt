@@ -1276,7 +1276,13 @@ private fun CameraFoundationScreen() {
                             }
                             measuredViewPort ?: ViewPort.Builder(expectedAspectRatio, targetRotation)
                                 .setScaleType(ViewPort.FILL_CENTER)
-                                .setLayoutDirection(previewView.layoutDirection)
+                                .setLayoutDirection(
+                                    if (previewView.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                                        android.util.LayoutDirection.RTL
+                                    } else {
+                                        android.util.LayoutDirection.LTR
+                                    }
+                                )
                                 .build()
                         }
 
