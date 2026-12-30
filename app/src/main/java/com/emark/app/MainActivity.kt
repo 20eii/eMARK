@@ -2330,21 +2330,28 @@ private fun CameraFoundationScreen() {
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
-                            modifier = rotatedPreviewModifier
-                                .clip(RoundedCornerShape(28.dp))
+                            modifier = Modifier
+                                .fillMaxSize()
                                 .background(Color.Black)
-                                .onGloballyPositioned { previewLayoutCoordinates = it }
                                 .drawWithContent {
                                     previewGraphicsLayer.record {
                                         this@drawWithContent.drawContent()
                                     }
                                     drawLayer(previewGraphicsLayer)
-                                }
+                                },
+                            contentAlignment = Alignment.Center
                         ) {
                             surfaceRequest?.let { request ->
                                 CameraXViewfinder(
                                     surfaceRequest = request,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = rotatedPreviewModifier
+                                        .graphicsLayer {
+                                            shape = RoundedCornerShape(28.dp)
+                                            clip = true
+                                        }
+                                        .onGloballyPositioned {
+                                            previewLayoutCoordinates = it
+                                        },
                                     implementationMode = ImplementationMode.EMBEDDED,
                                     coordinateTransformer = previewCoordinateTransformer,
                                     contentScale = ContentScale.Crop
