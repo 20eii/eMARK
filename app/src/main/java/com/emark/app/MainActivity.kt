@@ -567,6 +567,11 @@ private fun CameraFoundationScreen() {
     @CameraSurfaceRotation
     fun targetRotationForDevice(): Int =
         CameraPreviewGeometry.surfaceRotation(deviceOrientationDegrees)
+
+    // Preview uses the physical landscape direction; capture retains its verified mapping.
+    @CameraSurfaceRotation
+    fun previewTargetRotationForDevice(): Int =
+        CameraPreviewGeometry.previewSurfaceRotation(deviceOrientationDegrees)
     // Simulasikan rotasi isi kontrol seperti UI kamera yang mengikuti rotasi display.
     val controlRotationDegrees = CameraPreviewGeometry.controlRotation(deviceOrientationDegrees)
     // Samsung's simple ObjectAnimator overload uses 250 ms and does not set
@@ -886,10 +891,10 @@ private fun CameraFoundationScreen() {
     var countdownIsActive by remember { mutableStateOf(false) }
 
     LaunchedEffect(deviceOrientationDegrees) {
-        val targetRotation = targetRotationForDevice()
-        boundPreviewUseCase?.targetRotation = targetRotation
-        imageCapture?.targetRotation = targetRotation
-        videoCapture?.targetRotation = targetRotation
+        boundPreviewUseCase?.targetRotation = previewTargetRotationForDevice()
+        val captureTargetRotation = targetRotationForDevice()
+        imageCapture?.targetRotation = captureTargetRotation
+        videoCapture?.targetRotation = captureTargetRotation
     }
 
     var latestMediaUri by remember { mutableStateOf<Uri?>(null) }
@@ -1272,12 +1277,12 @@ private fun CameraFoundationScreen() {
                                 }
                             }
                             .build()
-                        val targetRotation = targetRotationForDevice()
-                        // ViewPort memakai rasio sesuai orientasi tampilan. Pada portrait,
-                        // 16:9 menjadi 9:16 agar crop tidak memaksa preview terlihat zoom.
-                        // FIX P0: 4:3 was always landscape Rational(4,3) even in portrait, so
-                        // preview/capture crop mismatched. All ratios are now orientation-aware.
-                        val isPortrait = targetRotation == Surface.ROTATION_0 || targetRotation == Surface.ROTATION_180
+                        val captureTargetRotation = targetRotationForDevice()
+                        val previewTargetRotation = previewTargetRotationForDevice()
+                        // The viewport follows the live preview frame. Capture keeps its previous
+                        // target rotation below, preserving the existing saved photo/video path.
+                        val isPortrait = previewTargetRotation == Surface.ROTATION_0 ||
+                            previewTargetRotation == Surface.ROTATION_180
                         // FULL mengikuti rasio area preview yang benar-benar terukur.
                         // ViewPort yang sama diterapkan ke Preview dan ImageCapture agar framing hasil foto cocok.
                         val cropRatio: Rational? = when (ratioKey) {
@@ -1294,13 +1299,13 @@ private fun CameraFoundationScreen() {
                         // FULL mengikuti rasio area preview yang terukur; stream native tetap dipilih
                         // terpisah, lalu ViewPort menerapkan framing yang sama pada preview dan foto.
                         val viewPort = cropRatio?.let {
-                            ViewPort.Builder(it, targetRotation).setScaleType(ViewPort.FILL_CENTER).build()
+                            ViewPort.Builder(it, previewTargetRotation).setScaleType(ViewPort.FILL_CENTER).build()
                         }
 
                         fun createPreviewUseCase(): Preview {
                             val builder = Preview.Builder()
                                 .setResolutionSelector(previewResolutionSelector)
-                                .setTargetRotation(targetRotation)
+                                .setTargetRotation(previewTargetRotation)
                             if (selectedMode == "VIDEO") runCatching {
                                 fpsRangeForTarget(availableCameraFpsRanges, videoFps)?.let { range ->
                                     Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, range)
@@ -1371,7 +1376,7 @@ private fun CameraFoundationScreen() {
                         }
                         val preferredImageCapture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                            .setTargetRotation(targetRotation)
+                            .setTargetRotation(captureTargetRotation)
                             .apply {
                                 // Jangan memaksa ukuran statis jika HAL tidak melaporkan daftar JPEG.
                                 if (selectedJpegSize != null || (photoResolution.startsWith("48") && native48MpSize != null)) {
@@ -1408,7 +1413,7 @@ private fun CameraFoundationScreen() {
                                 if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
                         }
                         val builtVideoCapture = videoBuilder.build().also {
-                            it.targetRotation = targetRotation
+                            it.targetRotation = captureTargetRotation
                         }
 
                         surfaceRequest = null
@@ -1431,7 +1436,7 @@ private fun CameraFoundationScreen() {
                                 surfaceRequest = null
                                 cameraProvider.unbindAll()
                                 val fallbackImageCapture = ImageCapture.Builder()
-                                    .setTargetRotation(targetRotation)
+                                    .setTargetRotation(captureTargetRotation)
                                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                                     .setTargetAspectRatio(cameraStreamAspectRatio)
                                     .setFlashMode(
