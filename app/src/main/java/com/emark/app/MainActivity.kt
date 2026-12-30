@@ -965,6 +965,7 @@ private fun CameraFoundationScreen() {
     }
     // Temporary debug-only readout: records CameraX's actual transform delivered to PreviewView.
     var previewTransformDiagnostic by remember { mutableStateOf("Waiting for CameraX transform…") }
+    var previewLayoutDiagnostic by remember { mutableStateOf("layout=waiting") }
     var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(showFilterPanel, previewView) {
@@ -2399,7 +2400,20 @@ private fun CameraFoundationScreen() {
                                     if (BuildConfig.DEBUG) Modifier
                                     else Modifier.clip(RoundedCornerShape(28.dp))
                                 )
-                                .onGloballyPositioned { previewLayoutCoordinates = it }
+                                .onGloballyPositioned { coordinates ->
+                                    previewLayoutCoordinates = coordinates
+                                    val parentView = previewView.parent as? android.view.View
+                                    previewLayoutDiagnostic = buildString {
+                                        append("layout=").append(previewView.width).append("×").append(previewView.height)
+                                        append(" parent=").append(parentView?.width ?: 0).append("×").append(parentView?.height ?: 0)
+                                        append(" targetRatio=").append(String.format(Locale.US, "%.3f", previewAspectRatio))
+                                        append(" actualRatio=").append(
+                                            if (previewView.height > 0) String.format(
+                                                Locale.US, "%.3f", previewView.width.toFloat() / previewView.height
+                                            ) else "pending"
+                                        )
+                                    }
+                                }
                         )
                         // Bingkai mengikuti rasio foto/video yang dipilih. PreviewView dan
                         // border memakai ukuran landscape yang sama; watermark tetap di layer UI.
@@ -2409,7 +2423,7 @@ private fun CameraFoundationScreen() {
                         )
                         if (BuildConfig.DEBUG) {
                             Text(
-                                text = previewTransformDiagnostic,
+                                text = "$previewTransformDiagnostic\n$previewLayoutDiagnostic",
                                 color = Color.White,
                                 fontSize = 9.sp,
                                 lineHeight = 11.sp,
