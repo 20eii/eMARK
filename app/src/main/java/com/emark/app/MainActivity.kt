@@ -985,7 +985,7 @@ private fun CameraFoundationScreen() {
             return@LaunchedEffect
         }
         val capture = imageCapture ?: return@LaunchedEffect
-        if (isRecording || isPreparingVideo || isCapturingPhoto) return@LaunchedEffect
+        if (isRecording || isPreparingVideo) return@LaunchedEffect
 
         var effectActive = true
         capture.takePicture(
