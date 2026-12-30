@@ -1311,6 +1311,14 @@ private fun CameraFoundationScreen() {
                                                 append("\nview=").append(previewView.width).append("×").append(previewView.height)
                                                 append(" stream=").append(request.resolution.width).append("×").append(request.resolution.height)
                                                 append("\nrotationDegrees=").append(info.rotationDegrees)
+                                                val activeSensorInfo = cameraInstance?.cameraInfo?.let { cameraInfo ->
+                                                    runCatching {
+                                                        val camera2Info = Camera2CameraInfo.from(cameraInfo)
+                                                        " sensorOrientation=" + camera2Info.getCameraCharacteristic(CameraCharacteristics.SENSOR_ORIENTATION) +
+                                                            " cameraId=" + camera2Info.cameraId
+                                                    }.getOrDefault(" sensorOrientation=unavailable")
+                                                } ?: " sensorOrientation=unavailable"
+                                                append(activeSensorInfo)
                                                 append(" crop=").append(crop.left).append(',').append(crop.top)
                                                     .append(' ').append(crop.right).append('×').append(crop.bottom)
                                                 append("\ncameraTransform=").append(info.hasCameraTransform())
