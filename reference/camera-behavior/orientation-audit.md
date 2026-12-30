@@ -26,3 +26,12 @@ Baseline: release/release-configuration, commit 3393a48a53d3a217eac507b3525f7a6f
 - On the target phone, verify physical 0°, 90° right, 180°, and 270° left.
 - Confirm live preview image orientation, 3:4 / 9:16 / 1:1 / FULL framing, tap focus and AE/AF points, photo EXIF, video playback orientation, and watermark placement with and without watermark enabled.
 - CI success verifies compilation/tests only. Real-device camera HAL behavior still requires device validation.
+
+
+## Follow-up: runtime transform diagnostics
+
+- Do not use PreviewView's package-private `PreviewTransformation.getSensorToViewTransform()`; it is not a public app API.
+- The debug build now displays the actual `SurfaceRequest.TransformationInfo` delivered to PreviewView: raw OrientationEventListener angle, normalized quadrant, selected target rotation, display rotation, PreviewView dimensions, stream resolution, CameraX rotation degrees, crop rectangle, camera-transform flag, and mirroring flag.
+- The Preview surface provider remains delegated to PreviewView's own `surfaceProvider`; the diagnostic listener observes metadata only and does not modify the buffer or its transform.
+- The readout is guarded by `BuildConfig.DEBUG`, so it is absent from release builds.
+- Next device check: compare the readout at physical 0°, 90° right, 180°, and 270° left. If target/display/rotation metadata are correct but the preview remains portrait, inspect the TextureView transform path and actual PreviewView frame dimensions before changing sensor mapping.
