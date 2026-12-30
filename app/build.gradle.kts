@@ -56,14 +56,11 @@ android {
 
     buildTypes {
         debug {
-            // Debug tetap bisa dipasang dan di-debug, tetapi kode/resource yang tidak terpakai dibuang.
+            // Keep debug builds unminified so startup/runtime crashes retain complete stack traces.
+            // R8/resource shrinking is validated separately in the release build.
             isDebuggable = true
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
 
         release {
