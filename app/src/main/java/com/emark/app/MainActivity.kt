@@ -2305,27 +2305,24 @@ private fun CameraFoundationScreen() {
                             }
                             
                     ) {
-                    val rotatedPreviewModifier = if (isDeviceLandscape && !showTemplateEditor) {
-                        Modifier
-                            .requiredSize(width = frameHeight, height = frameWidth)
-                            .graphicsLayer { rotationZ = animatedControlRotationDegrees }
-                    } else {
-                        Modifier.fillMaxSize()
-                    }
+                    // The outer frame already has the physical portrait/landscape aspect ratio.
+                    // PreviewView must fill that frame directly: CameraX + PreviewView perform
+                    // the sensor-to-target rotation. A second Compose rotation tilts the image.
+                    val previewSurfaceModifier = Modifier.fillMaxSize()
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
                         AndroidView(
                             factory = { previewView },
-                            modifier = rotatedPreviewModifier
+                            modifier = previewSurfaceModifier
                                 .clip(RoundedCornerShape(28.dp))
                                 .onGloballyPositioned { previewLayoutCoordinates = it }
                         )
-                        // Bingkai mengikuti rasio foto/video yang dipilih dan ikut
-                        // berputar bersama preview, tanpa memutar overlay watermark.
+                        // Bingkai mengikuti rasio foto/video yang dipilih. PreviewView dan
+                        // border memakai ukuran landscape yang sama; watermark tetap di layer UI.
                         Box(
-                            modifier = rotatedPreviewModifier
+                            modifier = previewSurfaceModifier
                                 .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
                         )
                     }
@@ -2333,7 +2330,7 @@ private fun CameraFoundationScreen() {
 
                     if (gridEnabled) {
                         Canvas(
-                            modifier = rotatedPreviewModifier.clip(RoundedCornerShape(28.dp))
+                            modifier = previewSurfaceModifier.clip(RoundedCornerShape(28.dp))
                         ) {
                             val thirdWidth = size.width / 3f
                             val thirdHeight = size.height / 3f
