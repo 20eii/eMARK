@@ -1,20 +1,24 @@
 package com.emark.app
 
+import android.content.Context
+import android.util.Size
 import androidx.camera.core.Camera
-import androidx.camera.view.PreviewView
 import androidx.compose.ui.geometry.Offset
 import androidx.core.content.ContextCompat
 
 /**
  * Owns one preview's AE/AF controller graph and its camera/session lifecycle.
  *
- * SafeTapFocus talks to this boundary instead of constructing or coordinating
- * the metering-state and CameraX focus controllers itself.
+ * Focus coordinates are already transformed into the CameraX surface coordinate
+ * system by the active CameraXViewfinder.
  */
-internal class AeAfPreviewController(previewView: PreviewView) {
+internal class AeAfPreviewController(
+    context: Context,
+    surfaceResolution: Size
+) {
     private val gestureManager = AeAfGestureManager(
-        focusController = CameraFocusController(previewView),
-        mainExecutor = ContextCompat.getMainExecutor(previewView.context)
+        focusController = CameraFocusController(context, surfaceResolution),
+        mainExecutor = ContextCompat.getMainExecutor(context)
     )
 
     fun onCameraChanged() = gestureManager.invalidateCamera()
