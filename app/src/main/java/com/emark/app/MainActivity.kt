@@ -2376,7 +2376,13 @@ private fun CameraFoundationScreen() {
                         AndroidView(
                             factory = { previewView },
                             modifier = previewSurfaceModifier
-                                .clip(RoundedCornerShape(28.dp))
+                                // Diagnostic A/B: bypass only the PreviewView corner clip in debug.
+                                // The rounded border remains; this isolates clipping from CameraX
+                                // rotation without changing the release UI.
+                                .then(
+                                    if (BuildConfig.DEBUG) Modifier
+                                    else Modifier.clip(RoundedCornerShape(28.dp))
+                                )
                                 .onGloballyPositioned { previewLayoutCoordinates = it }
                         )
                         // Bingkai mengikuti rasio foto/video yang dipilih. PreviewView dan
