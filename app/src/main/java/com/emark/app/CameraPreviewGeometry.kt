@@ -39,6 +39,10 @@ internal object CameraPreviewGeometry {
         }
     }
 
+    /**
+     * Capture mapping retained from the existing, device-tested photo/video path.
+     * Live preview must use previewSurfaceRotation() instead.
+     */
     fun surfaceRotation(orientationDegrees: Int): Int = when (orientationDegrees) {
         90 -> Surface.ROTATION_270
         180 -> Surface.ROTATION_180
@@ -46,11 +50,19 @@ internal object CameraPreviewGeometry {
         else -> Surface.ROTATION_0
     }
 
-    /** Counter-rotates controls so labels and icons remain readable. */
+    /** Maps the live viewfinder to the physical landscape direction. */
+    fun previewSurfaceRotation(orientationDegrees: Int): Int = when (orientationDegrees) {
+        90 -> Surface.ROTATION_90
+        180 -> Surface.ROTATION_180
+        270 -> Surface.ROTATION_270
+        else -> Surface.ROTATION_0
+    }
+
+    /** Turns icon/label content in the same direction as the physical device. */
     fun controlRotation(orientationDegrees: Int): Float = when (orientationDegrees) {
-        90 -> 270f
+        90 -> 90f
         180 -> 180f
-        270 -> 90f
+        270 -> 270f
         else -> 0f
     }
 
