@@ -996,7 +996,7 @@ private fun CameraFoundationScreen() {
                     val jpegBytes = try {
                         val buffer = image.planes.firstOrNull()?.buffer
                         if (image.format == ImageFormat.JPEG && buffer != null) {
-                            ByteArray(buffer.remaining()).also(buffer::get)
+                            ByteArray(buffer.remaining()).also { bytes -> buffer.get(bytes) }
                         } else null
                     } finally {
                         image.close()
