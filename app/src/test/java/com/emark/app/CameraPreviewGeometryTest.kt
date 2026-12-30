@@ -29,6 +29,16 @@ class CameraPreviewGeometryTest {
     }
 
     @Test
+    fun previewFollowsPhysicalRotationWhileControlsCounterRotate() {
+        assertEquals(0f, CameraPreviewGeometry.previewRotation(0), 0f)
+        assertEquals(90f, CameraPreviewGeometry.previewRotation(90), 0f)
+        assertEquals(180f, CameraPreviewGeometry.previewRotation(180), 0f)
+        assertEquals(270f, CameraPreviewGeometry.previewRotation(270), 0f)
+        assertEquals(270f, CameraPreviewGeometry.controlRotation(90), 0f)
+        assertEquals(90f, CameraPreviewGeometry.controlRotation(270), 0f)
+    }
+
+    @Test
     fun rotatesControlsWithoutChangingTheirLayoutBounds() {
         assertEquals(0f, CameraPreviewGeometry.controlRotation(0), 0f)
         assertEquals(270f, CameraPreviewGeometry.controlRotation(90), 0f)
