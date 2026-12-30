@@ -963,10 +963,6 @@ private fun CameraFoundationScreen() {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
     }
-    // Temporary debug-only readout: records CameraX's actual transform delivered to PreviewView.
-    var previewTransformDiagnostic by remember { mutableStateOf("Waiting for CameraX transform…") }
-    var previewLayoutDiagnostic by remember { mutableStateOf("layout=waiting") }
-    var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var filterPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(showFilterPanel, previewView) {
         if (showFilterPanel) {
@@ -1299,52 +1295,9 @@ private fun CameraFoundationScreen() {
                                     if (superSteadyEnabled) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
                             }
                             return builder.build().also { preview ->
-                                preview.setSurfaceProvider { request ->
-                                    request.setTransformationInfoListener(context.mainExecutor) { info ->
-                                        if (BuildConfig.DEBUG) {
-                                            val crop = info.cropRect
-                                            previewTransformDiagnostic = buildString {
-                                                append("sensor=").append(rawOrientationSensorDegrees)
-                                                append("° bucket=").append(deviceOrientationDegrees)
-                                                append(" control=").append(controlRotationDegrees.toInt()).append("°")
-                                                append(" target=").append(targetRotation)
-                                                append(" display=").append(previewView.display?.rotation)
-                                                append("\nview=").append(previewView.width).append("×").append(previewView.height)
-                                                append(" stream=").append(request.resolution.width).append("×").append(request.resolution.height)
-                                                append("\nrotationDegrees=").append(info.rotationDegrees)
-                                                val activeSensorInfo = cameraInstance?.cameraInfo?.let { cameraInfo ->
-                                                    runCatching {
-                                                        val camera2Info = Camera2CameraInfo.from(cameraInfo)
-                                                        " sensorOrientation=" + camera2Info.getCameraCharacteristic(CameraCharacteristics.SENSOR_ORIENTATION) +
-                                                            " cameraId=" + camera2Info.cameraId
-                                                    }.getOrDefault(" sensorOrientation=unavailable")
-                                                } ?: " sensorOrientation=unavailable"
-                                                append(activeSensorInfo)
-                                                append(" crop=").append(crop.left).append(',').append(crop.top)
-                                                    .append(' ').append(crop.right).append('×').append(crop.bottom)
-                                                append("\ncameraTransform=").append(info.hasCameraTransform())
-                                                append(" mirrored=").append(info.isMirroring())
-                                                val previewChild = previewView.getChildAt(0)
-                                                append("\nchild=").append(previewChild?.javaClass?.simpleName ?: "none")
-                                                previewChild?.let { child ->
-                                                    append(" bounds=").append(child.width).append("x").append(child.height)
-                                                    append(" rotation=").append(child.rotation)
-                                                    append(" scale=").append(child.scaleX).append(",").append(child.scaleY)
-                                                    if (child is android.view.TextureView) {
-                                                        val textureMatrix = Matrix()
-                                                        child.getTransform(textureMatrix)
-                                                        val matrixValues = FloatArray(9)
-                                                        textureMatrix.getValues(matrixValues)
-                                                        append("\ntextureMatrix=").append(matrixValues.joinToString(",") { value ->
-                                                            String.format(Locale.US, "%.3f", value)
-                                                        })
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    previewView.surfaceProvider.onSurfaceRequested(request)
-                                }
+                                // Let PreviewView own SurfaceRequest transformation handling.
+                                // This is required for its COMPATIBLE-mode custom target rotation.
+                                preview.setSurfaceProvider(previewView.surfaceProvider)
                                 boundPreviewUseCase = preview
                             }
                         }
@@ -2396,44 +2349,13 @@ private fun CameraFoundationScreen() {
                                 // Diagnostic A/B: bypass only the PreviewView corner clip in debug.
                                 // The rounded border remains; this isolates clipping from CameraX
                                 // rotation without changing the release UI.
-                                .then(
-                                    if (BuildConfig.DEBUG) Modifier
-                                    else Modifier.clip(RoundedCornerShape(28.dp))
-                                )
-                                .onGloballyPositioned { coordinates ->
-                                    previewLayoutCoordinates = coordinates
-                                    val parentView = previewView.parent as? android.view.View
-                                    previewLayoutDiagnostic = buildString {
-                                        append("layout=").append(previewView.width).append("×").append(previewView.height)
-                                        append(" parent=").append(parentView?.width ?: 0).append("×").append(parentView?.height ?: 0)
-                                        append(" targetRatio=").append(String.format(Locale.US, "%.3f", previewAspectRatio))
-                                        append(" actualRatio=").append(
-                                            if (previewView.height > 0) String.format(
-                                                Locale.US, "%.3f", previewView.width.toFloat() / previewView.height
-                                            ) else "pending"
-                                        )
-                                    }
-                                }
-                        )
+                                .clip(RoundedCornerShape(28.dp))                        )
                         // Bingkai mengikuti rasio foto/video yang dipilih. PreviewView dan
                         // border memakai ukuran landscape yang sama; watermark tetap di layer UI.
                         Box(
                             modifier = previewSurfaceModifier
                                 .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
                         )
-                        if (BuildConfig.DEBUG) {
-                            Text(
-                                text = "$previewTransformDiagnostic\n$previewLayoutDiagnostic",
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                lineHeight = 11.sp,
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(8.dp)
-                                    .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(6.dp))
-                                    .padding(horizontal = 7.dp, vertical = 5.dp)
-                            )
-                        }
                     }
 
 
