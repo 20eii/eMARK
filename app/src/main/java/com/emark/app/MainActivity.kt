@@ -1323,6 +1323,22 @@ private fun CameraFoundationScreen() {
                                                     .append(' ').append(crop.right).append('×').append(crop.bottom)
                                                 append("\ncameraTransform=").append(info.hasCameraTransform())
                                                 append(" mirrored=").append(info.isMirroring())
+                                                val previewChild = previewView.getChildAt(0)
+                                                append("\nchild=").append(previewChild?.javaClass?.simpleName ?: "none")
+                                                previewChild?.let { child ->
+                                                    append(" bounds=").append(child.width).append("x").append(child.height)
+                                                    append(" rotation=").append(child.rotation)
+                                                    append(" scale=").append(child.scaleX).append(",").append(child.scaleY)
+                                                    if (child is android.view.TextureView) {
+                                                        val textureMatrix = Matrix()
+                                                        child.getTransform(textureMatrix)
+                                                        val matrixValues = FloatArray(9)
+                                                        textureMatrix.getValues(matrixValues)
+                                                        append("\ntextureMatrix=").append(matrixValues.joinToString(",") { value ->
+                                                            String.format(Locale.US, "%.3f", value)
+                                                        })
+                                                    }
+                                                }
                                             }
                                         }
                                     }
