@@ -7,15 +7,15 @@ import org.junit.Test
 class CameraPreviewGeometryTest {
 
     @Test
-    fun mapsSensorAnglesToStableQuadrants() {
+    fun mapsOrientationEventAnglesToPhysicalDeviceQuadrants() {
         assertEquals(0, CameraPreviewGeometry.orientationBucket(0))
         assertEquals(0, CameraPreviewGeometry.orientationBucket(44))
-        assertEquals(90, CameraPreviewGeometry.orientationBucket(45))
-        assertEquals(90, CameraPreviewGeometry.orientationBucket(134))
+        assertEquals(270, CameraPreviewGeometry.orientationBucket(45))
+        assertEquals(270, CameraPreviewGeometry.orientationBucket(134))
         assertEquals(180, CameraPreviewGeometry.orientationBucket(135))
         assertEquals(180, CameraPreviewGeometry.orientationBucket(224))
-        assertEquals(270, CameraPreviewGeometry.orientationBucket(225))
-        assertEquals(270, CameraPreviewGeometry.orientationBucket(314))
+        assertEquals(90, CameraPreviewGeometry.orientationBucket(225))
+        assertEquals(90, CameraPreviewGeometry.orientationBucket(314))
         assertEquals(0, CameraPreviewGeometry.orientationBucket(315))
         assertEquals(0, CameraPreviewGeometry.orientationBucket(359))
     }
@@ -29,11 +29,7 @@ class CameraPreviewGeometryTest {
     }
 
     @Test
-    fun previewFollowsPhysicalRotationWhileControlsCounterRotate() {
-        assertEquals(0f, CameraPreviewGeometry.previewRotation(0), 0f)
-        assertEquals(90f, CameraPreviewGeometry.previewRotation(90), 0f)
-        assertEquals(180f, CameraPreviewGeometry.previewRotation(180), 0f)
-        assertEquals(270f, CameraPreviewGeometry.previewRotation(270), 0f)
+    fun controlsCounterRotateWhileCameraXOwnsPreviewOrientation() {
         assertEquals(270f, CameraPreviewGeometry.controlRotation(90), 0f)
         assertEquals(90f, CameraPreviewGeometry.controlRotation(270), 0f)
     }
