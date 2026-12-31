@@ -957,9 +957,9 @@ private fun CameraFoundationScreen() {
 
     val previewView = remember {
         PreviewView(context).apply {
-            scaleType = PreviewView.ScaleType.FILL_CENTER
+            scaleType = PreviewView.ScaleType.FIT_CENTER
             implementationMode = PreviewView.ImplementationMode.PERFORMANCE
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            setBackgroundColor(android.graphics.Color.BLACK)
         }
     }
     var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -2271,38 +2271,55 @@ private fun CameraFoundationScreen() {
                                 .onGloballyPositioned { previewLayoutCoordinates = it }
                         )
 
-                    if (gridEnabled) {
-                        Canvas(
-                            modifier = previewLayerModifier
+                    // PreviewView is FIT_CENTER, so keep visual overlays inside the exact
+                    // selected-ratio content rectangle instead of spreading them over letterbox bars.
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val displayFrame = CameraPreviewGeometry.fitFrame(
+                            maxWidth.value,
+                            maxHeight.value,
+                            if (showTemplateEditor) previewAspectRatio else previewAspectRatio
+                        )
+                        Box(
+                            modifier = Modifier.size(
+                                width = displayFrame.widthDp.dp,
+                                height = displayFrame.heightDp.dp
+                            )
                         ) {
-                            val thirdWidth = size.width / 3f
-                            val thirdHeight = size.height / 3f
-                            for (line in 1..2) {
-                                drawLine(
-                                    Color.White.copy(alpha = 0.48f),
-                                    Offset(thirdWidth * line, 0f),
-                                    Offset(thirdWidth * line, size.height),
-                                    strokeWidth = 1.dp.toPx()
-                                )
-                                drawLine(
-                                    Color.White.copy(alpha = 0.48f),
-                                    Offset(0f, thirdHeight * line),
-                                    Offset(size.width, thirdHeight * line),
-                                    strokeWidth = 1.dp.toPx()
+                            if (gridEnabled) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val thirdWidth = size.width / 3f
+                                    val thirdHeight = size.height / 3f
+                                    for (line in 1..2) {
+                                        drawLine(
+                                            Color.White.copy(alpha = 0.48f),
+                                            Offset(thirdWidth * line, 0f),
+                                            Offset(thirdWidth * line, size.height),
+                                            strokeWidth = 1.dp.toPx()
+                                        )
+                                        drawLine(
+                                            Color.White.copy(alpha = 0.48f),
+                                            Offset(0f, thirdHeight * line),
+                                            Offset(size.width, thirdHeight * line),
+                                            strokeWidth = 1.dp.toPx()
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Watermark preview uses the same visible ratio frame as CameraX.
+                            if (wmConfig.enabled && selectedMode in listOf("PHOTO", "PORTRAIT", "VIDEO") && !showTemplateEditor) {
+                                WatermarkCameraPreview(
+                                    config = wmConfig,
+                                    logoBitmap = processedLogoBitmap,
+                                    currentTimeMillis = currentTimeMillis,
+                                    photoCode = previewPhotoCode,
+                                    modifier = Modifier.fillMaxSize().zIndex(2f)
                                 )
                             }
                         }
-                    }
-
-                    // Pratinjau Watermark Timemark-style langsung di layar kamera
-                    if (wmConfig.enabled && selectedMode in listOf("PHOTO", "PORTRAIT", "VIDEO") && !showTemplateEditor) {
-                        WatermarkCameraPreview(
-                            config = wmConfig,
-                            logoBitmap = processedLogoBitmap,
-                            currentTimeMillis = currentTimeMillis,
-                            photoCode = previewPhotoCode,
-                            modifier = Modifier.fillMaxSize().zIndex(2f)
-                        )
                     }
 
                     if (!showTemplateEditor) {
