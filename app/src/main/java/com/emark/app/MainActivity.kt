@@ -2280,7 +2280,7 @@ private fun CameraFoundationScreen() {
                         val displayFrame = CameraPreviewGeometry.fitFrame(
                             maxWidth.value,
                             maxHeight.value,
-                            if (showTemplateEditor) previewAspectRatio else previewAspectRatio
+                            previewAspectRatio
                         )
                         Box(
                             modifier = Modifier.size(
