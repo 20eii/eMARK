@@ -1234,22 +1234,15 @@ private fun CameraFoundationScreen() {
                             }
                             .build()
                         val targetRotation = targetRotationForDevice()
-                        // ViewPort memakai rasio sesuai orientasi tampilan. Pada portrait,
-                        // 16:9 menjadi 9:16 agar crop tidak memaksa preview terlihat zoom.
-                        // FIX P0: 4:3 was always landscape Rational(4,3) even in portrait, so
-                        // preview/capture crop mismatched. All ratios are now orientation-aware.
-                        val isPortrait = targetRotation == Surface.ROTATION_0 || targetRotation == Surface.ROTATION_180
-                        // FULL mengikuti rasio area preview yang benar-benar terukur.
-                        // ViewPort yang sama diterapkan ke Preview dan ImageCapture agar framing hasil foto cocok.
-                        val cropRatio: Rational? = when (ratioKey) {
-                            "9:16" -> if (isPortrait) Rational(9, 16) else Rational(16, 9)
-                            "1:1" -> Rational(1, 1)
-                            "FULL" -> if (fullPreviewSize.width > 0 && fullPreviewSize.height > 0) {
-                                if (isPortrait) Rational(fullPreviewSize.width, fullPreviewSize.height)
-                                else Rational(fullPreviewSize.height, fullPreviewSize.width)
-                            } else null
-                            else -> if (isPortrait) Rational(3, 4) else Rational(4, 3) // 3:4
-                        }
+                        // ViewPort aspect ratio is expressed in PreviewView's own layout
+                        // coordinates. Its physical rotation is supplied separately below via
+                        // targetRotation; swapping this ratio again on 90°/270° double-rotates
+                        // the crop and makes the landscape frame edge drift.
+                        val cropRatio = CameraPreviewGeometry.viewPortAspectRatio(
+                            ratioKey = ratioKey,
+                            previewWidthPx = fullPreviewSize.width,
+                            previewHeightPx = fullPreviewSize.height
+                        )?.let { Rational(it.width, it.height) }
 
                         // Preview dan hasil capture memakai viewport crop yang sama.
                         // FULL mengikuti rasio area preview yang terukur; stream native tetap dipilih
