@@ -958,10 +958,9 @@ private fun CameraFoundationScreen() {
     val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FIT_CENTER
-            // The Activity is portrait-locked while CameraX receives physical sensor rotation.
-            // COMPATIBLE uses TextureView so PreviewView honors this non-display target rotation.
-            // PERFORMANCE uses SurfaceView and falls back to display rotation for preview transforms.
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            // Keep the full-screen native SurfaceView renderer that was already verified
+            // to preserve the MarkShare-style viewfinder layout on this device.
+            implementationMode = PreviewView.ImplementationMode.PERFORMANCE
             setBackgroundColor(android.graphics.Color.BLACK)
         }
     }
