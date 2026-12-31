@@ -2311,6 +2311,7 @@ private fun CameraFoundationScreen() {
                                     logoBitmap = processedLogoBitmap,
                                     currentTimeMillis = currentTimeMillis,
                                     photoCode = previewPhotoCode,
+                                    deviceOrientationDegrees = deviceOrientationDegrees,
                                     modifier = Modifier.fillMaxSize().zIndex(2f)
                                 )
                             }
@@ -7233,21 +7234,32 @@ private fun WatermarkCameraPreview(
     logoBitmap: Bitmap?,
     currentTimeMillis: Long,
     photoCode: String,
+    deviceOrientationDegrees: Int,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier = modifier) {
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val previewWidthPx = with(density) { maxWidth.roundToPx() }.coerceAtLeast(1)
-        val previewHeightPx = with(density) { maxHeight.roundToPx() }.coerceAtLeast(1)
+        val frameWidthPx = with(density) { maxWidth.roundToPx() }.coerceAtLeast(1)
+        val frameHeightPx = with(density) { maxHeight.roundToPx() }.coerceAtLeast(1)
+        val transform = remember(frameWidthPx, frameHeightPx, deviceOrientationDegrees) {
+            LiveWatermarkPreviewTransform.fromPreviewFrame(
+                frameWidthPx = frameWidthPx,
+                frameHeightPx = frameHeightPx,
+                physicalOrientationDegrees = deviceOrientationDegrees
+            )
+        }
+        val sourceWidthDp = with(density) { transform.sourceWidthPx.toDp() }
+        val sourceHeightDp = with(density) { transform.sourceHeightPx.toDp() }
         val previewContext = androidx.compose.ui.platform.LocalContext.current
         val captureDate = remember(currentTimeMillis) { Date(currentTimeMillis) }
         val previewBitmap = remember(
-            config, logoBitmap, currentTimeMillis, photoCode, previewWidthPx, previewHeightPx
+            config, logoBitmap, currentTimeMillis, photoCode,
+            transform.sourceWidthPx, transform.sourceHeightPx
         ) {
             createPhotoWatermarkOverlay(
                 context = previewContext,
-                width = previewWidthPx,
-                height = previewHeightPx,
+                width = transform.sourceWidthPx,
+                height = transform.sourceHeightPx,
                 config = config,
                 logoBitmap = logoBitmap,
                 captureDate = captureDate,
@@ -7259,11 +7271,17 @@ private fun WatermarkCameraPreview(
                 if (!previewBitmap.isRecycled) previewBitmap.recycle()
             }
         }
+        // Rotate the live watermark layer with the same physical-to-display mapping
+        // as CameraX. The source bitmap uses swapped dimensions for 90°/270°, so its
+        // rotated visual bounds still exactly match the landscape preview frame.
         Image(
             bitmap = previewBitmap.asImageBitmap(),
             contentDescription = "Pratinjau watermark kamera",
             contentScale = ContentScale.FillBounds,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(width = sourceWidthDp, height = sourceHeightDp)
+                .graphicsLayer { rotationZ = transform.rotationDegrees }
         )
     }
 }
