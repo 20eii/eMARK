@@ -21,6 +21,37 @@ internal object CameraPreviewGeometry {
         val heightPx: Int
     )
 
+    internal data class AspectRatioSize(
+        val width: Int,
+        val height: Int
+    )
+
+    /**
+     * Returns the ViewPort ratio in PreviewView layout coordinates.
+     * CameraX receives the physical rotation separately in ViewPort.Builder;
+     * the ratio itself must not be swapped again for landscape sensor rotation.
+     */
+    fun viewPortAspectRatio(
+        ratioKey: String,
+        previewWidthPx: Int,
+        previewHeightPx: Int
+    ): AspectRatioSize? {
+        if (ratioKey == "FULL") {
+            return if (previewWidthPx > 0 && previewHeightPx > 0) {
+                AspectRatioSize(previewWidthPx, previewHeightPx)
+            } else {
+                null
+            }
+        }
+
+        val parts = ratioKey.split(":")
+        if (parts.size != 2) return AspectRatioSize(3, 4)
+        val width = parts[0].toIntOrNull() ?: return AspectRatioSize(3, 4)
+        val height = parts[1].toIntOrNull() ?: return AspectRatioSize(3, 4)
+        return if (width > 0 && height > 0) AspectRatioSize(width, height)
+        else AspectRatioSize(3, 4)
+    }
+
     fun orientationBucket(sensorDegrees: Int): Int {
         require(sensorDegrees in 0..359) { "Sensor orientation must be in 0..359" }
         return when (sensorDegrees) {
