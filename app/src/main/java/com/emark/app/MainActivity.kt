@@ -526,7 +526,8 @@ private fun CameraFoundationScreen() {
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
 
-    // Activity tetap portrait; sensor hanya mengatur orientasi konten kamera dan kontrol.
+    // Physical rotation is required because eMARK's Activity remains portrait-locked.
+    // MarkShare's native PreviewView rendering is ported separately below.
     var deviceOrientationDegrees by remember { mutableIntStateOf(0) }
     DisposableEffect(context, lifecycleOwner) {
         val orientationListener = object : OrientationEventListener(context) {
@@ -561,7 +562,7 @@ private fun CameraFoundationScreen() {
     @CameraSurfaceRotation
     fun targetRotationForDevice(): Int =
         CameraPreviewGeometry.surfaceRotation(deviceOrientationDegrees)
-    // Simulasikan rotasi isi kontrol seperti UI kamera yang mengikuti rotasi display.
+    // Rotate only control glyphs; the PreviewView itself is no longer rotated in Compose.
     val controlRotationDegrees = CameraPreviewGeometry.controlRotation(deviceOrientationDegrees)
     // Samsung's simple ObjectAnimator overload uses 250 ms and does not set
     // a custom interpolator; match Android's default AccelerateDecelerate curve.
@@ -957,7 +958,7 @@ private fun CameraFoundationScreen() {
     val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            implementationMode = PreviewView.ImplementationMode.PERFORMANCE
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
     }
@@ -2209,7 +2210,7 @@ private fun CameraFoundationScreen() {
                 // Koordinat UI kamera selalu portrait; hanya bidang preview yang
                 // mengikuti orientasi fisik perangkat. Kontrol dan toolbar tidak diputar.
                 val isLandscapeLayout = false
-                val isDeviceLandscape = deviceOrientationDegrees == 90 || deviceOrientationDegrees == 270
+                val isDeviceLandscape = CameraPreviewGeometry.isLandscapeOrientation(deviceOrientationDegrees)
                 val portraitPreviewAspectRatio = if (showTemplateEditor) {
                     1.58f
                 } else if (selectedMode == "VIDEO") {
@@ -2305,27 +2306,23 @@ private fun CameraFoundationScreen() {
                             }
                             
                     ) {
-                    val rotatedPreviewModifier = if (isDeviceLandscape && !showTemplateEditor) {
-                        Modifier
-                            .requiredSize(width = frameHeight, height = frameWidth)
-                            .graphicsLayer { rotationZ = animatedControlRotationDegrees }
-                    } else {
-                        Modifier.fillMaxSize()
-                    }
+                    // Match MarkShare: PreviewView owns the CameraX transform.
+                    // Give it the actual landscape bounds instead of rotating a portrait view in Compose.
+                    val previewLayerModifier = Modifier.fillMaxSize()
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
                         AndroidView(
                             factory = { previewView },
-                            modifier = rotatedPreviewModifier
+                            modifier = previewLayerModifier
                                 .clip(RoundedCornerShape(28.dp))
                                 .onGloballyPositioned { previewLayoutCoordinates = it }
                         )
                         // Bingkai mengikuti rasio foto/video yang dipilih dan ikut
                         // berputar bersama preview, tanpa memutar overlay watermark.
                         Box(
-                            modifier = rotatedPreviewModifier
+                            modifier = previewLayerModifier
                                 .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
                         )
                     }
@@ -2333,7 +2330,7 @@ private fun CameraFoundationScreen() {
 
                     if (gridEnabled) {
                         Canvas(
-                            modifier = rotatedPreviewModifier.clip(RoundedCornerShape(28.dp))
+                            modifier = previewLayerModifier.clip(RoundedCornerShape(28.dp))
                         ) {
                             val thirdWidth = size.width / 3f
                             val thirdHeight = size.height / 3f
