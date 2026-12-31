@@ -2236,67 +2236,24 @@ private fun CameraFoundationScreen() {
                     isDeviceLandscape && !showTemplateEditor
                 )
 
-                // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
-                // sehingga framing yang terlihat sama dengan crop hasil capture.
+                // Match MarkShare's viewfinder layout: PreviewView fills the entire
+                // camera surface, with the camera controls rendered as overlays above it.
+                // The selected photo/video aspect ratio is still applied to CameraX capture
+                // and ViewPort, but it no longer creates a small letterboxed preview window.
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 4.dp)
                         .onSizeChanged { size ->
                             if (size.width > 0 && size.height > 0 &&
                                 (fullPreviewSize.width != size.width || fullPreviewSize.height != size.height)
                             ) {
                                 fullPreviewSize = Size(size.width, size.height)
                             }
-                        },
-                    contentAlignment = if (showTemplateEditor) Alignment.TopCenter else Alignment.Center
+                        }
                 ) {
-                    val fittedFrame = CameraPreviewGeometry.fitFrame(
-                        maxWidth.value,
-                        maxHeight.value,
-                        previewAspectRatio
-                    )
-                    val targetFrameWidth = fittedFrame.widthDp.dp
-                    val targetFrameHeight = fittedFrame.heightDp.dp
-                    // Ukuran dan anchor memakai spesifikasi animasi identik agar kedua tepi bergerak serempak.
-                    val frameWidth by animateDpAsState(
-                        targetValue = targetFrameWidth,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        label = "preview_ratio_width"
-                    )
-                    val frameHeight by animateDpAsState(
-                        targetValue = targetFrameHeight,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        label = "preview_ratio_height"
-                    )
-                    // 9:16 dan 3:4 berbagi anchor atas; 1:1 dan FULL bergerak simetris dari tengah.
-                    val portraitAnchorAspect = 9f / 16f
-                    val portraitAnchorHeight = CameraPreviewGeometry.fitFrame(
-                        maxWidth.value,
-                        maxHeight.value,
-                        portraitAnchorAspect
-                    ).heightDp.dp
-                    val targetFrameTopOffset = if (!isLandscapeLayout && !isDeviceLandscape && !showTemplateEditor &&
-                        (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") && selectedMode != "VIDEO"
-                    ) {
-                        (targetFrameHeight - portraitAnchorHeight) / 2f
-                    } else {
-                        0.dp
-                    }
-                    val frameTopOffset by animateDpAsState(
-                        targetValue = targetFrameTopOffset,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        label = "preview_ratio_top_anchor"
-                    )
                     Box(
                         modifier = Modifier
-                            .size(width = frameWidth, height = frameHeight)
-                            .offset(y = when {
-                                showTemplateEditor -> 70.dp
-                                isLandscapeLayout -> 0.dp
-                                else -> -30.dp
-                            })
-                            .offset(y = frameTopOffset)
+                            .fillMaxSize()
                             .graphicsLayer {
                                 rotationX = cameraFlipRotation.value
                                 val density = this.density
@@ -2304,33 +2261,19 @@ private fun CameraFoundationScreen() {
                                 scaleX = cameraFlipScale.value
                                 scaleY = cameraFlipScale.value
                             }
-                            
                     ) {
-                    // Match MarkShare: PreviewView owns the CameraX transform.
-                    // Give it the actual landscape bounds instead of rotating a portrait view in Compose.
-                    val previewLayerModifier = Modifier.fillMaxSize()
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
+                        // Match MarkShare: PreviewView owns the CameraX transform and fills
+                        // the complete viewfinder. No rounded card, inset, or ratio-sized box.
+                        val previewLayerModifier = Modifier.fillMaxSize()
                         AndroidView(
                             factory = { previewView },
                             modifier = previewLayerModifier
-                                .clip(RoundedCornerShape(28.dp))
                                 .onGloballyPositioned { previewLayoutCoordinates = it }
                         )
-                        // Bingkai mengikuti rasio foto/video yang dipilih dan ikut
-                        // berputar bersama preview, tanpa memutar overlay watermark.
-                        Box(
-                            modifier = previewLayerModifier
-                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
-                        )
-                    }
-
 
                     if (gridEnabled) {
                         Canvas(
-                            modifier = previewLayerModifier.clip(RoundedCornerShape(28.dp))
+                            modifier = previewLayerModifier
                         ) {
                             val thirdWidth = size.width / 3f
                             val thirdHeight = size.height / 3f
