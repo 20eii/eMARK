@@ -66,6 +66,17 @@ class CameraPreviewGeometryTest {
     }
 
     @Test
+    fun selectedPreviewRatioIsPreservedInsideTheFullScreenViewfinder() {
+        val ratios = listOf(9f / 16f, 3f / 4f, 1f, 4f / 3f, 16f / 9f)
+        ratios.forEach { ratio ->
+            val frame = CameraPreviewGeometry.fitFrame(400f, 800f, ratio)
+            assertEquals(ratio, frame.widthDp / frame.heightDp, 0.0001f)
+            assertEquals(true, frame.widthDp <= 400f)
+            assertEquals(true, frame.heightDp <= 800f)
+        }
+    }
+
+    @Test
     fun derivesLandscapePreviewSurfaceSizeFromPortraitBounds() {
         assertEquals(CameraPreviewGeometry.SurfaceSize(1920, 1080), CameraPreviewGeometry.fitSurfaceSize(1080, 2400, 16f / 9f))
         assertEquals(CameraPreviewGeometry.SurfaceSize(1440, 1080), CameraPreviewGeometry.fitSurfaceSize(1080, 2400, 4f / 3f))
