@@ -958,7 +958,7 @@ private fun CameraFoundationScreen() {
     val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FIT_CENTER
-            implementationMode = PreviewView.ImplementationMode.PERFORMANCE
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
             setBackgroundColor(android.graphics.Color.BLACK)
         }
     }
