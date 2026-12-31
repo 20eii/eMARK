@@ -7234,7 +7234,7 @@ private fun WatermarkCameraPreview(
     logoBitmap: Bitmap?,
     currentTimeMillis: Long,
     photoCode: String,
-    deviceOrientationDegrees: Int,
+    deviceOrientationDegrees: Int = 0,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier = modifier) {
