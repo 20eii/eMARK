@@ -52,6 +52,34 @@ class CameraPreviewGeometryTest {
     }
 
     @Test
+    fun viewportRatioStaysInPreviewViewCoordinatesForLandscapeRotation() {
+        assertEquals(
+            CameraPreviewGeometry.AspectRatioSize(3, 4),
+            CameraPreviewGeometry.viewPortAspectRatio("3:4", 1080, 2400)
+        )
+        assertEquals(
+            CameraPreviewGeometry.AspectRatioSize(9, 16),
+            CameraPreviewGeometry.viewPortAspectRatio("9:16", 1080, 2400)
+        )
+        assertEquals(
+            CameraPreviewGeometry.AspectRatioSize(1, 1),
+            CameraPreviewGeometry.viewPortAspectRatio("1:1", 1080, 2400)
+        )
+    }
+
+    @Test
+    fun fullViewportRatioUsesActualPreviewViewBoundsWithoutRotationSwap() {
+        assertEquals(
+            CameraPreviewGeometry.AspectRatioSize(1080, 2400),
+            CameraPreviewGeometry.viewPortAspectRatio("FULL", 1080, 2400)
+        )
+        assertEquals(
+            null,
+            CameraPreviewGeometry.viewPortAspectRatio("FULL", 0, 2400)
+        )
+    }
+
+    @Test
     fun fitsFrameInsideAvailableBounds() {
         val frame = CameraPreviewGeometry.fitFrame(400f, 800f, 16f / 9f)
         assertEquals(400f, frame.widthDp, 0.001f)
@@ -63,6 +91,17 @@ class CameraPreviewGeometryTest {
         val frame = CameraPreviewGeometry.fitFrame(400f, 500f, 9f / 16f)
         assertEquals(281.25f, frame.widthDp, 0.001f)
         assertEquals(500f, frame.heightDp, 0.001f)
+    }
+
+    @Test
+    fun selectedPreviewRatioIsPreservedInsideTheFullScreenViewfinder() {
+        val ratios = listOf(9f / 16f, 3f / 4f, 1f, 4f / 3f, 16f / 9f)
+        ratios.forEach { ratio ->
+            val frame = CameraPreviewGeometry.fitFrame(400f, 800f, ratio)
+            assertEquals(ratio, frame.widthDp / frame.heightDp, 0.0001f)
+            assertEquals(true, frame.widthDp <= 400f)
+            assertEquals(true, frame.heightDp <= 800f)
+        }
     }
 
     @Test

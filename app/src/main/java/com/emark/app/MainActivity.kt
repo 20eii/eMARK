@@ -526,7 +526,8 @@ private fun CameraFoundationScreen() {
     val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
 
-    // Activity tetap portrait; sensor hanya mengatur orientasi konten kamera dan kontrol.
+    // Physical rotation is required because eMARK's Activity remains portrait-locked.
+    // MarkShare's native PreviewView rendering is ported separately below.
     var deviceOrientationDegrees by remember { mutableIntStateOf(0) }
     DisposableEffect(context, lifecycleOwner) {
         val orientationListener = object : OrientationEventListener(context) {
@@ -561,7 +562,7 @@ private fun CameraFoundationScreen() {
     @CameraSurfaceRotation
     fun targetRotationForDevice(): Int =
         CameraPreviewGeometry.surfaceRotation(deviceOrientationDegrees)
-    // Simulasikan rotasi isi kontrol seperti UI kamera yang mengikuti rotasi display.
+    // Rotate only control glyphs; the PreviewView itself is no longer rotated in Compose.
     val controlRotationDegrees = CameraPreviewGeometry.controlRotation(deviceOrientationDegrees)
     // Samsung's simple ObjectAnimator overload uses 250 ms and does not set
     // a custom interpolator; match Android's default AccelerateDecelerate curve.
@@ -956,9 +957,11 @@ private fun CameraFoundationScreen() {
 
     val previewView = remember {
         PreviewView(context).apply {
-            scaleType = PreviewView.ScaleType.FILL_CENTER
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            scaleType = PreviewView.ScaleType.FIT_CENTER
+            // Keep the full-screen native SurfaceView renderer that was already verified
+            // to preserve the MarkShare-style viewfinder layout on this device.
+            implementationMode = PreviewView.ImplementationMode.PERFORMANCE
+            setBackgroundColor(android.graphics.Color.BLACK)
         }
     }
     var previewLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -1231,22 +1234,15 @@ private fun CameraFoundationScreen() {
                             }
                             .build()
                         val targetRotation = targetRotationForDevice()
-                        // ViewPort memakai rasio sesuai orientasi tampilan. Pada portrait,
-                        // 16:9 menjadi 9:16 agar crop tidak memaksa preview terlihat zoom.
-                        // FIX P0: 4:3 was always landscape Rational(4,3) even in portrait, so
-                        // preview/capture crop mismatched. All ratios are now orientation-aware.
-                        val isPortrait = targetRotation == Surface.ROTATION_0 || targetRotation == Surface.ROTATION_180
-                        // FULL mengikuti rasio area preview yang benar-benar terukur.
-                        // ViewPort yang sama diterapkan ke Preview dan ImageCapture agar framing hasil foto cocok.
-                        val cropRatio: Rational? = when (ratioKey) {
-                            "9:16" -> if (isPortrait) Rational(9, 16) else Rational(16, 9)
-                            "1:1" -> Rational(1, 1)
-                            "FULL" -> if (fullPreviewSize.width > 0 && fullPreviewSize.height > 0) {
-                                if (isPortrait) Rational(fullPreviewSize.width, fullPreviewSize.height)
-                                else Rational(fullPreviewSize.height, fullPreviewSize.width)
-                            } else null
-                            else -> if (isPortrait) Rational(3, 4) else Rational(4, 3) // 3:4
-                        }
+                        // ViewPort aspect ratio is expressed in PreviewView's own layout
+                        // coordinates. Its physical rotation is supplied separately below via
+                        // targetRotation; swapping this ratio again on 90°/270° double-rotates
+                        // the crop and makes the landscape frame edge drift.
+                        val cropRatio = CameraPreviewGeometry.viewPortAspectRatio(
+                            ratioKey = ratioKey,
+                            previewWidthPx = fullPreviewSize.width,
+                            previewHeightPx = fullPreviewSize.height
+                        )?.let { Rational(it.width, it.height) }
 
                         // Preview dan hasil capture memakai viewport crop yang sama.
                         // FULL mengikuti rasio area preview yang terukur; stream native tetap dipilih
@@ -2209,7 +2205,7 @@ private fun CameraFoundationScreen() {
                 // Koordinat UI kamera selalu portrait; hanya bidang preview yang
                 // mengikuti orientasi fisik perangkat. Kontrol dan toolbar tidak diputar.
                 val isLandscapeLayout = false
-                val isDeviceLandscape = deviceOrientationDegrees == 90 || deviceOrientationDegrees == 270
+                val isDeviceLandscape = CameraPreviewGeometry.isLandscapeOrientation(deviceOrientationDegrees)
                 val portraitPreviewAspectRatio = if (showTemplateEditor) {
                     1.58f
                 } else if (selectedMode == "VIDEO") {
@@ -2235,67 +2231,24 @@ private fun CameraFoundationScreen() {
                     isDeviceLandscape && !showTemplateEditor
                 )
 
-                // Preview dibatasi ke rasio aktif; area di luar bingkai menjadi letterbox,
-                // sehingga framing yang terlihat sama dengan crop hasil capture.
+                // Match MarkShare's viewfinder layout: PreviewView fills the entire
+                // camera surface, with the camera controls rendered as overlays above it.
+                // The selected photo/video aspect ratio is still applied to CameraX capture
+                // and ViewPort, but it no longer creates a small letterboxed preview window.
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 4.dp)
                         .onSizeChanged { size ->
                             if (size.width > 0 && size.height > 0 &&
                                 (fullPreviewSize.width != size.width || fullPreviewSize.height != size.height)
                             ) {
                                 fullPreviewSize = Size(size.width, size.height)
                             }
-                        },
-                    contentAlignment = if (showTemplateEditor) Alignment.TopCenter else Alignment.Center
+                        }
                 ) {
-                    val fittedFrame = CameraPreviewGeometry.fitFrame(
-                        maxWidth.value,
-                        maxHeight.value,
-                        previewAspectRatio
-                    )
-                    val targetFrameWidth = fittedFrame.widthDp.dp
-                    val targetFrameHeight = fittedFrame.heightDp.dp
-                    // Ukuran dan anchor memakai spesifikasi animasi identik agar kedua tepi bergerak serempak.
-                    val frameWidth by animateDpAsState(
-                        targetValue = targetFrameWidth,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        label = "preview_ratio_width"
-                    )
-                    val frameHeight by animateDpAsState(
-                        targetValue = targetFrameHeight,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        label = "preview_ratio_height"
-                    )
-                    // 9:16 dan 3:4 berbagi anchor atas; 1:1 dan FULL bergerak simetris dari tengah.
-                    val portraitAnchorAspect = 9f / 16f
-                    val portraitAnchorHeight = CameraPreviewGeometry.fitFrame(
-                        maxWidth.value,
-                        maxHeight.value,
-                        portraitAnchorAspect
-                    ).heightDp.dp
-                    val targetFrameTopOffset = if (!isLandscapeLayout && !isDeviceLandscape && !showTemplateEditor &&
-                        (photoAspectRatio == "9:16" || photoAspectRatio == "3:4") && selectedMode != "VIDEO"
-                    ) {
-                        (targetFrameHeight - portraitAnchorHeight) / 2f
-                    } else {
-                        0.dp
-                    }
-                    val frameTopOffset by animateDpAsState(
-                        targetValue = targetFrameTopOffset,
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                        label = "preview_ratio_top_anchor"
-                    )
                     Box(
                         modifier = Modifier
-                            .size(width = frameWidth, height = frameHeight)
-                            .offset(y = when {
-                                showTemplateEditor -> 70.dp
-                                isLandscapeLayout -> 0.dp
-                                else -> -30.dp
-                            })
-                            .offset(y = frameTopOffset)
+                            .fillMaxSize()
                             .graphicsLayer {
                                 rotationX = cameraFlipRotation.value
                                 val density = this.density
@@ -2303,66 +2256,66 @@ private fun CameraFoundationScreen() {
                                 scaleX = cameraFlipScale.value
                                 scaleY = cameraFlipScale.value
                             }
-                            
                     ) {
-                    val rotatedPreviewModifier = if (isDeviceLandscape && !showTemplateEditor) {
-                        Modifier
-                            .requiredSize(width = frameHeight, height = frameWidth)
-                            .graphicsLayer { rotationZ = animatedControlRotationDegrees }
-                    } else {
-                        Modifier.fillMaxSize()
-                    }
-                    Box(
+                        // Match MarkShare: PreviewView owns the CameraX transform and fills
+                        // the complete viewfinder. No rounded card, inset, or ratio-sized box.
+                        val previewLayerModifier = Modifier.fillMaxSize()
+                        AndroidView(
+                            factory = { previewView },
+                            modifier = previewLayerModifier
+                                .onGloballyPositioned { previewLayoutCoordinates = it }
+                        )
+
+                    // PreviewView is FIT_CENTER, so keep visual overlays inside the exact
+                    // selected-ratio content rectangle instead of spreading them over letterbox bars.
+                    BoxWithConstraints(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        AndroidView(
-                            factory = { previewView },
-                            modifier = rotatedPreviewModifier
-                                .clip(RoundedCornerShape(28.dp))
-                                .onGloballyPositioned { previewLayoutCoordinates = it }
+                        val displayFrame = CameraPreviewGeometry.fitFrame(
+                            maxWidth.value,
+                            maxHeight.value,
+                            previewAspectRatio
                         )
-                        // Bingkai mengikuti rasio foto/video yang dipilih dan ikut
-                        // berputar bersama preview, tanpa memutar overlay watermark.
                         Box(
-                            modifier = rotatedPreviewModifier
-                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
-                        )
-                    }
-
-
-                    if (gridEnabled) {
-                        Canvas(
-                            modifier = rotatedPreviewModifier.clip(RoundedCornerShape(28.dp))
+                            modifier = Modifier.size(
+                                width = displayFrame.widthDp.dp,
+                                height = displayFrame.heightDp.dp
+                            )
                         ) {
-                            val thirdWidth = size.width / 3f
-                            val thirdHeight = size.height / 3f
-                            for (line in 1..2) {
-                                drawLine(
-                                    Color.White.copy(alpha = 0.48f),
-                                    Offset(thirdWidth * line, 0f),
-                                    Offset(thirdWidth * line, size.height),
-                                    strokeWidth = 1.dp.toPx()
-                                )
-                                drawLine(
-                                    Color.White.copy(alpha = 0.48f),
-                                    Offset(0f, thirdHeight * line),
-                                    Offset(size.width, thirdHeight * line),
-                                    strokeWidth = 1.dp.toPx()
+                            if (gridEnabled) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val thirdWidth = size.width / 3f
+                                    val thirdHeight = size.height / 3f
+                                    for (line in 1..2) {
+                                        drawLine(
+                                            Color.White.copy(alpha = 0.48f),
+                                            Offset(thirdWidth * line, 0f),
+                                            Offset(thirdWidth * line, size.height),
+                                            strokeWidth = 1.dp.toPx()
+                                        )
+                                        drawLine(
+                                            Color.White.copy(alpha = 0.48f),
+                                            Offset(0f, thirdHeight * line),
+                                            Offset(size.width, thirdHeight * line),
+                                            strokeWidth = 1.dp.toPx()
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Watermark preview uses the same visible ratio frame as CameraX.
+                            if (wmConfig.enabled && selectedMode in listOf("PHOTO", "PORTRAIT", "VIDEO") && !showTemplateEditor) {
+                                WatermarkCameraPreview(
+                                    config = wmConfig,
+                                    logoBitmap = processedLogoBitmap,
+                                    currentTimeMillis = currentTimeMillis,
+                                    photoCode = previewPhotoCode,
+                                    deviceOrientationDegrees = deviceOrientationDegrees,
+                                    modifier = Modifier.fillMaxSize().zIndex(2f)
                                 )
                             }
                         }
-                    }
-
-                    // Pratinjau Watermark Timemark-style langsung di layar kamera
-                    if (wmConfig.enabled && selectedMode in listOf("PHOTO", "PORTRAIT", "VIDEO") && !showTemplateEditor) {
-                        WatermarkCameraPreview(
-                            config = wmConfig,
-                            logoBitmap = processedLogoBitmap,
-                            currentTimeMillis = currentTimeMillis,
-                            photoCode = previewPhotoCode,
-                            modifier = Modifier.fillMaxSize().zIndex(2f)
-                        )
                     }
 
                     if (!showTemplateEditor) {
@@ -7281,21 +7234,32 @@ private fun WatermarkCameraPreview(
     logoBitmap: Bitmap?,
     currentTimeMillis: Long,
     photoCode: String,
+    deviceOrientationDegrees: Int = 0,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier = modifier) {
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val previewWidthPx = with(density) { maxWidth.roundToPx() }.coerceAtLeast(1)
-        val previewHeightPx = with(density) { maxHeight.roundToPx() }.coerceAtLeast(1)
+        val frameWidthPx = with(density) { maxWidth.roundToPx() }.coerceAtLeast(1)
+        val frameHeightPx = with(density) { maxHeight.roundToPx() }.coerceAtLeast(1)
+        val transform = remember(frameWidthPx, frameHeightPx, deviceOrientationDegrees) {
+            LiveWatermarkPreviewTransform.fromPreviewFrame(
+                frameWidthPx = frameWidthPx,
+                frameHeightPx = frameHeightPx,
+                physicalOrientationDegrees = deviceOrientationDegrees
+            )
+        }
+        val sourceWidthDp = with(density) { transform.sourceWidthPx.toDp() }
+        val sourceHeightDp = with(density) { transform.sourceHeightPx.toDp() }
         val previewContext = androidx.compose.ui.platform.LocalContext.current
         val captureDate = remember(currentTimeMillis) { Date(currentTimeMillis) }
         val previewBitmap = remember(
-            config, logoBitmap, currentTimeMillis, photoCode, previewWidthPx, previewHeightPx
+            config, logoBitmap, currentTimeMillis, photoCode,
+            transform.sourceWidthPx, transform.sourceHeightPx
         ) {
             createPhotoWatermarkOverlay(
                 context = previewContext,
-                width = previewWidthPx,
-                height = previewHeightPx,
+                width = transform.sourceWidthPx,
+                height = transform.sourceHeightPx,
                 config = config,
                 logoBitmap = logoBitmap,
                 captureDate = captureDate,
@@ -7307,11 +7271,17 @@ private fun WatermarkCameraPreview(
                 if (!previewBitmap.isRecycled) previewBitmap.recycle()
             }
         }
+        // Rotate the live watermark layer with the same physical-to-display mapping
+        // as CameraX. The source bitmap uses swapped dimensions for 90°/270°, so its
+        // rotated visual bounds still exactly match the landscape preview frame.
         Image(
             bitmap = previewBitmap.asImageBitmap(),
             contentDescription = "Pratinjau watermark kamera",
             contentScale = ContentScale.FillBounds,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(width = sourceWidthDp, height = sourceHeightDp)
+                .graphicsLayer { rotationZ = transform.rotationDegrees }
         )
     }
 }
